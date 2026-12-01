@@ -291,8 +291,8 @@
                                     <td class="px-4 py-2 text-right border-r border-slate-200 font-bold font-mono {{ $item['amount'] < 0 ? 'text-rose-600' : '' }}">
                                         {{ $item['amount'] < 0 ? '('.number_format(abs($item['amount']), 2).')' : number_format($item['amount'], 2) }}
                                     </td>
-                                    <td class="px-4 py-2 text-right font-mono {{ $loop->index === 2 ? 'font-bold text-blue-700' : '' }}">
-                                        {{ $loop->index === 2 ? number_format($balanceSheetData['total_fixed_assets'], 2) : '' }}
+                                    <td class="px-4 py-2 text-right font-mono {{ $loop->last ? 'font-bold text-blue-700' : '' }}">
+                                        {{ $loop->last ? number_format($balanceSheetData['total_fixed_assets'], 2) : '' }}
                                     </td>
                                 </tr>
                                 @endforeach
@@ -402,8 +402,8 @@
                                     <td class="px-4 py-2 text-right border-r border-slate-200 font-bold font-mono {{ $item['amount'] < 0 ? 'text-rose-600' : '' }}">
                                         {{ $item['amount'] < 0 ? '('.number_format(abs($item['amount']), 2).')' : number_format($item['amount'], 2) }}
                                     </td>
-                                    <td class="px-4 py-2 text-right font-mono {{ $loop->index === 2 ? 'font-bold text-purple-700' : '' }}">
-                                        {{ $loop->index === 2 ? number_format($balanceSheetData['total_equity'], 2) : '' }}
+                                    <td class="px-4 py-2 text-right font-mono {{ $loop->last ? 'font-bold text-purple-700' : '' }}">
+                                        {{ $loop->last ? number_format($balanceSheetData['total_equity'], 2) : '' }}
                                     </td>
                                 </tr>
                                 @endforeach
@@ -449,6 +449,16 @@
                             <span class="font-sans font-semibold text-slate-600">Total Equity</span>
                             <span class="text-slate-900">Rs. {{ number_format($balanceSheetData['total_equity'], 2) }}</span>
                         </div>
+                        <div class="flex justify-between border-b border-slate-100 pb-1">
+                            <span class="font-sans font-semibold text-slate-600">Working Capital (CA − CL)</span>
+                            <span class="text-slate-900">Rs. {{ number_format($balanceSheetData['working_capital'], 2) }}</span>
+                        </div>
+                        @if(!empty($balanceSheetData['has_historical']))
+                        <div class="flex justify-between border-b border-slate-100 pb-1 text-amber-800">
+                            <span class="font-sans font-semibold">Net Capital Employed (Tally Total)</span>
+                            <span>Rs. {{ number_format($balanceSheetData['net_capital_employed'], 2) }}</span>
+                        </div>
+                        @endif
                     </div>
                     <div class="pt-2 flex items-center justify-between border-t border-slate-100">
                         <span class="text-xs font-extrabold text-slate-800">Assets = Liabilities + Equity</span>
@@ -543,7 +553,7 @@
                         <td>{{ $item['code'] }}</td>
                         <td>{{ $item['name'] }}</td>
                         <td style="text-align: right; mso-number-format: '\#\,\#\#0\.00'; {{ $item['amount'] < 0 ? 'color: #e11d48;' : '' }}">{{ $item['amount'] }}</td>
-                        <td style="text-align: right; font-weight: bold; mso-number-format: '\#\,\#\#0\.00';">{{ $loop->index === 2 ? $balanceSheetData['total_fixed_assets'] : '' }}</td>
+                        <td style="text-align: right; font-weight: bold; mso-number-format: '\#\,\#\#0\.00';">{{ $loop->last ? $balanceSheetData['total_fixed_assets'] : '' }}</td>
                     </tr>
                     @endforeach
                     <tr height="28" style="height: 28pt; background-color: #d1fae5;"><td bgcolor="#d1fae5" style="font-weight: bold; color: #065f46;">SUBTOTAL</td><td bgcolor="#d1fae5" style="font-weight: bold; color: #065f46;">Total Non-Current / Fixed Assets</td><td></td><td bgcolor="#d1fae5" style="text-align: right; font-weight: bold; color: #065f46; mso-number-format: '\#\,\#\#0\.00';">{{ $balanceSheetData['total_fixed_assets'] }}</td></tr>
@@ -584,7 +594,7 @@
                         <td>{{ $item['code'] }}</td>
                         <td>{{ $item['name'] }}</td>
                         <td style="text-align: right; mso-number-format: '\#\,\#\#0\.00'; {{ $item['amount'] < 0 ? 'color: #e11d48;' : '' }}">{{ $item['amount'] }}</td>
-                        <td style="text-align: right; font-weight: bold; mso-number-format: '\#\,\#\#0\.00';">{{ $loop->index === 2 ? $balanceSheetData['total_equity'] : '' }}</td>
+                        <td style="text-align: right; font-weight: bold; mso-number-format: '\#\,\#\#0\.00';">{{ $loop->last ? $balanceSheetData['total_equity'] : '' }}</td>
                     </tr>
                     @endforeach
                     <tr height="28" style="height: 28pt; background-color: #f3e8ff;"><td bgcolor="#f3e8ff" style="font-weight: bold; color: #6b21a8;">TOTAL (C)</td><td bgcolor="#f3e8ff" style="font-weight: bold; color: #6b21a8;">Total Equity & Owners' Reserves</td><td></td><td bgcolor="#f3e8ff" style="text-align: right; font-weight: bold; color: #6b21a8; mso-number-format: '\#\,\#\#0\.00';">{{ $balanceSheetData['total_equity'] }}</td></tr>

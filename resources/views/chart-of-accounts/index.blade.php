@@ -289,8 +289,15 @@
                 <tbody class="divide-y divide-slate-200">
                     <template x-for="acc in filteredAccounts" :key="acc.id">
                         <tr class="hover:bg-slate-50 transition">
-                            <td class="px-4 py-3.5 font-bold font-mono text-[#a38c29]" x-text="acc.account_code"></td>
-                            <td class="px-4 py-3.5 font-semibold text-slate-900" x-text="acc.account_name"></td>
+                            <td class="px-4 py-3.5 font-bold font-mono text-[#a38c29]">
+                                <span x-text="acc.account_code"></span>
+                            </td>
+                            <td class="px-4 py-3.5 font-semibold text-slate-900">
+                                <span x-text="acc.account_name"></span>
+                                <template x-if="acc.is_historical || acc.is_editable === false">
+                                    <span class="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-amber-50 text-amber-700 border border-amber-200">Historical &bull; Locked</span>
+                                </template>
+                            </td>
                             <td class="px-4 py-3.5">
                                 <template x-if="acc.account_type === 'ASSET'">
                                     <span class="px-2.5 py-1 bg-blue-50 text-blue-700 border border-blue-200 rounded-full font-extrabold text-[10px]">ASSET</span>
@@ -311,8 +318,11 @@
                             <td class="px-4 py-3.5 text-center">
                                 <form :action="'/chart-of-accounts/' + acc.id + '/toggle-status'" method="POST" class="inline">
                                     @csrf
-                                    <button type="submit" title="Click to toggle status" class="px-2.5 py-1 rounded-full text-[10px] font-extrabold cursor-pointer transition"
-                                            :class="acc.is_active ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100' : 'bg-slate-100 text-slate-500 border border-slate-200 hover:bg-slate-200'"
+                                    <button type="submit"
+                                            :disabled="acc.is_historical || acc.is_editable === false"
+                                            :title="(acc.is_historical || acc.is_editable === false) ? 'Historical account (Read-only)' : 'Click to toggle status'"
+                                            class="px-2.5 py-1 rounded-full text-[10px] font-extrabold transition"
+                                            :class="(acc.is_historical || acc.is_editable === false) ? 'opacity-60 cursor-not-allowed bg-emerald-50 text-emerald-700 border border-emerald-200' : (acc.is_active ? 'cursor-pointer bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100' : 'cursor-pointer bg-slate-100 text-slate-500 border border-slate-200 hover:bg-slate-200')"
                                             x-text="acc.is_active ? 'Active' : 'Inactive'">
                                     </button>
                                 </form>
@@ -325,13 +335,23 @@
                                     </button>
 
                                     {{-- Edit Trigger --}}
-                                    <button type="button" @click="initEdit(acc)" class="p-2 rounded-lg bg-[#09876B]/10 hover:bg-[#09876B]/20 text-[#09876B] hover:text-[#076852] transition inline-flex items-center justify-center shadow-xs cursor-pointer" title="Edit Account">
-                                        <svg class="w-4 h-4 text-[#09876B]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                                    <button type="button"
+                                            :disabled="acc.is_historical || acc.is_editable === false"
+                                            @click="!(acc.is_historical || acc.is_editable === false) && initEdit(acc)"
+                                            :class="(acc.is_historical || acc.is_editable === false) ? 'opacity-40 cursor-not-allowed bg-slate-100 text-slate-400' : 'bg-[#09876B]/10 hover:bg-[#09876B]/20 text-[#09876B] hover:text-[#076852] cursor-pointer'"
+                                            class="p-2 rounded-lg transition inline-flex items-center justify-center shadow-xs"
+                                            :title="(acc.is_historical || acc.is_editable === false) ? 'Historical account (Edit disabled)' : 'Edit Account'">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                                     </button>
 
                                     {{-- Delete Trigger --}}
-                                    <button type="button" @click="initDelete(acc)" class="p-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 hover:text-rose-700 transition inline-flex items-center justify-center shadow-xs cursor-pointer" title="Delete Account">
-                                        <svg class="w-4 h-4 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                    <button type="button"
+                                            :disabled="acc.is_historical || acc.is_editable === false"
+                                            @click="!(acc.is_historical || acc.is_editable === false) && initDelete(acc)"
+                                            :class="(acc.is_historical || acc.is_editable === false) ? 'opacity-40 cursor-not-allowed bg-slate-100 text-slate-400' : 'bg-rose-50 hover:bg-rose-100 text-rose-600 hover:text-rose-700 cursor-pointer'"
+                                            class="p-2 rounded-lg transition inline-flex items-center justify-center shadow-xs"
+                                            :title="(acc.is_historical || acc.is_editable === false) ? 'Historical account (Delete disabled)' : 'Delete Account'">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                                     </button>
                                 </div>
                             </td>

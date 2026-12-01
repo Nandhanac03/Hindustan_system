@@ -36,6 +36,8 @@ class JournalVoucherController extends Controller
                     'total_debit' => (float) $jv->total_debit,
                     'total_credit' => (float) $jv->total_credit,
                     'status' => $jv->status ?: 'Posted',
+                    'is_historical' => (bool) ($jv->is_historical ?? false),
+                    'is_editable' => (bool) ($jv->is_editable ?? true),
                     'entries' => $jv->entries->map(function ($e) {
                         return [
                             'account_code' => $e->account_id,
@@ -200,6 +202,8 @@ class JournalVoucherController extends Controller
             'reference_no' => $voucher->reference_no ?: '-',
             'narration' => $voucher->narration ?: '-',
             'status' => $voucher->status ?: 'Posted',
+            'is_historical' => (bool) ($voucher->is_historical ?? false),
+            'is_editable' => (bool) ($voucher->is_editable ?? true),
             'total_debit' => number_format($voucher->total_debit, 2),
             'total_credit' => number_format($voucher->total_credit, 2),
             'entries' => $voucher->entries->map(function ($e) {
@@ -225,6 +229,11 @@ class JournalVoucherController extends Controller
     public function update(Request $request, $id)
     {
         $journalVoucher = JournalVoucher::findOrFail($id);
+
+        if ($journalVoucher->is_historical || $journalVoucher->is_editable === false) {
+            return redirect()->route('journal-vouchers.index')
+                ->with('error', 'Historical / locked journal vouchers are read-only and cannot be edited.');
+        }
 
         $request->validate([
             'voucher_date' => 'required|date',
@@ -332,6 +341,11 @@ class JournalVoucherController extends Controller
     public function destroy($id)
     {
         $journalVoucher = JournalVoucher::findOrFail($id);
+
+        if ($journalVoucher->is_historical || $journalVoucher->is_editable === false) {
+            return redirect()->route('journal-vouchers.index')
+                ->with('error', 'Historical / locked journal vouchers are read-only and cannot be deleted.');
+        }
 
         DB::transaction(function () use ($journalVoucher) {
             $this->revertBalanceChanges($journalVoucher);

@@ -271,6 +271,9 @@
                                 <td class="px-4 py-3.5 text-center text-slate-500 font-semibold" x-text="(currentPage - 1) * pageSize + index + 1"></td>
                                 <td class="px-4 py-3.5">
                                     <button type="button" @click="showVoucherDetails(jv.id)" class="font-bold text-[#a38c29] hover:text-[#8a7522] hover:underline font-mono" x-text="jv.voucher_no"></button>
+                                    <template x-if="jv.is_historical || jv.is_editable === false">
+                                        <span class="ml-1.5 inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-amber-50 text-amber-700 border border-amber-200">Historical</span>
+                                    </template>
                                 </td>
                                 <td class="px-4 py-3.5 text-slate-600 font-semibold" x-text="jv.voucher_date_formatted"></td>
                                 <td class="px-4 py-3.5 font-bold text-slate-900" x-text="jv.voucher_type_name"></td>
@@ -284,6 +287,9 @@
                                     </template>
                                     <template x-if="jv.status !== 'Posted'">
                                         <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 border border-amber-200">Draft</span>
+                                    </template>
+                                    <template x-if="jv.is_editable === false">
+                                        <span class="ml-1 inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-black bg-slate-100 text-slate-600 border border-slate-200">Read-Only</span>
                                     </template>
                                 </td>
                                 <td class="px-4 py-3.5 text-right pr-4 whitespace-nowrap">

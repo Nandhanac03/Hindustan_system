@@ -26,11 +26,13 @@ class Voucher extends Model
         'status', // Draft, Posted, Cancelled
         'reversal_of_id',
         'is_historical',
+        'is_editable',
     ];
 
     protected $casts = [
         'date' => 'date',
         'is_historical' => 'boolean',
+        'is_editable' => 'boolean',
     ];
 
     public function lines(): HasMany

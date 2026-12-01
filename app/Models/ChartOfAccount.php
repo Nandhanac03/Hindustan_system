@@ -19,11 +19,15 @@ class ChartOfAccount extends Model
         'opening_balance_type',
         'remarks',
         'is_active',
+        'is_historical',
+        'is_editable',
     ];
 
     protected $casts = [
         'opening_balance' => 'decimal:2',
         'is_active' => 'boolean',
+        'is_historical' => 'boolean',
+        'is_editable' => 'boolean',
     ];
 
     public function project()

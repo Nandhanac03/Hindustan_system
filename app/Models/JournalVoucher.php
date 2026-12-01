@@ -18,7 +18,15 @@ class JournalVoucher extends Model
         'reference_no',
         'narration',
         'status',
+        'is_historical',
+        'is_editable',
         'is_active',
+    ];
+
+    protected $casts = [
+        'is_historical' => 'boolean',
+        'is_editable' => 'boolean',
+        'is_active' => 'boolean',
     ];
 
     public function voucherType(): BelongsTo

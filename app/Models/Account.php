@@ -19,10 +19,14 @@ class Account extends Model
         'type',
         'parent_id',
         'is_active',
+        'is_historical',
+        'is_editable',
     ];
 
     protected $casts = [
         'is_active' => 'boolean',
+        'is_historical' => 'boolean',
+        'is_editable' => 'boolean',
     ];
 
     public function system(): BelongsTo

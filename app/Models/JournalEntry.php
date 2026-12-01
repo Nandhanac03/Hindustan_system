@@ -15,6 +15,13 @@ class JournalEntry extends Model
         'line_narration',
         'entity_type',
         'entity_id',
+        'is_historical',
+        'is_editable',
+    ];
+
+    protected $casts = [
+        'is_historical' => 'boolean',
+        'is_editable' => 'boolean',
     ];
 
     /**

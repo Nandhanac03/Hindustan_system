@@ -295,7 +295,7 @@
             </div>
             <div class="relative z-10 mt-1">
                 <span class="text-2xl font-black text-[#385B17] font-mono tracking-tight block group-hover:text-[#a38c29] transition-colors duration-300">
-                    Rs. {{ number_format($pnlData['kpis']['total_income']['curr'] ?? 0, 0) }}
+                    Rs. {{ number_format($pnlData['kpis']['total_income']['curr'] ?? 0, 2) }}
                 </span>
                 <div class="text-[10px] font-bold mt-1.5 flex items-center gap-1.5">
                     @if(!empty($pnlData['kpis']['total_income']['var']['is_new']))
@@ -329,7 +329,7 @@
             </div>
             <div class="relative z-10 mt-1">
                 <span class="text-2xl font-black text-emerald-600 font-mono tracking-tight block group-hover:text-emerald-700 transition-colors duration-300">
-                    Rs. {{ number_format($pnlData['kpis']['total_expenses']['curr'] ?? 0, 0) }}
+                    Rs. {{ number_format($pnlData['kpis']['total_expenses']['curr'] ?? 0, 2) }}
                 </span>
                 <div class="text-[10px] font-bold mt-1.5 flex items-center gap-1.5">
                     @if(!empty($pnlData['kpis']['total_expenses']['var']['is_new']))
@@ -358,7 +358,7 @@
             </div>
             <div class="relative z-10 mt-1">
                 <span class="text-2xl font-black text-purple-600 font-mono tracking-tight block group-hover:text-purple-700 transition-colors duration-300">
-                    Rs. {{ number_format($pnlData['kpis']['gross_profit']['curr'] ?? 0, 0) }}
+                    Rs. {{ number_format($pnlData['kpis']['gross_profit']['curr'] ?? 0, 2) }}
                 </span>
                 <div class="text-[10px] font-bold mt-1.5 flex items-center gap-1.5">
                     <span class="text-purple-600 font-semibold">{{ sprintf('%.1f', $pnlData['kpis']['gross_profit']['margin'] ?? 0) }}% Gross Return</span>
@@ -381,7 +381,7 @@
             </div>
             <div class="relative z-10 mt-1">
                 <span class="text-2xl font-black text-amber-600 font-mono tracking-tight block group-hover:text-amber-700 transition-colors duration-300">
-                    Rs. {{ number_format($pnlData['kpis']['net_profit']['curr'] ?? 0, 0) }}
+                    Rs. {{ number_format($pnlData['kpis']['net_profit']['curr'] ?? 0, 2) }}
                 </span>
                 <div class="text-[10px] font-bold mt-1.5 flex items-center gap-1.5">
                     <span class="text-amber-600 font-semibold">Net Bottom Line (30% Tax Applied)</span>
@@ -461,7 +461,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
                 <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3 shadow-2xs">
                     <span class="text-slate-500 text-[10px] font-bold uppercase tracking-wider block">Customer Cash Collected</span>
-                    <span class="text-base font-black text-slate-900 font-mono mt-0.5 block">Rs. {{ number_format($pnlData['kpis']['total_income']['cash_collected'] ?? 0, 0) }}</span>
+                    <span class="text-base font-black text-slate-900 font-mono mt-0.5 block">Rs. {{ number_format($pnlData['kpis']['total_income']['cash_collected'] ?? 0, 2) }}</span>
                 </div>
                 <div class="bg-emerald-50/50 border border-emerald-200/80 rounded-xl p-3 shadow-2xs">
                     <span class="text-emerald-800 text-[10px] font-bold uppercase tracking-wider block">Cash Realization Rate</span>
@@ -469,7 +469,7 @@
                 </div>
                 <div class="bg-[#FDFBF7] border border-[#D5C28A] rounded-xl p-3 shadow-2xs">
                     <span class="text-[#8C6D27] text-[10px] font-bold uppercase tracking-wider block">Accounts Receivable</span>
-                    <span class="text-base font-black text-[#8C6D27] font-mono mt-0.5 block">Rs. {{ number_format(max(0, ($pnlData['kpis']['total_income']['curr'] ?? 0) - ($pnlData['kpis']['total_income']['cash_collected'] ?? 0)), 0) }}</span>
+                    <span class="text-base font-black text-[#8C6D27] font-mono mt-0.5 block">Rs. {{ number_format(max(0, ($pnlData['kpis']['total_income']['curr'] ?? 0) - ($pnlData['kpis']['total_income']['cash_collected'] ?? 0)), 2) }}</span>
                 </div>
             </div>
         </div>
@@ -479,7 +479,7 @@
             <div class="flex items-center justify-between">
                 <span class="text-xs font-black uppercase tracking-wider text-slate-800">Expense Allocation Breakdown</span>
                 <span class="text-xs font-black text-[#8C6D27] font-mono px-2.5 py-0.5 rounded-full bg-amber-50 border border-[#E6DEC9]">
-                    Rs. {{ number_format($pnlData['kpis']['total_expenses']['curr'] ?? 0, 0) }}
+                    Rs. {{ number_format($pnlData['kpis']['total_expenses']['curr'] ?? 0, 2) }}
                 </span>
             </div>
 
@@ -547,7 +547,7 @@
                                     <span class="text-[10px] transition-transform duration-200" :class="{ '-rotate-90': !showIncome }">▼</span>
                                     <span>A. INCOME</span>
                                 </div>
-                                <span class="text-[10px] font-mono text-[#1E4D2B]/80 font-bold">Rs. {{ number_format($pnlData['income']['total_curr'] ?? 0, 0) }}</span>
+                                <span class="text-[10px] font-mono text-[#1E4D2B]/80 font-bold">Rs. {{ number_format($pnlData['income']['total_curr'] ?? 0, 2) }}</span>
                             </div>
                         </td>
                     </tr>
@@ -565,10 +565,10 @@
                                 {{ $item['pct_of_rev'] ?? '0.00%' }}
                             </td>
                             <td class="py-3 px-6 text-right font-mono font-semibold text-slate-800">
-                                {{ number_format($item['curr'] ?? 0, 0) }}
+                                {{ number_format($item['curr'] ?? 0, 2) }}
                             </td>
                             <td class="py-3 px-6 text-right font-mono font-semibold text-slate-500">
-                                {{ number_format($item['prior'] ?? 0, 0) }}
+                                {{ number_format($item['prior'] ?? 0, 2) }}
                             </td>
                             <td class="py-3 px-6 text-right">
                                 @if(!empty($item['var']['is_new']))
@@ -593,10 +593,10 @@
                             {{ $pnlData['income']['total_pct_of_rev'] ?? '100.00%' }}
                         </td>
                         <td class="py-3.5 px-6 text-right font-mono text-[#1E4D2B]">
-                            {{ number_format($pnlData['income']['total_curr'] ?? 0, 0) }}
+                            {{ number_format($pnlData['income']['total_curr'] ?? 0, 2) }}
                         </td>
                         <td class="py-3.5 px-6 text-right font-mono text-[#1E4D2B]/80">
-                            {{ number_format($pnlData['income']['total_prior'] ?? 0, 0) }}
+                            {{ number_format($pnlData['income']['total_prior'] ?? 0, 2) }}
                         </td>
                         <td class="py-3.5 px-6 text-right">
                             @if(!empty($pnlData['income']['total_var']['is_new']))
@@ -621,7 +621,7 @@
                                     <span class="text-[10px] transition-transform duration-200" :class="{ '-rotate-90': !showExpenses }">▼</span>
                                     <span>B. EXPENSES</span>
                                 </div>
-                                <span class="text-[10px] font-mono text-[#881337]/80 font-bold">Rs. {{ number_format($pnlData['expenses']['total_curr'] ?? 0, 0) }}</span>
+                                <span class="text-[10px] font-mono text-[#881337]/80 font-bold">Rs. {{ number_format($pnlData['expenses']['total_curr'] ?? 0, 2) }}</span>
                             </div>
                         </td>
                     </tr>
@@ -639,10 +639,10 @@
                                 {{ $item['pct_of_rev'] ?? '0.00%' }}
                             </td>
                             <td class="py-3 px-6 text-right font-mono font-semibold text-slate-800">
-                                {{ number_format($item['curr'] ?? 0, 0) }}
+                                {{ number_format($item['curr'] ?? 0, 2) }}
                             </td>
                             <td class="py-3 px-6 text-right font-mono font-semibold text-slate-500">
-                                {{ number_format($item['prior'] ?? 0, 0) }}
+                                {{ number_format($item['prior'] ?? 0, 2) }}
                             </td>
                             <td class="py-3 px-6 text-right">
                                 @if(!empty($item['var']['is_new']))
@@ -667,10 +667,10 @@
                             {{ $pnlData['expenses']['total_pct_of_rev'] ?? '0.00%' }}
                         </td>
                         <td class="py-3.5 px-6 text-right font-mono text-[#DC2626]">
-                            {{ number_format($pnlData['expenses']['total_curr'] ?? 0, 0) }}
+                            {{ number_format($pnlData['expenses']['total_curr'] ?? 0, 2) }}
                         </td>
                         <td class="py-3.5 px-6 text-right font-mono text-[#DC2626]/80">
-                            {{ number_format($pnlData['expenses']['total_prior'] ?? 0, 0) }}
+                            {{ number_format($pnlData['expenses']['total_prior'] ?? 0, 2) }}
                         </td>
                         <td class="py-3.5 px-6 text-right">
                             @if(!empty($pnlData['expenses']['total_var']['is_new']))
@@ -692,10 +692,10 @@
                             {{ $pnlData['profit_before_tax']['pct_of_rev'] ?? '0.00%' }}
                         </td>
                         <td class="py-3.5 px-6 text-right font-mono text-[#1E4D2B]">
-                            {{ number_format($pnlData['profit_before_tax']['curr'] ?? 0, 0) }}
+                            {{ number_format($pnlData['profit_before_tax']['curr'] ?? 0, 2) }}
                         </td>
                         <td class="py-3.5 px-6 text-right font-mono text-[#1E4D2B]/80">
-                            {{ number_format($pnlData['profit_before_tax']['prior'] ?? 0, 0) }}
+                            {{ number_format($pnlData['profit_before_tax']['prior'] ?? 0, 2) }}
                         </td>
                         <td class="py-3.5 px-6 text-right">
                             @if(!empty($pnlData['profit_before_tax']['var']['is_new']))
@@ -722,10 +722,10 @@
                             {{ $pnlData['tax_expense']['pct_of_rev'] ?? '0.00%' }}
                         </td>
                         <td class="py-3.5 px-6 text-right font-mono text-slate-800">
-                            {{ number_format($pnlData['tax_expense']['curr'] ?? 0, 0) }}
+                            {{ number_format($pnlData['tax_expense']['curr'] ?? 0, 2) }}
                         </td>
                         <td class="py-3.5 px-6 text-right font-mono text-slate-500">
-                            {{ number_format($pnlData['tax_expense']['prior'] ?? 0, 0) }}
+                            {{ number_format($pnlData['tax_expense']['prior'] ?? 0, 2) }}
                         </td>
                         <td class="py-3.5 px-6 text-right">
                             @if(!empty($pnlData['tax_expense']['var']['is_new']))
@@ -752,10 +752,10 @@
                             {{ $pnlData['net_profit_after_tax']['pct_of_rev'] ?? '0.00%' }}
                         </td>
                         <td class="py-4 px-6 text-right font-mono text-[#1E4D2B]">
-                            {{ number_format($pnlData['net_profit_after_tax']['curr'] ?? 0, 0) }}
+                            {{ number_format($pnlData['net_profit_after_tax']['curr'] ?? 0, 2) }}
                         </td>
                         <td class="py-4 px-6 text-right font-mono text-[#1E4D2B]/80">
-                            {{ number_format($pnlData['net_profit_after_tax']['prior'] ?? 0, 0) }}
+                            {{ number_format($pnlData['net_profit_after_tax']['prior'] ?? 0, 2) }}
                         </td>
                         <td class="py-4 px-6 text-right">
                             @if(!empty($pnlData['net_profit_after_tax']['var']['is_new']))

@@ -15,6 +15,13 @@ class VoucherLine extends Model
         'debit',
         'credit',
         'line_narration',
+        'is_historical',
+        'is_editable',
+    ];
+
+    protected $casts = [
+        'is_historical' => 'boolean',
+        'is_editable' => 'boolean',
     ];
 
     public function voucher(): BelongsTo

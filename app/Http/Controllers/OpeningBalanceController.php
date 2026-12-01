@@ -150,7 +150,7 @@ class OpeningBalanceController extends Controller
 
             foreach ($balances as $id => $data) {
                 $account = ChartOfAccount::find($id);
-                if (!$account || $account->account_code === '3090') {
+                if (!$account || $account->account_code === '3090' || $account->is_historical || $account->is_editable === false) {
                     continue;
                 }
 
@@ -204,6 +204,10 @@ class OpeningBalanceController extends Controller
         $id = $request->input('account_id');
         $account = $id ? ChartOfAccount::find($id) : null;
 
+        if ($account && ($account->is_historical || $account->is_editable === false)) {
+            return redirect()->route('opening-balances.index')->with('error', "Historical / locked account '{$account->account_name}' cannot be edited.");
+        }
+
         $validated = $request->validate([
             'account_code' => 'required|string|max:20|unique:chart_of_accounts,account_code,' . ($account ? $account->id : 'NULL'),
             'account_name' => 'required|string|max:100',
@@ -256,6 +260,10 @@ class OpeningBalanceController extends Controller
     {
         if ($chartOfAccount->account_code === '3090') {
             return redirect()->route('opening-balances.index')->with('error', 'Account 3090 cannot be deleted.');
+        }
+
+        if ($chartOfAccount->is_historical || $chartOfAccount->is_editable === false) {
+            return redirect()->route('opening-balances.index')->with('error', "Historical / locked account '{$chartOfAccount->account_name}' cannot be deleted.");
         }
 
         $name = $chartOfAccount->account_name;

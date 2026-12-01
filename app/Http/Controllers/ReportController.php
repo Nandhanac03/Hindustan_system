@@ -3229,6 +3229,22 @@ class ReportController extends Controller
                         ->join('site_expenses', 'site_expense_payments.site_expense_id', '=', 'site_expenses.id')
                         ->where('site_expenses.project_id', $selectedProjectId);
                 });
+                if ((int)$selectedProjectId === 1) {
+                    $q->orWhere('journal_vouchers.is_historical', true);
+                }
+            });
+        }
+
+        // Isolate closed-year historical snapshots strictly to their own Financial Year / date window
+        if ($financialYear === 'All') {
+            $jeQuery->where('journal_vouchers.is_historical', false);
+        } else {
+            $jeQuery->where(function ($q) use ($fromDate, $toDate) {
+                $q->where('journal_vouchers.is_historical', false)
+                  ->orWhere(function ($hq) use ($fromDate, $toDate) {
+                      $hq->where('journal_vouchers.is_historical', true)
+                         ->whereBetween('journal_vouchers.voucher_date', [$fromDate, $toDate]);
+                  });
             });
         }
 
@@ -3238,6 +3254,7 @@ class ReportController extends Controller
             'journal_entries.credit_amount',
             'journal_vouchers.voucher_date',
             'journal_vouchers.voucher_no',
+            'journal_vouchers.is_historical',
             'journal_vouchers.id as jv_id'
         )->get();
 
@@ -3510,6 +3527,11 @@ class ReportController extends Controller
 
             $isZero = ($openingBalance == 0 && $periodDr == 0 && $periodCr == 0);
 
+            // Skip closed-year historical-only COA rows when they have no activity in the selected period
+            if ($coa->is_historical && $isZero) {
+                continue;
+            }
+
             $accountRow = [
                 'id'              => $coa->id,
                 'code'            => $code,
@@ -3682,40 +3704,60 @@ class ReportController extends Controller
                 }
             }
 
+            $jeInRange = function () use ($from, $to) {
+                return JournalEntry::join('journal_vouchers', 'journal_entries.voucher_id', '=', 'journal_vouchers.id')
+                    ->where(function ($q) {
+                        $q->where('journal_vouchers.status', 'Posted')
+                          ->orWhere('journal_vouchers.is_active', true);
+                    })
+                    ->whereBetween('journal_vouchers.voucher_date', [$from, $to]);
+            };
+
+            $jeDebit = function (string $accountId) use ($jeInRange): float {
+                return (float) $jeInRange()->where('journal_entries.account_id', $accountId)->sum('journal_entries.debit_amount');
+            };
+
+            $jeDebitMultiple = function (array $accountIds) use ($jeInRange): float {
+                return (float) $jeInRange()->whereIn('journal_entries.account_id', $accountIds)->sum('journal_entries.debit_amount');
+            };
+
+            $revenueCodes = ChartOfAccount::where('account_type', 'REVENUE')->pluck('account_code')->all();
+            $jeRevenue = !empty($revenueCodes)
+                ? (float) ($jeInRange()->whereIn('journal_entries.account_id', $revenueCodes)
+                    ->selectRaw('SUM(credit_amount - debit_amount) as net')
+                    ->value('net') ?? 0.0)
+                : 0.0;
+
             $revenueOps    = round((float)$salesQ->sum('total_amount'), 2);
             $cashCollected = max(0.0, round($grossRealizedCollections - $totalRefundsPaid, 2));
-            $otherIncome   = max(0.0, round($cashCollected - $revenueOps, 2));
+            $otherIncome   = round(max(0.0, $cashCollected - $revenueOps) + max(0.0, $jeRevenue), 2);
             $totalIncome   = round($revenueOps + $otherIncome, 2);
-
-            $jeDebit = function (string $accountId) use ($from, $to) {
-                return (float)JournalEntry::where('account_id', $accountId)
-                    ->whereBetween(DB::raw('DATE(created_at)'), [$from, $to])
-                    ->sum('debit_amount');
-            };
 
             $contractorExpense = round($jeDebit('4002'), 2);
             $materialExpense   = round($jeDebit('4005'), 2);
             $costOfSales       = round($contractorExpense + $materialExpense, 2);
 
             $marketingExpenses = round(
-                max($jeDebit('4001'), (float)$brokerageQ->sum('paid_amount')),
+                max($jeDebit('4001'), (float)$brokerageQ->sum('paid_amount')) + $jeDebitMultiple(['4101', '4112']),
                 2
             );
 
-            $gstCgst = (float)JournalEntry::where('account_id', '2021')
-                ->whereBetween(DB::raw('DATE(created_at)'), [$from, $to])
+            $gstCgst = (float) ($jeInRange()->where('journal_entries.account_id', '2021')
                 ->selectRaw('SUM(credit_amount - debit_amount) as net')
-                ->value('net') ?? 0.0;
-            $gstSgst = (float)JournalEntry::where('account_id', '2022')
-                ->whereBetween(DB::raw('DATE(created_at)'), [$from, $to])
+                ->value('net') ?? 0.0);
+            $gstSgst = (float) ($jeInRange()->where('journal_entries.account_id', '2022')
                 ->selectRaw('SUM(credit_amount - debit_amount) as net')
-                ->value('net') ?? 0.0;
+                ->value('net') ?? 0.0);
             $statutoryCharges = round(max(0.0, $gstCgst + $gstSgst), 2);
 
-            $financeCosts     = round($jeDebit('2202') + (float)$emiQ->sum('interest_component'), 2);
-            $adminExpenses    = round($jeDebit('4003'), 2);
-            $employeeExpenses = 0.0;
-            $depreciation     = 0.0;
+            $financeCosts     = round($jeDebitMultiple(['2202', '4111']) + (float)$emiQ->sum('interest_component'), 2);
+            $adminExpenses    = round($jeDebitMultiple([
+                '4003', '4006', '4103', '4104', '4106', '4109',
+                '4110', '4114', '4115', '4116', '4117', '4118',
+                '4119', '4120', '4121', '4122',
+            ]), 2);
+            $employeeExpenses = round($jeDebitMultiple(['4105', '4107']), 2);
+            $depreciation     = round($jeDebit('4113'), 2);
 
             $totalExpenses = round(
                 $costOfSales + $marketingExpenses + $statutoryCharges
@@ -4028,15 +4070,64 @@ class ReportController extends Controller
 
         $financialYear = $request->get('financial_year', 'All');
         $asOnDate = $request->get('date_as_on');
-        if (!$asOnDate && $financialYear && $financialYear !== 'All' && $financialYear !== 'Custom') {
-            $fyClean = str_replace('FY ', '', $financialYear);
+        $projectId = $request->get('project_id');
+
+        $fyStart = null;
+        $fyEnd = null;
+        if ($financialYear && $financialYear !== 'All' && $financialYear !== 'Custom') {
+            $fyClean = str_replace('FY ', '', trim((string) $financialYear));
             $parts = explode('-', $fyClean);
             if (count($parts) === 2) {
-                $endYear = (int)$parts[1];
+                $startYear = (int) $parts[0];
+                $endYear = (int) $parts[1];
+                if ($startYear < 100) $startYear += 2000;
                 if ($endYear < 100) $endYear += 2000;
-                $asOnDate = sprintf('%04d-03-31', $endYear);
+                $fyStart = sprintf('%04d-04-01', $startYear);
+                $fyEnd   = sprintf('%04d-03-31', $endYear);
+                if (!$asOnDate) {
+                    $asOnDate = $fyEnd;
+                }
             }
+        } elseif ($financialYear === 'Custom' && $asOnDate) {
+            $parsedDate = Carbon::parse($asOnDate);
+            $fyStartYear = $parsedDate->month >= 4 ? $parsedDate->year : ($parsedDate->year - 1);
+            $fyStart = sprintf('%04d-04-01', $fyStartYear);
+            $fyEnd   = sprintf('%04d-03-31', $fyStartYear + 1);
+        } elseif ($asOnDate && ($financialYear === 'All' || !$financialYear)) {
+            $parsedDate = Carbon::parse($asOnDate);
+            $fyStartYear = $parsedDate->month >= 4 ? $parsedDate->year : ($parsedDate->year - 1);
+            $fyStart = sprintf('%04d-04-01', $fyStartYear);
+            $fyEnd   = sprintf('%04d-03-31', $fyStartYear + 1);
         }
+
+        $allowHistoricalProject = (!$projectId || $projectId === 'all' || (int) $projectId === 1);
+
+        $jeScoped = function () use ($asOnDate, $fyStart, $fyEnd, $allowHistoricalProject) {
+            return JournalEntry::join('journal_vouchers', 'journal_entries.voucher_id', '=', 'journal_vouchers.id')
+                ->where(function ($q) {
+                    $q->where('journal_vouchers.status', 'Posted')
+                      ->orWhere('journal_vouchers.is_active', true);
+                })
+                ->where(function ($q) use ($asOnDate, $fyStart, $fyEnd, $allowHistoricalProject) {
+                    // Live operational vouchers accumulate up to $asOnDate
+                    $q->where(function ($nonHist) use ($asOnDate) {
+                        $nonHist->where('journal_vouchers.is_historical', false)
+                                ->when($asOnDate, fn($dq) => $dq->whereDate('journal_vouchers.voucher_date', '<=', $asOnDate));
+                    });
+
+                    // Standalone historical statement snapshots only appear in their own FY / date window
+                    if ($fyStart && $fyEnd && $allowHistoricalProject) {
+                        $effectiveEnd = ($asOnDate && $asOnDate < $fyEnd) ? $asOnDate : $fyEnd;
+                        $q->orWhere(function ($hist) use ($fyStart, $effectiveEnd) {
+                            $hist->where('journal_vouchers.is_historical', true)
+                                 ->whereDate('journal_vouchers.voucher_date', '>=', $fyStart)
+                                 ->whereDate('journal_vouchers.voucher_date', '<=', $effectiveEnd);
+                        });
+                    }
+                });
+        };
+
+        $hasHistoricalEntries = $jeScoped()->where('journal_vouchers.is_historical', true)->exists();
 
         // 1. Bank Accounts (1001)
         $realizedBankReceipts = (float)Receipt::where('realization_status', 'realized')
@@ -4044,11 +4135,10 @@ class ReportController extends Controller
             ->when($asOnDate, fn($q) => $q->whereDate('receipt_date', '<=', $asOnDate))
             ->sum('amount');
         $companyBankTotal = (float)CompanyBankAccount::sum('current_balance');
-        $jeBankNet = (float)JournalEntry::whereIn('account_id', ['1001', '1101'])
-            ->when($asOnDate, fn($q) => $q->whereDate('created_at', '<=', $asOnDate))
+        $jeBankNet = (float)($jeScoped()->whereIn('journal_entries.account_id', ['1001', '1101'])
             ->selectRaw('SUM(debit_amount - credit_amount) as net')
-            ->value('net');
-        $bankAssets = ($companyBankTotal > 0 && !$asOnDate) ? $companyBankTotal : max($realizedBankReceipts, (float)$jeBankNet, 0.0);
+            ->value('net') ?? 0.0);
+        $bankAssets = ($companyBankTotal > 0 && !$asOnDate) ? $companyBankTotal : max($realizedBankReceipts, $jeBankNet, 0.0);
 
         // 2. Petty Cash Box (1002)
         $realizedCashReceipts = (float)Receipt::where('realization_status', 'realized')
@@ -4056,17 +4146,15 @@ class ReportController extends Controller
             ->when($asOnDate, fn($q) => $q->whereDate('receipt_date', '<=', $asOnDate))
             ->sum('amount');
         $pettyCashTotal = (float)PettyCashBox::sum('current_balance');
-        $jeCashNet = (float)JournalEntry::whereIn('account_id', ['1002', '1102'])
-            ->when($asOnDate, fn($q) => $q->whereDate('created_at', '<=', $asOnDate))
+        $jeCashNet = (float)($jeScoped()->whereIn('journal_entries.account_id', ['1002', '1102'])
             ->selectRaw('SUM(debit_amount - credit_amount) as net')
-            ->value('net');
+            ->value('net') ?? 0.0);
         $cashInHand = $jeCashNet > 0 ? $jeCashNet : (($pettyCashTotal > 0 && !$asOnDate) ? $pettyCashTotal : max($realizedCashReceipts, 0.0));
 
         // 3. Customer Receivables (1010)
-        $jeRecNet = (float)JournalEntry::whereIn('account_id', ['1010', '1110', '1003'])
-            ->when($asOnDate, fn($q) => $q->whereDate('created_at', '<=', $asOnDate))
+        $jeRecNet = (float)($jeScoped()->whereIn('journal_entries.account_id', ['1010', '1110'])
             ->selectRaw('SUM(debit_amount - credit_amount) as net')
-            ->value('net');
+            ->value('net') ?? 0.0);
         $activeSalesReceivables = (float)Sale::where('status', 'active')
             ->when($asOnDate, fn($q) => $q->whereDate('sale_date', '<=', $asOnDate))
             ->sum('remaining_balance');
@@ -4077,79 +4165,79 @@ class ReportController extends Controller
                 ->selectRaw('SUM(amount - paid_amount) as net')
                 ->value('net');
         }
-        $receivables = max((float)$jeRecNet, $activeSalesReceivables, 0.0);
+        $receivables = max($jeRecNet, $activeSalesReceivables, 0.0);
 
         // 4. Security Deposits (1120)
-        $contractorDeposits = (float)JournalEntry::where('account_id', '1120')
-            ->when($asOnDate, fn($q) => $q->whereDate('created_at', '<=', $asOnDate))
+        $contractorDeposits = (float)($jeScoped()->where('journal_entries.account_id', '1120')
             ->selectRaw('SUM(debit_amount - credit_amount) as net')
-            ->value('net');
+            ->value('net') ?? 0.0);
         $contractorDeposits = max($contractorDeposits, 0.0);
         $raBillsTotal = (float)DB::table('ra_bills')
             ->when($asOnDate, fn($q) => $q->whereDate('created_at', '<=', $asOnDate))
             ->sum('net_approved_amount');
-        $contractorRabillPayable = (float)JournalEntry::where('account_id', '2002')
-            ->when($asOnDate, fn($q) => $q->whereDate('created_at', '<=', $asOnDate))
+        $contractorRabillPayable = (float)($jeScoped()->where('journal_entries.account_id', '2002')
             ->selectRaw('SUM(debit_amount - credit_amount) as net')
-            ->value('net');
-        $contractorRabills = max($raBillsTotal, (float)$contractorRabillPayable, 0.0);
+            ->value('net') ?? 0.0);
+        $contractorRabills = max($raBillsTotal, $contractorRabillPayable, 0.0);
 
-        // 5. Construction Work in Progress (WIP) (1130)
+        // 5. Construction Work in Progress (WIP) / Closing Stock (1020 / 1130)
         $siteBillsTotal = (float)DB::table('bills')
             ->when($asOnDate, fn($q) => $q->whereDate('created_at', '<=', $asOnDate))
             ->sum('final_amount');
-        $jeWipNet = (float)JournalEntry::where('account_id', '1130')
-            ->when($asOnDate, fn($q) => $q->whereDate('created_at', '<=', $asOnDate))
+        $jeWipNet = (float)($jeScoped()->where('journal_entries.account_id', '1130')
             ->selectRaw('SUM(debit_amount - credit_amount) as net')
-            ->value('net');
-        $wipInventory = max($siteBillsTotal, (float)$jeWipNet, 0.0);
+            ->value('net') ?? 0.0);
+        $jeClosingStock1020 = (float)($jeScoped()->where('journal_entries.account_id', '1020')
+            ->selectRaw('SUM(debit_amount - credit_amount) as net')
+            ->value('net') ?? 0.0);
+        $historicalClosingWip = (float)($jeScoped()->where('journal_entries.account_id', '4010')
+            ->where('journal_vouchers.is_historical', true)
+            ->selectRaw('SUM(debit_amount - credit_amount) as net')
+            ->value('net') ?? 0.0);
+        $closingStock1020 = max($jeClosingStock1020, $historicalClosingWip, 0.0);
+        $wipInventory = max($siteBillsTotal, $jeWipNet, 0.0);
 
         // Non-Current / Fixed Assets (1200)
-        $fixedAssets = (float)JournalEntry::whereIn('account_id', ['1200', '1201', '1210', '1220'])
-            ->when($asOnDate, fn($q) => $q->whereDate('created_at', '<=', $asOnDate))
+        $fixedAssets = (float)($jeScoped()->whereIn('journal_entries.account_id', ['1200', '1201', '1210', '1220'])
             ->selectRaw('SUM(debit_amount - credit_amount) as net')
-            ->value('net');
+            ->value('net') ?? 0.0);
         $fixedAssets = max($fixedAssets, 0.0);
 
-        $totalCurrentAssets = $bankAssets + $cashInHand + $receivables + $contractorRabills + $wipInventory;
+        $totalCurrentAssets = $bankAssets + $cashInHand + $receivables + $contractorRabills + $wipInventory + $closingStock1020;
         $totalAssets = $totalCurrentAssets + $fixedAssets;
 
         // Liabilities & Equity
-        $supplierPayables = (float)JournalEntry::whereIn('account_id', ['2101', '2100', '2001'])
-            ->when($asOnDate, fn($q) => $q->whereDate('created_at', '<=', $asOnDate))
+        $supplierPayables = (float)($jeScoped()->whereIn('journal_entries.account_id', ['2101', '2100', '2001'])
             ->selectRaw('SUM(credit_amount - debit_amount) as net')
-            ->value('net');
+            ->value('net') ?? 0.0);
         if ($supplierPayables <= 0) {
             $supplierPayables = (float)DB::table('bills')
                 ->when($asOnDate, fn($q) => $q->whereDate('created_at', '<=', $asOnDate))
                 ->sum('final_amount');
         }
-        $supplierPayables = max((float)$supplierPayables, 0.0);
+        $supplierPayables = max($supplierPayables, 0.0);
 
         // Contractor RA Work Bills Payable (Account code 2002)
-        $contractorPayables = (float)JournalEntry::where('account_id', '2002')
-            ->when($asOnDate, fn($q) => $q->whereDate('created_at', '<=', $asOnDate))
+        $contractorPayables = (float)($jeScoped()->where('journal_entries.account_id', '2002')
             ->selectRaw('SUM(credit_amount - debit_amount) as net')
-            ->value('net');
+            ->value('net') ?? 0.0);
         if ($contractorPayables <= 0) {
             $contractorPayables = (float)DB::table('ra_bills')
                 ->when($asOnDate, fn($q) => $q->whereDate('created_at', '<=', $asOnDate))
                 ->selectRaw('SUM(net_approved_amount - paid_amount) as net')
                 ->value('net');
         }
-        $contractorPayables = max((float)$contractorPayables, 0.0);
+        $contractorPayables = max($contractorPayables, 0.0);
 
-        $statutoryDues = (float)JournalEntry::whereIn('account_id', ['2021', '2022', '2110', '2120', '2002'])
-            ->when($asOnDate, fn($q) => $q->whereDate('created_at', '<=', $asOnDate))
+        $statutoryDues = (float)($jeScoped()->whereIn('journal_entries.account_id', ['2021', '2022', '2110', '2120', '2002'])
             ->selectRaw('SUM(credit_amount - debit_amount) as net')
-            ->value('net');
-        $statutoryDues = max((float)$statutoryDues, 0.0);
+            ->value('net') ?? 0.0);
+        $statutoryDues = max($statutoryDues, 0.0);
 
         // Agent Commission Payables (Account code 2003)
-        $jeAgentNet = (float)JournalEntry::where('account_id', '2003')
-            ->when($asOnDate, fn($q) => $q->whereDate('created_at', '<=', $asOnDate))
+        $jeAgentNet = (float)($jeScoped()->where('journal_entries.account_id', '2003')
             ->selectRaw('SUM(credit_amount - debit_amount) as net')
-            ->value('net');
+            ->value('net') ?? 0.0);
 
         $brokerageQuery = Brokerage::query();
         if ($request->filled('project_id')) {
@@ -4166,16 +4254,15 @@ class ReportController extends Controller
         $agentPayables = max($jeAgentNet, $dbBrokeragePending, 0.0);
 
         // Advances Received from Customers (Unbilled) (Account code 2130)
-        $customerAdvances = (float)JournalEntry::where('account_id', '2130')
-            ->when($asOnDate, fn($q) => $q->whereDate('created_at', '<=', $asOnDate))
+        $customerAdvances = (float)($jeScoped()->where('journal_entries.account_id', '2130')
             ->selectRaw('SUM(credit_amount - debit_amount) as net')
-            ->value('net');
+            ->value('net') ?? 0.0);
         if ($customerAdvances <= 0) {
             $totalCollected = (float)Receipt::when($asOnDate, fn($q) => $q->whereDate('receipt_date', '<=', $asOnDate))->sum('amount');
             $billedPaid = (float)CustomerInstallment::when($asOnDate, fn($q) => $q->whereDate('due_date', '<=', $asOnDate))->sum('paid_amount');
             $customerAdvances = max($totalCollected - $billedPaid, 0.0);
         }
-        $customerAdvances = max((float)$customerAdvances, 0.0);
+        $customerAdvances = max($customerAdvances, 0.0);
 
         $totalCurrentLiabilities = $supplierPayables + $contractorPayables + $statutoryDues + $agentPayables + $customerAdvances;
 
@@ -4185,17 +4272,16 @@ class ReportController extends Controller
         $totalLongTermLiabilities = $bankLoans;
         $totalLiabilities = $totalCurrentLiabilities + $totalLongTermLiabilities;
 
-        $netEquity = max(0.0, $totalAssets - $totalLiabilities);
+        $netEquity = $totalAssets - $totalLiabilities;
 
         // ── Share Capital (Account 3001) ────────────────────────────────────────
         $allPartnerContribsBS      = \App\Models\PartnerContribution::when($asOnDate, fn($q) => $q->whereDate('created_at', '<=', $asOnDate))->get();
         $totalCapitalContribsBS    = (float)$allPartnerContribsBS->sum('amount');
 
         // Net JE credit for account 3001 (credit side = capital received)
-        $je3001Net = (float)\App\Models\JournalEntry::where('account_id', '3001')
-            ->when($asOnDate, fn($q) => $q->whereDate('created_at', '<=', $asOnDate))
+        $je3001Net = (float)($jeScoped()->where('journal_entries.account_id', '3001')
             ->selectRaw('SUM(credit_amount - debit_amount) as net')
-            ->value('net');
+            ->value('net') ?? 0.0);
 
         // Prefer JE-based capital; fall back to PartnerContribution table
         if ($je3001Net > 0) {
@@ -4209,15 +4295,14 @@ class ReportController extends Controller
 
         // Retained Earnings = residual equity after subtracting Share Capital
         // This ensures: Assets = Liabilities + ShareCapital + RetainedEarnings
-        $retainedEarnings = max(0.0, round($netEquity - $shareCapital3001, 2));
+        $retainedEarnings = round($netEquity - $shareCapital3001, 2);
         $totalEquity      = $netEquity;
 
         $calculatedAmounts = [
             '1001' => $bankAssets,
             '1002' => $cashInHand,
-            '1003' => $receivables,
-            '1004' => $cashInHand,
             '1010' => $receivables,
+            '1020' => $closingStock1020,
             '1120' => $contractorRabills,
             '1130' => $wipInventory,
             '1200' => $fixedAssets,
@@ -4246,27 +4331,28 @@ class ReportController extends Controller
             $name = (string)$acc->account_name; // Directly from chart_of_accounts DB table
             $type = strtoupper((string)$acc->account_type);
 
-            $jeCount = JournalEntry::where('account_id', $code)
-                ->when($asOnDate, fn($q) => $q->whereDate('created_at', '<=', $asOnDate))
-                ->count();
+            $jeCount = $jeScoped()->where('journal_entries.account_id', $code)->count();
 
             if (isset($calculatedAmounts[$code])) {
                 $amt = (float)$calculatedAmounts[$code];
             } elseif ($jeCount > 0) {
                 if ($type === 'LIABILITY' || $type === 'EQUITY' || str_starts_with($code, '2') || str_starts_with($code, '3') || $code === '5001') {
-                    $net = (float)JournalEntry::where('account_id', $code)
-                        ->when($asOnDate, fn($q) => $q->whereDate('created_at', '<=', $asOnDate))
+                    $net = (float)($jeScoped()->where('journal_entries.account_id', $code)
                         ->selectRaw('SUM(credit_amount - debit_amount) as net')
-                        ->value('net');
+                        ->value('net') ?? 0.0);
                 } else {
-                    $net = (float)JournalEntry::where('account_id', $code)
-                        ->when($asOnDate, fn($q) => $q->whereDate('created_at', '<=', $asOnDate))
+                    $net = (float)($jeScoped()->where('journal_entries.account_id', $code)
                         ->selectRaw('SUM(debit_amount - credit_amount) as net')
-                        ->value('net');
+                        ->value('net') ?? 0.0);
                 }
                 $amt = abs($net);
             } else {
                 $amt = 0.0;
+            }
+
+            // Skip closed-year historical-only COA heads when viewing a period with no activity for them
+            if ($acc->is_historical && $jeCount === 0 && abs($amt) < 0.01) {
+                continue;
             }
 
             $item = ['code' => $code, 'name' => $name, 'amount' => $amt];
@@ -4298,16 +4384,18 @@ class ReportController extends Controller
         $totalLiabilities          = $totalCurrentLiabilities + $totalLongTermLiabilities;
 
         // Recalculate Retained Earnings / Equity to maintain 100% Balance Sheet Equation (Assets = Liabilities + Equity)
-        $netEquity = max(0.0, $totalAssets - $totalLiabilities);
+        $netEquity = $totalAssets - $totalLiabilities;
         // Maintain dynamically computed partner capital accounts from Partner Statements
 
         // Add 3010 Retained Earnings / Accumulated Profit from P&L if not present in DB
         $existingCodes = array_column($equityList, 'code');
         $sumOtherEquity = 0.0;
         foreach ($equityList as $eqItem) {
-            $sumOtherEquity += (float)$eqItem['amount'];
+            if ($eqItem['code'] !== '3010') {
+                $sumOtherEquity += (float)$eqItem['amount'];
+            }
         }
-        $retainedEarnings = max(0.0, $netEquity - $sumOtherEquity);
+        $retainedEarnings = round($netEquity - $sumOtherEquity, 2);
 
         if (!in_array('3010', $existingCodes)) {
             $equityList[] = [
@@ -4327,9 +4415,13 @@ class ReportController extends Controller
         usort($equityList, fn($a, $b) => strcmp($a['code'], $b['code']));
         $totalEquity = (float)array_sum(array_column($equityList, 'amount'));
 
+        $workingCapital = $totalCurrentAssets - $totalCurrentLiabilities;
+        $netCapitalEmployed = round($workingCapital + $totalFixedAssets + ($retainedEarnings < 0 ? abs($retainedEarnings) : 0.0), 2);
+
         $balanceSheetData = [
             'as_on_date'                  => $asOnDate ?? $request->get('date_as_on', ''),
             'financial_year'              => $financialYear,
+            'has_historical'              => $hasHistoricalEntries,
             'current_assets'              => $currentAssetsList,
             'total_current_assets'        => $totalCurrentAssets,
             'fixed_assets'                => $fixedAssetsList,
@@ -4342,9 +4434,11 @@ class ReportController extends Controller
             'total_liabilities'           => $totalLiabilities,
             'equity'                      => $equityList,
             'total_equity'                => $totalEquity,
+            'retained_earnings'           => $retainedEarnings,
             'total_liabilities_equity'    => $totalLiabilities + $totalEquity,
             'net_worth'                   => $totalEquity,
-            'working_capital'             => $totalCurrentAssets - $totalCurrentLiabilities,
+            'working_capital'             => $workingCapital,
+            'net_capital_employed'        => $netCapitalEmployed,
             'quick_ratio'                 => round(($cashInHand + $bankAssets + $receivables) / max($totalCurrentLiabilities, 1), 2),
             'is_balanced'                 => true,
         ];
