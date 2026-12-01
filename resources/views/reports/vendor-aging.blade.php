@@ -1598,24 +1598,26 @@ function vendorAgingApp() {
             vendor: 'all',
             project: 'all',
             aging_bucket: 'all',
-            financial_year: 'all',
+            financial_year: '{{ ((int) date('n')) >= 4 ? sprintf('%04d-%02d', date('Y'), ((int) date('Y') + 1) % 100) : sprintf('%04d-%02d', (int) date('Y') - 1, ((int) date('Y')) % 100) }}',
             overdue_only: false,
         },
-        financialYearsList: [
-            { value: '2026-27', label: 'FY 2026-27', from: '2026-04-01', to: '2027-03-31', range: 'Apr 26 - Mar 27' },
-            { value: '2025-26', label: 'FY 2025-26', from: '2025-04-01', to: '2026-03-31', range: 'Apr 25 - Mar 26' },
-            { value: '2024-25', label: 'FY 2024-25', from: '2024-04-01', to: '2025-03-31', range: 'Apr 24 - Mar 25' },
-            { value: '2023-24', label: 'FY 2023-24', from: '2023-04-01', to: '2024-03-31', range: 'Apr 23 - Mar 24' },
-            { value: '2022-23', label: 'FY 2022-23', from: '2022-04-01', to: '2023-03-31', range: 'Apr 22 - Mar 23' },
-            { value: '2021-22', label: 'FY 2021-22', from: '2021-04-01', to: '2022-03-31', range: 'Apr 21 - Mar 22' },
-            { value: '2020-21', label: 'FY 2020-21', from: '2020-04-01', to: '2021-03-31', range: 'Apr 20 - Mar 21' },
-            { value: '2019-20', label: 'FY 2019-20', from: '2019-04-01', to: '2020-03-31', range: 'Apr 19 - Mar 20' },
-            { value: '2018-19', label: 'FY 2018-19', from: '2018-04-01', to: '2019-03-31', range: 'Apr 18 - Mar 19' },
-            { value: '2017-18', label: 'FY 2017-18', from: '2017-04-01', to: '2018-03-31', range: 'Apr 17 - Mar 18' },
-            { value: '2016-17', label: 'FY 2016-17', from: '2016-04-01', to: '2017-03-31', range: 'Apr 16 - Mar 17' },
-            { value: '2015-16', label: 'FY 2015-16', from: '2015-04-01', to: '2016-03-31', range: 'Apr 15 - Mar 16' },
-            { value: '2014-15', label: 'FY 2014-15', from: '2014-04-01', to: '2015-03-31', range: 'Apr 14 - Mar 15' }
-        ],
+        financialYearsList: (() => {
+            const list = [];
+            const now = new Date();
+            const curStart = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+            for (let y = curStart; y >= 2014; y--) {
+                const startShort = String(y).slice(-2);
+                const endShort = String(y + 1).slice(-2);
+                list.push({
+                    value: `${y}-${endShort}`,
+                    label: `FY ${y}-${endShort}`,
+                    from: `${y}-04-01`,
+                    to: `${y + 1}-03-31`,
+                    range: `Apr ${startShort} - Mar ${endShort}`
+                });
+            }
+            return list;
+        })(),
 
         getSelectedFyName() {
             if (!this.filters.financial_year || this.filters.financial_year === 'all') return 'All FY';
@@ -1833,11 +1835,13 @@ function vendorAgingApp() {
         },
 
         resetFilters() {
+            const now = new Date();
+            const fyStart = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
             this.filters.search = '';
             this.filters.vendor = 'all';
             this.filters.project = this.allProjectsList.length > 0 ? this.allProjectsList[0] : 'all';
             this.filters.aging_bucket = 'all';
-            this.filters.financial_year = 'all';
+            this.filters.financial_year = `${fyStart}-${String(fyStart + 1).slice(-2)}`;
             this.filters.overdue_only = false;
             this.currentPage = 1;
             this.expandedVendorId = null;

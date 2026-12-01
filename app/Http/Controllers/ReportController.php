@@ -47,6 +47,28 @@ use Carbon\Carbon;
 
 class ReportController extends Controller
 {
+    /**
+     * Resolve the current Indian Financial Year (Apr 01 - Mar 31) dynamically.
+     *
+     * @return array{start_year:int,end_year:int,short:string,label:string,from:string,to:string}
+     */
+    protected function currentFinancialYearInfo(): array
+    {
+        $today = Carbon::today();
+        $startYear = ((int) $today->format('n')) >= 4 ? (int) $today->format('Y') : ((int) $today->format('Y')) - 1;
+        $endYear = $startYear + 1;
+        $short = sprintf('%04d-%02d', $startYear, $endYear % 100);
+
+        return [
+            'start_year' => $startYear,
+            'end_year'   => $endYear,
+            'short'      => $short,
+            'label'      => 'FY ' . $short,
+            'from'       => sprintf('%04d-04-01', $startYear),
+            'to'         => sprintf('%04d-03-31', $endYear),
+        ];
+    }
+
     protected function getCommonLookups(Request $request): array
     {
         $projects = Project::where('is_active', true)->orderBy('id', 'asc')->get();
@@ -1607,8 +1629,21 @@ class ReportController extends Controller
 
         $partnerId = $request->input('partner_id');
         $projectId = $request->input('project_id');
+        $curFy = $this->currentFinancialYearInfo();
+        $dateRange = $request->input('date_range');
         $dateFrom = $request->input('from_date') ?: $request->input('date_from');
         $dateTo = $request->input('to_date') ?: $request->input('date_to');
+
+        if ($dateRange === null && !$dateFrom && !$dateTo) {
+            $dateRange = $curFy['short'];
+            $dateFrom = $curFy['from'];
+            $dateTo = $curFy['to'];
+        } elseif (in_array($dateRange, ['inception', 'All'], true)) {
+            $dateFrom = null;
+            $dateTo = null;
+        } else {
+            $dateRange = $dateRange ?: $curFy['short'];
+        }
 
         // Fetch partners & projects for filter dropdowns
         $partners = Payee::whereRaw("LOWER(type) = 'partner'")->orderBy('name')->get();
@@ -1881,6 +1916,7 @@ class ReportController extends Controller
             'currentNetEquityBalance',
             'partnerId',
             'projectId',
+            'dateRange',
             'dateFrom',
             'dateTo'
         )));
@@ -2114,8 +2150,21 @@ class ReportController extends Controller
 
         $selectedProjectId = $request->input('project_id');
         $selectedPartnerId = $request->input('partner_id', 'all');
+        $curFy = $this->currentFinancialYearInfo();
+        $financialYear = $request->input('financial_year');
         $fromDate = $request->input('from_date');
         $toDate = $request->input('to_date');
+
+        if ($financialYear === null && !$fromDate && !$toDate) {
+            $financialYear = $curFy['short'];
+            $fromDate = $curFy['from'];
+            $toDate = $curFy['to'];
+        } elseif ($financialYear === 'All') {
+            $fromDate = null;
+            $toDate = null;
+        } else {
+            $financialYear = $financialYear ?: ($fromDate || $toDate ? 'Custom' : $curFy['short']);
+        }
 
         $selectedProject = ($selectedProjectId && $selectedProjectId !== 'all')
             ? ($projects->firstWhere('id', $selectedProjectId) ?? $projects->first())
@@ -2365,6 +2414,7 @@ class ReportController extends Controller
             'allPartners',
             'selectedProjectId',
             'selectedPartnerId',
+            'financialYear',
             'fromDate',
             'toDate',
             'selectedProject',
@@ -3609,8 +3659,9 @@ class ReportController extends Controller
         $lookups   = $this->getCommonLookups($request);
         $activeTab = 'profit_loss';
 
+        $curFy = $this->currentFinancialYearInfo();
         $projectId = $request->get('project_id');
-        $financialYear = $request->get('financial_year', 'FY 2026-27');
+        $financialYear = $request->get('financial_year', $curFy['label']);
 
         // ── 1. Determine Date Ranges for Current & Prior Periods ────────────────
         if ($request->filled('date_from') && $request->filled('date_to')) {
@@ -3643,12 +3694,14 @@ class ReportController extends Controller
                 $currLabel  = "FY {$startYear}-{$endShort} (01/04/{$startYear} – 31/03/{$endYear})";
                 $priorLabel = "FY {$prevStart}-{$prevShort} (01/04/{$prevStart} – 31/03/{$startYear})";
             } else {
-                $currFrom   = '2026-04-01';
-                $currTo     = '2027-03-31';
-                $priorFrom  = '2025-04-01';
-                $priorTo    = '2026-03-31';
-                $currLabel  = 'FY 2026-27 (01/04/2026 – 31/03/2027)';
-                $priorLabel = 'FY 2025-26 (01/04/2025 – 31/03/2026)';
+                $prevStart  = $curFy['start_year'] - 1;
+                $prevShort  = substr((string) $curFy['start_year'], -2);
+                $currFrom   = $curFy['from'];
+                $currTo     = $curFy['to'];
+                $priorFrom  = "{$prevStart}-04-01";
+                $priorTo    = "{$curFy['start_year']}-03-31";
+                $currLabel  = "{$curFy['label']} (01/04/{$curFy['start_year']} – 31/03/{$curFy['end_year']})";
+                $priorLabel = "FY {$prevStart}-{$prevShort} (01/04/{$prevStart} – 31/03/{$curFy['start_year']})";
             }
         }
 
@@ -4068,7 +4121,8 @@ class ReportController extends Controller
         $lookups = $this->getCommonLookups($request);
         $activeTab = 'balance_sheet';
 
-        $financialYear = $request->get('financial_year', 'All');
+        $curFy = $this->currentFinancialYearInfo();
+        $financialYear = $request->get('financial_year', $curFy['short']);
         $asOnDate = $request->get('date_as_on');
         $projectId = $request->get('project_id');
 

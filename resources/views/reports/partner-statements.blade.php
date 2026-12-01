@@ -1216,7 +1216,9 @@ function partnerStatementApp() {
 
         financialYearsList: (() => {
             const list = [];
-            for (let y = 2026; y >= 2014; y--) {
+            const now = new Date();
+            const curStart = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+            for (let y = curStart; y >= 2014; y--) {
                 const startShort = String(y).slice(-2);
                 const endShort = String(y + 1).slice(-2);
                 list.push({
@@ -1253,7 +1255,7 @@ function partnerStatementApp() {
         filters: {
             partner_id: '{{ request('partner_id', '') }}',
             project_id: '{{ request('project_id', $projects->first()?->id ?? '') }}',
-            date_range: '{{ request('date_range', 'inception') }}',
+            date_range: '{{ $dateRange ?? request('date_range', ((int) date('n')) >= 4 ? sprintf('%04d-%02d', date('Y'), ((int) date('Y') + 1) % 100) : sprintf('%04d-%02d', (int) date('Y') - 1, ((int) date('Y')) % 100)) }}',
             from_date: '{{ $dateFrom ?? '' }}',
             to_date: '{{ $dateTo ?? '' }}',
             search: '{{ request('search', '') }}',
@@ -1633,11 +1635,13 @@ function partnerStatementApp() {
         },
 
         resetFilters() {
+            const now = new Date();
+            const fyStart = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
             this.filters.partner_id = '';
             this.filters.project_id = '{{ $projects->first()?->id ?? '' }}';
-            this.filters.date_range = 'inception';
-            this.filters.from_date = '';
-            this.filters.to_date = '';
+            this.filters.date_range = `${fyStart}-${String(fyStart + 1).slice(-2)}`;
+            this.filters.from_date = `${fyStart}-04-01`;
+            this.filters.to_date = `${fyStart + 1}-03-31`;
             this.filters.search = '';
             this.currentPage = 1;
             this.triggerLoadingEffect();

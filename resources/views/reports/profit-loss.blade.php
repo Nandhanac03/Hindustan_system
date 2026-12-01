@@ -52,6 +52,10 @@
     </div>
 
     @php
+        $curFyStartYear = ((int) date('n')) >= 4 ? (int) date('Y') : ((int) date('Y')) - 1;
+        $curFyLabel = sprintf('FY %04d-%02d', $curFyStartYear, ($curFyStartYear + 1) % 100);
+        $curFyFrom = sprintf('%04d-04-01', $curFyStartYear);
+        $curFyTo = sprintf('%04d-03-31', $curFyStartYear + 1);
         $defaultProjectId = request('project_id', 'all');
         $selectedProj = $projects->firstWhere('id', $defaultProjectId);
         $selectedProjName = $selectedProj ? $selectedProj->name : 'All Projects';
@@ -807,10 +811,10 @@
 function pnlReportApp() {
     return {
         searchQuery: '',
-        financialYear: '{{ request('financial_year', 'FY 2026-27') }}',
+        financialYear: '{{ request('financial_year', $curFyLabel) }}',
         fyDropdownOpen: false,
-        dateFrom: '{{ request('date_from', '2026-04-01') }}',
-        dateTo: '{{ request('date_to', '2027-03-31') }}',
+        dateFrom: '{{ request('date_from', $curFyFrom) }}',
+        dateTo: '{{ request('date_to', $curFyTo) }}',
         selectedProjectId: '{{ $defaultProjectId }}',
         selectedProjectName: '{{ addslashes($selectedProjName) }}',
         projectDropdownOpen: false,
@@ -838,7 +842,9 @@ function pnlReportApp() {
 
         financialYearsList: (() => {
             const list = [];
-            for (let y = 2026; y >= 2014; y--) {
+            const now = new Date();
+            const curStart = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+            for (let y = curStart; y >= 2014; y--) {
                 const startShort = String(y).slice(-2);
                 const endShort = String(y + 1).slice(-2);
                 list.push({
@@ -968,9 +974,9 @@ function pnlReportApp() {
 
         resetFilters() {
             this.searchQuery = '';
-            this.financialYear = 'FY 2026-27';
-            this.dateFrom = '2026-04-01';
-            this.dateTo = '2027-03-31';
+            this.financialYear = '{{ $curFyLabel }}';
+            this.dateFrom = '{{ $curFyFrom }}';
+            this.dateTo = '{{ $curFyTo }}';
             this.selectedProjectId = 'all';
             this.selectedProjectName = 'All Projects';
             this.costCenter = 'All Cost Centers';

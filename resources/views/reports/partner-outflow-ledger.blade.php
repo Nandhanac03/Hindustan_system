@@ -1067,13 +1067,15 @@
                 search: '',
                 project_id: firstProjId,
                 partner_id: '',
-                financial_year: 'All',
+                financial_year: '{{ $financialYear ?? (((int) date('n')) >= 4 ? sprintf('%04d-%02d', date('Y'), ((int) date('Y') + 1) % 100) : sprintf('%04d-%02d', (int) date('Y') - 1, ((int) date('Y')) % 100)) }}',
                 from_date: '{{ $fromDate ?? '' }}',
                 to_date: '{{ $toDate ?? '' }}'
             },
             financialYearsList: (() => {
                 const list = [];
-                for (let y = 2026; y >= 2014; y--) {
+                const now = new Date();
+                const curStart = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+                for (let y = curStart; y >= 2014; y--) {
                     const startShort = String(y).slice(-2);
                     const endShort = String(y + 1).slice(-2);
                     list.push({
@@ -1135,6 +1137,7 @@
                 const params = new URLSearchParams();
                 if (this.filters.project_id) params.append('project_id', this.filters.project_id);
                 if (this.filters.partner_id) params.append('partner_id', this.filters.partner_id);
+                if (this.filters.financial_year) params.append('financial_year', this.filters.financial_year);
                 if (this.filters.from_date) params.append('from_date', this.filters.from_date);
                 if (this.filters.to_date) params.append('to_date', this.filters.to_date);
 
@@ -1242,12 +1245,14 @@
             },
 
             resetFilters() {
+                const now = new Date();
+                const fyStart = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
                 this.filters.search = '';
                 this.filters.project_id = this.defaultProjectId;
                 this.filters.partner_id = '';
-                this.filters.financial_year = 'All';
-                this.filters.from_date = '';
-                this.filters.to_date = '';
+                this.filters.financial_year = `${fyStart}-${String(fyStart + 1).slice(-2)}`;
+                this.filters.from_date = `${fyStart}-04-01`;
+                this.filters.to_date = `${fyStart + 1}-03-31`;
                 this.fetchUpdatedData();
             },
 

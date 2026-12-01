@@ -1971,24 +1971,24 @@ function customerCollectionDuesApp() {
             as_of_date: '{{ $asOfDate->format("Y-m-d") }}',
             aging_bucket: 'all',
             realization_status: 'all',
-            financial_year: 'all',
+            financial_year: '{{ ((int) date("n")) >= 4 ? sprintf("FY %04d-%02d", date("Y"), ((int) date("Y") + 1) % 100) : sprintf("FY %04d-%02d", (int) date("Y") - 1, ((int) date("Y")) % 100) }}',
             overdue_only: false,
         },
-        financialYearsList: [
-            { value: 'FY 2026-27', label: 'FY 2026-27', range: 'Apr 26 - Mar 27' },
-            { value: 'FY 2025-26', label: 'FY 2025-26', range: 'Apr 25 - Mar 26' },
-            { value: 'FY 2024-25', label: 'FY 2024-25', range: 'Apr 24 - Mar 25' },
-            { value: 'FY 2023-24', label: 'FY 2023-24', range: 'Apr 23 - Mar 24' },
-            { value: 'FY 2022-23', label: 'FY 2022-23', range: 'Apr 22 - Mar 23' },
-            { value: 'FY 2021-22', label: 'FY 2021-22', range: 'Apr 21 - Mar 22' },
-            { value: 'FY 2020-21', label: 'FY 2020-21', range: 'Apr 20 - Mar 21' },
-            { value: 'FY 2019-20', label: 'FY 2019-20', range: 'Apr 19 - Mar 20' },
-            { value: 'FY 2018-19', label: 'FY 2018-19', range: 'Apr 18 - Mar 19' },
-            { value: 'FY 2017-18', label: 'FY 2017-18', range: 'Apr 17 - Mar 18' },
-            { value: 'FY 2016-17', label: 'FY 2016-17', range: 'Apr 16 - Mar 17' },
-            { value: 'FY 2015-16', label: 'FY 2015-16', range: 'Apr 15 - Mar 16' },
-            { value: 'FY 2014-15', label: 'FY 2014-15', range: 'Apr 14 - Mar 15' }
-        ],
+        financialYearsList: (() => {
+            const list = [];
+            const now = new Date();
+            const curStart = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+            for (let y = curStart; y >= 2014; y--) {
+                const startShort = String(y).slice(-2);
+                const endShort = String(y + 1).slice(-2);
+                list.push({
+                    value: `FY ${y}-${endShort}`,
+                    label: `FY ${y}-${endShort}`,
+                    range: `Apr ${startShort} - Mar ${endShort}`
+                });
+            }
+            return list;
+        })(),
 
         expandedRows: [],
         charts: {},
@@ -2028,12 +2028,14 @@ function customerCollectionDuesApp() {
         },
 
         resetFilters() {
+            const now = new Date();
+            const fyStart = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
             this.filters.search = '';
             this.filters.customer_id = 'all';
             this.filters.unit_type = 'all';
             this.filters.aging_bucket = 'all';
             this.filters.realization_status = 'all';
-            this.filters.financial_year = 'all';
+            this.filters.financial_year = `FY ${fyStart}-${String(fyStart + 1).slice(-2)}`;
             this.filters.overdue_only = false;
             this.currentPage = 1;
             this.expandedRows = [];

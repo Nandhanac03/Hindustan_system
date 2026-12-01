@@ -1,5 +1,11 @@
 <x-erp-layout title="GST & Tax Statutory Executive Ledger" headerTitle="Business Reports Center">
 
+@php
+    $curFyStartYear = ((int) date('n')) >= 4 ? (int) date('Y') : ((int) date('Y')) - 1;
+    $curFyShort = sprintf('%04d-%02d', $curFyStartYear, ($curFyStartYear + 1) % 100);
+    $curFyFrom = sprintf('%04d-04-01', $curFyStartYear);
+    $curFyTo = sprintf('%04d-03-31', $curFyStartYear + 1);
+@endphp
 <script>
 function gstReportApp() {
     return {
@@ -8,15 +14,17 @@ function gstReportApp() {
         _loadingTimer: null,
         filters: {
             search: '',
-            fy: '{{ request('fy', '2026-27') }}',
-            date_from: '{{ request('date_from', date('Y-04-01')) }}',
-            date_to: '{{ request('date_to', date('Y-m-d')) }}',
+            fy: '{{ request('fy', $curFyShort) }}',
+            date_from: '{{ request('date_from', $curFyFrom) }}',
+            date_to: '{{ request('date_to', $curFyTo) }}',
             filing_period: '{{ request('filing_period', 'August - 2026') }}',
             section: '{{ request('section', 'all') }}'
         },
         financialYearsList: (() => {
             const list = [];
-            for (let y = 2026; y >= 2014; y--) {
+            const now = new Date();
+            const curStart = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+            for (let y = curStart; y >= 2014; y--) {
                 const startShort = String(y).slice(-2);
                 const endShort = String(y + 1).slice(-2);
                 list.push({
@@ -165,9 +173,9 @@ function gstReportApp() {
         },
         resetFilters() {
             this.filters.search = '';
-            this.filters.fy = '2026-27';
-            this.filters.date_from = '{{ date('Y-04-01') }}';
-            this.filters.date_to = '{{ date('Y-m-d') }}';
+            this.filters.fy = '{{ $curFyShort }}';
+            this.filters.date_from = '{{ $curFyFrom }}';
+            this.filters.date_to = '{{ $curFyTo }}';
             this.filters.filing_period = 'August - 2026';
             this.filters.section = 'all';
             this.triggerLoadingEffect();

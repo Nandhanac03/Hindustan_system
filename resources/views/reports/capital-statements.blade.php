@@ -862,6 +862,12 @@
 
 </div>
 
+@php
+    $curFyStartYear = ((int) date('n')) >= 4 ? (int) date('Y') : ((int) date('Y')) - 1;
+    $curFyShort = sprintf('%04d-%02d', $curFyStartYear, ($curFyStartYear + 1) % 100);
+    $curFyFrom = sprintf('%04d-04-01', $curFyStartYear);
+    $curFyTo = sprintf('%04d-03-31', $curFyStartYear + 1);
+@endphp
 <script>
 function capitalStatementsApp() {
     return {
@@ -873,25 +879,27 @@ function capitalStatementsApp() {
         filters: {
             search: '',
             partner_id: 'all',
-            financial_year: 'All',
-            from_date: '',
-            to_date: ''
+            financial_year: '{{ $curFyShort }}',
+            from_date: '{{ $curFyFrom }}',
+            to_date: '{{ $curFyTo }}'
         },
-        financialYearsList: [
-            { value: '2026-27', label: 'FY 2026-27', from: '2026-04-01', to: '2027-03-31', range: 'Apr 26 - Mar 27' },
-            { value: '2025-26', label: 'FY 2025-26', from: '2025-04-01', to: '2026-03-31', range: 'Apr 25 - Mar 26' },
-            { value: '2024-25', label: 'FY 2024-25', from: '2024-04-01', to: '2025-03-31', range: 'Apr 24 - Mar 25' },
-            { value: '2023-24', label: 'FY 2023-24', from: '2023-04-01', to: '2024-03-31', range: 'Apr 23 - Mar 24' },
-            { value: '2022-23', label: 'FY 2022-23', from: '2022-04-01', to: '2023-03-31', range: 'Apr 22 - Mar 23' },
-            { value: '2021-22', label: 'FY 2021-22', from: '2021-04-01', to: '2022-03-31', range: 'Apr 21 - Mar 22' },
-            { value: '2020-21', label: 'FY 2020-21', from: '2020-04-01', to: '2021-03-31', range: 'Apr 20 - Mar 21' },
-            { value: '2019-20', label: 'FY 2019-20', from: '2019-04-01', to: '2020-03-31', range: 'Apr 19 - Mar 20' },
-            { value: '2018-19', label: 'FY 2018-19', from: '2018-04-01', to: '2019-03-31', range: 'Apr 18 - Mar 19' },
-            { value: '2017-18', label: 'FY 2017-18', from: '2017-04-01', to: '2018-03-31', range: 'Apr 17 - Mar 18' },
-            { value: '2016-17', label: 'FY 2016-17', from: '2016-04-01', to: '2017-03-31', range: 'Apr 16 - Mar 17' },
-            { value: '2015-16', label: 'FY 2015-16', from: '2015-04-01', to: '2016-03-31', range: 'Apr 15 - Mar 16' },
-            { value: '2014-15', label: 'FY 2014-15', from: '2014-04-01', to: '2015-03-31', range: 'Apr 14 - Mar 15' }
-        ],
+        financialYearsList: (() => {
+            const list = [];
+            const now = new Date();
+            const curStart = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+            for (let y = curStart; y >= 2014; y--) {
+                const startShort = String(y).slice(-2);
+                const endShort = String(y + 1).slice(-2);
+                list.push({
+                    value: `${y}-${endShort}`,
+                    label: `FY ${y}-${endShort}`,
+                    from: `${y}-04-01`,
+                    to: `${y + 1}-03-31`,
+                    range: `Apr ${startShort} - Mar ${endShort}`
+                });
+            }
+            return list;
+        })(),
         activeDetailPartnerId: null,
         activeEntryTypeTab: 'All',
         currentPage: 1,
@@ -1010,9 +1018,9 @@ function capitalStatementsApp() {
         resetFilters() {
             this.filters.search = '';
             this.filters.partner_id = 'all';
-            this.filters.financial_year = 'All';
-            this.filters.from_date = '';
-            this.filters.to_date = '';
+            this.filters.financial_year = '{{ $curFyShort }}';
+            this.filters.from_date = '{{ $curFyFrom }}';
+            this.filters.to_date = '{{ $curFyTo }}';
             this.activeEntryTypeTab = 'All';
             this.currentPage = 1;
             if (this.partnersData.length > 0) {
