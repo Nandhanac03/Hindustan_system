@@ -3824,7 +3824,7 @@ class ReportController extends Controller
             $netProfit       = round($profitBeforeTax - $taxExpense, 2);
 
             $grossMargin = $revenueOps > 0 ? round(($grossProfit / $revenueOps) * 100, 2) : 0.0;
-            $netMargin   = $totalIncome > 0 ? round(($netProfit / $totalIncome) * 100, 2) : 0.0;
+            $netMargin   = $revenueOps > 0 && $totalIncome > 0 ? round(($netProfit / $totalIncome) * 100, 2) : 0.0;
             $realization = $revenueOps > 0 ? round(($cashCollected / $revenueOps) * 100, 2) : 0.0;
 
             return compact(

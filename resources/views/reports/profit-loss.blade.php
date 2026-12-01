@@ -388,12 +388,52 @@
                     Rs. {{ number_format($pnlData['kpis']['net_profit']['curr'] ?? 0, 2) }}
                 </span>
                 <div class="text-[10px] font-bold mt-1.5 flex items-center gap-1.5">
-                    <span class="text-amber-600 font-semibold">Net Bottom Line (30% Tax Applied)</span>
+                    @if(($pnlData['kpis']['net_profit']['curr'] ?? 0) < 0)
+                        <span class="text-rose-600 font-semibold">Net Loss (No Corporate Tax)</span>
+                    @else
+                        <span class="text-amber-600 font-semibold">Net Bottom Line (30% Tax Applied)</span>
+                    @endif
                 </div>
             </div>
         </div>
 
         {{-- Card 5: Net Profit Margin (Slate Theme) --}}
+        @php
+            $netMarginVal = (float) ($pnlData['kpis']['net_margin']['curr'] ?? 0);
+            $netProfitVal = (float) ($pnlData['kpis']['net_profit']['curr'] ?? 0);
+            $opsRevenueVal = (float) ($pnlData['income']['items'][0]['curr'] ?? 0);
+            if ($opsRevenueVal <= 0 && $netProfitVal < 0) {
+                $marginBadgeText = 'PRE-REVENUE LOSS';
+                $marginBadgeClass = 'text-rose-700 bg-rose-50 border-rose-200';
+                $marginDisplay = 'N/A';
+                $marginSubText = 'No Operating Sales Revenue';
+                $marginSubClass = 'text-rose-600';
+            } elseif ($netMarginVal < 0 || $netProfitVal < 0) {
+                $marginBadgeText = 'NET LOSS';
+                $marginBadgeClass = 'text-rose-700 bg-rose-50 border-rose-200';
+                $marginDisplay = sprintf('%.2f', $netMarginVal) . '%';
+                $marginSubText = 'Below Real Estate Target (>25%)';
+                $marginSubClass = 'text-rose-600';
+            } elseif ($netMarginVal >= 25) {
+                $marginBadgeText = 'EXCELLENT';
+                $marginBadgeClass = 'text-emerald-700 bg-emerald-50 border-emerald-200';
+                $marginDisplay = sprintf('%.2f', $netMarginVal) . '%';
+                $marginSubText = '★ Real Estate Target: >25%';
+                $marginSubClass = 'text-emerald-600';
+            } elseif ($netMarginVal >= 10) {
+                $marginBadgeText = 'HEALTHY';
+                $marginBadgeClass = 'text-blue-700 bg-blue-50 border-blue-200';
+                $marginDisplay = sprintf('%.2f', $netMarginVal) . '%';
+                $marginSubText = 'Target Benchmark: >25%';
+                $marginSubClass = 'text-slate-600';
+            } else {
+                $marginBadgeText = $opsRevenueVal > 0 ? 'LOW MARGIN' : 'BASELINE';
+                $marginBadgeClass = 'text-amber-700 bg-amber-50 border-amber-200';
+                $marginDisplay = $opsRevenueVal > 0 ? (sprintf('%.2f', $netMarginVal) . '%') : '0.00%';
+                $marginSubText = $opsRevenueVal > 0 ? 'Below Real Estate Target (>25%)' : 'Target Benchmark: >25%';
+                $marginSubClass = 'text-slate-500';
+            }
+        @endphp
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 border-l-[6px] border-l-slate-700 p-5 flex flex-col justify-between relative overflow-hidden group hover:border-slate-300 transition-all duration-300 hover:-translate-y-1.5 hover:shadow-[0_10px_40px_-10px_rgba(51,65,85,0.15)] cursor-default">
             <div class="flex items-center justify-between gap-2 mb-3 relative z-10">
                 <div class="flex items-center gap-2.5">
@@ -402,16 +442,16 @@
                     </div>
                     <span class="text-[10px] font-extrabold text-slate-700 uppercase tracking-wider">Net Profit Margin</span>
                 </div>
-                <span class="text-[9px] text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 uppercase tracking-wider shadow-sm transition-all duration-300 group-hover:border-emerald-300 group-hover:bg-emerald-100">
-                    EXCELLENT
+                <span class="text-[9px] font-bold px-2 py-0.5 rounded-md border uppercase tracking-wider shadow-sm transition-all duration-300 {{ $marginBadgeClass }}">
+                    {{ $marginBadgeText }}
                 </span>
             </div>
             <div class="relative z-10 mt-1">
                 <span class="text-2xl font-black text-slate-800 font-mono tracking-tight block group-hover:text-slate-900 transition-colors duration-300">
-                    {{ $pnlData['kpis']['net_margin']['curr'] ?? '0.00' }}%
+                    {{ $marginDisplay }}
                 </span>
-                <div class="text-[10px] font-bold text-emerald-600 mt-1.5 flex items-center gap-1">
-                    <span>★ Real Estate Target: >25%</span>
+                <div class="text-[10px] font-bold {{ $marginSubClass }} mt-1.5 flex items-center gap-1">
+                    <span>{{ $marginSubText }}</span>
                 </div>
             </div>
         </div>
