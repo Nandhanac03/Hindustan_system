@@ -493,7 +493,15 @@ class PayrollController extends Controller
         $net = max(0, $gross - $ded);
 
         $head = !empty($data['salary_head_id']) ? PayrollSalaryHead::find((int) $data['salary_head_id']) : null;
-        $monthLabel = $data['payroll_month'] ?: ($head?->name ?? now()->format('F Y'));
+        $payrollMonth = trim((string) ($data['payroll_month'] ?? ''));
+        $monthLabel = $payrollMonth !== '' ? $payrollMonth : trim((string) ($head?->name ?? ''));
+
+        if ($monthLabel === '') {
+            return back()
+                ->withInput()
+                ->with('warning', 'Payroll month is missing. Please select a Payroll Head or enter a Payroll Month before creating the salary.')
+                ->with('open_add_salary', true);
+        }
 
         PayrollSalary::create([
             'system_id' => $systemId,
@@ -512,7 +520,7 @@ class PayrollController extends Controller
             'deductions' => $ded,
             'net_salary' => $net,
             'payment_date' => $data['payment_date'] ?? null,
-            'payment_mode' => $data['payment_mode'] ?: 'Bank Transfer',
+            'payment_mode' => !empty($data['payment_mode']) ? $data['payment_mode'] : 'Bank Transfer',
             'status' => $data['status'],
             'remarks' => $data['remarks'] ?? null,
         ]);
@@ -564,7 +572,7 @@ class PayrollController extends Controller
             'deductions' => $ded,
             'net_salary' => $net,
             'payment_date' => $data['payment_date'] ?? null,
-            'payment_mode' => $data['payment_mode'] ?: 'Bank Transfer',
+            'payment_mode' => !empty($data['payment_mode']) ? $data['payment_mode'] : ($salary->payment_mode ?: 'Bank Transfer'),
             'status' => $data['status'],
             'remarks' => $data['remarks'] ?? null,
         ]);
@@ -707,7 +715,7 @@ class PayrollController extends Controller
                     'net_salary' => $netAmount,
                     'company_bank_account_id' => $bankAccount->id,
                     'payment_date' => $payDate,
-                    'payment_mode' => $data['payment_mode'] ?: 'Bank Transfer',
+                    'payment_mode' => !empty($data['payment_mode']) ? $data['payment_mode'] : 'Bank Transfer',
                     'payment_reference' => $refNo,
                     'journal_voucher_id' => $journalVoucher->id,
                     'remarks' => $data['remarks'] ?? $salary->remarks,

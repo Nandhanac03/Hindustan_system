@@ -71,13 +71,29 @@
             'deductions' => $deductionsList,
         ];
     }
+    $headsNameMap = $heads->pluck('name', 'id');
+    $defaultAddHeadId = (string) old('salary_head_id', ($headId && $headId !== 'all') ? $headId : '');
+    $defaultAddMonth = (string) old('payroll_month', $defaultAddHeadId !== '' ? ($headsNameMap[$defaultAddHeadId] ?? '') : '');
+    $salaryAddInit = [
+        'openAdd' => (bool) session('open_add_salary', false),
+        'warning' => (string) (session('warning') ?? ''),
+        'salary_head_id' => $defaultAddHeadId,
+        'payroll_month' => $defaultAddMonth,
+        'employee_id' => (string) old('employee_id', ''),
+        'allowances' => old('allowances', 0),
+        'overtime_pay' => old('overtime_pay', 0),
+        'deductions' => old('deductions', 0),
+        'status' => (string) old('status', 'Pending'),
+    ];
 @endphp
 <script>
     window.__salaryEmployeesMap = @json($employeesMapData);
     window.__salaryDetailsMap = @json($salaryDetailsMap);
+    window.__salaryHeadsMap = @json($headsNameMap);
+    window.__salaryAddInit = @json($salaryAddInit);
 </script>
 <div class="space-y-6 p-4 sm:p-6" style="font-family: 'Plus Jakarta Sans', sans-serif;" x-data="{
-    openAdd: false,
+    openAdd: Boolean((window.__salaryAddInit || {}).openAdd),
     openEdit: false,
     openView: false,
     openPay: false,
@@ -87,12 +103,43 @@
     search: '',
     employeesMap: window.__salaryEmployeesMap || {},
     detailsMap: window.__salaryDetailsMap || {},
+    headsMap: window.__salaryHeadsMap || {},
+    addWarning: (window.__salaryAddInit || {}).warning || '',
     viewItem: { employee_name: '', employee_code: '', designation: '', head_name: '', status: '', total_earnings: 0, total_deductions: 0, net_salary: 0, earnings: [], deductions: [] },
     addForm: {
-        employee_id: '',
-        allowances: 0,
-        overtime_pay: 0,
-        deductions: 0
+        salary_head_id: (window.__salaryAddInit || {}).salary_head_id || '',
+        payroll_month: (window.__salaryAddInit || {}).payroll_month || '',
+        employee_id: (window.__salaryAddInit || {}).employee_id || '',
+        allowances: (window.__salaryAddInit || {}).allowances ?? 0,
+        overtime_pay: (window.__salaryAddInit || {}).overtime_pay ?? 0,
+        deductions: (window.__salaryAddInit || {}).deductions ?? 0,
+        status: (window.__salaryAddInit || {}).status || 'Pending'
+    },
+    onSelectHead() {
+        const headName = this.headsMap[this.addForm.salary_head_id];
+        if (headName) {
+            this.addForm.payroll_month = headName;
+            this.addWarning = '';
+        } else {
+            this.addForm.payroll_month = '';
+        }
+    },
+    get isPayMonthMissing() {
+        return !(this.addForm.payroll_month || '').trim() && !(this.addForm.salary_head_id || '').toString().trim();
+    },
+    handleAddSubmit(e) {
+        if (this.isPayMonthMissing) {
+            e.preventDefault();
+            this.addWarning = 'Payroll month is missing. Please select a Payroll Head or enter a Payroll Month before creating the salary.';
+            this.$nextTick(() => {
+                if (this.$refs.payrollMonthInput) {
+                    this.$refs.payrollMonthInput.focus();
+                }
+            });
+            return false;
+        }
+        this.addWarning = '';
+        return true;
     },
     onSelectEmployee() {
         const emp = this.employeesMap[this.addForm.employee_id];
@@ -186,6 +233,12 @@
 
     @if(session('status'))
         <div class="p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-bold">{{ session('status') }}</div>
+    @endif
+    @if(session('warning'))
+        <div class="p-4 bg-amber-50 border border-amber-300 text-amber-800 rounded-xl text-xs font-bold flex items-center gap-2">
+            <svg class="w-4 h-4 shrink-0 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+            <span>{{ session('warning') }}</span>
+        </div>
     @endif
     @if($errors->any())
         <div class="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-xs font-bold">{{ $errors->first() }}</div>
@@ -500,20 +553,31 @@
                 <h3 class="font-black text-sm uppercase tracking-wider text-white">Add Employee Salary</h3>
                 <button type="button" @click="openAdd = false" class="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center font-bold text-xs transition cursor-pointer">✕</button>
             </div>
-            <form action="{{ route('payroll.salary.store') }}" method="POST" class="p-6 space-y-4 text-xs font-sans">
+            <form action="{{ route('payroll.salary.store') }}" method="POST" @submit="handleAddSubmit($event)" class="p-6 space-y-4 text-xs font-sans">
                 @csrf
                 <input type="hidden" name="basic_salary" value="0">
+                <div x-show="addWarning || isPayMonthMissing" x-cloak class="p-3 bg-amber-50 border border-amber-300 text-amber-800 rounded-xl text-xs font-semibold flex items-start gap-2">
+                    <svg class="w-4 h-4 shrink-0 text-amber-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+                    <div>
+                        <span class="font-extrabold uppercase tracking-wider text-[10px] text-amber-700 block">Warning</span>
+                        <span x-text="addWarning || 'Payroll month is missing. Please select a Payroll Head or enter a Payroll Month before creating the salary.'"></span>
+                    </div>
+                </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
                         <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">Payroll Head</label>
-                        <select name="salary_head_id" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 font-semibold text-slate-900">
+                        <select name="salary_head_id" x-model="addForm.salary_head_id" @change="onSelectHead()" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 font-semibold text-slate-900">
                             <option value="">-- Standalone --</option>
                             @foreach($heads as $h)
-                                <option value="{{ $h->id }}" {{ (string)$headId === (string)$h->id ? 'selected' : '' }}>{{ $h->name }}</option>
+                                <option value="{{ $h->id }}">{{ $h->name }}</option>
                             @endforeach
                         </select>
                     </div>
                     <div>
+                        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">Payroll Month *</label>
+                        <input type="text" name="payroll_month" x-ref="payrollMonthInput" x-model="addForm.payroll_month" @input="if (addForm.payroll_month.trim()) addWarning = ''" placeholder="e.g. November 2026" class="w-full px-3 py-2 text-xs rounded-xl border bg-slate-50 font-semibold text-slate-900" :class="(addWarning || isPayMonthMissing) ? 'border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-300' : 'border-slate-200'">
+                    </div>
+                    <div class="sm:col-span-2">
                         <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">Employee *</label>
                         <select name="employee_id" required x-model="addForm.employee_id" @change="onSelectEmployee()" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 font-semibold text-slate-900">
                             <option value="">Select Employee...</option>
@@ -536,7 +600,7 @@
                     </div>
                     <div>
                         <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">Status *</label>
-                        <select name="status" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 font-semibold text-slate-900">
+                        <select name="status" x-model="addForm.status" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 font-semibold text-slate-900">
                             <option value="Pending">Pending</option>
                             <option value="Processed">Processed</option>
                             <option value="Paid">Paid</option>
