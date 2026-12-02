@@ -26,7 +26,7 @@ class Historical201415Seeder extends Seeder
         DB::transaction(function (): void {
             // 1. Ensure Voucher Type for Historical Financial Statements exists
             $voucherType = VoucherType::updateOrCreate(
-                ['code' => 'HISTORICAL_LEDGER'],
+                ['code' => 'HISTORICAL_CLOSING'],
                 [
                     'name'        => 'Historical Financial Statement',
                     'prefix'      => 'JV-HIST',

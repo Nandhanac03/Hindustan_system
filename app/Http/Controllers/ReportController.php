@@ -3293,6 +3293,7 @@ class ReportController extends Controller
                 $q->where('journal_vouchers.is_historical', false)
                   ->orWhere(function ($hq) use ($fromDate, $toDate) {
                       $hq->where('journal_vouchers.is_historical', true)
+                         ->where('journal_vouchers.voucher_no', 'not like', '%-WIP')
                          ->whereBetween('journal_vouchers.voucher_date', [$fromDate, $toDate]);
                   });
             });
@@ -3537,7 +3538,8 @@ class ReportController extends Controller
                     }
                     $cr = (float) $je->credit_amount;
                     $vDate = $je->voucher_date ? Carbon::parse($je->voucher_date)->format('Y-m-d') : null;
-                    if ($vDate && $vDate < $fromDate) {
+                    $isHistOb = $je->is_historical && str_ends_with((string) ($je->voucher_no ?? ''), '-OB');
+                    if ($isHistOb || ($vDate && $vDate < $fromDate)) {
                         $priorDr += $dr;
                         $priorCr += $cr;
                     } elseif (!$vDate || ($vDate >= $fromDate && $vDate <= $toDate)) {
@@ -3767,23 +3769,34 @@ class ReportController extends Controller
             };
 
             $jeDebit = function (string $accountId) use ($jeInRange): float {
-                return (float) $jeInRange()->where('journal_entries.account_id', $accountId)->sum('journal_entries.debit_amount');
+                return (float) ($jeInRange()->where('journal_entries.account_id', $accountId)
+                    ->selectRaw('SUM(debit_amount - credit_amount) as net')
+                    ->value('net') ?? 0.0);
             };
 
             $jeDebitMultiple = function (array $accountIds) use ($jeInRange): float {
-                return (float) $jeInRange()->whereIn('journal_entries.account_id', $accountIds)->sum('journal_entries.debit_amount');
+                return (float) ($jeInRange()->whereIn('journal_entries.account_id', $accountIds)
+                    ->selectRaw('SUM(debit_amount - credit_amount) as net')
+                    ->value('net') ?? 0.0);
             };
 
-            $revenueCodes = ChartOfAccount::where('account_type', 'REVENUE')->pluck('account_code')->all();
+            $jeTradingGp = (float) ($jeInRange()->where('journal_entries.account_id', '5021')
+                ->selectRaw('SUM(credit_amount - debit_amount) as net')
+                ->value('net') ?? 0.0);
+
+            $revenueCodes = ChartOfAccount::where('account_type', 'REVENUE')
+                ->where('account_code', '!=', '5021')
+                ->pluck('account_code')
+                ->all();
             $jeRevenue = !empty($revenueCodes)
                 ? (float) ($jeInRange()->whereIn('journal_entries.account_id', $revenueCodes)
                     ->selectRaw('SUM(credit_amount - debit_amount) as net')
                     ->value('net') ?? 0.0)
                 : 0.0;
 
-            $revenueOps    = round((float)$salesQ->sum('total_amount'), 2);
+            $revenueOps    = round((float)$salesQ->sum('total_amount') + max(0.0, $jeTradingGp), 2);
             $cashCollected = max(0.0, round($grossRealizedCollections - $totalRefundsPaid, 2));
-            $otherIncome   = round(max(0.0, $cashCollected - $revenueOps) + max(0.0, $jeRevenue), 2);
+            $otherIncome   = round(max(0.0, $cashCollected - (float)$salesQ->sum('total_amount')) + max(0.0, $jeRevenue), 2);
             $totalIncome   = round($revenueOps + $otherIncome, 2);
 
             $contractorExpense = round($jeDebit('4002'), 2);
@@ -3807,7 +3820,9 @@ class ReportController extends Controller
             $adminExpenses    = round($jeDebitMultiple([
                 '4003', '4006', '4103', '4104', '4106', '4109',
                 '4110', '4114', '4115', '4116', '4117', '4118',
-                '4119', '4120', '4121', '4122',
+                '4119', '4120', '4121', '4122', '4123', '4124',
+                '4125', '4126', '4127', '4128', '4129', '4130',
+                '4131', '4132', '4133', '4134', '4135',
             ]), 2);
             $employeeExpenses = round($jeDebitMultiple(['4105', '4107']), 2);
             $depreciation     = round($jeDebit('4113'), 2);
@@ -4248,7 +4263,7 @@ class ReportController extends Controller
             ->where('journal_vouchers.is_historical', true)
             ->selectRaw('SUM(debit_amount - credit_amount) as net')
             ->value('net') ?? 0.0);
-        $closingStock1020 = max($jeClosingStock1020, $historicalClosingWip, 0.0);
+        $closingStock1020 = max($jeClosingStock1020 + $historicalClosingWip, 0.0);
         $wipInventory = max($siteBillsTotal, $jeWipNet, 0.0);
 
         // Non-Current / Fixed Assets (1200)
@@ -4390,16 +4405,22 @@ class ReportController extends Controller
             if (isset($calculatedAmounts[$code])) {
                 $amt = (float)$calculatedAmounts[$code];
             } elseif ($jeCount > 0) {
-                if ($type === 'LIABILITY' || $type === 'EQUITY' || str_starts_with($code, '2') || str_starts_with($code, '3') || $code === '5001') {
+                if ($type === 'EQUITY' || str_starts_with($code, '3')) {
                     $net = (float)($jeScoped()->where('journal_entries.account_id', $code)
                         ->selectRaw('SUM(credit_amount - debit_amount) as net')
                         ->value('net') ?? 0.0);
+                    $amt = $net;
+                } elseif ($type === 'LIABILITY' || str_starts_with($code, '2') || $code === '5001') {
+                    $net = (float)($jeScoped()->where('journal_entries.account_id', $code)
+                        ->selectRaw('SUM(credit_amount - debit_amount) as net')
+                        ->value('net') ?? 0.0);
+                    $amt = $net;
                 } else {
                     $net = (float)($jeScoped()->where('journal_entries.account_id', $code)
                         ->selectRaw('SUM(debit_amount - credit_amount) as net')
                         ->value('net') ?? 0.0);
+                    $amt = abs($net);
                 }
-                $amt = abs($net);
             } else {
                 $amt = 0.0;
             }
