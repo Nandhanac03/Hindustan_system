@@ -3707,8 +3707,10 @@ class ReportController extends Controller
             }
         }
 
+        $coaByCode = ChartOfAccount::orderBy('account_code')->get()->keyBy('account_code');
+
         // ── 2. Accurate DB Query Helper for Any Period ──────────────────────────
-        $fetchPeriodData = function (string $from, string $to) use ($projectId, $request) {
+        $fetchPeriodData = function (string $from, string $to) use ($projectId, $request, $coaByCode) {
             $salesQ     = Sale::where('status', 'active')->whereBetween('sale_date', [$from, $to]);
             $brokerageQ = Brokerage::whereBetween(DB::raw('DATE(created_at)'), [$from, $to]);
             $emiQ       = EmiSchedule::where('status', 'Paid')->whereBetween('paid_date', [$from, $to]);
@@ -3768,64 +3770,189 @@ class ReportController extends Controller
                     ->whereBetween('journal_vouchers.voucher_date', [$from, $to]);
             };
 
-            $jeDebit = function (string $accountId) use ($jeInRange): float {
-                return (float) ($jeInRange()->where('journal_entries.account_id', $accountId)
-                    ->selectRaw('SUM(debit_amount - credit_amount) as net')
-                    ->value('net') ?? 0.0);
+            $jeByAccount = $jeInRange()
+                ->select('journal_entries.account_id')
+                ->selectRaw('SUM(debit_amount) as total_dr, SUM(credit_amount) as total_cr')
+                ->groupBy('journal_entries.account_id')
+                ->get()
+                ->keyBy('account_id');
+
+            $netDebitOf = function (string $code) use ($jeByAccount): float {
+                $row = $jeByAccount->get($code);
+                return $row ? round((float)$row->total_dr - (float)$row->total_cr, 2) : 0.0;
+            };
+            $netCreditOf = function (string $code) use ($jeByAccount): float {
+                $row = $jeByAccount->get($code);
+                return $row ? round((float)$row->total_cr - (float)$row->total_dr, 2) : 0.0;
             };
 
-            $jeDebitMultiple = function (array $accountIds) use ($jeInRange): float {
-                return (float) ($jeInRange()->whereIn('journal_entries.account_id', $accountIds)
-                    ->selectRaw('SUM(debit_amount - credit_amount) as net')
-                    ->value('net') ?? 0.0);
-            };
+            // Trading Account / Project WIP Movement (Tally Trading A/c)
+            $openingStock = round((float) ($jeInRange()
+                ->where('journal_entries.account_id', '1020')
+                ->where('journal_vouchers.voucher_no', 'like', '%-OB')
+                ->where('journal_entries.line_narration', 'like', '%Opening Stock%')
+                ->selectRaw('SUM(debit_amount - credit_amount) as net')
+                ->value('net') ?? 0.0), 2);
+            $projectWipExpense = round(max(0.0, (float) ($jeInRange()
+                ->where('journal_entries.account_id', '4010')
+                ->where(function ($q) {
+                    $q->whereNull('journal_entries.line_narration')
+                      ->orWhere('journal_entries.line_narration', 'not like', '%No Closing WIP%');
+                })
+                ->selectRaw('SUM(debit_amount - credit_amount) as net')
+                ->value('net') ?? 0.0)), 2);
+            $projectDirectExpense = round(max(0.0, (float) ($jeInRange()
+                ->where('journal_entries.account_id', '4010')
+                ->where('journal_entries.line_narration', 'like', '%No Closing WIP%')
+                ->selectRaw('SUM(debit_amount - credit_amount) as net')
+                ->value('net') ?? 0.0)), 2);
+            $tdsDirectExpense = round(max(0.0, (float) ($jeInRange()
+                ->where('journal_entries.account_id', '4156')
+                ->where('journal_entries.line_narration', 'like', 'Direct Expense%')
+                ->selectRaw('SUM(debit_amount - credit_amount) as net')
+                ->value('net') ?? 0.0)), 2);
+            $projectExpense = $projectWipExpense;
+            $jeTradingGp    = round($netCreditOf('5021'), 2);
+            $closingStock   = round($openingStock + $projectWipExpense + max(0.0, $jeTradingGp), 2);
 
-            $jeTradingGp = (float) ($jeInRange()->where('journal_entries.account_id', '5021')
-                ->selectRaw('SUM(credit_amount - debit_amount) as net')
-                ->value('net') ?? 0.0);
+            $revenueLedgers = [];
+            $jeDirectRev = 0.0;
+            $jeRevenue = 0.0;
+            foreach ($coaByCode as $code => $coa) {
+                if ($coa->account_type !== 'REVENUE') continue;
+                $amt = $netCreditOf((string)$code);
+                if (abs($amt) >= 0.005) {
+                    $isDirectRev = in_array((string)$code, ['5021', '5024', '5025'], true);
+                    $revenueLedgers[(string)$code] = [
+                        'name'    => $coa->account_name,
+                        'account' => 'Acc: ' . $code,
+                        'amount'  => $amt,
+                        'order'   => (in_array((string)$code, ['5024', '5025'], true) ? 0 : ($code === '5021' ? 1 : 2)),
+                    ];
+                    if ($isDirectRev) {
+                        $jeDirectRev += $amt;
+                    } else {
+                        $jeRevenue += $amt;
+                    }
+                }
+            }
 
-            $revenueCodes = ChartOfAccount::where('account_type', 'REVENUE')
-                ->where('account_code', '!=', '5021')
-                ->pluck('account_code')
-                ->all();
-            $jeRevenue = !empty($revenueCodes)
-                ? (float) ($jeInRange()->whereIn('journal_entries.account_id', $revenueCodes)
-                    ->selectRaw('SUM(credit_amount - debit_amount) as net')
-                    ->value('net') ?? 0.0)
-                : 0.0;
-
-            $revenueOps    = round((float)$salesQ->sum('total_amount') + max(0.0, $jeTradingGp), 2);
+            $salesSum      = round((float)$salesQ->sum('total_amount'), 2);
+            $revenueOps    = round($salesSum + max(0.0, $jeDirectRev), 2);
             $cashCollected = max(0.0, round($grossRealizedCollections - $totalRefundsPaid, 2));
-            $otherIncome   = round(max(0.0, $cashCollected - (float)$salesQ->sum('total_amount')) + max(0.0, $jeRevenue), 2);
+            $opOtherIncome = round(max(0.0, $cashCollected - $salesSum), 2);
+            $otherIncome   = round($opOtherIncome + max(0.0, $jeRevenue), 2);
             $totalIncome   = round($revenueOps + $otherIncome, 2);
 
-            $contractorExpense = round($jeDebit('4002'), 2);
-            $materialExpense   = round($jeDebit('4005'), 2);
-            $costOfSales       = round($contractorExpense + $materialExpense, 2);
+            $incomeMap = [];
+            if ($salesSum != 0.0) {
+                $incomeMap['OP_SALES'] = [
+                    'name'    => 'Revenue from Operations (Apartment & Plot Sales)',
+                    'account' => '5001 / Unit Sales',
+                    'amount'  => $salesSum,
+                    'order'   => 0,
+                ];
+            }
+            foreach ($revenueLedgers as $code => $rItem) {
+                $incomeMap[(string)$code] = $rItem;
+            }
+            if ($opOtherIncome != 0.0) {
+                $incomeMap['OP_OTHER'] = [
+                    'name'    => 'Other Operating Income (Collections & Retention)',
+                    'account' => 'Other Operating',
+                    'amount'  => $opOtherIncome,
+                    'order'   => 3,
+                ];
+            }
 
+            $contractorExpense = round($netDebitOf('4002'), 2);
+            $materialExpense   = round($netDebitOf('4005'), 2);
+            $mkhDirectExpense  = round($netDebitOf('4011'), 2);
+            $costOfSales       = round($contractorExpense + $materialExpense + $projectDirectExpense + $mkhDirectExpense + $tdsDirectExpense, 2);
+
+            $brokeragePaid     = round((float)$brokerageQ->sum('paid_amount'), 2);
+            $brokerageLedger   = round($netDebitOf('4001'), 2);
+            $brokerageExtra    = round(max(0.0, $brokeragePaid - $brokerageLedger), 2);
             $marketingExpenses = round(
-                max($jeDebit('4001'), (float)$brokerageQ->sum('paid_amount')) + $jeDebitMultiple(['4101', '4112']),
+                max($brokerageLedger, $brokeragePaid) + $netDebitOf('4101') + $netDebitOf('4112'),
                 2
             );
 
-            $gstCgst = (float) ($jeInRange()->where('journal_entries.account_id', '2021')
-                ->selectRaw('SUM(credit_amount - debit_amount) as net')
-                ->value('net') ?? 0.0);
-            $gstSgst = (float) ($jeInRange()->where('journal_entries.account_id', '2022')
-                ->selectRaw('SUM(credit_amount - debit_amount) as net')
-                ->value('net') ?? 0.0);
+            $gstCgst = $netCreditOf('2021');
+            $gstSgst = $netCreditOf('2022');
             $statutoryCharges = round(max(0.0, $gstCgst + $gstSgst), 2);
 
-            $financeCosts     = round($jeDebitMultiple(['2202', '4111']) + (float)$emiQ->sum('interest_component'), 2);
-            $adminExpenses    = round($jeDebitMultiple([
-                '4003', '4006', '4103', '4104', '4106', '4109',
-                '4110', '4114', '4115', '4116', '4117', '4118',
-                '4119', '4120', '4121', '4122', '4123', '4124',
-                '4125', '4126', '4127', '4128', '4129', '4130',
-                '4131', '4132', '4133', '4134', '4135',
-            ]), 2);
-            $employeeExpenses = round($jeDebitMultiple(['4105', '4107']), 2);
-            $depreciation     = round($jeDebit('4113'), 2);
+            $emiInterest  = round((float)$emiQ->sum('interest_component'), 2);
+            $financeCosts = round($netDebitOf('2202') + $netDebitOf('4111') + $emiInterest, 2);
+
+            $excludedExpenseCodes = [
+                '2202', '4001', '4002', '4005', '4010', '4011',
+                '4101', '4105', '4107', '4111', '4112', '4113',
+            ];
+            $adminExpenses = 0.0;
+            $expenseMap = [];
+            $directPriority = ['4010' => 0, '4011' => 0, '4002' => 1, '4005' => 2, '4001' => 3, '2202' => 5];
+            foreach ($coaByCode as $code => $coa) {
+                if ($coa->account_type !== 'EXPENSE') continue;
+                if ((string)$code === '4010') {
+                    if ($projectDirectExpense >= 0.005) {
+                        $expenseMap['4010'] = [
+                            'name'    => 'Direct Expenses – ' . $coa->account_name,
+                            'account' => 'Acc: 4010',
+                            'amount'  => $projectDirectExpense,
+                            'order'   => 0,
+                        ];
+                    }
+                    continue;
+                }
+                $amt = $netDebitOf((string)$code);
+                if (!in_array((string)$code, $excludedExpenseCodes, true)) {
+                    $adminExpenses += $amt;
+                }
+                if ((string)$code === '4156' && $tdsDirectExpense > 0) {
+                    $adminExpenses -= $tdsDirectExpense;
+                }
+                if (abs($amt) >= 0.005) {
+                    $order = $directPriority[(string)$code] ?? 10;
+                    if ((string)$code === '4156' && $tdsDirectExpense > 0) {
+                        $order = 0;
+                    }
+                    $expenseMap[(string)$code] = [
+                        'name'    => $coa->account_name,
+                        'account' => 'Acc: ' . $code,
+                        'amount'  => $amt,
+                        'order'   => $order,
+                    ];
+                }
+            }
+            $adminExpenses    = round($adminExpenses, 2);
+            $employeeExpenses = round($netDebitOf('4105') + $netDebitOf('4107'), 2);
+            $depreciation     = round($netDebitOf('4113'), 2);
+
+            if ($brokerageExtra != 0.0) {
+                $expenseMap['OP_BROKERAGE'] = [
+                    'name'    => 'Sales Agent & Brokerage Commissions',
+                    'account' => 'Brokerage Schedule',
+                    'amount'  => $brokerageExtra,
+                    'order'   => 3,
+                ];
+            }
+            if ($statutoryCharges != 0.0) {
+                $expenseMap['OP_GST'] = [
+                    'name'    => 'Statutory Charges – Output GST (CGST + SGST)',
+                    'account' => 'Acc: 2021 / 2022',
+                    'amount'  => $statutoryCharges,
+                    'order'   => 4,
+                ];
+            }
+            if ($emiInterest != 0.0) {
+                $expenseMap['OP_EMI_INTEREST'] = [
+                    'name'    => 'Finance Costs – EMI Loan Interest',
+                    'account' => 'EMI Interest Schedule',
+                    'amount'  => $emiInterest,
+                    'order'   => 6,
+                ];
+            }
 
             $totalExpenses = round(
                 $costOfSales + $marketingExpenses + $statutoryCharges
@@ -3833,9 +3960,10 @@ class ReportController extends Controller
                 2
             );
 
+            $hasHistoricalInRange = $jeInRange()->where('journal_vouchers.is_historical', true)->exists();
             $grossProfit     = round($revenueOps - $costOfSales, 2);
             $profitBeforeTax = round($totalIncome - $totalExpenses, 2);
-            $taxExpense      = $profitBeforeTax > 0 ? round($profitBeforeTax * 0.30, 2) : 0.0;
+            $taxExpense      = (!$hasHistoricalInRange && $profitBeforeTax > 0) ? round($profitBeforeTax * 0.30, 2) : 0.0;
             $netProfit       = round($profitBeforeTax - $taxExpense, 2);
 
             $grossMargin = $revenueOps > 0 ? round(($grossProfit / $revenueOps) * 100, 2) : 0.0;
@@ -3843,13 +3971,14 @@ class ReportController extends Controller
             $realization = $revenueOps > 0 ? round(($cashCollected / $revenueOps) * 100, 2) : 0.0;
 
             return compact(
+                'openingStock', 'projectExpense', 'closingStock', 'jeTradingGp',
                 'revenueOps', 'cashCollected', 'otherIncome', 'totalIncome',
                 'contractorExpense', 'materialExpense', 'costOfSales',
                 'marketingExpenses', 'statutoryCharges', 'financeCosts',
                 'adminExpenses', 'employeeExpenses', 'depreciation',
                 'totalExpenses', 'grossProfit', 'grossMargin',
                 'profitBeforeTax', 'taxExpense', 'netProfit', 'netMargin',
-                'realization'
+                'realization', 'incomeMap', 'expenseMap'
             );
         };
 
@@ -3892,43 +4021,238 @@ class ReportController extends Controller
         // ── 5. Expense Breakdown Distribution (Visual Analytics) ────────────────
         $expDistribution = [];
         if ($curr['totalExpenses'] > 0) {
-            $expDistribution = [
+            $hasDirectOps = ($curr['contractorExpense'] + $curr['statutoryCharges'] + $curr['materialExpense']) > 0;
+            if ($hasDirectOps) {
+                $expDistribution = [
+                    [
+                        'label'  => 'Contractor Works',
+                        'code'   => '4002',
+                        'amount' => $curr['contractorExpense'],
+                        'pct'    => round(($curr['contractorExpense'] / $curr['totalExpenses']) * 100, 1),
+                        'color'  => '#4F46E5',
+                        'bg'     => 'bg-indigo-500',
+                    ],
+                    [
+                        'label'  => 'Output GST (Statutory)',
+                        'code'   => '2021/2022',
+                        'amount' => $curr['statutoryCharges'],
+                        'pct'    => round(($curr['statutoryCharges'] / $curr['totalExpenses']) * 100, 1),
+                        'color'  => '#10B981',
+                        'bg'     => 'bg-emerald-500',
+                    ],
+                    [
+                        'label'  => 'Construction Materials',
+                        'code'   => '4005',
+                        'amount' => $curr['materialExpense'],
+                        'pct'    => round(($curr['materialExpense'] / $curr['totalExpenses']) * 100, 1),
+                        'color'  => '#F59E0B',
+                        'bg'     => 'bg-amber-500',
+                    ],
+                    [
+                        'label'  => 'Brokerage & Commission',
+                        'code'   => '4001',
+                        'amount' => $curr['marketingExpenses'],
+                        'pct'    => round(($curr['marketingExpenses'] / $curr['totalExpenses']) * 100, 1),
+                        'color'  => '#06B6D4',
+                        'bg'     => 'bg-cyan-500',
+                    ],
+                ];
+            } else {
+                $palette = [
+                    ['color' => '#4F46E5', 'bg' => 'bg-indigo-500'],
+                    ['color' => '#10B981', 'bg' => 'bg-emerald-500'],
+                    ['color' => '#F59E0B', 'bg' => 'bg-amber-500'],
+                    ['color' => '#06B6D4', 'bg' => 'bg-cyan-500'],
+                ];
+                $sortedExp = $curr['expenseMap'];
+                uasort($sortedExp, fn($a, $b) => $b['amount'] <=> $a['amount']);
+                $idx = 0;
+                foreach ($sortedExp as $code => $item) {
+                    if ($idx >= 4 || $item['amount'] <= 0) break;
+                    $expDistribution[] = [
+                        'label'  => $item['name'],
+                        'code'   => (string)$code,
+                        'amount' => $item['amount'],
+                        'pct'    => round(($item['amount'] / $curr['totalExpenses']) * 100, 1),
+                        'color'  => $palette[$idx]['color'],
+                        'bg'     => $palette[$idx]['bg'],
+                    ];
+                    $idx++;
+                }
+            }
+        }
+
+        // ── 6. Build Itemized Income, Trading & Expense Lists ───────────────────
+        $mergeLedgerRows = function (array $currMap, array $priorMap) use ($calcVar, $calcPctOfRev, $curr): array {
+            $keys = array_unique(array_merge(array_keys($currMap), array_keys($priorMap)));
+            $rows = [];
+            foreach ($keys as $k) {
+                $cMeta = $currMap[$k] ?? null;
+                $pMeta = $priorMap[$k] ?? null;
+                $cVal  = (float)($cMeta['amount'] ?? 0.0);
+                $pVal  = (float)($pMeta['amount'] ?? 0.0);
+                if (abs($cVal) < 0.005 && abs($pVal) < 0.005) {
+                    continue;
+                }
+                $rows[] = [
+                    'name'       => $cMeta['name'] ?? $pMeta['name'],
+                    'account'    => $cMeta['account'] ?? $pMeta['account'],
+                    'curr'       => round($cVal, 2),
+                    'pct_of_rev' => $calcPctOfRev($cVal, $curr['revenueOps']),
+                    'prior'      => round($pVal, 2),
+                    'var'        => $calcVar($cVal, $pVal),
+                    '_order'     => (int)($cMeta['order'] ?? $pMeta['order'] ?? 10),
+                ];
+            }
+            usort($rows, function ($a, $b) {
+                return $a['_order'] !== $b['_order']
+                    ? ($a['_order'] <=> $b['_order'])
+                    : strcasecmp($a['name'], $b['name']);
+            });
+            foreach ($rows as $i => &$row) {
+                unset($row['_order']);
+                $row['name'] = ($i + 1) . '. ' . $row['name'];
+            }
+            unset($row);
+            return $rows;
+        };
+
+        $incomeItems = $mergeLedgerRows($curr['incomeMap'], $prior['incomeMap']);
+        if (empty($incomeItems)) {
+            $incomeItems = [
                 [
-                    'label' => 'Contractor Works',
-                    'code'  => '4002',
-                    'amount' => $curr['contractorExpense'],
-                    'pct'   => round(($curr['contractorExpense'] / $curr['totalExpenses']) * 100, 1),
-                    'color' => '#4F46E5', // Indigo
-                    'bg'    => 'bg-indigo-500',
+                    'name'       => '1. Revenue from Operations (Apartment & Plot Sales)',
+                    'account'    => '5001 / Unit Sales',
+                    'curr'       => $curr['revenueOps'],
+                    'pct_of_rev' => $calcPctOfRev($curr['revenueOps'], $curr['revenueOps']),
+                    'prior'      => $prior['revenueOps'],
+                    'var'        => $calcVar($curr['revenueOps'], $prior['revenueOps']),
                 ],
                 [
-                    'label' => 'Output GST (Statutory)',
-                    'code'  => '2021/2022',
-                    'amount' => $curr['statutoryCharges'],
-                    'pct'   => round(($curr['statutoryCharges'] / $curr['totalExpenses']) * 100, 1),
-                    'color' => '#10B981', // Emerald
-                    'bg'    => 'bg-emerald-500',
-                ],
-                [
-                    'label' => 'Construction Materials',
-                    'code'  => '4005',
-                    'amount' => $curr['materialExpense'],
-                    'pct'   => round(($curr['materialExpense'] / $curr['totalExpenses']) * 100, 1),
-                    'color' => '#F59E0B', // Amber
-                    'bg'    => 'bg-amber-500',
-                ],
-                [
-                    'label' => 'Brokerage & Commission',
-                    'code'  => '4001',
-                    'amount' => $curr['marketingExpenses'],
-                    'pct'   => round(($curr['marketingExpenses'] / $curr['totalExpenses']) * 100, 1),
-                    'color' => '#06B6D4', // Cyan
-                    'bg'    => 'bg-cyan-500',
+                    'name'       => '2. Other Income (Penalties, Cancellation Retention)',
+                    'account'    => 'Other Operating',
+                    'curr'       => $curr['otherIncome'],
+                    'pct_of_rev' => $calcPctOfRev($curr['otherIncome'], $curr['revenueOps']),
+                    'prior'      => $prior['otherIncome'],
+                    'var'        => $calcVar($curr['otherIncome'], $prior['otherIncome']),
                 ],
             ];
         }
 
-        // ── 6. Assemble Full P&L Dataset ────────────────────────────────────────
+        $expenseItems = $mergeLedgerRows($curr['expenseMap'], $prior['expenseMap']);
+        if (empty($expenseItems)) {
+            $expenseItems = [
+                [
+                    'name'       => '1. Cost of Sales – Contractor Work & Structural Engineering',
+                    'account'    => 'Acc: 4002 (Contractor Work)',
+                    'curr'       => $curr['contractorExpense'],
+                    'pct_of_rev' => $calcPctOfRev($curr['contractorExpense'], $curr['revenueOps']),
+                    'prior'      => $prior['contractorExpense'],
+                    'var'        => $calcVar($curr['contractorExpense'], $prior['contractorExpense']),
+                ],
+                [
+                    'name'       => '2. Cost of Sales – Construction Material & Site Supply',
+                    'account'    => 'Acc: 4005 (Materials & CCTV)',
+                    'curr'       => $curr['materialExpense'],
+                    'pct_of_rev' => $calcPctOfRev($curr['materialExpense'], $curr['revenueOps']),
+                    'prior'      => $prior['materialExpense'],
+                    'var'        => $calcVar($curr['materialExpense'], $prior['materialExpense']),
+                ],
+                [
+                    'name'       => '3. Selling & Marketing – Agent Brokerage Commission',
+                    'account'    => 'Acc: 4001 (Agent Brokerage)',
+                    'curr'       => $curr['marketingExpenses'],
+                    'pct_of_rev' => $calcPctOfRev($curr['marketingExpenses'], $curr['revenueOps']),
+                    'prior'      => $prior['marketingExpenses'],
+                    'var'        => $calcVar($curr['marketingExpenses'], $prior['marketingExpenses']),
+                ],
+                [
+                    'name'       => '4. Statutory Charges – Output GST (CGST + SGST)',
+                    'account'    => 'Acc: 2021 + 2022 (GST Payable)',
+                    'curr'       => $curr['statutoryCharges'],
+                    'pct_of_rev' => $calcPctOfRev($curr['statutoryCharges'], $curr['revenueOps']),
+                    'prior'      => $prior['statutoryCharges'],
+                    'var'        => $calcVar($curr['statutoryCharges'], $prior['statutoryCharges']),
+                ],
+                [
+                    'name'       => '5. Finance Costs – Bank Loan Interest & Processing',
+                    'account'    => 'Acc: 2202 (Interest)',
+                    'curr'       => $curr['financeCosts'],
+                    'pct_of_rev' => $calcPctOfRev($curr['financeCosts'], $curr['revenueOps']),
+                    'prior'      => $prior['financeCosts'],
+                    'var'        => $calcVar($curr['financeCosts'], $prior['financeCosts']),
+                ],
+                [
+                    'name'       => '6. Administrative & Office Expenses',
+                    'account'    => 'Acc: 4003 (Site Admin)',
+                    'curr'       => $curr['adminExpenses'],
+                    'pct_of_rev' => $calcPctOfRev($curr['adminExpenses'], $curr['revenueOps']),
+                    'prior'      => $prior['adminExpenses'],
+                    'var'        => $calcVar($curr['adminExpenses'], $prior['adminExpenses']),
+                ],
+                [
+                    'name'       => '7. Employee Benefits & Site Payroll',
+                    'account'    => 'Acc: 4006 (Payroll)',
+                    'curr'       => $curr['employeeExpenses'],
+                    'pct_of_rev' => $calcPctOfRev($curr['employeeExpenses'], $curr['revenueOps']),
+                    'prior'      => $prior['employeeExpenses'],
+                    'var'        => $calcVar($curr['employeeExpenses'], $prior['employeeExpenses']),
+                ],
+                [
+                    'name'       => '8. Depreciation & Equipment Amortisation',
+                    'account'    => 'Acc: 4007 (Depreciation)',
+                    'curr'       => $curr['depreciation'],
+                    'pct_of_rev' => $calcPctOfRev($curr['depreciation'], $curr['revenueOps']),
+                    'prior'      => $prior['depreciation'],
+                    'var'        => $calcVar($curr['depreciation'], $prior['depreciation']),
+                ],
+            ];
+        }
+
+        $hasTradingData = ($curr['openingStock'] != 0.0 || $prior['openingStock'] != 0.0
+            || $curr['projectExpense'] != 0.0 || $prior['projectExpense'] != 0.0
+            || $curr['closingStock'] != 0.0 || $prior['closingStock'] != 0.0
+            || $curr['jeTradingGp'] != 0.0 || $prior['jeTradingGp'] != 0.0);
+
+        $tradingItems = [];
+        if ($hasTradingData) {
+            $tradingItems[] = [
+                'name'       => '1. Opening Stock (WIP-Land / Carried WIP)',
+                'account'    => 'Acc: 1020 (-OB)',
+                'curr'       => $curr['openingStock'],
+                'pct_of_rev' => $calcPctOfRev($curr['openingStock'], $curr['revenueOps']),
+                'prior'      => $prior['openingStock'],
+                'var'        => $calcVar($curr['openingStock'], $prior['openingStock']),
+            ];
+            $tradingItems[] = [
+                'name'       => '2. Direct Expenses – Project Expense',
+                'account'    => 'Acc: 4010',
+                'curr'       => $curr['projectExpense'],
+                'pct_of_rev' => $calcPctOfRev($curr['projectExpense'], $curr['revenueOps']),
+                'prior'      => $prior['projectExpense'],
+                'var'        => $calcVar($curr['projectExpense'], $prior['projectExpense']),
+            ];
+            $tradingItems[] = [
+                'name'       => '3. Closing Stock (Closing WIP)',
+                'account'    => 'WIP Inventory',
+                'curr'       => $curr['closingStock'],
+                'pct_of_rev' => $calcPctOfRev($curr['closingStock'], $curr['revenueOps']),
+                'prior'      => $prior['closingStock'],
+                'var'        => $calcVar($curr['closingStock'], $prior['closingStock']),
+            ];
+            if ($curr['jeTradingGp'] != 0.0 || $prior['jeTradingGp'] != 0.0) {
+                $tradingItems[] = [
+                    'name'       => '4. Gross Profit c/o (Transferred to Income)',
+                    'account'    => 'Acc: 5021',
+                    'curr'       => $curr['jeTradingGp'],
+                    'pct_of_rev' => $calcPctOfRev($curr['jeTradingGp'], $curr['revenueOps']),
+                    'prior'      => $prior['jeTradingGp'],
+                    'var'        => $calcVar($curr['jeTradingGp'], $prior['jeTradingGp']),
+                ];
+            }
+        }
+
+        // ── 7. Assemble Full P&L Dataset ────────────────────────────────────────
         $pnlData = [
             'labels' => [
                 'curr'  => $currLabel,
@@ -3966,97 +4290,21 @@ class ReportController extends Controller
                     'var'   => $calcVar($curr['netMargin'], $prior['netMargin']),
                 ],
             ],
+            'trading' => [
+                'has_data'     => $hasTradingData,
+                'items'        => $tradingItems,
+                'closing_curr' => $curr['closingStock'],
+                'closing_prior'=> $prior['closingStock'],
+            ],
             'income' => [
-                'items' => [
-                    [
-                        'name'       => '1. Revenue from Operations (Apartment & Plot Sales)',
-                        'account'    => '5001 / Unit Sales',
-                        'curr'       => $curr['revenueOps'],
-                        'pct_of_rev' => $calcPctOfRev($curr['revenueOps'], $curr['revenueOps']),
-                        'prior'      => $prior['revenueOps'],
-                        'var'        => $calcVar($curr['revenueOps'], $prior['revenueOps']),
-                    ],
-                    [
-                        'name'       => '2. Other Income (Penalties, Cancellation Retention)',
-                        'account'    => 'Other Operating',
-                        'curr'       => $curr['otherIncome'],
-                        'pct_of_rev' => $calcPctOfRev($curr['otherIncome'], $curr['revenueOps']),
-                        'prior'      => $prior['otherIncome'],
-                        'var'        => $calcVar($curr['otherIncome'], $prior['otherIncome']),
-                    ],
-                ],
+                'items'            => $incomeItems,
                 'total_curr'       => $curr['totalIncome'],
                 'total_pct_of_rev' => $calcPctOfRev($curr['totalIncome'], $curr['revenueOps']),
                 'total_prior'      => $prior['totalIncome'],
                 'total_var'        => $calcVar($curr['totalIncome'], $prior['totalIncome']),
             ],
             'expenses' => [
-                'items' => [
-                    [
-                        'name'       => '1. Cost of Sales – Contractor Work & Structural Engineering',
-                        'account'    => 'Acc: 4002 (Contractor Work)',
-                        'curr'       => $curr['contractorExpense'],
-                        'pct_of_rev' => $calcPctOfRev($curr['contractorExpense'], $curr['revenueOps']),
-                        'prior'      => $prior['contractorExpense'],
-                        'var'        => $calcVar($curr['contractorExpense'], $prior['contractorExpense']),
-                    ],
-                    [
-                        'name'       => '2. Cost of Sales – Construction Material & Site Supply',
-                        'account'    => 'Acc: 4005 (Materials & CCTV)',
-                        'curr'       => $curr['materialExpense'],
-                        'pct_of_rev' => $calcPctOfRev($curr['materialExpense'], $curr['revenueOps']),
-                        'prior'      => $prior['materialExpense'],
-                        'var'        => $calcVar($curr['materialExpense'], $prior['materialExpense']),
-                    ],
-                    [
-                        'name'       => '3. Selling & Marketing – Agent Brokerage Commission',
-                        'account'    => 'Acc: 4001 (Agent Brokerage)',
-                        'curr'       => $curr['marketingExpenses'],
-                        'pct_of_rev' => $calcPctOfRev($curr['marketingExpenses'], $curr['revenueOps']),
-                        'prior'      => $prior['marketingExpenses'],
-                        'var'        => $calcVar($curr['marketingExpenses'], $prior['marketingExpenses']),
-                    ],
-                    [
-                        'name'       => '4. Statutory Charges – Output GST (CGST + SGST)',
-                        'account'    => 'Acc: 2021 + 2022 (GST Payable)',
-                        'curr'       => $curr['statutoryCharges'],
-                        'pct_of_rev' => $calcPctOfRev($curr['statutoryCharges'], $curr['revenueOps']),
-                        'prior'      => $prior['statutoryCharges'],
-                        'var'        => $calcVar($curr['statutoryCharges'], $prior['statutoryCharges']),
-                    ],
-                    [
-                        'name'       => '5. Finance Costs – Bank Loan Interest & Processing',
-                        'account'    => 'Acc: 2202 (Interest)',
-                        'curr'       => $curr['financeCosts'],
-                        'pct_of_rev' => $calcPctOfRev($curr['financeCosts'], $curr['revenueOps']),
-                        'prior'      => $prior['financeCosts'],
-                        'var'        => $calcVar($curr['financeCosts'], $prior['financeCosts']),
-                    ],
-                    [
-                        'name'       => '6. Administrative & Office Expenses',
-                        'account'    => 'Acc: 4003 (Site Admin)',
-                        'curr'       => $curr['adminExpenses'],
-                        'pct_of_rev' => $calcPctOfRev($curr['adminExpenses'], $curr['revenueOps']),
-                        'prior'      => $prior['adminExpenses'],
-                        'var'        => $calcVar($curr['adminExpenses'], $prior['adminExpenses']),
-                    ],
-                    [
-                        'name'       => '7. Employee Benefits & Site Payroll',
-                        'account'    => 'Acc: 4006 (Payroll)',
-                        'curr'       => $curr['employeeExpenses'],
-                        'pct_of_rev' => $calcPctOfRev($curr['employeeExpenses'], $curr['revenueOps']),
-                        'prior'      => $prior['employeeExpenses'],
-                        'var'        => $calcVar($curr['employeeExpenses'], $prior['employeeExpenses']),
-                    ],
-                    [
-                        'name'       => '8. Depreciation & Equipment Amortisation',
-                        'account'    => 'Acc: 4007 (Depreciation)',
-                        'curr'       => $curr['depreciation'],
-                        'pct_of_rev' => $calcPctOfRev($curr['depreciation'], $curr['revenueOps']),
-                        'prior'      => $prior['depreciation'],
-                        'var'        => $calcVar($curr['depreciation'], $prior['depreciation']),
-                    ],
-                ],
+                'items'            => $expenseItems,
                 'total_curr'       => $curr['totalExpenses'],
                 'total_pct_of_rev' => $calcPctOfRev($curr['totalExpenses'], $curr['revenueOps']),
                 'total_prior'      => $prior['totalExpenses'],
@@ -4086,7 +4334,7 @@ class ReportController extends Controller
             ],
         ];
 
-        // ── 7. Detailed Ledger Breakdown (for Detailed view mode) ───────────────
+        // ── 8. Detailed Ledger Breakdown ─────────────────────────────────────────
         $profitLossEntries = [
             'incomes' => [
                 'direct' => [
@@ -4094,10 +4342,7 @@ class ReportController extends Controller
                     ['name' => 'Commercial Shops & Plot Allotments', 'amount' => round($curr['revenueOps'] * 0.20, 2)],
                 ],
                 'total_direct'   => $curr['revenueOps'],
-                'indirect' => [
-                    ['name' => 'Customer Delayed Payment Penalties & Interest',   'amount' => round($curr['otherIncome'] * 0.60, 2)],
-                    ['name' => 'Booking Cancellation & Administrative Retention', 'amount' => round($curr['otherIncome'] * 0.40, 2)],
-                ],
+                'indirect'       => array_map(fn($it) => ['name' => $it['name'], 'amount' => $it['curr']], $incomeItems),
                 'total_indirect' => $curr['otherIncome'],
                 'total_incomes'  => $curr['totalIncome'],
             ],
@@ -4108,14 +4353,7 @@ class ReportController extends Controller
                 ],
                 'total_direct'   => $curr['costOfSales'],
                 'gross_profit'   => $curr['grossProfit'],
-                'indirect' => [
-                    ['name' => 'Sales Agent & Brokerage Commissions',         'amount' => $curr['marketingExpenses']],
-                    ['name' => 'Output GST (CGST + SGST)',                    'amount' => $curr['statutoryCharges']],
-                    ['name' => 'Bank Loan Interest & Finance Charges',        'amount' => $curr['financeCosts']],
-                    ['name' => 'Administrative & Management Overhead',         'amount' => $curr['adminExpenses']],
-                    ['name' => 'Employee Benefits & Site Utilities',          'amount' => $curr['employeeExpenses']],
-                    ['name' => 'Depreciation & Amortisation',                'amount' => $curr['depreciation']],
-                ],
+                'indirect'       => array_map(fn($it) => ['name' => $it['name'], 'amount' => $it['curr']], $expenseItems),
                 'total_indirect' => round(
                     $curr['marketingExpenses'] + $curr['statutoryCharges'] + $curr['financeCosts']
                     + $curr['adminExpenses'] + $curr['employeeExpenses'] + $curr['depreciation'], 2),
@@ -4261,6 +4499,10 @@ class ReportController extends Controller
             ->value('net') ?? 0.0);
         $historicalClosingWip = (float)($jeScoped()->where('journal_entries.account_id', '4010')
             ->where('journal_vouchers.is_historical', true)
+            ->where(function ($q) {
+                $q->whereNull('journal_entries.line_narration')
+                  ->orWhere('journal_entries.line_narration', 'not like', '%No Closing WIP%');
+            })
             ->selectRaw('SUM(debit_amount - credit_amount) as net')
             ->value('net') ?? 0.0);
         $closingStock1020 = max($jeClosingStock1020 + $historicalClosingWip, 0.0);
@@ -4419,7 +4661,7 @@ class ReportController extends Controller
                     $net = (float)($jeScoped()->where('journal_entries.account_id', $code)
                         ->selectRaw('SUM(debit_amount - credit_amount) as net')
                         ->value('net') ?? 0.0);
-                    $amt = abs($net);
+                    $amt = $acc->is_historical ? $net : abs($net);
                 }
             } else {
                 $amt = 0.0;
@@ -4432,7 +4674,10 @@ class ReportController extends Controller
 
             $item = ['code' => $code, 'name' => $name, 'amount' => $amt];
 
-            if ($type === 'EQUITY' || str_starts_with($code, '3')) {
+            if ($code === '1019' && $amt < 0) {
+                $item['amount'] = abs($amt);
+                $longTermLiabilitiesList[] = $item;
+            } elseif ($type === 'EQUITY' || str_starts_with($code, '3')) {
                 $equityList[] = $item;
             } elseif ($type === 'ASSET' || str_starts_with($code, '1')) {
                 if ($code >= '1200') {
@@ -4491,7 +4736,24 @@ class ReportController extends Controller
         $totalEquity = (float)array_sum(array_column($equityList, 'amount'));
 
         $workingCapital = $totalCurrentAssets - $totalCurrentLiabilities;
-        $netCapitalEmployed = round($workingCapital + $totalFixedAssets + ($retainedEarnings < 0 ? abs($retainedEarnings) : 0.0), 2);
+        // Include carried-forward P&L loss (account 3002) when presented inside P&L on Balance Sheet (FY 2017-18)
+        $hasCarriedPnlLoss = $jeScoped()
+            ->where('journal_entries.account_id', '3002')
+            ->where('journal_entries.line_narration', 'like', '%Profit & Loss%')
+            ->exists();
+        $reserves3002Amt = 0.0;
+        if ($hasCarriedPnlLoss) {
+            foreach ($equityList as $eqItem) {
+                if ($eqItem['code'] === '3002' && $eqItem['amount'] < 0) {
+                    $reserves3002Amt = abs((float) $eqItem['amount']);
+                }
+            }
+        }
+        $capitalDeficit = ($hasHistoricalEntries && $sumOtherEquity < 0) ? abs($sumOtherEquity) : 0.0;
+        $netCapitalEmployed = round(
+            $workingCapital + $totalFixedAssets + ($retainedEarnings < 0 ? abs($retainedEarnings) : 0.0) + $reserves3002Amt + $capitalDeficit,
+            2
+        );
 
         $balanceSheetData = [
             'as_on_date'                  => $asOnDate ?? $request->get('date_as_on', ''),

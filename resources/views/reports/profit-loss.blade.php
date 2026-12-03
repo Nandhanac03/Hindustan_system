@@ -67,7 +67,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 flex-1">
                 
                 {{-- 1. Search Particulars / Accounts --}}
-                <div class="relative group col-span-1 sm:col-span-2 md:col-span-1">
+                0000<div class="relative group col-span-1 sm:col-span-2 md:col-span-1">
                     <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
                         <svg class="w-4 h-4 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
@@ -583,6 +583,53 @@
                 </thead>
                 <tbody class="divide-y divide-slate-100 text-xs font-semibold text-slate-705">
 
+                    {{-- TRADING ACCOUNT: WORK IN PROGRESS & DIRECT PROJECT COST (WHEN PRESENT) --}}
+                    @if(!empty($pnlData['trading']['has_data']))
+                        <tr class="bg-amber-50/80 hover:bg-amber-100/70 cursor-pointer transition" @click="showTrading = !showTrading">
+                            <td colspan="5" class="py-3 px-6 font-extrabold text-[#7C5E1A]">
+                                <div class="flex items-center justify-between">
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-[10px] transition-transform duration-200" :class="{ '-rotate-90': !showTrading }">▼</span>
+                                        <span>TRADING ACCOUNT (DIRECT PROJECT COST &amp; WIP INVENTORY)</span>
+                                    </div>
+                                    <span class="text-[10px] font-mono text-[#7C5E1A]/90 font-bold">Closing WIP: Rs. {{ number_format($pnlData['trading']['closing_curr'] ?? 0, 2) }}</span>
+                                </div>
+                            </td>
+                        </tr>
+                        @foreach($pnlData['trading']['items'] ?? [] as $item)
+                            <tr class="hover:bg-slate-50/80 transition" x-show="showTrading && matchesSearch('{{ addslashes($item['name'] . ' ' . $item['account']) }}')">
+                                <td class="py-3 px-6 pl-10 text-slate-700 font-medium">
+                                    <div class="flex items-center gap-2">
+                                        <span>{{ $item['name'] }}</span>
+                                        <span class="text-[9px] font-mono text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">{{ $item['account'] }}</span>
+                                    </div>
+                                </td>
+                                <td class="py-3 px-6 text-right font-mono font-medium text-slate-500">
+                                    {{ $item['pct_of_rev'] ?? '0.00%' }}
+                                </td>
+                                <td class="py-3 px-6 text-right font-mono font-semibold text-slate-800">
+                                    {{ number_format($item['curr'] ?? 0, 2) }}
+                                </td>
+                                <td class="py-3 px-6 text-right font-mono font-semibold text-slate-500">
+                                    {{ number_format($item['prior'] ?? 0, 2) }}
+                                </td>
+                                <td class="py-3 px-6 text-right">
+                                    @if(!empty($item['var']['is_new']))
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                            ★ New
+                                        </span>
+                                    @elseif(($item['var']['type'] ?? '') === 'up')
+                                        <span class="font-bold text-emerald-600 font-mono text-xs">↑ {{ $item['var']['text'] ?? '' }}</span>
+                                    @elseif(($item['var']['type'] ?? '') === 'down')
+                                        <span class="font-bold text-rose-600 font-mono text-xs">↓ {{ $item['var']['text'] ?? '' }}</span>
+                                    @else
+                                        <span class="text-slate-400 font-mono text-xs">—</span>
+                                    @endif
+                                </td>
+                            </tr>
+                        @endforeach
+                    @endif
+
                     {{-- SECTION A: INCOME BANNER --}}
                     <tr class="bg-[#EEF7EE] hover:bg-[#e4f3e4] cursor-pointer transition" @click="showIncome = !showIncome">
                         <td colspan="5" class="py-3 px-6 font-extrabold text-[#1E4D2B]">
@@ -598,7 +645,7 @@
 
                     {{-- SECTION A SUB-ROWS --}}
                     @foreach($pnlData['income']['items'] as $item)
-                        <tr class="hover:bg-slate-50/80 transition" x-show="showIncome && matchesSearch('{{ addslashes($item['name']) }}')">
+                        <tr class="hover:bg-slate-50/80 transition" x-show="showIncome && matchesSearch('{{ addslashes($item['name'] . ' ' . $item['account']) }}')">
                             <td class="py-3 px-6 pl-10 text-slate-700 font-medium">
                                 <div class="flex items-center gap-2">
                                     <span>{{ $item['name'] }}</span>
@@ -672,7 +719,7 @@
 
                     {{-- SECTION B SUB-ROWS --}}
                     @foreach($pnlData['expenses']['items'] as $item)
-                        <tr class="hover:bg-slate-50/80 transition" x-show="showExpenses && matchesSearch('{{ addslashes($item['name']) }}')">
+                        <tr class="hover:bg-slate-50/80 transition" x-show="showExpenses && matchesSearch('{{ addslashes($item['name'] . ' ' . $item['account']) }}')">
                             <td class="py-3 px-6 pl-10 text-slate-700 font-medium">
                                 <div class="flex items-center gap-2">
                                     <span>{{ $item['name'] }}</span>
@@ -723,6 +770,8 @@
                                 </span>
                             @elseif(($pnlData['expenses']['total_var']['type'] ?? '') === 'up')
                                 <span class="font-bold text-rose-600 font-mono text-xs">↑ {{ $pnlData['expenses']['total_var']['text'] ?? '' }}</span>
+                            @elseif(($pnlData['expenses']['total_var']['type'] ?? '') === 'down')
+                                <span class="font-bold text-emerald-600 font-mono text-xs">↓ {{ $pnlData['expenses']['total_var']['text'] ?? '' }}</span>
                             @else
                                 <span class="text-slate-400 font-mono text-xs">—</span>
                             @endif
@@ -748,6 +797,8 @@
                                 </span>
                             @elseif(($pnlData['profit_before_tax']['var']['type'] ?? '') === 'up')
                                 <span class="font-bold text-emerald-600 font-mono text-xs">↑ {{ $pnlData['profit_before_tax']['var']['text'] ?? '' }}</span>
+                            @elseif(($pnlData['profit_before_tax']['var']['type'] ?? '') === 'down')
+                                <span class="font-bold text-rose-600 font-mono text-xs">↓ {{ $pnlData['profit_before_tax']['var']['text'] ?? '' }}</span>
                             @else
                                 <span class="text-slate-400 font-mono text-xs">—</span>
                             @endif
@@ -808,6 +859,8 @@
                                 </span>
                             @elseif(($pnlData['net_profit_after_tax']['var']['type'] ?? '') === 'up')
                                 <span class="font-black text-emerald-700 font-mono text-sm">↑ {{ $pnlData['net_profit_after_tax']['var']['text'] ?? '' }}</span>
+                            @elseif(($pnlData['net_profit_after_tax']['var']['type'] ?? '') === 'down')
+                                <span class="font-black text-rose-700 font-mono text-sm">↓ {{ $pnlData['net_profit_after_tax']['var']['text'] ?? '' }}</span>
                             @else
                                 <span class="text-slate-400 font-mono text-xs">—</span>
                             @endif
@@ -819,11 +872,14 @@
         </div>
 
         {{-- PAGINATION FOOTER (MATCHING SALES RETURN EXACT FOOTER UI) --}}
+        @php
+            $totalPnlRows = count($pnlData['trading']['items'] ?? []) + count($pnlData['income']['items']) + count($pnlData['expenses']['items']);
+        @endphp
         <div class="px-5 py-3 border-t border-slate-200/80 bg-slate-50/60 flex items-center justify-between">
             <div class="text-[10px] text-slate-500 font-bold uppercase tracking-wider">
                 SHOWING <span class="text-slate-900 font-extrabold">1</span> TO 
-                <span class="text-slate-900 font-extrabold">{{ count($pnlData['income']['items']) + count($pnlData['expenses']['items']) }}</span> OF 
-                <span class="text-slate-900 font-extrabold">{{ count($pnlData['income']['items']) + count($pnlData['expenses']['items']) }}</span> ENTRIES
+                <span class="text-slate-900 font-extrabold">{{ $totalPnlRows }}</span> OF 
+                <span class="text-slate-900 font-extrabold">{{ $totalPnlRows }}</span> ENTRIES
             </div>
             <div class="flex items-center gap-1.5">
                 <button type="button" disabled
@@ -863,6 +919,7 @@ function pnlReportApp() {
         costCenterDropdownOpen: false,
         reportLevel: '{{ request('report_level', 'Summary') }}',
         reportLevelDropdownOpen: false,
+        showTrading: true,
         showIncome: true,
         showExpenses: true,
         perPage: '10',
