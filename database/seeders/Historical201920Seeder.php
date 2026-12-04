@@ -47,7 +47,7 @@ class Historical201920Seeder extends Seeder
 
                 // Current Assets (< 1200)
                 ['account_code' => '1014', 'account_name' => 'Loans & Advances (Asset)', 'account_type' => 'ASSET', 'remarks' => 'Tabasco Historical Current Asset'],
-                ['account_code' => '1018', 'account_name' => 'ADVANCES', 'account_type' => 'ASSET', 'remarks' => 'Tabasco Historical Current Asset'],
+                ['account_code' => '1018', 'account_name' => 'Advances', 'account_type' => 'ASSET', 'remarks' => 'Tabasco Historical Current Asset'],
                 ['account_code' => '1019', 'account_name' => 'Difference in opening balances', 'account_type' => 'ASSET', 'remarks' => 'Tabasco Historical Opening Rounding Adjustment'],
                 ['account_code' => '1032', 'account_name' => 'Deferred Tax Assets', 'account_type' => 'ASSET', 'remarks' => 'Tabasco Historical Current Asset'],
                 ['account_code' => '1043', 'account_name' => 'Rent Deposit', 'account_type' => 'ASSET', 'remarks' => 'Tabasco Historical Current Asset'],

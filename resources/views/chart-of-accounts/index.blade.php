@@ -1,4 +1,5 @@
 <x-erp-layout title="Chart of Accounts Master">
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <div class="space-y-6 p-6" x-data="chartOfAccountsMasterData({{ json_encode($allAccounts ?? $accounts ?? []) }})">
     <!-- Header Section -->
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
@@ -15,8 +16,14 @@
                 </div>
             </div>
         </div>
-        <div>
-            <button @click="openAddModal = true" class="inline-flex items-center gap-2 px-4 py-2.5 bg-[#a38c29] hover:bg-[#8a7522] text-white text-xs font-black uppercase tracking-wider rounded-xl shadow-md transition cursor-pointer">
+        <div class="flex flex-wrap items-center gap-2.5">
+            <button type="button" @click="exportExcel()" class="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black uppercase tracking-wider rounded-xl shadow-md transition cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                </svg>
+                <span>Export Excel</span>
+            </button>
+            <button type="button" @click="openAddModal = true" class="inline-flex items-center gap-2 px-4 py-2.5 bg-[#a38c29] hover:bg-[#8a7522] text-white text-xs font-black uppercase tracking-wider rounded-xl shadow-md transition cursor-pointer">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/>
                 </svg>
@@ -562,6 +569,179 @@ function chartOfAccountsMasterData(initialAccounts) {
             this.search = '';
             this.accountTypeFilter = '';
             this.statusFilter = '';
+        },
+
+        async exportExcel() {
+            const rows = this.filteredAccounts || [];
+            const typeCounts = rows.reduce((acc, item) => {
+                const t = (item.account_type || 'OTHER').toUpperCase();
+                acc[t] = (acc[t] || 0) + 1;
+                return acc;
+            }, {});
+
+            const filterParts = [];
+            if (this.accountTypeFilter) filterParts.push('Type: ' + this.accountTypeFilter);
+            if (this.statusFilter) filterParts.push('Status: ' + this.statusFilter.toUpperCase());
+            if (this.search && this.search.trim() !== '') filterParts.push('Search: ' + this.search.trim());
+            const filterSummary = filterParts.length > 0 ? filterParts.join(' | ') : 'All Account Heads';
+
+            // Offline fallback to CSV if ExcelJS CDN is unavailable
+            if (typeof ExcelJS === 'undefined') {
+                const esc = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+                const csvLines = [
+                    ['Sl No', 'Account Code', 'Account Name', 'Account Type', 'Status', 'Lock Status', 'Remarks'].map(esc).join(',')
+                ];
+                rows.forEach((acc, idx) => {
+                    const isLocked = !!(acc.is_historical || acc.is_editable === false);
+                    csvLines.push([
+                        idx + 1,
+                        acc.account_code || '',
+                        acc.account_name || '',
+                        acc.account_type || '',
+                        acc.is_active ? 'Active' : 'Inactive',
+                        isLocked ? 'Historical (Locked)' : 'Editable',
+                        acc.remarks || ''
+                    ].map(esc).join(','));
+                });
+                const blob = new Blob([csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'Chart_of_Accounts_Master.csv';
+                a.click();
+                window.URL.revokeObjectURL(url);
+                return;
+            }
+
+            const workbook = new ExcelJS.Workbook();
+            const worksheet = workbook.addWorksheet('Chart of Accounts', {
+                views: [{ state: 'frozen', ySplit: 5, showGridLines: true }]
+            });
+
+            worksheet.columns = [
+                { key: 'sl', width: 9 },
+                { key: 'code', width: 16 },
+                { key: 'name', width: 42 },
+                { key: 'type', width: 16 },
+                { key: 'status', width: 14 },
+                { key: 'lock', width: 22 },
+                { key: 'remarks', width: 38 }
+            ];
+
+            // Title Row
+            worksheet.mergeCells('A1:G1');
+            const titleCell = worksheet.getCell('A1');
+            titleCell.value = 'TABASCO HINDUSTAN INFRA DEVELOPERS PVT LTD — CHART OF ACCOUNTS MASTER';
+            titleCell.font = { name: 'Calibri', size: 13, bold: true, color: { argb: 'FFFFFFFF' } };
+            titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF17365D' } };
+            titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
+            worksheet.getRow(1).height = 30;
+
+            // Subtitle / Metadata Row
+            worksheet.mergeCells('A2:G2');
+            const metaCell = worksheet.getCell('A2');
+            metaCell.value = `Filter: ${filterSummary}   |   Total Records: ${rows.length}   |   Generated: ${new Date().toLocaleDateString('en-GB')}`;
+            metaCell.font = { name: 'Calibri', size: 10, italic: true, color: { argb: 'FF334155' } };
+            metaCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+            metaCell.alignment = { horizontal: 'center', vertical: 'middle' };
+            worksheet.getRow(2).height = 22;
+
+            // Category Summary Strip
+            worksheet.mergeCells('A3:G3');
+            const summaryCell = worksheet.getCell('A3');
+            summaryCell.value = `ASSET: ${typeCounts.ASSET || 0}   |   LIABILITY: ${typeCounts.LIABILITY || 0}   |   EQUITY: ${typeCounts.EQUITY || 0}   |   REVENUE: ${typeCounts.REVENUE || 0}   |   EXPENSE: ${typeCounts.EXPENSE || 0}`;
+            summaryCell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF7C5E1A' } };
+            summaryCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEFDF5' } };
+            summaryCell.alignment = { horizontal: 'center', vertical: 'middle' };
+            worksheet.getRow(3).height = 22;
+
+            worksheet.getRow(4).height = 8;
+
+            // Header Row (Row 5)
+            const headers = ['Sl No', 'Account Code', 'Account Name', 'Account Type', 'Status', 'Lock Status', 'Remarks'];
+            const headerRow = worksheet.getRow(5);
+            headerRow.height = 26;
+            headers.forEach((text, i) => {
+                const c = headerRow.getCell(i + 1);
+                c.value = text;
+                c.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+                c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2A2415' } };
+                c.alignment = { horizontal: (i === 0 || i === 1 || i === 3 || i === 4) ? 'center' : 'left', vertical: 'middle' };
+                c.border = {
+                    top: { style: 'thin', color: { argb: 'FF94A3B8' } },
+                    left: { style: 'thin', color: { argb: 'FF94A3B8' } },
+                    bottom: { style: 'medium', color: { argb: 'FFA38C29' } },
+                    right: { style: 'thin', color: { argb: 'FF94A3B8' } }
+                };
+            });
+
+            const typeColors = {
+                ASSET: 'FF1D4ED8',
+                LIABILITY: 'FFB45309',
+                REVENUE: 'FF047857',
+                EXPENSE: 'FFBE123C',
+                EQUITY: 'FF7E22CE'
+            };
+
+            rows.forEach((acc, idx) => {
+                const isLocked = !!(acc.is_historical || acc.is_editable === false);
+                const rIdx = idx + 6;
+                const row = worksheet.getRow(rIdx);
+                row.height = 21;
+                const rowBg = idx % 2 === 1 ? 'FFF8FAFC' : 'FFFFFFFF';
+                const accType = (acc.account_type || '').toUpperCase();
+
+                const values = [
+                    idx + 1,
+                    acc.account_code || '',
+                    acc.account_name || '',
+                    accType,
+                    acc.is_active ? 'Active' : 'Inactive',
+                    isLocked ? 'Historical (Locked)' : 'Editable',
+                    acc.remarks || ''
+                ];
+
+                values.forEach((val, cIdx) => {
+                    const cell = row.getCell(cIdx + 1);
+                    cell.value = val;
+                    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: rowBg } };
+                    cell.border = {
+                        top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+                        left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+                        bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+                        right: { style: 'thin', color: { argb: 'FFE2E8F0' } }
+                    };
+
+                    if (cIdx === 0) {
+                        cell.alignment = { horizontal: 'center', vertical: 'middle' };
+                        cell.font = { name: 'Calibri', size: 10, color: { argb: 'FF475569' } };
+                    } else if (cIdx === 1) {
+                        cell.alignment = { horizontal: 'center', vertical: 'middle' };
+                        cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF8C6D27' } };
+                    } else if (cIdx === 3) {
+                        cell.alignment = { horizontal: 'center', vertical: 'middle' };
+                        cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: typeColors[accType] || 'FF1E293B' } };
+                    } else if (cIdx === 4) {
+                        cell.alignment = { horizontal: 'center', vertical: 'middle' };
+                        cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: acc.is_active ? 'FF047857' : 'FF64748B' } };
+                    } else if (cIdx === 5) {
+                        cell.alignment = { horizontal: 'left', vertical: 'middle' };
+                        cell.font = { name: 'Calibri', size: 10, bold: isLocked, color: { argb: isLocked ? 'FFB45309' : 'FF334155' } };
+                    } else {
+                        cell.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
+                        cell.font = { name: 'Calibri', size: 10, color: { argb: 'FF0F172A' } };
+                    }
+                });
+            });
+
+            const buffer = await workbook.xlsx.writeBuffer();
+            const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+            const url = window.URL.createObjectURL(blob);
+            const anchor = document.createElement('a');
+            anchor.href = url;
+            anchor.download = 'Chart_of_Accounts_Master.xlsx';
+            anchor.click();
+            window.URL.revokeObjectURL(url);
         }
     };
 }

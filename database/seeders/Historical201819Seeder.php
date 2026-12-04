@@ -46,7 +46,7 @@ class Historical201819Seeder extends Seeder
 
                 // Current Assets (< 1200)
                 ['account_code' => '1014', 'account_name' => 'Loans & Advances (Asset)', 'account_type' => 'ASSET', 'remarks' => 'Tabasco Historical Current Asset'],
-                ['account_code' => '1018', 'account_name' => 'ADVANCES', 'account_type' => 'ASSET', 'remarks' => 'Tabasco Historical Current Asset'],
+                ['account_code' => '1018', 'account_name' => 'Advances', 'account_type' => 'ASSET', 'remarks' => 'Tabasco Historical Current Asset'],
                 ['account_code' => '1021', 'account_name' => 'Opening Stock (Carried WIP)', 'account_type' => 'ASSET', 'remarks' => 'Tabasco Historical Opening Stock Carried on BS'],
                 ['account_code' => '1032', 'account_name' => 'Deferred Tax Assets', 'account_type' => 'ASSET', 'remarks' => 'Tabasco Historical Current Asset'],
                 ['account_code' => '1041', 'account_name' => 'Govardhan Group - Receivable', 'account_type' => 'ASSET', 'remarks' => 'Tabasco Historical Current Asset'],
@@ -166,7 +166,7 @@ class Historical201819Seeder extends Seeder
                 ['account_id' => '1014', 'debit' => 22848000.00, 'credit' => 0.00,        'narration' => 'Opening Balance (1-Apr-2018) - Loans & Advances (Asset)'],
                 ['account_id' => '1002', 'debit' => 3977.00,     'credit' => 0.00,        'narration' => 'Opening Balance (1-Apr-2018) - Cash-in-hand'],
                 ['account_id' => '1001', 'debit' => 1490263.45,  'credit' => 0.00,        'narration' => 'Opening Balance (1-Apr-2018) - Bank Accounts'],
-                ['account_id' => '1018', 'debit' => 3000.00,     'credit' => 0.00,        'narration' => 'Opening Balance (1-Apr-2018) - ADVANCES'],
+                ['account_id' => '1018', 'debit' => 3000.00,     'credit' => 0.00,        'narration' => 'Opening Balance (1-Apr-2018) - Advances'],
                 ['account_id' => '1032', 'debit' => 1913.00,     'credit' => 0.00,        'narration' => 'Opening Balance (1-Apr-2018) - Defered Tax Asset'],
                 ['account_id' => '1041', 'debit' => 1320000.00,  'credit' => 0.00,        'narration' => 'Opening Balance (1-Apr-2018) - Gst Receivable - Govardhan Group'],
                 ['account_id' => '1042', 'debit' => 62780.00,    'credit' => 0.00,        'narration' => 'Opening Balance (1-Apr-2018) - Gst Receivable - Ramya'],
@@ -241,7 +241,7 @@ class Historical201819Seeder extends Seeder
                 ['account_id' => '1014', 'debit' => 66765879.00, 'credit' => 300000.00,   'narration' => 'Loans & Advances (Asset) Transactions (FY 2018-19)'],
                 ['account_id' => '1002', 'debit' => 430500.00,   'credit' => 431153.24,   'narration' => 'Cash-in-hand Transactions (FY 2018-19)'],
                 ['account_id' => '1001', 'debit' => 92883266.00, 'credit' => 93781877.50, 'narration' => 'Bank Accounts Transactions (FY 2018-19)'],
-                ['account_id' => '1018', 'debit' => 49000.00,    'credit' => 49000.00,    'narration' => 'ADVANCES Transactions (FY 2018-19)'],
+                ['account_id' => '1018', 'debit' => 49000.00,    'credit' => 49000.00,    'narration' => 'Advances Transactions (FY 2018-19)'],
                 ['account_id' => '1047', 'debit' => 100000.00,   'credit' => 100000.00,   'narration' => 'Advance to N M Salim Cleared (FY 2018-19)'],
                 ['account_id' => '1041', 'debit' => 0.00,        'credit' => 1320000.00,  'narration' => 'Gst Receivable - Govardhan Group Cleared (FY 2018-19)'],
                 ['account_id' => '1042', 'debit' => 0.00,        'credit' => 62780.00,    'narration' => 'Gst Receivable - Ramya Cleared (FY 2018-19)'],

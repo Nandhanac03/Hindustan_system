@@ -47,7 +47,7 @@ class Historical201718Seeder extends Seeder
                 // Current Assets (< 1200)
                 ['account_code' => '1014', 'account_name' => 'Loans & Advances (Asset)', 'account_type' => 'ASSET', 'remarks' => 'Tabasco Historical Current Asset'],
                 ['account_code' => '1016', 'account_name' => 'Staff Advance', 'account_type' => 'ASSET', 'remarks' => 'Tabasco Historical Current Asset'],
-                ['account_code' => '1018', 'account_name' => 'ADVANCES', 'account_type' => 'ASSET', 'remarks' => 'Tabasco FY 2017-18 Current Asset'],
+                ['account_code' => '1018', 'account_name' => 'Advances', 'account_type' => 'ASSET', 'remarks' => 'Tabasco FY 2017-18 Current Asset'],
                 ['account_code' => '1019', 'account_name' => 'Difference in opening balances', 'account_type' => 'ASSET', 'remarks' => 'Tabasco FY 2017-18 Opening Rounding Adjustment'],
                 ['account_code' => '1021', 'account_name' => 'Opening Stock (Carried WIP)', 'account_type' => 'ASSET', 'remarks' => 'Tabasco FY 2017-18 Opening Stock Carried on BS'],
                 ['account_code' => '1032', 'account_name' => 'Deferred Tax Assets', 'account_type' => 'ASSET', 'remarks' => 'Tabasco Historical Current Asset'],
@@ -163,7 +163,7 @@ class Historical201718Seeder extends Seeder
                 // Current Assets (78,048,394.50 Dr)
                 ['account_id' => '1002', 'debit' => 3684.00,     'credit' => 0.00,        'narration' => 'Opening Balance (1-Apr-2017) - Cash-in-hand'],
                 ['account_id' => '1001', 'debit' => 46364.50,    'credit' => 0.00,        'narration' => 'Opening Balance (1-Apr-2017) - Bank Accounts'],
-                ['account_id' => '1018', 'debit' => 1000000.00,  'credit' => 0.00,        'narration' => 'Opening Balance (1-Apr-2017) - ADVANCES'],
+                ['account_id' => '1018', 'debit' => 1000000.00,  'credit' => 0.00,        'narration' => 'Opening Balance (1-Apr-2017) - Advances'],
                 ['account_id' => '1032', 'debit' => 23135.00,    'credit' => 0.00,        'narration' => 'Opening Balance (1-Apr-2017) - Deferred Tax Asset'],
                 ['account_id' => '1021', 'debit' => 76940211.00, 'credit' => 0.00,        'narration' => 'Opening Balance (1-Apr-2017) - Opening Stock (Carried WIP)'],
                 ['account_id' => '1043', 'debit' => 27000.00,    'credit' => 0.00,        'narration' => 'Opening Balance (1-Apr-2017) - Rent Deposit'],
@@ -234,7 +234,7 @@ class Historical201718Seeder extends Seeder
                 ['account_id' => '1014', 'debit' => 22848000.00, 'credit' => 0.00,        'narration' => 'Loans & Advances (Asset) (FY 2017-18)'],
                 ['account_id' => '1002', 'debit' => 545000.00,   'credit' => 544707.00,   'narration' => 'Cash-in-hand Transactions (FY 2017-18)'],
                 ['account_id' => '1001', 'debit' => 46252059.00, 'credit' => 44808160.05, 'narration' => 'Bank Accounts Transactions (FY 2017-18)'],
-                ['account_id' => '1018', 'debit' => 45000.00,    'credit' => 1042000.00,  'narration' => 'ADVANCES Transactions (FY 2017-18)'],
+                ['account_id' => '1018', 'debit' => 45000.00,    'credit' => 1042000.00,  'narration' => 'Advances Transactions (FY 2017-18)'],
                 ['account_id' => '1032', 'debit' => 0.00,        'credit' => 16020.00,    'narration' => 'Deferred Tax Asset Reversal (FY 2017-18)'],
                 ['account_id' => '1041', 'debit' => 1320000.00,  'credit' => 0.00,        'narration' => 'Govardhan Group - Receivable (FY 2017-18)'],
                 ['account_id' => '1042', 'debit' => 62780.00,    'credit' => 0.00,        'narration' => 'Ramya - Receivable (FY 2017-18)'],
