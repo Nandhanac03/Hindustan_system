@@ -25,4 +25,22 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->wantsJson(),
         );
+
+        $exceptions->render(function (\App\Exceptions\LockInPeriodException $e, Request $request) {
+            if ($request->is('api/*') || $request->expectsJson() || $request->ajax()) {
+                return response()->json([
+                    'message'          => $e->getMessage(),
+                    'lock_in_period'   => true,
+                    'lock_type'        => $e->lockType,
+                    'lock_from_date'   => $e->lockFromDate,
+                    'transaction_date' => $e->transactionDate,
+                ], 423);
+            }
+
+            if ($request->headers->has('referer')) {
+                return redirect()->back()->withInput()->with('error', $e->getMessage());
+            }
+
+            return redirect('/dashboard')->with('error', $e->getMessage());
+        });
     })->create();

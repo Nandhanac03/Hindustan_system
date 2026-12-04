@@ -229,6 +229,14 @@ Route::middleware(['auth', 'system.active', 'module.permission'])->group(functio
         Route::post('/activity-logs/clear', [\App\Http\Controllers\Admin\ActivityLogController::class, 'clearLogs'])->name('activity-logs.clear');
         Route::get('/activity-logs/export', [\App\Http\Controllers\Admin\ActivityLogController::class, 'exportBatch'])->name('activity-logs.export');
         Route::get('/activity-logs/export-pdf', [\App\Http\Controllers\Admin\ActivityLogController::class, 'exportPdf'])->name('activity-logs.export-pdf');
+
+        // Lock In Period (Super Admin enforced lock & unlock approval)
+        Route::get('/lock-in-period', [\App\Http\Controllers\LockInPeriodController::class, 'index'])->name('lock-in-period.index');
+        Route::post('/lock-in-period/enable', [\App\Http\Controllers\LockInPeriodController::class, 'enable'])->name('lock-in-period.enable');
+        Route::post('/lock-in-period/request-unlock', [\App\Http\Controllers\LockInPeriodController::class, 'requestUnlock'])->name('lock-in-period.request-unlock');
+        Route::post('/lock-in-period/disable', [\App\Http\Controllers\LockInPeriodController::class, 'disableWithApproval'])->name('lock-in-period.disable');
+        Route::post('/lock-in-period/unlock-requests/{unlockRequest}/approve', [\App\Http\Controllers\LockInPeriodController::class, 'approveUnlock'])->name('lock-in-period.unlock-requests.approve');
+        Route::post('/lock-in-period/unlock-requests/{unlockRequest}/reject', [\App\Http\Controllers\LockInPeriodController::class, 'rejectUnlock'])->name('lock-in-period.unlock-requests.reject');
     });
 
     // Project Settings

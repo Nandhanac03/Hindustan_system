@@ -73,6 +73,7 @@ class ExpenseController extends Controller
         ]);
 
         $billFilePath = null;
+        \App\Models\LockInPeriod::assertDateUnlocked($request->bill_date, 'Expense Bill', 'financial');
         if ($request->hasFile('bill_file')) {
             $billFilePath = $request->file('bill_file')->store('bills', 'public');
         }

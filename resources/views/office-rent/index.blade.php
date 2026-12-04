@@ -283,21 +283,28 @@
                             </td>
                             <td class="px-4 py-3 text-right whitespace-nowrap">
                                 <div class="inline-flex items-center justify-end gap-1.5">
+                                    @php
+                                        $rentLocked = \App\Models\LockInPeriod::isDateLocked($rent->payment_date ?? $rent->voucher_date, 'financial');
+                                    @endphp
                                     @if(auth()->user()->hasModulePermission('office_rent.manage', 'view'))
                                     <button type="button" @click="initView({{ $rent->id }})" class="p-2 rounded-lg bg-[#a38c29]/10 hover:bg-[#a38c29]/20 text-[#a38c29] hover:text-[#8a7522] transition inline-flex items-center justify-center shadow-xs cursor-pointer" title="View Office Rent Details">
                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                                     </button>
                                     @endif
-                                    @if($rent->payment_status === 'Unpaid' && auth()->user()->hasModulePermission('office_rent.manage', 'edit'))
-                                    <button type="button" @click="initPay({{ $rent->id }})" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-extrabold uppercase tracking-wider transition inline-flex items-center gap-1 shadow-xs cursor-pointer" title="Pay Unpaid Rent via Bank">
-                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
-                                        <span>Pay</span>
-                                    </button>
-                                    @endif
-                                    @if(auth()->user()->hasModulePermission('office_rent.manage', 'delete'))
-                                    <button type="button" @click="openDeleteConfirm('{{ route('office-rent.destroy', $rent->id) }}', {{ Js::from($rent->office_location . ' - ' . $rent->rent_period_label) }})" class="p-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 hover:text-rose-700 transition inline-flex items-center justify-center shadow-xs cursor-pointer" title="Delete Rent Entry">
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                                    </button>
+                                    @if($rentLocked)
+                                        <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold" title="Locked under Lock In Period">🔒 Locked</span>
+                                    @else
+                                        @if($rent->payment_status === 'Unpaid' && auth()->user()->hasModulePermission('office_rent.manage', 'edit'))
+                                        <button type="button" @click="initPay({{ $rent->id }})" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-extrabold uppercase tracking-wider transition inline-flex items-center gap-1 shadow-xs cursor-pointer" title="Pay Unpaid Rent via Bank">
+                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
+                                            <span>Pay</span>
+                                        </button>
+                                        @endif
+                                        @if(auth()->user()->hasModulePermission('office_rent.manage', 'delete'))
+                                        <button type="button" @click="openDeleteConfirm('{{ route('office-rent.destroy', $rent->id) }}', {{ Js::from($rent->office_location . ' - ' . $rent->rent_period_label) }})" class="p-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 hover:text-rose-700 transition inline-flex items-center justify-center shadow-xs cursor-pointer" title="Delete Rent Entry">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                        </button>
+                                        @endif
                                     @endif
                                 </div>
                             </td>

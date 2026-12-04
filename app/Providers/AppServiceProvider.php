@@ -4,8 +4,10 @@ namespace App\Providers;
 
 use App\Listeners\RecordModelActivity;
 use App\Models\ActivityLog;
+use App\Models\LockInPeriod;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Request;
 use Illuminate\Support\Facades\Schema;
@@ -71,6 +73,16 @@ class AppServiceProvider extends ServiceProvider
                 'user_agent' => Str::limit((string) (Request::userAgent() ?? 'Browser'), 250, ''),
             ]);
         });
+
+        Event::listen(
+            ['eloquent.saving: *', 'eloquent.deleting: *'],
+            function (string $eventName, array $data): void {
+                $model = $data[0] ?? null;
+                if ($model instanceof Model) {
+                    LockInPeriod::checkModelMutation($model, $eventName);
+                }
+            }
+        );
 
         Event::listen(
             ['eloquent.created: *', 'eloquent.updated: *', 'eloquent.deleted: *'],

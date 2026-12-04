@@ -70,6 +70,18 @@
             color: #ffffff !important;
         }
     </style>
+    <script>
+        window.__ERP_LOCK_IN_PERIOD__ = @json(\App\Models\LockInPeriod::jsConfig());
+        window.isErpDateLocked = function (dateStr, scope = 'financial') {
+            const cfg = window.__ERP_LOCK_IN_PERIOD__;
+            if (!cfg || !cfg.active || !cfg.lock_from_date) return false;
+            if (scope === 'all' && cfg.lock_type !== 'all') return false;
+            if (!dateStr) return scope === 'all';
+            const clean = String(dateStr).trim().split('T')[0].split(' ')[0];
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return false;
+            return clean <= cfg.lock_from_date;
+        };
+    </script>
 </head>
 <body class="h-full bg-slate-50 text-slate-900" 
       x-data="{ 
@@ -813,7 +825,7 @@
         @endif
 
         <!-- ⚙️ System Settings & Administration -->
-        @if(auth()->user()->canAccessAnySubModule(['engineers.manage', 'cheque-statuses.manage', 'floors.manage', 'unit-types.manage', 'users.manage', 'roles.manage', 'modules.manage', 'activity_logs.manage']))
+        @if(auth()->user()->canAccessAnySubModule(['engineers.manage', 'cheque-statuses.manage', 'floors.manage', 'unit-types.manage', 'users.manage', 'roles.manage', 'modules.manage', 'activity_logs.manage', 'lock-in-period.manage']))
         <p class="px-2 pt-3 pb-0.5 text-[9.5px] font-bold text-white/60 uppercase tracking-wider">Administration</p>
         
         <!-- Master Configuration -->
@@ -895,6 +907,16 @@
                 @endif
             </div>
         </div>
+        @endif
+
+        <!-- 🔒 Lock In Period -->
+        @if(auth()->user()->canViewModule('lock-in-period.manage'))
+        <a href="{{ route('admin.lock-in-period.index') }}" class="flex items-center gap-2 px-2 py-2 mt-1 text-xs font-semibold rounded-lg transition-all duration-200 {{ Request::routeIs('admin.lock-in-period.*') ? 'bg-[#a38c29] text-white shadow-md font-bold' : 'text-white/90 hover:text-primary-300 hover:bg-slate-800/30' }}">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+            </svg>
+            <span>Lock In Period</span>
+        </a>
         @endif
         @endif
 
@@ -987,6 +1009,12 @@
                             <a href="{{ route('admin.users.index') }}" class="flex items-center gap-2 px-2.5 py-1.5 text-xs text-slate-700 hover:bg-slate-50 rounded-lg font-semibold transition">
                                 <svg class="w-3.5 h-3.5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
                                 Users & Roles Settings
+                            </a>
+                            @endif
+                            @if(auth()->user()->canViewModule('lock-in-period.manage'))
+                            <a href="{{ route('admin.lock-in-period.index') }}" class="flex items-center gap-2 px-2.5 py-1.5 text-xs text-slate-700 hover:bg-slate-50 rounded-lg font-semibold transition">
+                                <svg class="w-3.5 h-3.5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                                Lock In Period
                             </a>
                             @endif
                         </div>
@@ -1336,6 +1364,24 @@
                     setTimeout(closeStatusModal, 4500);
                 };
             </script>
+
+            @php
+                $globalErpLock = \App\Models\LockInPeriod::currentActive();
+            @endphp
+            @if($globalErpLock && !Request::routeIs('admin.lock-in-period.*'))
+                <div class="mb-4 rounded-xl bg-amber-50 border border-amber-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900 shadow-2xs">
+                    <div class="flex items-center gap-2">
+                        <svg class="w-4 h-4 text-amber-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                        <span>
+                            <strong>Lock In Period Active ({{ $globalErpLock->lock_type === 'all' ? 'All Transactions Lock' : 'Financial Lock' }}):</strong>
+                            Records dated on or before <strong>{{ $globalErpLock->lock_from_date->format('d-m-Y') }}</strong> are locked against edit/delete/modification{{ Request::routeIs('reports.*') ? ' (Reports: View Only)' : '' }}.
+                        </span>
+                    </div>
+                    @if(auth()->user()?->canViewModule('lock-in-period.manage'))
+                        <a href="{{ route('admin.lock-in-period.index') }}" class="font-bold underline text-amber-800 hover:text-amber-950 shrink-0">View Lock Status</a>
+                    @endif
+                </div>
+            @endif
 
             {!! $slot ?? '' !!}
             @yield('content')

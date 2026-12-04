@@ -134,6 +134,7 @@ class RecordModelActivity
     {
         return match (true) {
             in_array($modelName, ['User', 'Role', 'Permission', 'ErpModule', 'ErpSubModule', 'System'], true) => 'Users & Roles',
+            in_array($modelName, ['LockInPeriod', 'LockInUnlockRequest'], true) => 'Lock In Period',
             in_array($modelName, ['Project', 'Unit', 'UnitType', 'Floor', 'PartnerShare', 'UnitRateLog', 'UnitStatusLog'], true) => 'Projects & Configuration',
             in_array($modelName, ['Sale', 'SaleUnit', 'SaleExtraWork', 'SaleStatusLog', 'Booking', 'Deal'], true) => 'Sales & Booking',
             in_array($modelName, ['Customer', 'CustomerInstallment', 'Receipt', 'ReceiptStore', 'ReceiptRealizationLog', 'EmiSchedule', 'EmiRescheduleLog', 'CollectionReminder'], true) => 'Customer & Collections',

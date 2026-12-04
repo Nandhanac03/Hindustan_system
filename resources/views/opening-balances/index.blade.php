@@ -119,7 +119,9 @@
                 <span>Add Account Head</span>
             </button>
 
-            @if(!$isLocked)
+            @if(\App\Models\LockInPeriod::isDateLocked(null, 'all'))
+                <span class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold uppercase tracking-wider">🔒 Locked (All Transactions Lock)</span>
+            @elseif(!$isLocked)
                 {{-- Admin Reset / Override Button (Option B Strict Rule) --}}
                 <button type="button" @click="toggleAdminEditMode()" 
                         class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-xs font-black shadow-xs transition cursor-pointer uppercase tracking-wider"
@@ -821,7 +823,9 @@
             </div>
 
             {{-- Bottom Save Floating Action Bar (Only visible when unlocked) --}}
-            @if(!$isLocked)
+            @if(\App\Models\LockInPeriod::isDateLocked(null, 'all'))
+                <span class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold uppercase tracking-wider">🔒 Locked (All Transactions Lock)</span>
+            @elseif(!$isLocked)
                 <div class="px-6 py-4 bg-[#fbf9f1] border-t border-amber-200/60 flex items-center justify-end">
                     <button type="submit" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#a38c29] to-[#8a7522] hover:from-[#8a7522] hover:to-[#73611b] text-white text-xs font-extrabold shadow-sm shadow-[#a38c29]/30 hover:shadow-md transition cursor-pointer uppercase tracking-wider">
                         <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>

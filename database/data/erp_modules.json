@@ -914,20 +914,6 @@
         "status": "active",
         "sub_modules": [
             {
-                "id": 57,
-                "name": "Employee",
-                "code": "employees.manage",
-                "route_name": "employees.index",
-                "actions": [
-                    "view",
-                    "create",
-                    "edit",
-                    "delete"
-                ],
-                "description": "Employee directory, designation, departments, and payroll profiles",
-                "status": "active"
-            },
-            {
                 "id": 58,
                 "name": "Engineer",
                 "code": "engineers.manage",
@@ -1049,6 +1035,183 @@
                     "pdf"
                 ],
                 "description": "Employee activity, presence timeline, exports, and recorded changes audit",
+                "status": "active"
+            }
+        ]
+    },
+    {
+        "id": 18,
+        "name": "Employees",
+        "code": "employees",
+        "section": "Human Capital",
+        "icon": "users",
+        "description": "Employee directory, HR profiles, attendance, payroll, documents, and assets",
+        "order": 17,
+        "status": "active",
+        "sub_modules": [
+            {
+                "id": 57,
+                "name": "Employees",
+                "code": "employees.manage",
+                "route_name": "employees.index",
+                "actions": [
+                    "view",
+                    "create",
+                    "edit",
+                    "delete",
+                    "excel",
+                    "pdf"
+                ],
+                "description": "Employee directory, HR profiles, attendance, salary, payroll, documents, and assets",
+                "status": "active"
+            }
+        ]
+    },
+    {
+        "id": 19,
+        "name": "Payroll",
+        "code": "payroll",
+        "section": "Human Capital",
+        "icon": "banknotes",
+        "description": "Financial periods, leave quotas, salary heads, monthly salary processing, and salary reports",
+        "order": 18,
+        "status": "active",
+        "sub_modules": [
+            {
+                "id": 66,
+                "name": "Financial Period",
+                "code": "payroll.financial_period",
+                "route_name": "payroll.financial-period.index",
+                "actions": [
+                    "view",
+                    "create",
+                    "edit",
+                    "delete"
+                ],
+                "description": "Configure payroll financial periods and working days",
+                "status": "active"
+            },
+            {
+                "id": 67,
+                "name": "Leave Quota",
+                "code": "payroll.leave_quota",
+                "route_name": "payroll.leave-quota.index",
+                "actions": [
+                    "view",
+                    "create",
+                    "edit",
+                    "delete"
+                ],
+                "description": "Manage annual leave quotas and monthly accruals",
+                "status": "active"
+            },
+            {
+                "id": 68,
+                "name": "Salary Head",
+                "code": "payroll.salary_head",
+                "route_name": "payroll.salary-head.index",
+                "actions": [
+                    "view",
+                    "create",
+                    "edit",
+                    "delete"
+                ],
+                "description": "Monthly payroll batches and salary head summaries",
+                "status": "active"
+            },
+            {
+                "id": 69,
+                "name": "Salary",
+                "code": "payroll.salary",
+                "route_name": "payroll.salary.index",
+                "actions": [
+                    "view",
+                    "create",
+                    "edit",
+                    "delete",
+                    "excel",
+                    "pdf"
+                ],
+                "description": "Employee salary processing, deductions, and disbursement",
+                "status": "active"
+            },
+            {
+                "id": 70,
+                "name": "Salary Report",
+                "code": "payroll.salary_report",
+                "route_name": "payroll.salary-report.index",
+                "actions": [
+                    "view",
+                    "excel",
+                    "pdf"
+                ],
+                "description": "Salary report summary by payroll head and employee",
+                "status": "active"
+            },
+            {
+                "id": 71,
+                "name": "Allowance & Deduction",
+                "code": "payroll.components",
+                "route_name": "payroll.components.index",
+                "actions": [
+                    "view",
+                    "create",
+                    "edit",
+                    "delete"
+                ],
+                "description": "Master table for salary allowances and deductions",
+                "status": "active"
+            }
+        ]
+    },
+    {
+        "id": 20,
+        "name": "Office Rent",
+        "code": "office_rent",
+        "section": "Finance & Analytics",
+        "icon": "building-office-2",
+        "description": "Office rent booking, TDS deduction, and bank disbursement",
+        "order": 19,
+        "status": "active",
+        "sub_modules": [
+            {
+                "id": 72,
+                "name": "Office Rent",
+                "code": "office_rent.manage",
+                "route_name": "office-rent.index",
+                "actions": [
+                    "view",
+                    "create",
+                    "edit",
+                    "delete",
+                    "excel"
+                ],
+                "description": "Manage office rent entries, TDS deductions, and landlord payments",
+                "status": "active"
+            }
+        ]
+    },
+    {
+        "id": 21,
+        "name": "Lock In Period",
+        "code": "lock_in_period",
+        "section": "Administration",
+        "icon": "lock-closed",
+        "description": "System-wide financial & transaction lock-in period with Super Admin unlock approval",
+        "order": 20,
+        "status": "active",
+        "sub_modules": [
+            {
+                "id": 74,
+                "name": "Lock In Period",
+                "code": "lock-in-period.manage",
+                "route_name": "admin.lock-in-period.*",
+                "actions": [
+                    "view",
+                    "create",
+                    "edit"
+                ],
+                "description": "Configure financial lock-in periods and approve unlock requests (Super Admin controlled)",
                 "status": "active"
             }
         ]

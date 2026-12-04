@@ -645,7 +645,12 @@
 
                                 <td class="px-3 py-3.5 text-right whitespace-nowrap align-middle">
                                     <div class="flex items-center justify-end gap-1.5">
-                                        @if($isVerified && !$isCleared)
+                                        @php
+                                            $billLocked = \App\Models\LockInPeriod::isDateLocked($bill->verified_date ?? $bill->submit_date, 'financial');
+                                        @endphp
+                                        @if($billLocked && !$isCleared)
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold" title="Locked under Lock In Period">🔒 Locked</span>
+                                        @elseif($isVerified && !$isCleared)
                                             <!-- Disburse Payment Button -->
                                             <button type="button" @click="openDisburseModal({{ json_encode($bill) }})"
                                                     class="p-2 rounded-lg bg-[#09876B]/10 hover:bg-[#09876B]/20 text-[#09876B] hover:text-[#076852] transition inline-flex items-center justify-center shadow-2xs cursor-pointer"

@@ -1299,7 +1299,10 @@
                                 <td class="px-4 py-3.5 text-center">
                                     <div class="flex items-center justify-center gap-1.5">
                                         @unless(request()->routeIs('cheque-realization.realized'))
-                                            <template x-if="!receipt.is_terminal">
+                                            <template x-if="window.isErpDateLocked(receipt.receipt_date, 'financial')">
+                                                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-black" title="Locked under Lock In Period">🔒 Locked</span>
+                                            </template>
+                                            <template x-if="!window.isErpDateLocked(receipt.receipt_date, 'financial') && !receipt.is_terminal">
                                                 <button type="button" @click.prevent="openProcessModal(receipt)"
                                                         class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#a38c29]/10 hover:bg-[#a38c29] text-[#a38c29] hover:text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all duration-200 border border-[#a38c29]/30 hover:shadow-sm group cursor-pointer"
                                                         title="Process Clearance">
@@ -1307,7 +1310,7 @@
                                                     <svg class="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
                                                 </button>
                                             </template>
-                                            <template x-if="receipt.is_terminal">
+                                            <template x-if="!window.isErpDateLocked(receipt.receipt_date, 'financial') && receipt.is_terminal">
                                                 <button type="button" @click.prevent="openReplaceModal(receipt)"
                                                         class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white rounded-xl text-[10px] font-black uppercase tracking-wider transition-all duration-200 border border-rose-300 hover:shadow-sm group cursor-pointer"
                                                         title="Replace Cheque / Re-Pay Existing EMI">

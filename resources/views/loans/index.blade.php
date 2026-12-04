@@ -592,13 +592,16 @@
                                         Ledger
                                     </a>
 
-                                    <template x-if="loan.status === 'Active'">
+                                    <template x-if="loan.status === 'Active' && !window.isErpDateLocked(loan.start_date, 'financial')">
                                         <button @click.stop="openEditInterestModal(loan)" 
                                                 class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition-all inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider shadow-xs active:scale-95 cursor-pointer" 
                                                 title="Edit Interest Rate">
                                             <svg class="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
                                             Interest
                                         </button>
+                                    </template>
+                                    <template x-if="window.isErpDateLocked(loan.start_date, 'financial')">
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold" title="Locked under Lock In Period">🔒 Locked</span>
                                     </template>
                                     
                                     <button @click.stop="openInterestLogsModal(loan.loan_account_no)" 

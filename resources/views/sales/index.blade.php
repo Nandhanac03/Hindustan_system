@@ -310,12 +310,15 @@
                                     <button @click="openViewModal(sale.id)" class="p-2 rounded-lg bg-[#a38c29]/10 hover:bg-[#a38c29]/20 text-[#a38c29] hover:text-[#8a7522] transition inline-flex items-center justify-center shadow-sm" title="View Sale">
                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                                     </button>
-                                    <button x-show="!['cancelled', 'exchanged', 'inactive'].includes((sale.status || '').toLowerCase())" @click="openEditModal(sale.id)" class="p-2 rounded-lg bg-[#09876B]/10 hover:bg-[#09876B]/20 text-[#09876B] hover:text-[#076852] transition inline-flex items-center justify-center shadow-sm" title="Edit Sale">
+                                    <button x-show="!isSaleLocked(sale) && !['cancelled', 'exchanged', 'inactive'].includes((sale.status || '').toLowerCase())" @click="openEditModal(sale.id)" class="p-2 rounded-lg bg-[#09876B]/10 hover:bg-[#09876B]/20 text-[#09876B] hover:text-[#076852] transition inline-flex items-center justify-center shadow-sm" title="Edit Sale">
                                         <svg class="w-4 h-4 text-[#09876B]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                                     </button>
-                                    <button x-show="!['cancelled', 'exchanged', 'inactive', 'returned'].includes((sale.status || '').toLowerCase())" @click="deactivateSale(sale)" class="p-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 hover:text-rose-800 transition inline-flex items-center justify-center shadow-sm" title="Deactivate Sale">
+                                    <button x-show="!isSaleLocked(sale) && !['cancelled', 'exchanged', 'inactive', 'returned'].includes((sale.status || '').toLowerCase())" @click="deactivateSale(sale)" class="p-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 hover:text-rose-800 transition inline-flex items-center justify-center shadow-sm" title="Deactivate Sale">
                                         <svg class="w-4 h-4 text-rose-600" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
                                     </button>
+                                    <span x-show="isSaleLocked(sale)" x-cloak class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold" title="Locked under Lock In Period">
+                                        🔒 Locked
+                                    </span>
                                 </div>
                             </td>
                         </tr>
@@ -2322,6 +2325,10 @@
 <script>
 function salesApp() {
     return {
+        isSaleLocked(sale) {
+            if (!sale || typeof window.isErpDateLocked !== 'function') return false;
+            return window.isErpDateLocked(sale.sale_date || sale.agreement_date || sale.created_at, 'financial');
+        },
         exportSalesReport() {
             if (typeof window.exportSalesReport === 'function') {
                 window.exportSalesReport();
@@ -2669,6 +2676,10 @@ function salesApp() {
             }
         },
         deactivateSale(sale) {
+            if (this.isSaleLocked(sale)) {
+                this.showToast('This sale is inside an active Lock In Period and cannot be modified.', 'error');
+                return;
+            }
             const hasEmis = (sale.payment_plan === 'emi') || (sale.emi_installment_count > 0);
             const hasReceipts = (sale.receipts && sale.receipts.length > 0);
             const doorNo = sale.unit ? sale.unit.door_no : (sale.sale_units && sale.sale_units[0] ? sale.sale_units[0].unit.door_no : 'Unknown Unit');
@@ -4766,12 +4777,21 @@ function salesApp() {
             .catch(err => { console.error(err); this.showToast('Network error.', 'error'); });
         },
         openEditModal(saleId) {
+            const existingRow = (this.sales || []).find(s => Number(s.id) === Number(saleId));
+            if (existingRow && this.isSaleLocked(existingRow)) {
+                this.showToast('This sale is inside an active Lock In Period and cannot be edited.', 'error');
+                return;
+            }
             this.errors = {};
             fetch(`{{ url('sales') }}/${saleId}/json`, {
                 headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
             })
             .then(res => res.json())
             .then(data => {
+                if (this.isSaleLocked(data.sale)) {
+                    this.showToast('This sale is inside an active Lock In Period and cannot be edited.', 'error');
+                    return;
+                }
                 this.activeSale = data.sale;
                 this.selectedUnit.edit = this.activeSale.unit ? {
                     id: this.activeSale.unit.id,

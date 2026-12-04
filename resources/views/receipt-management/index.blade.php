@@ -260,7 +260,12 @@
                                         </td>
                                          {{-- Quick Realize / Bounce Actions with Sleek Executive Styling --}}
                                          <td class="px-4 py-3.5 text-center" @click.stop>
-                                             <template x-if="r.can_realize && r.realization_status !== 'realized'">
+                                             <template x-if="window.isErpDateLocked(r.receipt_date, 'financial') && r.realization_status !== 'realized'">
+                                                 <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-black" title="Locked under Lock In Period">
+                                                     🔒 Locked
+                                                 </span>
+                                             </template>
+                                             <template x-if="!window.isErpDateLocked(r.receipt_date, 'financial') && r.can_realize && r.realization_status !== 'realized'">
                                                  <div class="inline-flex items-center justify-center gap-1.5">
                                                      <button type="button"
                                                              @click.prevent.stop="openRealizeModal(r)"
@@ -282,7 +287,7 @@
                                                      <span x-text="r.realized_at ? r.realized_at : 'Cleared'"></span>
                                                  </div>
                                              </template>
-                                             <template x-if="r.realization_status === 'bounced'">
+                                             <template x-if="!window.isErpDateLocked(r.receipt_date, 'financial') && r.realization_status === 'bounced'">
                                                  <button type="button"
                                                          @click.prevent.stop="openReinitializeModal(r)"
                                                          class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-[11px] font-extrabold uppercase tracking-wider shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-150 cursor-pointer">

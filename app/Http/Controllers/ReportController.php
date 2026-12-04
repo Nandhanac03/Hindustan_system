@@ -1933,6 +1933,7 @@ class ReportController extends Controller
             'date'                    => 'required|date',
             'remarks'                 => 'nullable|string|max:500',
         ]);
+        \App\Models\LockInPeriod::assertDateUnlocked($validated['date'], 'Partner Payout / Allocation', 'financial');
 
         $systemId = auth()->user()->system_id ?? 1;
         $user = auth()->user();

@@ -687,6 +687,7 @@ class PartnerController extends Controller
             'date'             => ['required', 'date'],
             'remarks'          => ['nullable', 'string', 'max:500'],
         ]);
+        \App\Models\LockInPeriod::assertDateUnlocked($data['date'], 'Partner Payout / Allocation', 'financial');
 
         $systemId = auth()->user()->system_id ?? 1;
         $partner  = Payee::where('type', 'Partner')->findOrFail($partnerId);

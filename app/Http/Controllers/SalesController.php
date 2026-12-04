@@ -19,6 +19,7 @@ use App\Models\JournalEntry;
 use App\Models\ChartOfAccount;
 use App\Models\VoucherType;
 use App\Models\CompanyBankAccount;
+use App\Models\LockInPeriod;
 use App\Models\Voucher;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
@@ -316,6 +317,10 @@ class SalesController extends Controller
         ]);
 
         return DB::transaction(function () use ($validated) {
+            LockInPeriod::assertDateUnlocked($validated['agreement_date'], 'Sale Booking', 'financial');
+            if (!empty($validated['initial_payment_date']) && (float) ($validated['initial_payment_amount'] ?? 0) > 0) {
+                LockInPeriod::assertDateUnlocked($validated['initial_payment_date'], 'Initial Receipt', 'financial');
+            }
             $unitsData = $validated['units'];
             // Compute aggregated totals
             $totalSaleAmount = 0.0;
@@ -621,6 +626,8 @@ class SalesController extends Controller
                         'line_narration' => 'Agent Payable Liability (' . ($brokerModel ? $brokerModel->name : '') . ')',
                     ]);
                 }
+            } catch (\App\Exceptions\LockInPeriodException $e) {
+                throw $e;
             } catch (\Exception $e) {
                 \Illuminate\Support\Facades\Log::error('Journal Voucher Creation Error on Sale #' . $sale->id . ': ' . $e->getMessage());
             }
@@ -655,6 +662,7 @@ class SalesController extends Controller
     public function update(Request $request, int $id): JsonResponse
     {
         $sale = Sale::findOrFail($id);
+        LockInPeriod::assertDateUnlocked($sale->sale_date ?? $sale->agreement_date ?? $sale->created_at, 'Sale Edit', 'financial');
         $validated = $request->validate([
             'sale_date'              => ['required', 'date'],
             'registration_date'      => ['nullable', 'date'],
@@ -692,6 +700,7 @@ class SalesController extends Controller
             'extra_works.*.gst_percentage' => ['nullable', 'numeric', 'min:0'],
         ]);
         return DB::transaction(function () use ($validated, $sale) {
+            LockInPeriod::assertDateUnlocked($validated['sale_date'], 'Sale Date', 'financial');
             $unitsData = $validated['units'];
             // Compute aggregated totals
             $totalSaleAmount = 0.0;
@@ -934,6 +943,7 @@ class SalesController extends Controller
             'bank_id'    => ['nullable', 'exists:banks,id'],
             'remarks'      => ['nullable', 'string'],
         ]);
+        LockInPeriod::assertDateUnlocked($validated['receipt_date'], 'Customer Receipt', 'financial');
         $receipt = Receipt::create([
             'sale_id'      => $sale->id,
             'customer_id'  => $sale->customer_id,
@@ -988,6 +998,7 @@ class SalesController extends Controller
             'gst_amount'             => ['nullable', 'numeric', 'min:0'],
         ]);
         $sale = Sale::with(['saleUnits.unit.unitType'])->findOrFail($id);
+        LockInPeriod::assertDateUnlocked($sale->sale_date ?? $sale->agreement_date ?? $sale->created_at, 'Sale Status / Cancellation', 'financial');
         $fromStatus = $sale->status;
         if ($validated['status'] === 'returned' && $fromStatus !== 'cancelled') {
             return response()->json([
@@ -1557,6 +1568,9 @@ class SalesController extends Controller
         ]);
 
         $sale = Sale::with(['customer', 'unit', 'project'])->findOrFail($id);
+        $refundDateInput = $validated['refund_date'] ?? date('Y-m-d');
+        LockInPeriod::assertDateUnlocked($refundDateInput, 'Customer Refund', 'financial');
+        LockInPeriod::assertDateUnlocked($sale->sale_date ?? $sale->agreement_date ?? $sale->created_at, 'Customer Refund on Locked Sale', 'financial');
 
         try {
             DB::transaction(function () use ($sale, $validated, $request) {
@@ -1768,6 +1782,8 @@ class SalesController extends Controller
                 'success' => true,
                 'message' => 'Customer refund processed successfully.',
             ]);
+        } catch (\App\Exceptions\LockInPeriodException $e) {
+            throw $e;
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,

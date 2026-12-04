@@ -466,7 +466,12 @@
 
                             <td class="px-3 py-3.5 text-right whitespace-nowrap align-middle">
                                 <div class="flex items-center justify-end gap-1.5">
-                                    @if($bill->verified_date)
+                                    @php
+                                        $billLocked = \App\Models\LockInPeriod::isDateLocked($bill->verified_date ?? $bill->submit_date, 'financial');
+                                    @endphp
+                                    @if($billLocked)
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold" title="Locked under Lock In Period">🔒 Locked</span>
+                                    @elseif($bill->verified_date)
                                         <button type="button" @click="openVerifyModal({{ json_encode($bill) }})"
                                                 class="p-2 rounded-lg bg-[#a38c29]/10 hover:bg-[#a38c29]/20 text-[#a38c29] hover:text-[#8a741f] transition inline-flex items-center justify-center shadow-2xs cursor-pointer"
                                                 title="Verified By: {{ $bill->engineer_name }}. Click to view or update sign-off.">
