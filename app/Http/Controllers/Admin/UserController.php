@@ -22,7 +22,7 @@ class UserController extends Controller
 {
     private function isCurrentUserSuperAdmin(): bool
     {
-        return auth()->check() && auth()->user()->hasAnyRole(['Super Admin', 'Owner']);
+        return auth()->check() && auth()->user()->hasRole('Super Admin');
     }
 
     private function guardSuperAdminUserAccess(User $targetUser): ?JsonResponse
