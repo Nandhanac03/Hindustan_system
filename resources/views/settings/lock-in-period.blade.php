@@ -1,5 +1,5 @@
 <x-erp-layout title="Lock In Period">
-<div class="space-y-6"
+<div class="space-y-6 p-4 sm:p-6" style="font-family: 'Plus Jakarta Sans', sans-serif;"
      x-data="lockInPeriodPage({
          initialType: @js(old('lock_type', $activeLock?->lock_type ?? 'financial')),
          initialDate: @js(old('lock_from_date', optional($activeLock?->lock_from_date)->format('Y-m-d') ?? '')),
@@ -9,7 +9,7 @@
     <!-- Breadcrumb -->
     <nav class="flex items-center gap-2 text-xs font-semibold text-slate-500">
         <a href="{{ route('dashboard') }}" class="hover:text-[#a38c29] transition flex items-center gap-1">
-            <svg class="w-4 h-4 text-blue-600" fill="currentColor" viewBox="0 0 20 20"><path d="M10.707 2.293a1 1 0 00-1.414 0l-7 7a1 1 0 001.414 1.414L4 10.414V17a1 1 0 001 1h2a1 1 0 001-1v-2a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 001 1h2a1 1 0 001-1v-6.586l.293.293a1 1 0 001.414-1.414l-7-7z"/></svg>
+            <svg class="w-4 h-4 text-[#a38c29]" fill="currentColor" viewBox="0 0 20 20"><path d="M10.707 2.293a1 1 0 00-1.414 0l-7 7a1 1 0 001.414 1.414L4 10.414V17a1 1 0 001 1h2a1 1 0 001-1v-2a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 001 1h2a1 1 0 001-1v-6.586l.293.293a1 1 0 001.414-1.414l-7-7z"/></svg>
             <span>Home</span>
         </a>
         <span>/</span>
@@ -19,9 +19,9 @@
     </nav>
 
     <!-- Header Banner -->
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div class="bg-white rounded-2xl shadow-xs border border-slate-200 p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div class="flex items-center gap-4">
-            <div class="w-12 h-12 rounded-2xl bg-blue-50 border border-blue-200 text-blue-700 flex items-center justify-center shrink-0">
+            <div class="w-12 h-12 rounded-2xl bg-[#a38c29]/15 border border-[#a38c29]/30 text-[#a38c29] flex items-center justify-center shrink-0">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
                 </svg>
@@ -63,7 +63,7 @@
         <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
             <div class="flex items-center justify-between gap-3 pb-4 border-b border-slate-100">
                 <div class="flex items-center gap-2.5">
-                    <div class="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center">
+                    <div class="w-8 h-8 rounded-lg bg-[#a38c29]/15 text-[#a38c29] flex items-center justify-center">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
@@ -92,11 +92,11 @@
                     <div class="sm:col-span-8 space-y-2">
                         <div class="flex flex-wrap items-center gap-6">
                             <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
-                                <input type="radio" name="lock_type" value="financial" x-model="lockType" {{ !$canConfigureLock ? 'disabled' : '' }} class="text-blue-600 focus:ring-blue-500">
+                                <input type="radio" name="lock_type" value="financial" x-model="lockType" {{ !$canConfigureLock ? 'disabled' : '' }} class="accent-[#a38c29]">
                                 <span>Financial Lock</span>
                             </label>
                             <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
-                                <input type="radio" name="lock_type" value="all" x-model="lockType" {{ !$canConfigureLock ? 'disabled' : '' }} class="text-blue-600 focus:ring-blue-500">
+                                <input type="radio" name="lock_type" value="all" x-model="lockType" {{ !$canConfigureLock ? 'disabled' : '' }} class="accent-[#a38c29]">
                                 <span>All Transactions Lock</span>
                             </label>
                         </div>
@@ -131,7 +131,7 @@
                 @if($canConfigureLock)
                     <div class="pt-2 flex flex-wrap items-center gap-3">
                         <button type="submit"
-                                class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition cursor-pointer">
+                                class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#a38c29] hover:bg-[#8a7522] text-white text-xs font-extrabold uppercase tracking-wider shadow-sm transition cursor-pointer">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
                             <span>{{ $activeLock ? 'Update & Enable Lock' : 'Enable Lock' }}</span>
                         </button>
@@ -146,10 +146,10 @@
         </div>
 
         <!-- About Lock In Period -->
-        <div class="lg:col-span-5 bg-blue-50/60 rounded-2xl shadow-sm border border-blue-100 p-6 flex flex-col justify-between gap-4">
+        <div class="lg:col-span-5 bg-amber-50/40 rounded-2xl shadow-xs border border-amber-200/70 p-6 flex flex-col justify-between gap-4">
             <div class="space-y-4">
                 <div class="flex items-center gap-2.5">
-                    <div class="w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs font-black">i</div>
+                    <div class="w-8 h-8 rounded-full bg-[#2a2415] text-[#f3e5ab] flex items-center justify-center text-xs font-black">i</div>
                     <h2 class="text-sm font-black text-slate-900">About Lock In Period</h2>
                 </div>
                 <p class="text-xs font-semibold text-slate-700">Once enabled, no changes (create, edit, or delete) can be made before the Lock From Date to:</p>
@@ -238,28 +238,28 @@
         </div>
 
         <!-- How It Works? -->
-        <div class="lg:col-span-6 bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+        <div class="lg:col-span-6 bg-white rounded-2xl shadow-xs border border-slate-200 p-6">
             <div class="flex items-center gap-2.5 mb-4">
-                <div class="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center">
+                <div class="w-8 h-8 rounded-lg bg-[#a38c29]/15 text-[#a38c29] flex items-center justify-center">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                 </div>
                 <h2 class="text-sm font-black text-slate-900">How It Works?</h2>
             </div>
             <ol class="space-y-2.5 text-xs text-slate-700">
                 <li class="flex items-start gap-2.5">
-                    <span class="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center text-[10px] font-black shrink-0">1</span>
+                    <span class="w-5 h-5 rounded-full bg-[#a38c29] text-white flex items-center justify-center text-[10px] font-black shrink-0">1</span>
                     <span>Set the <strong>Lock From Date</strong>, choose Lock In Type, and provide a reason.</span>
                 </li>
                 <li class="flex items-start gap-2.5">
-                    <span class="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center text-[10px] font-black shrink-0">2</span>
+                    <span class="w-5 h-5 rounded-full bg-[#a38c29] text-white flex items-center justify-center text-[10px] font-black shrink-0">2</span>
                     <span>Click on <strong>Enable Lock</strong> (Super Admin only) to lock the period across the ERP.</span>
                 </li>
                 <li class="flex items-start gap-2.5">
-                    <span class="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center text-[10px] font-black shrink-0">3</span>
+                    <span class="w-5 h-5 rounded-full bg-[#a38c29] text-white flex items-center justify-center text-[10px] font-black shrink-0">3</span>
                     <span>System restricts changes to financial data before the selected date <strong>even for Super Admin</strong>.</span>
                 </li>
                 <li class="flex items-start gap-2.5">
-                    <span class="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center text-[10px] font-black shrink-0">4</span>
+                    <span class="w-5 h-5 rounded-full bg-[#a38c29] text-white flex items-center justify-center text-[10px] font-black shrink-0">4</span>
                     <span>Unlocking requires <strong>Super Admin approval</strong> (via Unlock Request approval or direct Super Admin confirmation).</span>
                 </li>
             </ol>
@@ -267,42 +267,42 @@
     </div>
 
     <!-- Pending Unlock Approval Queue -->
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
-        <div class="flex items-center justify-between gap-4 pb-4 border-b border-slate-100">
+    <div class="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden">
+        <div class="p-5 flex items-center justify-between gap-4 border-b border-slate-100">
             <div>
                 <h2 class="text-sm font-black text-slate-900">Unlock Approval Requests (Super Admin Approval Queue)</h2>
-                <p class="text-[11px] text-slate-500">All requests to unlock an active Lock In Period require explicit Super Admin approval.</p>
+                <p class="text-[11px] text-slate-500 mt-0.5">All requests to unlock an active Lock In Period require explicit Super Admin approval.</p>
             </div>
-            <span class="px-2.5 py-1 rounded-full text-xs font-bold {{ $pendingRequests->count() ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600' }}">
+            <span class="px-3 py-1 rounded-full text-xs font-bold {{ $pendingRequests->count() ? 'bg-amber-100 text-amber-800 border border-amber-200' : 'bg-slate-100 text-slate-600 border border-slate-200' }}">
                 {{ $pendingRequests->count() }} Pending
             </span>
         </div>
 
         @if($pendingRequests->isEmpty())
-            <div class="py-6 text-center text-xs text-slate-500">No pending unlock requests right now.</div>
+            <div class="py-8 text-center text-xs text-slate-400 italic">No pending unlock requests right now.</div>
         @else
-            <div class="overflow-x-auto mt-4">
-                <table class="min-w-full text-xs">
-                    <thead>
-                        <tr class="text-left text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200">
-                            <th class="py-2.5 pr-4">Requested By</th>
-                            <th class="py-2.5 pr-4">Lock Period</th>
-                            <th class="py-2.5 pr-4">Unlock Reason</th>
-                            <th class="py-2.5 pr-4">Requested At</th>
-                            <th class="py-2.5 text-right">Approval</th>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs border-collapse">
+                    <thead class="erp-table-header text-white uppercase text-[10px] font-extrabold tracking-wider">
+                        <tr>
+                            <th class="px-4 py-3.5 erp-table-header">Requested By</th>
+                            <th class="px-4 py-3.5 erp-table-header">Lock Period</th>
+                            <th class="px-4 py-3.5 erp-table-header">Unlock Reason</th>
+                            <th class="px-4 py-3.5 erp-table-header">Requested At</th>
+                            <th class="px-4 py-3.5 erp-table-header text-right">Approval</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-100">
+                    <tbody class="divide-y divide-slate-200">
                         @foreach($pendingRequests as $req)
-                            <tr>
-                                <td class="py-3 pr-4 font-bold text-slate-800">{{ $req->requester?->name ?? 'User #' . $req->requested_by }}</td>
-                                <td class="py-3 pr-4 text-slate-600">
+                            <tr class="hover:bg-slate-50/70">
+                                <td class="px-4 py-3 font-bold text-slate-900">{{ $req->requester?->name ?? 'User #' . $req->requested_by }}</td>
+                                <td class="px-4 py-3 text-slate-700 font-semibold">
                                     {{ $req->lockInPeriod?->lock_type === 'all' ? 'All Transactions' : 'Financial' }}
                                     (Before {{ optional($req->lockInPeriod?->lock_from_date)->format('d-m-Y') }})
                                 </td>
-                                <td class="py-3 pr-4 text-slate-700">{{ $req->request_reason }}</td>
-                                <td class="py-3 pr-4 text-slate-500">{{ optional($req->created_at)->format('d-m-Y h:i A') }}</td>
-                                <td class="py-3 text-right">
+                                <td class="px-4 py-3 text-slate-700">{{ $req->request_reason }}</td>
+                                <td class="px-4 py-3 font-mono text-slate-500">{{ optional($req->created_at)->format('d-m-Y h:i A') }}</td>
+                                <td class="px-4 py-3 text-right whitespace-nowrap">
                                     @if($isSuperAdmin)
                                         <div class="inline-flex items-center gap-2">
                                             <button type="button"
@@ -331,46 +331,51 @@
     </div>
 
     <!-- Lock & Unlock Audit History -->
-    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
-        <h2 class="text-sm font-black text-slate-900 pb-3 border-b border-slate-100">Lock In Period Audit History</h2>
+    <div class="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden">
+        <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+            <h2 class="text-sm font-black text-slate-900">Lock In Period Audit History</h2>
+            <span class="text-[11px] font-bold text-slate-500">{{ $history->count() }} Record(s)</span>
+        </div>
         @if($history->isEmpty())
-            <div class="py-6 text-center text-xs text-slate-500">No lock-in periods have been configured yet.</div>
+            <div class="py-8 text-center text-xs text-slate-400 italic">No lock-in periods have been configured yet.</div>
         @else
-            <div class="overflow-x-auto mt-3">
-                <table class="min-w-full text-xs">
-                    <thead>
-                        <tr class="text-left text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200">
-                            <th class="py-2 pr-4">Type</th>
-                            <th class="py-2 pr-4">Locked Up To</th>
-                            <th class="py-2 pr-4">Reason</th>
-                            <th class="py-2 pr-4">Locked By</th>
-                            <th class="py-2 pr-4">Status</th>
-                            <th class="py-2 pr-4">Unlocked By (Approval)</th>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs border-collapse">
+                    <thead class="erp-table-header text-white uppercase text-[10px] font-extrabold tracking-wider">
+                        <tr>
+                            <th class="px-4 py-3.5 erp-table-header w-12 text-center">#</th>
+                            <th class="px-4 py-3.5 erp-table-header">Type</th>
+                            <th class="px-4 py-3.5 erp-table-header">Locked Up To</th>
+                            <th class="px-4 py-3.5 erp-table-header">Reason</th>
+                            <th class="px-4 py-3.5 erp-table-header">Locked By</th>
+                            <th class="px-4 py-3.5 erp-table-header text-center">Status</th>
+                            <th class="px-4 py-3.5 erp-table-header">Unlocked By (Approval)</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-100">
-                        @foreach($history as $item)
-                            <tr>
-                                <td class="py-2.5 pr-4 font-semibold text-slate-800">{{ $item->lock_type === 'all' ? 'All Transactions' : 'Financial Lock' }}</td>
-                                <td class="py-2.5 pr-4 font-bold text-slate-900">{{ $item->lock_from_date->format('d-m-Y') }}</td>
-                                <td class="py-2.5 pr-4 text-slate-600">{{ $item->reason ?: '-' }}</td>
-                                <td class="py-2.5 pr-4 text-slate-600">
-                                    {{ $item->lockedByUser?->name ?? '-' }}
-                                    <div class="text-[10px] text-slate-400">{{ optional($item->locked_at)->format('d-m-Y h:i A') }}</div>
+                    <tbody class="divide-y divide-slate-200">
+                        @foreach($history as $idx => $item)
+                            <tr class="hover:bg-slate-50/70">
+                                <td class="px-4 py-3 text-center text-slate-400 font-bold">{{ $idx + 1 }}</td>
+                                <td class="px-4 py-3 font-bold text-slate-900">{{ $item->lock_type === 'all' ? 'All Transactions' : 'Financial Lock' }}</td>
+                                <td class="px-4 py-3 font-mono font-bold text-slate-900">{{ $item->lock_from_date->format('d-m-Y') }}</td>
+                                <td class="px-4 py-3 text-slate-600">{{ $item->reason ?: '—' }}</td>
+                                <td class="px-4 py-3 text-slate-700">
+                                    <div class="font-semibold">{{ $item->lockedByUser?->name ?? '—' }}</div>
+                                    <div class="text-[10px] font-mono text-slate-400">{{ optional($item->locked_at)->format('d-m-Y h:i A') }}</div>
                                 </td>
-                                <td class="py-2.5 pr-4">
+                                <td class="px-4 py-3 text-center">
                                     @if($item->is_active)
-                                        <span class="inline-flex px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold text-[10px]">Active</span>
+                                        <span class="inline-flex px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-[10px]">Active</span>
                                     @else
-                                        <span class="inline-flex px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-bold text-[10px]">Unlocked</span>
+                                        <span class="inline-flex px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 font-bold text-[10px]">Unlocked</span>
                                     @endif
                                 </td>
-                                <td class="py-2.5 pr-4 text-slate-600">
+                                <td class="px-4 py-3 text-slate-700">
                                     @if($item->unlocked_at)
-                                        {{ $item->unlockedByUser?->name ?? '-' }}
-                                        <div class="text-[10px] text-slate-400">{{ $item->unlocked_at->format('d-m-Y h:i A') }}{{ $item->unlock_reason ? ' — ' . $item->unlock_reason : '' }}</div>
+                                        <div class="font-semibold">{{ $item->unlockedByUser?->name ?? '—' }}</div>
+                                        <div class="text-[10px] font-mono text-slate-400">{{ $item->unlocked_at->format('d-m-Y h:i A') }}{{ $item->unlock_reason ? ' — ' . $item->unlock_reason : '' }}</div>
                                     @else
-                                        -
+                                        <span class="text-slate-400">—</span>
                                     @endif
                                 </td>
                             </tr>
