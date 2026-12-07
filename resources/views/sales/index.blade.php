@@ -316,9 +316,22 @@
                                     <button x-show="!isSaleLocked(sale) && !['cancelled', 'exchanged', 'inactive', 'returned'].includes((sale.status || '').toLowerCase())" @click="deactivateSale(sale)" class="p-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 hover:text-rose-800 transition inline-flex items-center justify-center shadow-sm" title="Deactivate Sale">
                                         <svg class="w-4 h-4 text-rose-600" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
                                     </button>
-                                    <span x-show="isSaleLocked(sale)" x-cloak class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold" title="Locked under Lock In Period">
-                                        🔒 Locked
-                                    </span>
+                                    @if(auth()->user()?->hasRole('Super Admin'))
+                                        <button @click="toggleSaleLock(sale)"
+                                                :class="sale.is_locked ? 'bg-amber-100 hover:bg-amber-200 text-amber-800 border border-amber-300' : 'bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900'"
+                                                class="p-2 rounded-lg transition inline-flex items-center justify-center shadow-sm"
+                                                :title="sale.is_locked ? 'Unlock Sale (Super Admin)' : 'Lock Sale (Super Admin)'">
+                                            <svg x-show="sale.is_locked" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                                            <svg x-show="!sale.is_locked" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z"/></svg>
+                                        </button>
+                                        <span x-show="!sale.is_locked && isSaleLocked(sale)" x-cloak class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold" title="Locked under Lock In Period">
+                                            🔒 Locked
+                                        </span>
+                                    @else
+                                        <span x-show="isSaleLocked(sale)" x-cloak class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold" title="Locked">
+                                            🔒 Locked
+                                        </span>
+                                    @endif
                                 </div>
                             </td>
                         </tr>
@@ -2326,8 +2339,49 @@
 function salesApp() {
     return {
         isSaleLocked(sale) {
-            if (!sale || typeof window.isErpDateLocked !== 'function') return false;
+            if (!sale) return false;
+            if (Boolean(sale.is_locked)) return true;
+            if (typeof window.isErpDateLocked !== 'function') return false;
             return window.isErpDateLocked(sale.sale_date || sale.agreement_date || sale.created_at, 'financial');
+        },
+        async toggleSaleLock(sale) {
+            if (!sale || !sale.id) return;
+            try {
+                const res = await fetch(`{{ url('sales') }}/${sale.id}/toggle-lock`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
+                    }
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    this.showToast(data.message || 'Failed to update sale lock status.', 'error');
+                    return;
+                }
+                if (data.sale) {
+                    sale.is_locked = Boolean(data.sale.is_locked);
+                    sale.locked_by = data.sale.locked_by ?? null;
+                    sale.locked_at = data.sale.locked_at ?? null;
+                } else {
+                    sale.is_locked = !Boolean(sale.is_locked);
+                }
+                const msg = data.message || (sale.is_locked ? 'Sale locked.' : 'Sale unlocked.');
+                if (window.showSuccessModal) {
+                    window.showSuccessModal(
+                        sale.is_locked ? 'Sale Locked!' : 'Sale Unlocked!',
+                        sale.is_locked ? 'Locked' : 'Unlocked',
+                        sale.is_locked ? 'This sale is now locked by Super Admin.' : 'This sale is now unlocked for modifications.',
+                        msg
+                    );
+                } else {
+                    this.showToast(msg, 'success');
+                }
+            } catch (e) {
+                this.showToast('Network error while updating sale lock.', 'error');
+            }
         },
         exportSalesReport() {
             if (typeof window.exportSalesReport === 'function') {

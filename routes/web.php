@@ -335,6 +335,7 @@ Route::middleware(['auth', 'system.active', 'module.permission'])->group(functio
     Route::match(['put', 'post'], '/sales/{id}/update', [\App\Http\Controllers\SalesController::class, 'update'])->name('sales.update.post');
     Route::post('/sales/{id}/receipt', [\App\Http\Controllers\SalesController::class, 'addReceipt'])->name('sales.add-receipt');
     Route::post('/sales/{id}/status', [\App\Http\Controllers\SalesController::class, 'changeStatus'])->name('sales.change-status');
+    Route::post('/sales/{id}/toggle-lock', [\App\Http\Controllers\SalesController::class, 'toggleLock'])->name('sales.toggle-lock');
     Route::post('/sales/{id}/customer-refund', [\App\Http\Controllers\SalesController::class, 'processCustomerRefund'])->name('sales.customer-refund');
     Route::post('/sales/{sale}/receipts', [SalesController::class, 'addReceipt'])->name('sales.receipts.store');
 

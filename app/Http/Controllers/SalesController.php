@@ -662,6 +662,11 @@ class SalesController extends Controller
     public function update(Request $request, int $id): JsonResponse
     {
         $sale = Sale::findOrFail($id);
+        if ($sale->is_locked) {
+            return response()->json([
+                'message' => 'This sale is locked by Super Admin. Unlock it first to make changes.',
+            ], 423);
+        }
         LockInPeriod::assertDateUnlocked($sale->sale_date ?? $sale->agreement_date ?? $sale->created_at, 'Sale Edit', 'financial');
         $validated = $request->validate([
             'sale_date'              => ['required', 'date'],
@@ -935,6 +940,11 @@ class SalesController extends Controller
     public function addReceipt(Request $request, int $id): JsonResponse
     {
         $sale = Sale::findOrFail($id);
+        if ($sale->is_locked) {
+            return response()->json([
+                'message' => 'This sale is locked by Super Admin. Unlock it first to make changes.',
+            ], 423);
+        }
         $validated = $request->validate([
             'amount'       => ['required', 'numeric', 'min:0.01'],
             'receipt_date' => ['required', 'date'],
@@ -998,6 +1008,11 @@ class SalesController extends Controller
             'gst_amount'             => ['nullable', 'numeric', 'min:0'],
         ]);
         $sale = Sale::with(['saleUnits.unit.unitType'])->findOrFail($id);
+        if ($sale->is_locked) {
+            return response()->json([
+                'message' => 'This sale is locked by Super Admin. Unlock it first to make changes.',
+            ], 423);
+        }
         LockInPeriod::assertDateUnlocked($sale->sale_date ?? $sale->agreement_date ?? $sale->created_at, 'Sale Status / Cancellation', 'financial');
         $fromStatus = $sale->status;
         if ($validated['status'] === 'returned' && $fromStatus !== 'cancelled') {
@@ -1790,5 +1805,28 @@ class SalesController extends Controller
                 'error'   => 'Failed to process refund: ' . $e->getMessage(),
             ], 422);
         }
+    }
+
+    public function toggleLock(Request $request, int $id): JsonResponse
+    {
+        if (!auth()->user()?->hasRole('Super Admin')) {
+            return response()->json([
+                'message' => 'Only Super Admin can lock or unlock individual sales.',
+            ], 403);
+        }
+
+        $sale = Sale::findOrFail($id);
+        $nextLocked = !$sale->is_locked;
+        $sale->is_locked = $nextLocked;
+        $sale->locked_by = $nextLocked ? auth()->id() : null;
+        $sale->locked_at = $nextLocked ? now() : null;
+        $sale->save();
+
+        return response()->json([
+            'sale'    => $sale->fresh(),
+            'message' => $nextLocked
+                ? "Sale {$sale->sale_number} has been locked."
+                : "Sale {$sale->sale_number} has been unlocked.",
+        ]);
     }
 }

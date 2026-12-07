@@ -48,6 +48,9 @@ class Sale extends Model
         'cancellation_fee',
         'additional_refund_amount',
         'refund_amount',
+        'is_locked',
+        'locked_by',
+        'locked_at',
     ];
 
     protected $casts = [
@@ -65,6 +68,8 @@ class Sale extends Model
         'sale_date'         => 'date',
         'agreement_date'    => 'date',
         'registration_date' => 'date',
+        'is_locked'         => 'boolean',
+        'locked_at'         => 'datetime',
     ];
 
     public function project(): BelongsTo
