@@ -237,6 +237,13 @@ Route::middleware(['auth', 'system.active', 'module.permission'])->group(functio
         Route::post('/lock-in-period/disable', [\App\Http\Controllers\LockInPeriodController::class, 'disableWithApproval'])->name('lock-in-period.disable');
         Route::post('/lock-in-period/unlock-requests/{unlockRequest}/approve', [\App\Http\Controllers\LockInPeriodController::class, 'approveUnlock'])->name('lock-in-period.unlock-requests.approve');
         Route::post('/lock-in-period/unlock-requests/{unlockRequest}/reject', [\App\Http\Controllers\LockInPeriodController::class, 'rejectUnlock'])->name('lock-in-period.unlock-requests.reject');
+
+        // Database Backup (Super Admin only)
+        Route::get('/database-backup', [\App\Http\Controllers\Admin\DatabaseBackupController::class, 'index'])->name('database-backup.index');
+        Route::post('/database-backup/folders', [\App\Http\Controllers\Admin\DatabaseBackupController::class, 'createFolder'])->name('database-backup.folders.store');
+        Route::post('/database-backup/generate', [\App\Http\Controllers\Admin\DatabaseBackupController::class, 'generate'])->name('database-backup.generate');
+        Route::get('/database-backup/download', [\App\Http\Controllers\Admin\DatabaseBackupController::class, 'download'])->name('database-backup.download');
+        Route::post('/database-backup/delete', [\App\Http\Controllers\Admin\DatabaseBackupController::class, 'destroy'])->name('database-backup.destroy');
     });
 
     // Project Settings
