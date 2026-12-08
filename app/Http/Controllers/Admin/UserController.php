@@ -151,7 +151,6 @@ class UserController extends Controller
         $rolesWithPerms = $isSuperAdmin
             ? Role::with('permissions')->get()
             : Role::with('permissions')->where('name', '!=', 'Super Admin')->get();
-        $rolesPermissionsMap = $rolesWithPerms->mapWithKeys(fn($r) => [$r->name => $r->permissions->pluck('name')->toArray()]);
 
         $erpModules = ErpModule::with(['subModules' => function ($q) {
             $q->where('status', 'active')->orderBy('order', 'asc');
@@ -173,6 +172,23 @@ class UserController extends Controller
                 })->values()->toArray(),
             ];
         })->values()->toArray();
+
+        $allMatrixPermKeys = [];
+        foreach ($modulesCatalog as $m) {
+            foreach ($m['sub_modules'] as $sm) {
+                foreach (['view', 'create', 'edit', 'delete', 'excel', 'pdf'] as $act) {
+                    $allMatrixPermKeys[] = "{$sm['code']}.{$act}";
+                }
+            }
+        }
+
+        $rolesPermissionsMap = $rolesWithPerms->mapWithKeys(function ($r) use ($allMatrixPermKeys) {
+            $perms = $r->permissions->pluck('name')->toArray();
+            if (in_array($r->name, ['Super Admin', 'Owner'], true)) {
+                $perms = array_values(array_unique(array_merge($perms, $allMatrixPermKeys)));
+            }
+            return [$r->name => $perms];
+        });
 
         return view('admin.users.index', compact(
             'users',
