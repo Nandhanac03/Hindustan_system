@@ -88,9 +88,8 @@ class RaBillController extends Controller
             ->orderBy('name')
             ->get();
 
-        $projects = Project::where('system_id', $systemId)
-            ->orderBy('name')
-            ->get(['id', 'name']);
+        $projects = Project::orderBy('name')
+            ->get(['id', 'name', 'is_active']);
 
         $units = Unit::orderBy('door_no')->get(['id', 'door_no', 'project_id']);
 

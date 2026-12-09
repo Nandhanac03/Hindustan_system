@@ -1621,7 +1621,8 @@ function brokerPayoutApp() {
                 this.modalData.company_bank_account_id = String(this.companyBankAccounts[0].id);
             }
             if (this.projects.length > 0) {
-                this.filters.project_id = String(this.projects[0].id);
+                const activeProj = this.projects.find(p => Boolean(p.is_active)) || this.projects[0];
+                this.filters.project_id = String(activeProj.id);
             }
             this.modalData.payment_mode = this.getDefaultPaymentMode();
             window.addEventListener('beforeprint', () => { this.isPrinting = true; });
@@ -2093,7 +2094,8 @@ function brokerPayoutApp() {
 
         resetFilters() {
             this.filters.broker_id = '';
-            this.filters.project_id = (this.projects.length > 0) ? String(this.projects[0].id) : '';
+            const activeProj = (this.projects || []).find(p => Boolean(p.is_active)) || this.projects[0] || null;
+            this.filters.project_id = activeProj ? String(activeProj.id) : '';
             this.filters.financial_year = 'All';
             this.filters.status = '';
             this.filters.date_range = 'inception';

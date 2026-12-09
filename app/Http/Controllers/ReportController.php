@@ -71,12 +71,10 @@ class ReportController extends Controller
 
     protected function getCommonLookups(Request $request): array
     {
-        $projects = Project::where('is_active', true)->orderBy('id', 'asc')->get();
-        if ($projects->isEmpty()) {
-            $projects = Project::orderBy('id', 'asc')->get();
-        }
+        $projects = Project::orderBy('name', 'asc')->get();
         if (!$request->has('project_id') && !$request->filled('project_id') && $projects->isNotEmpty()) {
-            $request->merge(['project_id' => (string)$projects->first()->id]);
+            $defaultProject = $projects->firstWhere('is_active', true) ?? $projects->first();
+            $request->merge(['project_id' => (string) $defaultProject->id]);
         }
         $customers = Customer::orderBy('name')->get();
         $brokers = Broker::orderBy('name')->get();
@@ -2144,10 +2142,7 @@ class ReportController extends Controller
      */
     public function partnerOutflowLedger(Request $request): View
     {
-        $projects = Project::where('is_active', true)->orderBy('name')->get();
-        if ($projects->isEmpty()) {
-            $projects = Project::orderBy('name')->get();
-        }
+        $projects = Project::orderBy('name')->get();
 
         $selectedProjectId = $request->input('project_id');
         $selectedPartnerId = $request->input('partner_id', 'all');
@@ -3190,13 +3185,10 @@ class ReportController extends Controller
     {
         $activeTab = 'trial_balance';
 
-        $allProjects = Project::where('is_active', true)->orderBy('name')->get();
-        if ($allProjects->isEmpty()) {
-            $allProjects = Project::orderBy('name')->get();
-        }
+        $allProjects = Project::orderBy('name')->get();
 
         // Filters
-        $firstProjectId = $allProjects->first()?->id ?? 'all';
+        $firstProjectId = ($allProjects->firstWhere('is_active', true) ?? $allProjects->first())?->id ?? 'all';
         $selectedProjectId = $request->input('project_id', $firstProjectId);
         $periodType = $request->input('period_type', 'fy');
         $financialYear = $request->input('financial_year', '');
@@ -5297,16 +5289,14 @@ class ReportController extends Controller
         $lookups = $this->getCommonLookups($request);
         $activeTab = 'project_margin_analysis';
 
-        $allProjects = Project::where('is_active', true)->get();
-        if ($allProjects->isEmpty()) {
-            $allProjects = Project::all();
-        }
+        $allProjects = Project::orderBy('name')->get();
         $selectedProjectId = $request->query('project_id');
-        if ($selectedProjectId === null && $allProjects->isNotEmpty()) {
-            $selectedProjectId = (string) $allProjects->first()->id;
+        if (($selectedProjectId === null || $selectedProjectId === '') && $allProjects->isNotEmpty()) {
+            $activeProj = $allProjects->firstWhere('is_active', true) ?? $allProjects->first();
+            $selectedProjectId = (string) $activeProj->id;
         }
 
-        $projectsQuery = Project::where('is_active', true);
+        $projectsQuery = Project::orderBy('name');
         if ($selectedProjectId && $selectedProjectId !== 'all') {
             $projectsQuery->where('id', $selectedProjectId);
         }

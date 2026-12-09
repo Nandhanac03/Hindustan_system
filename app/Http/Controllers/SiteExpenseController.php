@@ -146,7 +146,7 @@ class SiteExpenseController extends Controller
         $loanSourceAmount      = (float) (clone $allQuery)->where('payment_source_type', 'loan')->sum('net_amount');
 
         // Form dependencies
-        $projects          = Project::where('is_active', true)->orderBy('name')->get();
+        $projects          = Project::orderBy('name')->get();
         $floors            = Floor::with('project')->orderBy('floor_number')->get();
         $payees            = Payee::orderBy('name')->get();
         $vendors           = Vendor::where('is_active', true)->orderBy('name')->get();
@@ -641,10 +641,10 @@ class SiteExpenseController extends Controller
         ->orderByDesc('voucher_date')
         ->orderByDesc('id');
 
-        $projects = Project::where('is_active', true)->orderBy('name')->get();
+        $projects = Project::orderBy('name')->get();
         $vendors = Vendor::where('is_active', true)->orderBy('name')->get();
         $expenseCategories = $this->getExpenseCategories();
-        $defaultProjectId = $projects->first()?->id ?? null;
+        $defaultProjectId = ($projects->firstWhere('is_active', true) ?? $projects->first())?->id ?? null;
         $selectedProjectId = $request->has('project_id') ? $request->project_id : $defaultProjectId;
         $financialYear = $request->input('financial_year', 'All');
         $fyFrom = null;

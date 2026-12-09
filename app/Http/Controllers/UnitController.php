@@ -693,7 +693,7 @@ class UnitController extends Controller
         $projects = Project::orderBy('name')->get();
         $unitTypes = UnitType::where('is_active', true)->orderBy('name')->get();
         
-        $defaultProject = Project::orderBy('name')->first();
+        $defaultProject = $projects->firstWhere('is_active', true) ?? $projects->first();
         $projectId = $request->has('project_id')
             ? ($request->filled('project_id') ? $request->input('project_id') : null)
             : ($defaultProject ? $defaultProject->id : null);

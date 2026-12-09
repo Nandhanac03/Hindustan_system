@@ -1079,8 +1079,9 @@ function trialBalanceApp() {
             this.viewModeDropdownOpen = false;
             this.projectSearch = '';
             this.fySearch = '';
-            this.selectedProjectId = '{{ (string)($allProjects->first()?->id ?? 'all') }}';
-            this.selectedProjectName = '{{ addslashes($allProjects->first()?->name ?? 'All Projects') }}';
+            @php $defaultResetProject = $allProjects->firstWhere('is_active', true) ?? $allProjects->first(); @endphp
+            this.selectedProjectId = '{{ (string)($defaultResetProject?->id ?? 'all') }}';
+            this.selectedProjectName = '{{ addslashes($defaultResetProject?->name ?? 'All Projects') }}';
             const today = new Date();
             const fyStart = today.getMonth() >= 3 ? today.getFullYear() : today.getFullYear() - 1;
             this.selectedFinancialYear = `${fyStart}-${String(fyStart + 1).slice(-2)}`;

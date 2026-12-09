@@ -52,14 +52,14 @@
                 <p class="text-xs text-slate-500 mt-0.5">Manage property project portfolios, structures, and base unit configurations.</p>
             </div>
             
-            @can('projects.manage')
+            @if(auth()->user()->hasModulePermission('projects.manage', 'create') || auth()->user()->can('projects.manage'))
             <button @click="createModalOpen = true" class="btn-ripple flex items-center gap-2 px-4 py-2.5 bg-primary text-white rounded-xl text-xs font-bold hover:bg-primary/95 transition-colors shadow-md shadow-primary/10 tracking-wide uppercase">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
                 </svg>
                 New Project
             </button>
-            @endcan
+            @endif
         </div>
 
         @if ($errors->any())
@@ -75,13 +75,19 @@
         <!-- Project Grid -->
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             @forelse($projects as $proj)
-                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col hover:border-slate-350 hover:shadow-md transition duration-300">
+                <div class="bg-white rounded-2xl border {{ $proj->is_active ? 'border-emerald-400 ring-2 ring-emerald-500/25' : 'border-slate-200' }} shadow-sm overflow-hidden flex flex-col hover:border-slate-350 hover:shadow-md transition duration-300">
                     <!-- Project Cover Image -->
                     <div class="relative h-48 w-full overflow-hidden bg-slate-100">
                         <img src="{{ $proj->display_image }}" 
                              onerror="this.onerror=null;this.src='{{ asset('img/default-project.jpg') }}';" 
                              alt="{{ $proj->name }}" 
                              class="w-full h-full object-cover transition-transform duration-500 hover:scale-105">
+
+                        @if($proj->is_active)
+                        <span class="absolute top-4 left-4 bg-emerald-600 text-white border border-emerald-400/50 font-black uppercase text-[9px] tracking-wider px-2.5 py-1 rounded-full shadow-sm">
+                            ● Active Project
+                        </span>
+                        @endif
 
                         <!-- Status Badge Overlay -->
                         @php
@@ -170,9 +176,23 @@
                     </div>
 
                     <!-- Footer Controls -->
-                    <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-xs">
+                    <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-xs gap-2">
+                        <div>
+                            @if($proj->is_active)
+                                <span class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold">
+                                    ✓ Active
+                                </span>
+                            @elseif(auth()->user()->hasModulePermission('projects.manage', 'edit') || auth()->user()->can('projects.manage'))
+                                <form method="POST" action="{{ route('projects.set-active', $proj->id) }}" class="inline">
+                                    @csrf
+                                    <button type="submit" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#a38c29]/15 hover:bg-[#a38c29] text-[#8a7522] hover:text-white border border-[#a38c29]/30 text-[11px] font-bold transition cursor-pointer">
+                                        Set as Active
+                                    </button>
+                                </form>
+                            @endif
+                        </div>
                         <div class="inline-flex items-center justify-end gap-1.5 ml-auto">
-                            @can('projects.manage')
+                            @if(auth()->user()->hasModulePermission('projects.manage', 'edit') || auth()->user()->can('projects.manage'))
 
 
                                 <button @click="openEditModal({{ json_encode($proj) }})" title="Edit Project Details" class="p-2 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary hover:text-primary-700 transition inline-flex items-center justify-center shadow-sm">
@@ -189,7 +209,7 @@
                                     </svg>
                                 </button>
                                 --}}
-                            @endcan
+                            @endif
                             <a href="{{ route('projects.show', $proj->id) }}" title="View Project Unit Grid" class="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-800 transition inline-flex items-center justify-center shadow-sm">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2v-2z"/></svg>
                             </a>

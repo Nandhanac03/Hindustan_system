@@ -726,7 +726,7 @@
 
     <script>
         function partnerContributionsApp() {
-            const firstProjId = @js($projects->first()?->id ?? '');
+            const firstProjId = @js(($projects->firstWhere('is_active', true) ?? $projects->first())?->id ?? '');
 
             return {
                 openAddModal: false,

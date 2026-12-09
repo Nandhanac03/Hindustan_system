@@ -11,6 +11,7 @@ use App\Models\Unit;
 use App\Models\UnitType;
 use App\Models\UnitRateLog;
 use App\Models\UnitStatusLog;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -20,9 +21,33 @@ use Illuminate\Support\Facades\Storage;
 
 class ProjectController extends Controller
 {
+    private function canManageProjects(string $action = 'view'): bool
+    {
+        $user = Auth::user();
+        if (!$user) {
+            return false;
+        }
+        try {
+            if ($user->hasModulePermission('projects.manage', $action)) {
+                return true;
+            }
+            return $user->hasPermissionTo('projects.manage');
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
     public function index(): View
     {
         $user = Auth::user();
+
+        // Ensure at most one project is marked active at any time
+        $activeIds = Project::withoutGlobalScopes()->where('is_active', true)->orderBy('id')->pluck('id');
+        if ($activeIds->count() > 1) {
+            $keepId = $activeIds->first();
+            Project::withoutGlobalScopes()->where('id', '!=', $keepId)->update(['is_active' => false]);
+        }
+
         $projects = Project::withCount('units')->latest()->paginate(50);
 
         foreach ($projects as $project) {
@@ -32,7 +57,7 @@ class ProjectController extends Controller
         }
 
         $systems = collect();
-        if ($user->hasPermissionTo('projects.manage')) {
+        if ($this->canManageProjects('create') || $this->canManageProjects('edit')) {
             if ($user->hasMultiSystemAccess()) {
                 $systems = System::where('is_active', true)->get();
             } else {
@@ -45,8 +70,7 @@ class ProjectController extends Controller
 
     public function create(): RedirectResponse
     {
-        $user = Auth::user();
-        if (!$user->hasPermissionTo('projects.manage')) {
+        if (!$this->canManageProjects('create')) {
             abort(403, 'Unauthorized action.');
         }
 
@@ -56,7 +80,7 @@ class ProjectController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $user = Auth::user();
-        if (!$user->hasPermissionTo('projects.manage')) {
+        if (!$this->canManageProjects('create')) {
             abort(403);
         }
 
@@ -106,6 +130,7 @@ class ProjectController extends Controller
             }
         }
         $validated['code'] = $code;
+        $validated['is_active'] = !Project::withoutGlobalScopes()->where('is_active', true)->exists();
 
         Project::create($validated);
 
@@ -123,8 +148,7 @@ class ProjectController extends Controller
 
     public function edit(Project $project): View
     {
-        $user = Auth::user();
-        if (!$user->hasPermissionTo('projects.manage')) {
+        if (!$this->canManageProjects('edit')) {
             abort(403);
         }
 
@@ -135,7 +159,7 @@ class ProjectController extends Controller
     {
         $user = Auth::user();
 
-        if (!$user->hasPermissionTo('projects.manage')) {
+        if (!$this->canManageProjects('edit')) {
             abort(403);
         }
 
@@ -212,7 +236,7 @@ class ProjectController extends Controller
 
     public function bulkGenerateShow(Project $project): View
     {
-        if (!Auth::user()->hasPermissionTo('projects.manage')) {
+        if (!$this->canManageProjects('create')) {
             abort(403);
         }
 
@@ -223,7 +247,7 @@ class ProjectController extends Controller
 
     public function bulkGenerateStore(Request $request, Project $project): RedirectResponse
     {
-        if (!Auth::user()->hasPermissionTo('projects.manage')) {
+        if (!$this->canManageProjects('create')) {
             abort(403);
         }
 
@@ -322,8 +346,7 @@ class ProjectController extends Controller
 
     public function destroy(Project $project): RedirectResponse
     {
-        $user = Auth::user();
-        if (!$user->hasPermissionTo('projects.manage')) {
+        if (!$this->canManageProjects('delete')) {
             abort(403);
         }
 
@@ -348,5 +371,32 @@ class ProjectController extends Controller
 
         return redirect()->route('projects.index')
             ->with('status', 'Project deleted successfully.');
+    }
+
+    public function setActive(Request $request, Project $project): RedirectResponse|JsonResponse
+    {
+        if (!$this->canManageProjects('edit')) {
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json(['success' => false, 'message' => 'Unauthorized action.'], 403);
+            }
+            abort(403, 'Unauthorized action.');
+        }
+
+        DB::transaction(function () use ($project) {
+            Project::withoutGlobalScopes()->update(['is_active' => false]);
+            Project::withoutGlobalScopes()->where('id', $project->id)->update(['is_active' => true]);
+        });
+        $project->refresh();
+
+        $msg = "{$project->name} is now set as the active project.";
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'message' => $msg,
+                'active_project_id' => $project->id,
+            ]);
+        }
+
+        return redirect()->route('projects.index')->with('success', $msg);
     }
 }

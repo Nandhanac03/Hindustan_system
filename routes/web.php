@@ -249,6 +249,7 @@ Route::middleware(['auth', 'system.active', 'module.permission'])->group(functio
     // Project Settings
     Route::get('project/{project}/bulk-generate', [ProjectController::class, 'bulkGenerateShow'])->name('project.bulk-generate');
     Route::post('project/{project}/bulk-generate', [ProjectController::class, 'bulkGenerateStore'])->name('project.bulk-generate.store');
+    Route::post('projects/{project}/set-active', [ProjectController::class, 'setActive'])->name('projects.set-active');
     Route::resource('projects', ProjectController::class);
 
     // Units Module

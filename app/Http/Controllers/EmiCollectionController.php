@@ -181,7 +181,7 @@ class EmiCollectionController extends Controller
         });
 
         $customers    = \App\Models\Customer::orderBy('name')->get(['id', 'name', 'phone']);
-        $projects     = Project::where('is_active', true)->orderBy('name')->get(['id', 'name']);
+        $projects     = Project::orderBy('name')->get(['id', 'name', 'is_active']);
         $banks        = Bank::where('status', 'active')->orderBy('bank_name')->get();
         $paymentModes = PaymentMode::where('status', 'active')->orderBy('name')->get();
 
@@ -213,7 +213,7 @@ class EmiCollectionController extends Controller
     {
         // The schedules page is template/calculator driven (managed by the user's Alpine UI)
         // We pass active sales for reference if needed later
-        $projects = Project::where('is_active', true)->orderBy('name')->get();
+        $projects = Project::orderBy('name')->get();
 
         return view('emi-collections.schedules', compact('projects'));
     }
@@ -337,7 +337,7 @@ class EmiCollectionController extends Controller
             ->latest('sale_date')
             ->get();
 
-        $projects     = Project::where('is_active', true)->orderBy('name')->get();
+        $projects     = Project::orderBy('name')->get();
         $bankAccounts = Account::where('type', 'Asset')->orderBy('name')->get();
         $partners     = Payee::where('type', 'Partner')->orderBy('name')->get();
         $banks        = \App\Models\Bank::where('status', 'active')->orderBy('bank_name')->get();
@@ -703,7 +703,7 @@ class EmiCollectionController extends Controller
 
         $selectedProjectId = $request->filled('project_id')
             ? $request->input('project_id')
-            : (string)($projects->first()?->id ?? '');
+            : (string)(($projects->firstWhere('is_active', true) ?? $projects->first())?->id ?? '');
 
         $sales = Sale::with(['customer', 'project', 'unit.unitType', 'unit.floor', 'receipts'])
             ->where('status', 'active')
@@ -1232,7 +1232,7 @@ class EmiCollectionController extends Controller
             $loan->next_due          = $schedules->where('status', 'Due')->sortBy('due_date')->first();
         }
 
-        $projects     = Project::where('is_active', true)->orderBy('name')->get();
+        $projects     = Project::orderBy('name')->get();
         $bankAccounts = Account::where('type', 'Asset')->orderBy('name')->get();
 
         return view('emi-collections.loans', compact('loans', 'projects', 'bankAccounts'));

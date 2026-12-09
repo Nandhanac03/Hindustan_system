@@ -1698,7 +1698,7 @@ function loanApp() {
         filters: {
             search: '',
             lender_name: '',
-            project_id: @js($projects->first()?->id ?? ''),
+            project_id: @js(($projects->firstWhere('is_active', true) ?? $projects->first())?->id ?? ''),
             financial_year: 'All',
             status: ''
         },

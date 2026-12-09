@@ -1152,11 +1152,11 @@
                 this.emiViewModalOpen = true;
             },
 
-            defaultProjectId: @js($selectedProjectId ?: ($projects->first()?->id ?? '')),
+            defaultProjectId: @js($selectedProjectId ?: (($projects->firstWhere('is_active', true) ?? $projects->first())?->id ?? '')),
             filters: {
                 search: '',
                 lender_name: '',
-                project_id: @js($selectedProjectId ?: ($projects->first()?->id ?? '')),
+                project_id: @js($selectedProjectId ?: (($projects->firstWhere('is_active', true) ?? $projects->first())?->id ?? '')),
                 financial_year: 'All',
                 status: ''
             },

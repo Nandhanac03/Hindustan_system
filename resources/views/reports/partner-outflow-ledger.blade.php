@@ -1051,7 +1051,8 @@
         const projectsList = @json($projects);
         const partnersList = @json($allPartners);
         const outflowList = @json($outflowList);
-        const firstProjId = projectsList.length > 0 ? String(projectsList[0].id) : '';
+        const activeProj = projectsList.find(p => Boolean(p.is_active)) || projectsList[0] || null;
+        const firstProjId = activeProj ? String(activeProj.id) : '';
 
         return {
             activeTab: 'summary',

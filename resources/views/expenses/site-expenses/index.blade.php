@@ -1956,7 +1956,7 @@
 function siteExpensesDashboard() {
     return {
         filterSearch: '{{ request('search', '') }}',
-        filterProjectId: '{{ request('project_id', $projects->first()?->id ?? '') }}',
+        filterProjectId: '{{ request('project_id', ($projects->firstWhere('is_active', true) ?? $projects->first())?->id ?? '') }}',
         filterFinancialYear: '{{ request('financial_year', 'All') }}',
         filterCategoryCode: '{{ request('category_code', '') }}',
         filterPaymentSource: '{{ request('payment_source', '') }}',
@@ -2173,7 +2173,7 @@ function siteExpensesDashboard() {
 
         resetExpenseFilters() {
             this.filterSearch = '';
-            this.filterProjectId = '{{ $projects->first()?->id ?? "" }}';
+            this.filterProjectId = '{{ ($projects->firstWhere('is_active', true) ?? $projects->first())?->id ?? "" }}';
             this.filterFinancialYear = 'All';
             this.filterCategoryCode = '';
             this.filterPaymentSource = '';

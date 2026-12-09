@@ -32,7 +32,8 @@ class SalesController extends Controller
     {
         $projectsList = Project::orderBy('name')->get();
         if (!$request->ajax() && !$request->wantsJson() && !$request->has('project_id') && !$request->filled('project_id') && $projectsList->isNotEmpty()) {
-            $request->merge(['project_id' => (string)$projectsList->first()->id]);
+            $defaultProject = $projectsList->firstWhere('is_active', true) ?? $projectsList->first();
+            $request->merge(['project_id' => (string) $defaultProject->id]);
         }
         $query = Sale::with(['project', 'unit.unitType', 'unit.floor', 'customer', 'broker', 'receipts', 'saleUnits.unit.floor', 'saleUnits.unit.unitType', 'extraWorks', 'statusLogs']);
         if ($request->filled('search')) {

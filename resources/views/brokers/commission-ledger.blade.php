@@ -1211,7 +1211,7 @@
 </div>
 
 <script>
-const defaultProjectId = '{{ $projects->first()?->id ?? '' }}';
+const defaultProjectId = '{{ ($projects->firstWhere('is_active', true) ?? $projects->first())?->id ?? '' }}';
 const projectsList = @json($projects ?? []);
 
 function brokerCommissionLedger() {

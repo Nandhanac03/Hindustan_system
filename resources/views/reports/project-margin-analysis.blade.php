@@ -21,6 +21,22 @@
                 <p class="text-xs text-slate-500 font-medium mt-0.5">Comprehensive project profitability, cash flow matrix, revenue stream breakdown, and partner equity analysis.</p>
             </div>
         </div>
+
+        {{-- Project Filter Dropdown --}}
+        <form method="GET" action="{{ route('reports.project_margin_analysis') }}" class="flex items-center gap-2 shrink-0">
+            <label for="margin_project_id" class="text-[10px] font-black uppercase tracking-wider text-slate-500">Project:</label>
+            <select id="margin_project_id"
+                    name="project_id"
+                    onchange="this.form.submit()"
+                    class="min-w-[220px] px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-white focus:bg-white focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/30 text-xs font-bold text-slate-800 cursor-pointer focus:outline-none transition">
+                @foreach($allProjects as $projOption)
+                    <option value="{{ $projOption->id }}" {{ (string) $selectedProjectId === (string) $projOption->id ? 'selected' : '' }}>
+                        {{ $projOption->name }}
+                    </option>
+                @endforeach
+                <option value="all" {{ (string) $selectedProjectId === 'all' ? 'selected' : '' }}>All Projects</option>
+            </select>
+        </form>
     </div>
 
     {{-- PROJECT MARGIN REPORT CONTENT LOOP --}}

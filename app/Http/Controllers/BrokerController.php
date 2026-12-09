@@ -31,13 +31,11 @@ class BrokerController extends Controller
         $systemId = Auth::user()->system_id;
         $this->syncCommissions($systemId);
 
-        $projects = Project::where('is_active', true)->orderBy('name')->get();
-        if ($projects->isEmpty()) {
-            $projects = Project::orderBy('name')->get();
-        }
+        $projects = Project::orderBy('name')->get();
+        $defaultProject = $projects->firstWhere('is_active', true) ?? $projects->first();
 
-        // If project_id is not explicitly provided in request, default to first project
-        $selectedProjectId = $request->has('project_id') ? (string)$request->project_id : ($projects->first()?->id ? (string)$projects->first()->id : '');
+        // If project_id is not explicitly provided in request, default to active project
+        $selectedProjectId = $request->has('project_id') ? (string)$request->project_id : ($defaultProject?->id ? (string)$defaultProject->id : '');
 
         $allBrokers = Broker::where('system_id', $systemId)
             ->orderBy('name')
@@ -209,7 +207,7 @@ class BrokerController extends Controller
             ->orderBy('name')
             ->get();
 
-        $projects = Project::where('is_active', true)->orderBy('name')->get();
+        $projects = Project::orderBy('name')->get();
 
         $companyBankAccounts = CompanyBankAccount::where('status', 'active')
             ->orderByDesc('is_default')
@@ -510,7 +508,7 @@ class BrokerController extends Controller
             ->orderBy('bank_name')
             ->get();
 
-        $projects = Project::where('is_active', true)->orderBy('name')->get();
+        $projects = Project::orderBy('name')->get();
 
         // Build Chronological Running Ledger for Brokers (Credits = Allocated Commissions, Debits = Payouts Released)
         $runningLedger = collect();

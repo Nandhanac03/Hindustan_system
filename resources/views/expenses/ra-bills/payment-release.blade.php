@@ -4,8 +4,8 @@
 
 @section('content')
 @php
-    $filterProjects = $raBills->pluck('project')->filter()->unique('id')->sortBy('name');
-    $defaultProjectId = $filterProjects->first()?->id ?? '';
+    $filterProjects = collect($projects ?? []);
+    $defaultProjectId = ($filterProjects->firstWhere('is_active', true) ?? $filterProjects->first())?->id ?? '';
     $projectsJson = collect($filterProjects ?? [])->map(fn($p) => (object)['id' => $p->id, 'name' => $p->name])->toJson();
 
     $filterContractors = collect($contractors);
@@ -234,8 +234,8 @@
 
     <!-- ── ULTRA-CLEAN MODERN LIGHT SEARCH & FILTER PANEL (MATCHING CHEQUE RECEIPT ENTRY) ── -->
     @php
-        $filterProjects = $raBills->pluck('project')->filter()->unique('id')->sortBy('name');
-        $defaultProjectId = $filterProjects->first()?->id ?? '';
+        $filterProjects = collect($projects ?? []);
+        $defaultProjectId = ($filterProjects->firstWhere('is_active', true) ?? $filterProjects->first())?->id ?? '';
     @endphp
     <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm transition-all">
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 w-full">

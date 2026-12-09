@@ -808,7 +808,7 @@ function emiApp() {
         allSales: @json($allSalesFormatted ?? []),
         filters: {
             customer_id: '',
-            project_id: '{{ $projects->first()?->id ?? '' }}',
+            project_id: '{{ ($projects->firstWhere('is_active', true) ?? $projects->first())?->id ?? '' }}',
             payment_plan: '',
             balance_status: ''
         },

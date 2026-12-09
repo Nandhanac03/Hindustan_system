@@ -154,13 +154,13 @@ class PettyCashController extends Controller
         $this->ensureHistoricalColumn();
         $this->backfillMissingExpenseVouchers();
         // 1. Fetch available projects for the dropdown
-        $projects = Project::where('is_active', true)->get();
+        $projects = Project::orderBy('name')->get();
         
         // 2. Handle filters (Project, Financial Year, and Date Range)
         if ($request->has('project_id')) {
             $selectedProject = $request->filled('project_id') ? $request->input('project_id') : null;
         } else {
-            $selectedProject = $projects->first()->id ?? null;
+            $selectedProject = ($projects->firstWhere('is_active', true) ?? $projects->first())?->id ?? null;
         }
         
         $financialYear = $request->input('financial_year', 'All');
@@ -319,7 +319,7 @@ class PettyCashController extends Controller
 
     public function contraWithdrawal(Request $request)
     {
-        $projects = Project::where('is_active', true)->get();
+        $projects = Project::orderBy('name')->get();
         
         // Fetch actual bank accounts from CompanyBankAccount
         $bankAccounts = \App\Models\CompanyBankAccount::where('status', 'Active')->get()->map(function($bank) {
@@ -590,9 +590,9 @@ class PettyCashController extends Controller
     {
         $this->ensureHistoricalColumn();
         $this->backfillMissingExpenseVouchers();
-        $projects = Project::where('is_active', true)->get();
+        $projects = Project::orderBy('name')->get();
         
-        $selectedProject = $request->input('project_id', $projects->first()->id ?? null);
+        $selectedProject = $request->input('project_id', ($projects->firstWhere('is_active', true) ?? $projects->first())?->id ?? null);
         $financialYear = $request->input('financial_year', 'All');
         $fromDate = $request->input('from_date');
         $toDate = $request->input('to_date');
