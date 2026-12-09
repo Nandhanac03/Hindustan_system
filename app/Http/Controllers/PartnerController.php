@@ -155,8 +155,8 @@ class PartnerController extends Controller
                 return $partner;
             });
 
-        $projects = Project::where('is_active', true)
-            ->with(['partnerShares.partner'])
+        $projects = Project::with(['partnerShares.partner'])
+            ->orderBy('name')
             ->get();
 
         $companyBankAccounts = \App\Models\CompanyBankAccount::orderByDesc('is_default')->orderBy('bank_name')->get();
@@ -199,7 +199,7 @@ class PartnerController extends Controller
             $dashboardProject = Project::find($projectId);
         }
         if (!$dashboardProject) {
-            $dashboardProject = Project::first();
+            $dashboardProject = $projects->firstWhere('is_active', true) ?? $projects->first() ?? Project::first();
         }
         $floors = collect();
         $floorMatrix = [];

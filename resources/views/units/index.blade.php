@@ -7,20 +7,63 @@
     {{-- Top Action Header --}}
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-            <div class="flex items-center gap-3">
+            <div class="flex flex-wrap items-center gap-3">
                 <h1 class="text-lg font-bold text-slate-900 tracking-tight uppercase">
                     Project:
                 </h1>
                 @if(isset($projects) && $projects->count() > 1)
-                    <form method="GET" action="{{ route('units.index') }}" class="inline">
-                        <select name="project_id" onchange="this.form.submit()" class="px-3 py-1 text-xs font-extrabold uppercase tracking-wide rounded-xl border border-slate-300 bg-white text-primary-700 focus:ring-2 focus:ring-[#a38c29]/50 shadow-sm cursor-pointer">
-                            @foreach($projects as $p)
-                                <option value="{{ $p->id }}" {{ ($project && $project->id == $p->id) ? 'selected' : '' }}>
-                                    {{ $p->name }} {{ $p->is_active ? '(Active)' : '' }}
-                                </option>
-                            @endforeach
-                        </select>
-                    </form>
+                    <div class="relative min-w-[260px]" x-data="{ open: false, search: '' }" @click.outside="open = false">
+                        <button type="button"
+                                @click="open = !open; if (open) { $nextTick(() => $refs.unitProjSearch?.focus()); }"
+                                class="erp-dropdown-trigger w-full bg-white border border-slate-200/90 hover:border-[#a38c29]/60 shadow-xs"
+                                :class="open ? 'active ring-2 ring-[#a38c29]/25 border-[#a38c29]' : ''">
+                            <div class="flex items-center gap-2 overflow-hidden min-w-0 flex-1">
+                                <svg class="w-4 h-4 text-[#a38c29] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                                </svg>
+                                <span class="truncate text-xs font-extrabold uppercase tracking-wide text-slate-900">
+                                    {{ $project ? $project->name : 'Select Project' }}
+                                </span>
+                                @if($project && $project->is_active)
+                                    <span class="px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[9px] font-black uppercase tracking-wider shrink-0">Active</span>
+                                @endif
+                            </div>
+                            <svg class="w-4 h-4 text-[#a38c29] shrink-0 ml-2 transition-transform duration-200" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                            </svg>
+                        </button>
+
+                        <div x-show="open" x-cloak
+                             x-transition:enter="transition ease-out duration-150"
+                             x-transition:enter-start="opacity-0 scale-95"
+                             x-transition:enter-end="opacity-100 scale-100"
+                             x-transition:leave="transition ease-in duration-100"
+                             x-transition:leave-start="opacity-100 scale-100"
+                             x-transition:leave-end="opacity-0 scale-95"
+                             class="erp-dropdown-popover min-w-[280px] z-50">
+                            <div class="p-2 border-b border-slate-100">
+                                <input type="text" x-ref="unitProjSearch" x-model="search" placeholder="Search project..."
+                                       class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#a38c29] focus:outline-none">
+                            </div>
+                            <div class="overflow-y-auto divide-y divide-slate-100 max-h-56">
+                                @foreach($projects as $p)
+                                    <a href="{{ route('units.index', ['project_id' => $p->id]) }}"
+                                       x-show="!search || '{{ strtolower(addslashes($p->name)) }}'.includes(search.toLowerCase())"
+                                       class="erp-dropdown-option flex items-center justify-between gap-2 {{ ($project && $project->id == $p->id) ? 'selected' : '' }}">
+                                        <span class="truncate font-bold text-xs">{{ $p->name }}</span>
+                                        <span class="flex items-center gap-1.5 shrink-0">
+                                            @if($p->is_active)
+                                                <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[9px] font-black uppercase">Active</span>
+                                            @endif
+                                            @if($project && $project->id == $p->id)
+                                                <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+                                            @endif
+                                        </span>
+                                    </a>
+                                @endforeach
+                            </div>
+                        </div>
+                    </div>
                 @else
                     <span class="text-primary-700 text-lg font-extrabold uppercase">{{ $project ? $project->name : 'No Project Selected' }}</span>
                 @endif
