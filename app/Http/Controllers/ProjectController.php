@@ -346,8 +346,8 @@ class ProjectController extends Controller
 
     public function destroy(Project $project): RedirectResponse
     {
-        if (!$this->canManageProjects('delete')) {
-            abort(403);
+        if (!Auth::user()?->hasRole('Super Admin')) {
+            abort(403, 'Only Super Admin can delete projects.');
         }
 
         if (!empty($project->image_url)) {
@@ -359,15 +359,20 @@ class ProjectController extends Controller
             }
         }
 
-        DB::transaction(function () use ($project) {
-            $unitIds = $project->units()->pluck('id');
-            UnitStatusLog::whereIn('unit_id', $unitIds)->delete();
-            UnitRateLog::whereIn('unit_id', $unitIds)->delete();
+        try {
+            DB::transaction(function () use ($project) {
+                $unitIds = $project->units()->pluck('id');
+                UnitStatusLog::whereIn('unit_id', $unitIds)->delete();
+                UnitRateLog::whereIn('unit_id', $unitIds)->delete();
 
-            $project->units()->delete();
-            $project->floors()->delete();
-            $project->delete();
-        });
+                $project->units()->delete();
+                $project->floors()->delete();
+                $project->delete();
+            });
+        } catch (\Illuminate\Database\QueryException $e) {
+            return redirect()->route('projects.index')
+                ->with('error', 'Cannot delete this project because it has linked sales, expenses, or accounting records.');
+        }
 
         return redirect()->route('projects.index')
             ->with('status', 'Project deleted successfully.');
