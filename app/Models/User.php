@@ -34,6 +34,7 @@ class User extends Authenticatable
         'must_change_password',
         'last_login_at',
         'last_login_ip',
+        'revoked_permissions',
     ];
 
     protected function casts(): array
@@ -43,6 +44,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'must_change_password' => 'boolean',
             'last_login_at' => 'datetime',
+            'revoked_permissions' => 'array',
         ];
     }
 
@@ -67,16 +69,22 @@ class User extends Authenticatable
      */
     public function hasModulePermission(string $subCode, string $action = 'view'): bool
     {
-        // 1. Owner and Super Admin roles have unrestricted access to everything
-        if ($this->hasRole('Owner') || $this->hasRole('Super Admin')) {
-            return true;
-        }
-
         $subCode = trim($subCode);
         $action = strtolower(trim($action));
 
         // Format: "{subCode}.{action}"
         $permKey = "{$subCode}.{$action}";
+
+        // Per-user revoked permissions override both role and direct permissions
+        $revoked = is_array($this->revoked_permissions) ? $this->revoked_permissions : [];
+        if (in_array($permKey, $revoked, true)) {
+            return false;
+        }
+
+        // 1. Owner and Super Admin roles have unrestricted access to everything unless explicitly revoked for this user
+        if ($this->hasRole('Owner') || $this->hasRole('Super Admin')) {
+            return true;
+        }
 
         try {
             // Direct or role-based check via Spatie HasRoles trait
@@ -126,7 +134,8 @@ class User extends Authenticatable
      */
     public function canAccessAnySubModule(array $subCodes): bool
     {
-        if ($this->hasRole('Owner') || $this->hasRole('Super Admin')) {
+        $revoked = is_array($this->revoked_permissions) ? $this->revoked_permissions : [];
+        if (empty($revoked) && ($this->hasRole('Owner') || $this->hasRole('Super Admin'))) {
             return true;
         }
 

@@ -144,6 +144,7 @@ class UserController extends Controller
                 'role_names' => $u->roles->pluck('name')->toArray(),
                 'direct_permissions' => $u->getDirectPermissions()->pluck('name')->toArray(),
                 'role_permissions' => $u->getPermissionsViaRoles()->pluck('name')->toArray(),
+                'revoked_permissions' => is_array($u->revoked_permissions) ? $u->revoked_permissions : [],
             ];
         });
 
@@ -491,7 +492,14 @@ class UserController extends Controller
             $user->syncRoles([]);
         }
 
-        // Save user-wise direct permissions to model_has_permissions
+        // Save user-wise direct permissions to model_has_permissions and per-user revoked overrides to users.revoked_permissions
+        $revokedPermissions = array_values(array_unique(array_filter(array_map(
+            fn($p) => trim((string) $p),
+            (array) $request->input('revoked_permissions', [])
+        ))));
+        $user->revoked_permissions = $revokedPermissions;
+        $user->save();
+
         $user->syncPermissions($permissions);
         app()[\Spatie\Permission\PermissionRegistrar::class]->forgetCachedPermissions();
         $user->load(['roles.permissions', 'permissions']);
@@ -503,6 +511,7 @@ class UserController extends Controller
                 'role' => $user->roles->pluck('name')->first(),
                 'direct_permissions' => $user->getDirectPermissions()->pluck('name')->toArray(),
                 'role_permissions' => $user->getPermissionsViaRoles()->pluck('name')->toArray(),
+                'revoked_permissions' => is_array($user->revoked_permissions) ? $user->revoked_permissions : [],
             ]);
         }
 

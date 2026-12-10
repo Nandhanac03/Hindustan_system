@@ -529,14 +529,12 @@
 
                                         @foreach(['view', 'create', 'edit', 'delete', 'excel', 'pdf'] as $action)
                                             <td class="px-4 py-3 text-center w-24">
-                                                <label class="inline-flex items-center justify-center gap-1 select-none"
-                                                       :class="isRolePerm('{{ $sub['code'] }}', '{{ $action }}') ? 'cursor-not-allowed opacity-85' : 'cursor-pointer'">
+                                                <label class="inline-flex items-center justify-center gap-1 select-none cursor-pointer">
                                                     <input type="checkbox"
                                                            :checked="isUserPermChecked('{{ $sub['code'] }}', '{{ $action }}')"
-                                                           :disabled="isRolePerm('{{ $sub['code'] }}', '{{ $action }}')"
                                                            @change="toggleUserDirectPerm('{{ $sub['code'] }}', '{{ $action }}')"
                                                            style="width: 1.1rem; height: 1.1rem; accent-color: #a38c29;"
-                                                           class="rounded disabled:opacity-75">
+                                                           class="rounded cursor-pointer">
                                                     <!-- <span x-show="isRolePerm('{{ $sub['code'] }}', '{{ $action }}')"
                                                           class="text-[8px] font-extrabold uppercase tracking-wider px-1 py-0.2 rounded bg-slate-100 text-slate-600 border border-slate-200">
                                                         Role
@@ -938,6 +936,7 @@
             rolePermissionsMap: @json($rolesPermissionsMap ?? []),
             rolePermsList: [],
             directPermsList: [],
+            revokedPermsList: [],
             matrixActions: ['view', 'create', 'edit', 'delete', 'excel', 'pdf'],
 
             toast: {
@@ -1153,9 +1152,10 @@
 
             get effectivePermsCount() {
                 const valid = this.validMatrixKeysSet;
+                const revokedSet = new Set(this.revokedPermsList || []);
                 const combined = new Set();
-                (this.rolePermsList || []).forEach(p => { if (valid.has(p)) combined.add(p); });
-                (this.directPermsList || []).forEach(p => { if (valid.has(p)) combined.add(p); });
+                (this.rolePermsList || []).forEach(p => { if (valid.has(p) && !revokedSet.has(p)) combined.add(p); });
+                (this.directPermsList || []).forEach(p => { if (valid.has(p) && !revokedSet.has(p)) combined.add(p); });
                 return combined.size;
             },
 
@@ -1175,6 +1175,7 @@
                 this.permissionRole = (rNames && rNames.length > 0) ? rNames[0] : '';
                 this.rolePermsList = this.permissionRole ? [...(this.rolePermissionsMap[this.permissionRole] || [])] : [];
                 this.directPermsList = [...(user.direct_permissions || [])];
+                this.revokedPermsList = [...(user.revoked_permissions || [])];
             },
 
             onRoleChanged(roleName) {
@@ -1188,12 +1189,23 @@
 
             isUserPermChecked(subCode, action) {
                 const key = this.permKey(subCode, action);
+                if ((this.revokedPermsList || []).includes(key)) {
+                    return false;
+                }
                 return (this.rolePermsList || []).includes(key) || (this.directPermsList || []).includes(key);
             },
 
             toggleUserDirectPerm(subCode, action) {
                 const key = this.permKey(subCode, action);
                 if ((this.rolePermsList || []).includes(key)) {
+                    const nextRevoked = [...(this.revokedPermsList || [])];
+                    const rIdx = nextRevoked.indexOf(key);
+                    if (rIdx >= 0) {
+                        nextRevoked.splice(rIdx, 1);
+                    } else {
+                        nextRevoked.push(key);
+                    }
+                    this.revokedPermsList = nextRevoked;
                     return;
                 }
                 const next = [...(this.directPermsList || [])];
@@ -1210,70 +1222,74 @@
                 const mod = (this.modulesCatalog || []).find(m => m.code === modCode);
                 if (!mod) return;
                 const roleSet = new Set(this.rolePermsList || []);
-                const next = new Set(this.directPermsList || []);
-                let allDirectChecked = true;
-                let hasDirectCandidates = false;
+                const directSet = new Set(this.directPermsList || []);
+                const revokedSet = new Set(this.revokedPermsList || []);
+                let allChecked = true;
 
                 (mod.sub_modules || []).forEach(sub => {
                     this.matrixActions.forEach(act => {
                         const key = this.permKey(sub.code, act);
-                        if (!roleSet.has(key)) {
-                            hasDirectCandidates = true;
-                            if (!next.has(key)) allDirectChecked = false;
-                        }
+                        const checked = !revokedSet.has(key) && (roleSet.has(key) || directSet.has(key));
+                        if (!checked) allChecked = false;
                     });
                 });
-
-                if (!hasDirectCandidates) return;
 
                 (mod.sub_modules || []).forEach(sub => {
                     this.matrixActions.forEach(act => {
                         const key = this.permKey(sub.code, act);
-                        if (!roleSet.has(key)) {
-                            if (allDirectChecked) next.delete(key);
-                            else next.add(key);
+                        if (allChecked) {
+                            if (roleSet.has(key)) revokedSet.add(key);
+                            directSet.delete(key);
+                        } else {
+                            revokedSet.delete(key);
+                            if (!roleSet.has(key)) directSet.add(key);
                         }
                     });
                 });
 
-                this.directPermsList = Array.from(next);
+                this.directPermsList = Array.from(directSet);
+                this.revokedPermsList = Array.from(revokedSet);
             },
 
             get allUserMatrixSelected() {
                 const roleSet = new Set(this.rolePermsList || []);
-                let nonRoleCount = 0;
-                let checkedNonRoleCount = 0;
+                const directSet = new Set(this.directPermsList || []);
+                const revokedSet = new Set(this.revokedPermsList || []);
+                let totalCount = 0;
+                let checkedCount = 0;
                 (this.modulesCatalog || []).forEach(m => {
                     (m.sub_modules || []).forEach(sub => {
                         this.matrixActions.forEach(act => {
                             const key = this.permKey(sub.code, act);
-                            if (!roleSet.has(key)) {
-                                nonRoleCount++;
-                                if ((this.directPermsList || []).includes(key)) checkedNonRoleCount++;
+                            totalCount++;
+                            if (!revokedSet.has(key) && (roleSet.has(key) || directSet.has(key))) {
+                                checkedCount++;
                             }
                         });
                     });
                 });
-                return nonRoleCount > 0 && checkedNonRoleCount === nonRoleCount;
+                return totalCount > 0 && checkedCount === totalCount;
             },
 
             toggleSelectAllUserMatrix() {
                 const shouldSelect = !this.allUserMatrixSelected;
                 const roleSet = new Set(this.rolePermsList || []);
-                const next = [];
-                if (shouldSelect) {
-                    (this.modulesCatalog || []).forEach(m => {
-                        (m.sub_modules || []).forEach(sub => {
-                            this.matrixActions.forEach(act => {
-                                const key = this.permKey(sub.code, act);
-                                if (!roleSet.has(key)) {
-                                    next.push(key);
-                                }
-                            });
+                const nextDirect = [];
+                const nextRevoked = [];
+                (this.modulesCatalog || []).forEach(m => {
+                    (m.sub_modules || []).forEach(sub => {
+                        this.matrixActions.forEach(act => {
+                            const key = this.permKey(sub.code, act);
+                            if (shouldSelect) {
+                                if (!roleSet.has(key)) nextDirect.push(key);
+                            } else {
+                                if (roleSet.has(key)) nextRevoked.push(key);
+                            }
                         });
                     });
-                }
-                this.directPermsList = next;
+                });
+                this.directPermsList = nextDirect;
+                this.revokedPermsList = nextRevoked;
             },
 
             resetUserPassword(user) {
@@ -1333,6 +1349,7 @@
                 if (!this.selectedUserId) return;
                 this.savingPerms = true;
                 const permsArray = [...(this.directPermsList || [])];
+                const revokedArray = [...(this.revokedPermsList || [])];
 
                 fetch(`{{ url('admin/users') }}/${this.selectedUserId}/permissions`, {
                     method: 'POST',
@@ -1343,7 +1360,8 @@
                     },
                     body: JSON.stringify({
                         role: this.permissionRole,
-                        permissions: permsArray
+                        permissions: permsArray,
+                        revoked_permissions: revokedArray
                     })
                 })
                 .then(async res => {
@@ -1360,9 +1378,11 @@
                         userObj.role_names = data.role ? [data.role] : [];
                         userObj.direct_permissions = data.direct_permissions || permsArray;
                         userObj.role_permissions = data.role_permissions || [];
+                        userObj.revoked_permissions = data.revoked_permissions || revokedArray;
                     }
                     this.directPermsList = [...(data.direct_permissions || permsArray)];
-                    this.rolePermsList = [...(data.role_permissions || [])];
+                    this.revokedPermsList = [...(data.revoked_permissions || revokedArray)];
+                    this.rolePermsList = this.permissionRole ? [...(this.rolePermissionsMap[this.permissionRole] || [])] : [...(data.role_permissions || [])];
                     this.openPermissionsModal = false;
                     this.showToast(data.message || `Permissions saved successfully for ${this.selectedUserName}!`, 'success');
                 })
