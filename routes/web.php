@@ -189,6 +189,7 @@ Route::middleware(['auth', 'system.active', 'module.permission'])->group(functio
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::match(['patch', 'post'], '/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::match(['delete', 'post'], '/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    Route::post('/account/change-password', [UserController::class, 'changeOwnPassword'])->name('account.change-password');
 
     // Approvals Inbox
     Route::get('/approvals', [ApprovalController::class, 'index'])->name('approvals.index');
@@ -205,7 +206,7 @@ Route::middleware(['auth', 'system.active', 'module.permission'])->group(functio
         Route::match(['put', 'post'], '/users/{user}/update', [UserController::class, 'update'])->name('users.update.post');
         Route::post('/users/{user}/toggle-status', [UserController::class, 'toggleStatus'])->name('users.toggle-status');
         Route::match(['delete', 'post'], '/users/{user}/delete', [UserController::class, 'destroy'])->name('users.destroy');
-        Route::post('/users/{user}/reset-password', [UserController::class, 'resetPassword'])->name('users.reset-password');
+        Route::post('/users/{user}/change-password', [UserController::class, 'changePassword'])->name('users.change-password');
         Route::post('/users/{user}/permissions', [UserController::class, 'updatePermissions'])->name('users.permissions');
         Route::get('/roles', [UserController::class, 'rolesIndex'])->name('roles.index');
         Route::post('/roles', [UserController::class, 'storeRole'])->name('roles.store');

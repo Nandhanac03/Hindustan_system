@@ -354,13 +354,13 @@
                                             </svg>
                                         </button>
 
-                                        {{-- Lock / Password Reset Button --}}
+                                        {{-- Change Password Button --}}
                                         <button type="button"
-                                                @click="resetUserPassword(user)"
+                                                @click="openChangePasswordModalFn(user)"
                                                 class="p-2 rounded-lg bg-[#a38c29]/10 hover:bg-[#a38c29]/20 text-[#a38c29] hover:text-[#8a7522] transition inline-flex items-center justify-center shadow-xs cursor-pointer"
-                                                title="Reset Password / Lock">
+                                                title="Change Password">
                                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/>
                                             </svg>
                                         </button>
                                         @endif
@@ -845,6 +845,46 @@
             </div>
         </div>
 
+        {{-- ════════════════════════════════════════════════════════════════════
+             CHANGE USER PASSWORD MODAL
+             ════════════════════════════════════════════════════════════════════ --}}
+        <div x-show="openChangePasswordModal" x-cloak class="fixed inset-0 z-[75] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm" style="display:none;">
+            <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-200" @click.away="openChangePasswordModal = false">
+                <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+                    <div>
+                        <p class="text-[10px] font-bold uppercase tracking-widest text-[#d9bf3b]">Account Security</p>
+                        <h3 class="text-sm font-black">Change Password — <span class="text-[#d9bf3b]" x-text="changePassForm.userName"></span></h3>
+                    </div>
+                    <button type="button" @click="openChangePasswordModal = false" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center text-xs cursor-pointer">✕</button>
+                </div>
+
+                <form @submit.prevent="submitChangePassword()" class="p-6 space-y-4">
+                    <template x-if="changePassError">
+                        <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700" x-text="changePassError"></div>
+                    </template>
+
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">New Password <span class="text-rose-500">*</span></label>
+                        <input type="password" x-model="changePassForm.password" required minlength="6" placeholder="Minimum 6 characters"
+                               class="w-full px-3.5 py-2.5 border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-[#a38c29]/40 focus:border-[#a38c29] rounded-xl text-xs text-slate-800 focus:outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Confirm New Password <span class="text-rose-500">*</span></label>
+                        <input type="password" x-model="changePassForm.password_confirmation" required minlength="6" placeholder="Re-enter new password"
+                               class="w-full px-3.5 py-2.5 border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-[#a38c29]/40 focus:border-[#a38c29] rounded-xl text-xs text-slate-800 focus:outline-none">
+                    </div>
+
+                    <div class="pt-2 flex items-center justify-end gap-2 border-t border-slate-100">
+                        <button type="button" @click="openChangePasswordModal = false" class="px-4 py-2 border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs font-bold rounded-xl uppercase tracking-wider cursor-pointer">Cancel</button>
+                        <button type="submit" :disabled="changePassSaving" class="px-5 py-2 bg-[#a38c29] hover:bg-[#8a7522] disabled:opacity-60 text-white text-xs font-bold rounded-xl uppercase tracking-wider shadow-sm cursor-pointer">
+                            <span x-text="changePassSaving ? 'Saving...' : 'Update Password'"></span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
     </div>
 
     <script>
@@ -1292,26 +1332,69 @@
                 this.revokedPermsList = nextRevoked;
             },
 
-            resetUserPassword(user) {
-                if (!confirm(`Reset password for ${user.name} to "password"?`)) {
+            openChangePasswordModal: false,
+            changePassSaving: false,
+            changePassError: '',
+            changePassForm: {
+                userId: null,
+                userName: '',
+                password: '',
+                password_confirmation: ''
+            },
+
+            openChangePasswordModalFn(user) {
+                this.changePassError = '';
+                this.changePassForm = {
+                    userId: user.id,
+                    userName: user.name || 'User',
+                    password: '',
+                    password_confirmation: ''
+                };
+                this.openChangePasswordModal = true;
+            },
+
+            submitChangePassword() {
+                this.changePassError = '';
+                if (!this.changePassForm.password || this.changePassForm.password.length < 6) {
+                    this.changePassError = 'Password must be at least 6 characters.';
                     return;
                 }
-
-                fetch(`/admin/users/${user.id}/reset-password`, {
+                if (this.changePassForm.password !== this.changePassForm.password_confirmation) {
+                    this.changePassError = 'Password confirmation does not match.';
+                    return;
+                }
+                this.changePassSaving = true;
+                fetch(`{{ url('/admin/users') }}/${this.changePassForm.userId}/change-password`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
                         'X-CSRF-TOKEN': '{{ csrf_token() }}',
                         'Accept': 'application/json'
                     },
-                    body: JSON.stringify({ password: 'password' })
+                    body: JSON.stringify({
+                        password: this.changePassForm.password,
+                        password_confirmation: this.changePassForm.password_confirmation
+                    })
                 })
-                .then(res => res.json())
+                .then(async res => {
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok || data.success === false) {
+                        throw new Error(data.message || 'Failed to update password.');
+                    }
+                    return data;
+                })
                 .then(data => {
-                    this.showToast(data.message || 'Password reset successfully.', 'success');
+                    this.changePassSaving = false;
+                    this.openChangePasswordModal = false;
+                    if (typeof window.showSuccessModal === 'function') {
+                        window.showSuccessModal('Password Updated!', 'Security Updated', this.changePassForm.userName, data.message || 'Password updated successfully.');
+                    } else {
+                        this.showToast(data.message || 'Password updated successfully.', 'success');
+                    }
                 })
                 .catch(err => {
-                    this.showToast('Failed to reset password.', 'error');
+                    this.changePassSaving = false;
+                    this.changePassError = err.message || 'Failed to update password.';
                 });
             },
 

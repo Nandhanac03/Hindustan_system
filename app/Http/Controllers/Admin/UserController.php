@@ -401,26 +401,54 @@ class UserController extends Controller
             ->with('success', 'User deleted successfully.');
     }
 
-    public function resetPassword(Request $request, User $user): JsonResponse|RedirectResponse
+    public function changePassword(Request $request, User $user): JsonResponse|RedirectResponse
     {
         if ($denied = $this->guardSuperAdminUserAccess($user)) {
             return $denied;
         }
 
-        $newPass = $request->input('password', 'password');
-        $user->update([
-            'password' => Hash::make($newPass),
+        $validated = $request->validate([
+            'password' => ['required', 'string', 'min:6', 'confirmed'],
         ]);
 
+        $user->update([
+            'password' => $validated['password'],
+        ]);
+
+        $msg = 'Password updated successfully for ' . $user->name . '.';
         if ($request->wantsJson() || $request->ajax()) {
             return response()->json([
                 'success' => true,
-                'message' => 'Password reset successfully for ' . $user->name,
+                'message' => $msg,
             ]);
         }
 
-        return redirect()->route('admin.users.index')
-            ->with('success', 'Password reset successfully for ' . $user->name);
+        return redirect()->route('admin.users.index')->with('success', $msg);
+    }
+
+    public function changeOwnPassword(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'current_password' => ['required', 'string'],
+            'password'         => ['required', 'string', 'min:6', 'confirmed'],
+        ]);
+
+        $user = auth()->user();
+        if (!$user || !Hash::check($validated['current_password'], $user->password)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Current password is incorrect.',
+            ], 422);
+        }
+
+        $user->update([
+            'password' => $validated['password'],
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Your password has been changed successfully.',
+        ]);
     }
 
     private function ensurePermissionsExist(array $permissions): array

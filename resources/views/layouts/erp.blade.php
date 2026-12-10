@@ -88,6 +88,7 @@
           sidebarOpen: false, 
           openSettingsModal: false,
           openHeaderSettings: false,
+          openChangePasswordModal: false,
           fontSize: (function() {
               var saved = localStorage.getItem('erp-font-size');
               var isCustom = localStorage.getItem('erp-font-size-custom');
@@ -1031,6 +1032,10 @@
                                 Database Backup
                             </a>
                             @endif
+                            <button type="button" @click="openHeaderSettings = false; openChangePasswordModal = true" class="w-full flex items-center gap-2 px-2.5 py-1.5 text-xs text-slate-700 hover:bg-slate-50 rounded-lg font-semibold transition text-left cursor-pointer">
+                                <svg class="w-3.5 h-3.5 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
+                                Change Password
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -1834,6 +1839,95 @@
                     Done
                 </button>
             </div>
+        </div>
+    </div>
+
+    <!-- Logged-In User Change Password Modal -->
+    <div x-show="openChangePasswordModal"
+         x-cloak
+         class="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
+         style="display: none;"
+         x-data="{
+            current_password: '',
+            password: '',
+            password_confirmation: '',
+            saving: false,
+            error: '',
+            async submit() {
+                this.error = '';
+                if (!this.current_password) { this.error = 'Please enter your current password.'; return; }
+                if (!this.password || this.password.length < 6) { this.error = 'New password must be at least 6 characters.'; return; }
+                if (this.password !== this.password_confirmation) { this.error = 'Password confirmation does not match.'; return; }
+                this.saving = true;
+                try {
+                    const res = await fetch('{{ route('account.change-password') }}', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]')?.getAttribute('content') || ''
+                        },
+                        body: JSON.stringify({
+                            current_password: this.current_password,
+                            password: this.password,
+                            password_confirmation: this.password_confirmation
+                        })
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok || data.success === false) {
+                        this.error = data.message || 'Failed to change password.';
+                        return;
+                    }
+                    this.current_password = '';
+                    this.password = '';
+                    this.password_confirmation = '';
+                    this.openChangePasswordModal = false;
+                    if (typeof window.showSuccessModal === 'function') {
+                        window.showSuccessModal('Password Changed!', 'Account Security', '{{ addslashes(auth()->user()->name ?? 'Account') }}', data.message || 'Your password has been changed successfully.');
+                    } else {
+                        alert(data.message || 'Your password has been changed successfully.');
+                    }
+                } catch (e) {
+                    this.error = 'Network error while changing password.';
+                } finally {
+                    this.saving = false;
+                }
+            }
+         }">
+        <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-200" @click.away="openChangePasswordModal = false">
+            <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+                <div>
+                    <p class="text-[10px] font-bold uppercase tracking-widest text-[#d9bf3b]">Account Security</p>
+                    <h3 class="text-sm font-black">Change Password — {{ auth()->user()->name }}</h3>
+                </div>
+                <button type="button" @click="openChangePasswordModal = false" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center text-xs cursor-pointer">✕</button>
+            </div>
+            <form @submit.prevent="submit()" class="p-6 space-y-4">
+                <template x-if="error">
+                    <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700" x-text="error"></div>
+                </template>
+                <div>
+                    <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Current Password <span class="text-rose-500">*</span></label>
+                    <input type="password" x-model="current_password" required placeholder="Enter current password"
+                           class="w-full px-3.5 py-2.5 border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-[#a38c29]/40 focus:border-[#a38c29] rounded-xl text-xs text-slate-800 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">New Password <span class="text-rose-500">*</span></label>
+                    <input type="password" x-model="password" required minlength="6" placeholder="Minimum 6 characters"
+                           class="w-full px-3.5 py-2.5 border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-[#a38c29]/40 focus:border-[#a38c29] rounded-xl text-xs text-slate-800 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Confirm New Password <span class="text-rose-500">*</span></label>
+                    <input type="password" x-model="password_confirmation" required minlength="6" placeholder="Re-enter new password"
+                           class="w-full px-3.5 py-2.5 border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-[#a38c29]/40 focus:border-[#a38c29] rounded-xl text-xs text-slate-800 focus:outline-none">
+                </div>
+                <div class="pt-2 flex items-center justify-end gap-2 border-t border-slate-100">
+                    <button type="button" @click="openChangePasswordModal = false" class="px-4 py-2 border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs font-bold rounded-xl uppercase tracking-wider cursor-pointer">Cancel</button>
+                    <button type="submit" :disabled="saving" class="px-5 py-2 bg-[#a38c29] hover:bg-[#8a7522] disabled:opacity-60 text-white text-xs font-bold rounded-xl uppercase tracking-wider shadow-sm cursor-pointer">
+                        <span x-text="saving ? 'Saving...' : 'Update Password'"></span>
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 
