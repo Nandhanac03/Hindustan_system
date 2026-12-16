@@ -1571,14 +1571,148 @@ class VoucherController extends Controller
             $cBank->calculated_balance = round((float)($cBank->current_balance ?? 0), 2);
         }
 
-        // Load Contra vouchers
-        $recentContras = Voucher::where('system_id', $systemId)
-            ->where('type', 'Contra')
+        $filterProjects = Project::where('system_id', $systemId)
+            ->orderBy('name')
+            ->get(['id', 'name', 'is_active']);
+        if ($filterProjects->isEmpty()) {
+            $filterProjects = Project::orderBy('name')->get(['id', 'name', 'is_active']);
+        }
+        $filterProjectIds = $filterProjects->pluck('id')->filter()->values()->all();
+
+        // Load Contra vouchers (include vouchers tagged with system_id matching a project in this system)
+        $recentContras = Voucher::where('type', 'Contra')
+            ->where(function ($q) use ($systemId, $filterProjectIds) {
+                $q->where('system_id', $systemId);
+                if (!empty($filterProjectIds)) {
+                    $q->orWhereIn('system_id', $filterProjectIds);
+                }
+            })
             ->with(['lines.account'])
             ->orderBy('id', 'desc')
             ->get();
 
-        return view('vouchers.contra', compact('assetAccounts', 'companyBankAccounts', 'projects', 'paymentModes', 'voucherNumber', 'recentContras'));
+        $partnerAllocsByVoucherId = \App\Models\PartnerAllocation::with('project')
+            ->whereNotNull('voucher_id')
+            ->get()
+            ->keyBy('voucher_id');
+
+        $pettyCashByVoucherId = \App\Models\PettyCashTransaction::with('pettyCashBox.project')
+            ->whereNotNull('voucher_id')
+            ->get()
+            ->keyBy('voucher_id');
+
+        $pettyCashByVoucherNo = \App\Models\PettyCashTransaction::with('pettyCashBox.project')
+            ->whereNotNull('voucher_number')
+            ->get()
+            ->keyBy('voucher_number');
+
+        $pettyCashBoxesByName = \App\Models\PettyCashBox::with('project')
+            ->get()
+            ->keyBy(fn($b) => strtolower(trim((string) $b->box_name)));
+
+        $brokersByAccountId = \App\Models\Broker::with('brokerages.sale.project')
+            ->whereNotNull('linked_account_id')
+            ->get()
+            ->keyBy('linked_account_id');
+
+        foreach ($recentContras as $contraItem) {
+            $cProjId = null;
+            $cProjName = '';
+
+            // 1. PettyCashTransaction link (by voucher_id or voucher_number)
+            $pct = $pettyCashByVoucherId->get($contraItem->id)
+                ?? ($contraItem->voucher_number ? $pettyCashByVoucherNo->get($contraItem->voucher_number) : null);
+            if ($pct && $pct->pettyCashBox?->project_id) {
+                $cProjId = $pct->pettyCashBox->project_id;
+                $cProjName = $pct->pettyCashBox->project?->name ?? '';
+            }
+
+            // 2. PartnerAllocation link
+            if (!$cProjId) {
+                $pa = $partnerAllocsByVoucherId->get($contraItem->id);
+                if ($pa && $pa->project_id) {
+                    $cProjId = $pa->project_id;
+                    $cProjName = $pa->project?->name ?? '';
+                }
+            }
+
+            // 3. Broker linked account -> Brokerage sale project
+            if (!$cProjId) {
+                foreach ($contraItem->lines as $line) {
+                    $broker = $line->account_id ? $brokersByAccountId->get($line->account_id) : null;
+                    if ($broker) {
+                        $sale = $broker->brokerages->first(fn($br) => $br->sale && $br->sale->project_id)?->sale;
+                        if ($sale && $sale->project_id) {
+                            $cProjId = $sale->project_id;
+                            $cProjName = $sale->project?->name ?? '';
+                            break;
+                        }
+                    }
+                }
+            }
+
+            // 4. PettyCashBox matched by voucher line account name
+            if (!$cProjId) {
+                foreach ($contraItem->lines as $line) {
+                    $accNameKey = strtolower(trim((string) ($line->account?->name ?? '')));
+                    $box = $accNameKey !== '' ? $pettyCashBoxesByName->get($accNameKey) : null;
+                    if ($box && $box->project_id) {
+                        $cProjId = $box->project_id;
+                        $cProjName = $box->project?->name ?? '';
+                        break;
+                    }
+                }
+            }
+
+            // 5. JSON reference_no project_id
+            if (!$cProjId && $contraItem->reference_no) {
+                $trimmedRef = trim((string) $contraItem->reference_no);
+                if (str_starts_with($trimmedRef, '{') || str_starts_with($trimmedRef, '[')) {
+                    $decodedRef = json_decode($trimmedRef, true);
+                    if (is_array($decodedRef) && !empty($decodedRef['project_id'])) {
+                        $cProjId = $decodedRef['project_id'];
+                        $matchedProj = $filterProjects->firstWhere('id', (int) $cProjId);
+                        if ($matchedProj) {
+                            $cProjName = $matchedProj->name;
+                        }
+                    }
+                }
+            }
+
+            // 6. Narration / line narration project name match
+            if (!$cProjId) {
+                $narrationText = trim((string) ($contraItem->narration ?? '')) . ' ' . $contraItem->lines->pluck('line_narration')->filter()->implode(' ');
+                if (trim($narrationText) !== '') {
+                    foreach ($filterProjects as $fp) {
+                        if ($fp->name && stripos($narrationText, $fp->name) !== false) {
+                            $cProjId = $fp->id;
+                            $cProjName = $fp->name;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            // 7. PCON-* petty cash contra fallback: PettyCashController stores project_id in system_id
+            if (!$cProjId && $contraItem->voucher_number && str_starts_with(strtoupper((string) $contraItem->voucher_number), 'PCON-')) {
+                $debitAccSysId = $contraItem->lines->firstWhere('debit', '>', 0)?->account?->system_id;
+                $candidateProjId = $debitAccSysId ?: $contraItem->system_id;
+                $matchedProj = $candidateProjId ? $filterProjects->firstWhere('id', (int) $candidateProjId) : null;
+                if ($matchedProj) {
+                    $cProjId = $matchedProj->id;
+                    $cProjName = $matchedProj->name;
+                }
+            }
+
+            if ($cProjId && !$cProjName) {
+                $cProjName = $filterProjects->firstWhere('id', (int) $cProjId)?->name ?? '';
+            }
+
+            $contraItem->resolved_project_id = $cProjId ? (string) $cProjId : '';
+            $contraItem->resolved_project_name = $cProjName ?: '—';
+        }
+
+        return view('vouchers.contra', compact('assetAccounts', 'companyBankAccounts', 'projects', 'filterProjects', 'paymentModes', 'voucherNumber', 'recentContras'));
     }
 
     public function storeContra(Request $request)

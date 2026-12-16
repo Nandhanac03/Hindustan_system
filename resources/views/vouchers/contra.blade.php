@@ -204,12 +204,73 @@
                 <h3 class="text-xs font-black text-slate-700 uppercase tracking-wider">SELECT BANK ACCOUNT / FILTER FOR CONTRA VOUCHERS</h3>
             </div>
 
-            <div class="flex flex-col lg:flex-row items-center gap-3">
-                <!-- SELECT BANK ACCOUNT FILTER (SEARCH & SELECT WITH BALANCES) -->
-                <div class="w-full lg:flex-1 relative" @click.outside="filterBankOpen = false">
-                    <!-- Trigger Button -->
-                    <button type="button" @click="filterBankOpen = !filterBankOpen; if(filterBankOpen) $nextTick(() => $refs.filterBankSearchInput?.focus())"
-                            class="w-full h-11 px-3.5 bg-slate-50 hover:bg-white border border-slate-200 hover:border-[#a38c29]/60 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#a38c29]/20 focus:border-[#a38c29] transition shadow-2xs cursor-pointer flex items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2.5">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 flex-1 min-w-0 lg:min-w-[460px]">
+                    <!-- SELECT PROJECT FILTER (SEARCHABLE GOLD POPOVER) -->
+                    <div class="w-full relative min-w-0" @click.outside="filterProjectOpen = false">
+                        <button type="button" @click="filterProjectOpen = !filterProjectOpen; if(filterProjectOpen) { filterBankOpen = false; $nextTick(() => $refs.filterProjectSearchInput?.focus()); }"
+                                class="w-full h-11 px-3 bg-slate-50 hover:bg-white border border-slate-200 hover:border-[#a38c29]/60 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#a38c29]/20 focus:border-[#a38c29] transition shadow-2xs cursor-pointer flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 truncate min-w-0">
+                                <svg class="w-4 h-4 text-[#a38c29] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21h18M5 21V7l8-4v18m6 0V11l-6-3"/>
+                                </svg>
+                                <span class="truncate" :class="selectedProjectFilter ? 'text-slate-900 font-extrabold' : 'text-slate-600 font-bold'" x-text="getSelectedFilterProjectName()">— All Projects —</span>
+                            </div>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <span x-show="selectedProjectFilter" @click.stop="selectFilterProject('')" title="Clear project filter"
+                                      class="w-5 h-5 rounded-full bg-slate-200 hover:bg-rose-100 hover:text-rose-600 text-slate-500 flex items-center justify-center text-[10px] transition cursor-pointer">✕</span>
+                                <svg class="w-3.5 h-3.5 text-slate-400 transition-transform" :class="filterProjectOpen ? 'rotate-180 text-[#a38c29]' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                </svg>
+                            </div>
+                        </button>
+
+                        <!-- Project Filter Search Popover -->
+                        <div x-show="filterProjectOpen" x-transition class="absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-2xl z-50 overflow-hidden flex flex-col max-h-72" style="display: none;">
+                            <div class="p-2 border-b border-slate-100 bg-slate-50 sticky top-0 z-10">
+                                <div class="relative flex items-center">
+                                    <svg class="w-3.5 h-3.5 text-[#a38c29] absolute left-2.5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                                    </svg>
+                                    <input type="text" x-ref="filterProjectSearchInput" x-model="filterProjectSearch" placeholder="Search project name..."
+                                           class="w-full pl-8 pr-7 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-medium text-slate-800 focus:outline-none focus:border-[#a38c29] focus:ring-1 focus:ring-[#a38c29]"
+                                           @keydown.escape="filterProjectOpen = false">
+                                    <template x-if="filterProjectSearch">
+                                        <button type="button" @click="filterProjectSearch = ''; $refs.filterProjectSearchInput?.focus()" class="absolute right-2 text-slate-400 hover:text-slate-600 text-xs">✕</button>
+                                    </template>
+                                </div>
+                            </div>
+                            <div class="overflow-y-auto divide-y divide-slate-100">
+                                <div @click="selectFilterProject('')"
+                                     class="p-2.5 hover:bg-slate-50 cursor-pointer flex items-center justify-between text-xs transition border-l-4"
+                                     :class="!selectedProjectFilter ? 'bg-amber-50/60 font-bold border-l-[#a38c29]' : 'border-l-transparent'">
+                                    <div class="flex items-center gap-2">
+                                        <span class="w-2 h-2 rounded-full" :class="!selectedProjectFilter ? 'bg-[#a38c29]' : 'bg-slate-300'"></span>
+                                        <span class="font-extrabold text-slate-800">— All Projects —</span>
+                                    </div>
+                                    <span class="text-[10px] text-slate-400 font-bold uppercase tracking-wider" x-text="'(' + projectsList.length + ')'"></span>
+                                </div>
+
+                                <template x-for="proj in filteredFilterProjects" :key="proj.id">
+                                    <div @click="selectFilterProject(proj.id)"
+                                         class="p-2.5 hover:bg-slate-50 cursor-pointer flex items-center justify-between text-xs transition border-l-4"
+                                         :class="String(selectedProjectFilter) === String(proj.id) ? 'bg-amber-50/60 font-bold border-l-[#a38c29]' : 'border-l-transparent'">
+                                        <span class="font-bold text-slate-900 truncate pr-2" x-text="proj.name"></span>
+                                        <span x-show="proj.is_active" class="text-[9px] px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold shrink-0">Active</span>
+                                    </div>
+                                </template>
+                                <template x-if="filteredFilterProjects.length === 0">
+                                    <div class="p-4 text-center text-xs text-slate-400 italic">No matching projects found.</div>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- SELECT BANK ACCOUNT FILTER (SEARCH & SELECT WITH BALANCES) -->
+                    <div class="w-full relative min-w-0" @click.outside="filterBankOpen = false">
+                        <!-- Trigger Button -->
+                        <button type="button" @click="filterBankOpen = !filterBankOpen; if(filterBankOpen) { filterProjectOpen = false; $nextTick(() => $refs.filterBankSearchInput?.focus()); }"
+                                class="w-full h-11 px-3 bg-slate-50 hover:bg-white border border-slate-200 hover:border-[#a38c29]/60 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#a38c29]/20 focus:border-[#a38c29] transition shadow-2xs cursor-pointer flex items-center justify-between gap-2">
                         <div class="flex items-center gap-2.5 truncate">
                             <svg class="w-4 h-4 text-[#a38c29] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5m3 0h1m-4-8h1m-1-4h1m-5 4h1m-1-4h1m8 8v-4m0 4h-4m4-4h-4"/>
@@ -282,36 +343,36 @@
                     </div>
                 </div>
 
-                <!-- LIVE SEARCH INPUT BAR (WITH INTEGRATED FLAT GOLD SEARCH ICON) -->
-                <div class="w-full lg:flex-1 relative flex items-center">
-                    <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-                        <svg class="w-4 h-4 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-                        </svg>
+                    <!-- LIVE SEARCH INPUT BAR (WITH INTEGRATED FLAT GOLD SEARCH ICON) -->
+                    <div class="w-full relative flex items-center min-w-0">
+                        <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                            <svg class="w-4 h-4 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                            </svg>
+                        </div>
+                        <input type="text" x-model="searchQuery" @input="currentPage = 1" placeholder="Search Voucher No., Ref No..."
+                               class="w-full h-11 pl-10 pr-3.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/20 focus:outline-none transition shadow-2xs">
                     </div>
-                    <input type="text" x-model="searchQuery" @input="currentPage = 1" placeholder="Type to search Voucher No., Ref No., Particulars..."
-                           class="w-full h-11 pl-10 pr-3.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/20 focus:outline-none transition shadow-2xs">
                 </div>
 
-                <!-- RESET FILTER BUTTON (SIGNATURE GOLD GRADIENT) -->
-                <button type="button" @click="resetFilters()"
-                        class="w-full sm:w-auto h-11 inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#a38c29] to-[#8a7522] hover:from-[#8a7522] hover:to-[#73611b] px-4 py-2 text-xs font-black text-white shadow-sm hover:shadow-md transition-all duration-200 uppercase tracking-wider group active:scale-[0.98] shrink-0 cursor-pointer whitespace-nowrap"
-                        title="Reset all filters">
-                    <svg class="h-3.5 w-3.5 text-white transition-transform duration-300 group-hover:rotate-180 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
-                    </svg>
-                    <span class="whitespace-nowrap">RESET FILTER</span>
-                </button>
+                <!-- RESET & ACTION BUTTONS -->
+                <div class="w-full lg:w-auto flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+                    <button type="button" @click="resetFilters()"
+                            class="flex-1 sm:flex-none h-11 inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#a38c29] to-[#8a7522] hover:from-[#8a7522] hover:to-[#73611b] px-3.5 py-2 text-xs font-black text-white shadow-sm hover:shadow-md transition-all duration-200 uppercase tracking-wider group active:scale-[0.98] shrink-0 cursor-pointer whitespace-nowrap"
+                            title="Reset all filters">
+                        <svg class="h-3.5 w-3.5 text-white transition-transform duration-300 group-hover:rotate-180 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                        </svg>
+                        <span class="whitespace-nowrap">RESET FILTER</span>
+                    </button>
 
-                <!-- ACTION BUTTONS GRID (EXPORT EXCEL & EXPORT PDF - EXACT REPORT STYLE) -->
-                <div class="w-full sm:w-auto flex items-center gap-2.5 shrink-0">
                     <button type="button" @click="exportExcel()" 
-                            class="flex-1 sm:flex-none h-11 px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black rounded-xl transition-all shadow-sm hover:shadow-md flex items-center justify-center gap-2 uppercase tracking-wider cursor-pointer active:scale-[0.98] whitespace-nowrap">
+                            class="flex-1 sm:flex-none h-11 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black rounded-xl transition-all shadow-sm hover:shadow-md flex items-center justify-center gap-1.5 uppercase tracking-wider cursor-pointer active:scale-[0.98] whitespace-nowrap">
                         <svg class="w-4 h-4 text-white shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                         <span class="whitespace-nowrap">EXPORT EXCEL</span>
                     </button>
                     <button type="button" @click="printTable()" 
-                            class="flex-1 sm:flex-none h-11 px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-black rounded-xl transition-all shadow-sm hover:shadow-md flex items-center justify-center gap-2 uppercase tracking-wider cursor-pointer active:scale-[0.98] whitespace-nowrap">
+                            class="flex-1 sm:flex-none h-11 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-black rounded-xl transition-all shadow-sm hover:shadow-md flex items-center justify-center gap-1.5 uppercase tracking-wider cursor-pointer active:scale-[0.98] whitespace-nowrap">
                         <svg class="w-4 h-4 text-white shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                         <span class="whitespace-nowrap">EXPORT PDF</span>
                     </button>
@@ -838,7 +899,19 @@ function contraVoucherWorkspace() {
         showSlipModal: false,
         activeVoucher: {},
 
-        // Search, Bank Filter & Pagination State
+        // Search, Project, Bank Filter & Pagination State
+        @php
+            $contraFilterProjects = collect($filterProjects ?? ($projects ?? []));
+            $defaultContraProject = $contraFilterProjects->firstWhere('is_active', true) ?? $contraFilterProjects->first();
+            $defaultContraProjectId = request()->has('project_id')
+                ? (request('project_id') === 'all' ? '' : (string) request('project_id'))
+                : ($defaultContraProject ? (string) $defaultContraProject->id : '');
+        @endphp
+        projectsList: @json($contraFilterProjects->map(fn($p) => ['id' => (string) $p->id, 'name' => $p->name, 'is_active' => (bool) $p->is_active])->values()),
+        defaultProjectId: @json($defaultContraProjectId),
+        selectedProjectFilter: @json($defaultContraProjectId),
+        filterProjectOpen: false,
+        filterProjectSearch: '',
         searchQuery: '',
         selectedBankFilter: '',
         filterBankOpen: false,
@@ -855,6 +928,20 @@ function contraVoucherWorkspace() {
                     $transferAmt = $debitLine?->debit ?? $creditLine?->credit ?? 0;
                     $fromName = $creditLine?->account?->name ?? '—';
                     $toName = $debitLine?->account?->name ?? '—';
+
+                    $vProjId = (string)($v->resolved_project_id ?? '');
+                    $vProjName = (string)($v->resolved_project_name ?? '—');
+                    if ($vProjId === '' && $v->voucher_number && str_starts_with(strtoupper((string)$v->voucher_number), 'PCON-')) {
+                        $pctFallback = \App\Models\PettyCashTransaction::with('pettyCashBox.project')
+                            ->where('voucher_id', $v->id)
+                            ->orWhere('voucher_number', $v->voucher_number)
+                            ->first();
+                        if ($pctFallback?->pettyCashBox?->project_id) {
+                            $vProjId = (string)$pctFallback->pettyCashBox->project_id;
+                            $vProjName = (string)($pctFallback->pettyCashBox->project?->name ?? '—');
+                        }
+                    }
+
                     $formattedContras[] = [
                         'id' => $v->id,
                         'voucher_number' => (string)$v->voucher_number,
@@ -864,7 +951,8 @@ function contraVoucherWorkspace() {
                         'reference_no' => (string)($v->reference_no ?? '—'),
                         'amount' => (float)$transferAmt,
                         'narration' => (string)($v->narration ?? '—'),
-                        'project_name' => (string)($v->project?->name ?? '—'),
+                        'project_id' => $vProjId,
+                        'project_name' => $vProjName,
                     ];
                 }
             }
@@ -912,6 +1000,26 @@ function contraVoucherWorkspace() {
         fromAccountBalance: 0,
         toAccountBalance: 0,
         projectName: '',
+
+        get filteredFilterProjects() {
+            const list = this.projectsList || [];
+            if (!this.filterProjectSearch) return list;
+            const q = this.filterProjectSearch.toLowerCase().trim();
+            return list.filter(p => (p.name || '').toLowerCase().includes(q));
+        },
+
+        getSelectedFilterProjectName() {
+            if (!this.selectedProjectFilter) return '— All Projects —';
+            const found = (this.projectsList || []).find(p => String(p.id) === String(this.selectedProjectFilter));
+            return found ? found.name : '— All Projects —';
+        },
+
+        selectFilterProject(projId) {
+            this.selectedProjectFilter = (projId !== '' && projId !== null && projId !== undefined) ? String(projId) : '';
+            this.filterProjectOpen = false;
+            this.filterProjectSearch = '';
+            this.currentPage = 1;
+        },
 
         get selectedFilterAccount() {
             if (!this.selectedBankFilter) return null;
@@ -1109,6 +1217,20 @@ function contraVoucherWorkspace() {
         get filteredContras() {
             let list = this.rawRecentContras;
 
+            if (this.selectedProjectFilter) {
+                const targetObj = (this.projectsList || []).find(p => String(p.id) === String(this.selectedProjectFilter));
+                const targetName = targetObj ? (targetObj.name || '').trim().toLowerCase() : '';
+                list = list.filter(v => {
+                    if (v.project_id !== undefined && v.project_id !== null && String(v.project_id) !== '') {
+                        return String(v.project_id) === String(this.selectedProjectFilter);
+                    }
+                    if (!targetName) return false;
+                    return ((v.project_name || '').trim().toLowerCase() === targetName) ||
+                           ((v.narration || '').toLowerCase().includes(targetName)) ||
+                           ((v.reference_no || '').toLowerCase().includes(targetName));
+                });
+            }
+
             if (this.searchQuery && this.searchQuery.trim() !== '') {
                 const q = this.searchQuery.toLowerCase().trim();
                 list = list.filter(v => 
@@ -1153,6 +1275,9 @@ function contraVoucherWorkspace() {
         },
 
         resetFilters() {
+            this.selectedProjectFilter = this.defaultProjectId;
+            this.filterProjectOpen = false;
+            this.filterProjectSearch = '';
             this.selectedBankFilter = '';
             this.searchQuery = '';
             this.currentPage = 1;
