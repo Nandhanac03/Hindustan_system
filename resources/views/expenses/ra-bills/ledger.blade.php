@@ -3,6 +3,27 @@
 @section('title', 'Contractor Ledger Statement & Directory')
 
 @section('content')
+@php
+    $filterProjects = collect($projects ?? []);
+    $defaultProject = $filterProjects->firstWhere('is_active', true) ?? $filterProjects->first();
+    $defaultProjectId = request()->has('project_id')
+        ? (string) request('project_id')
+        : ($defaultProject ? (string) $defaultProject->id : '');
+
+    $projectIdByName = $filterProjects->mapWithKeys(function ($p) {
+        return [strtolower(trim((string) ($p->name ?? ''))) => (string) $p->id];
+    });
+    $normalizedLedgerEntries = collect($allLedgerEntries ?? [])->map(function ($entry) use ($projectIdByName) {
+        $entryArr = is_array($entry) ? $entry : (array) $entry;
+        if (!isset($entryArr['project_id']) || $entryArr['project_id'] === '' || $entryArr['project_id'] === null) {
+            $pKey = strtolower(trim((string) ($entryArr['project_name'] ?? '')));
+            if ($pKey !== '' && $projectIdByName->has($pKey)) {
+                $entryArr['project_id'] = $projectIdByName->get($pKey);
+            }
+        }
+        return $entryArr;
+    })->values();
+@endphp
 {{-- ExcelJS CDN Library for Executive Client-side Excel Export --}}
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 
@@ -388,7 +409,7 @@
         <!-- Toolbar & Filter Header -->
         <div class="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm transition-all">
             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 w-full">
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-3 flex-1 w-full">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-4 gap-3 flex-1 w-full">
                     <!-- Searchable Contractor Select Dropdown -->
                     <div class="relative w-full" x-data="{ open: false, search: '' }" @click.outside="open = false">
                         <button type="button"
@@ -474,7 +495,92 @@
                         </div>
                     </div>
 
-                    {{-- 2. Financial Year (FY) Filter Dropdown (Custom Gold Popover) --}}
+                    <!-- Searchable Project Select Dropdown -->
+                    <div class="relative w-full" @click.outside="projectDropdownOpen = false">
+                        <button type="button"
+                                @click="projectDropdownOpen = !projectDropdownOpen; if (projectDropdownOpen) { $nextTick(() => $refs.projectSearchInput?.focus()); }"
+                                class="erp-dropdown-trigger"
+                                :class="projectDropdownOpen ? 'active' : ''">
+                            <div class="flex items-center gap-2 overflow-hidden min-w-0 flex-1">
+                                <svg class="w-4 h-4 shrink-0 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                                </svg>
+                                <span class="truncate text-xs font-bold"
+                                      :class="selectedProjectId ? 'text-slate-900 font-extrabold' : 'text-slate-500 font-medium'"
+                                      x-text="getSelectedProjectName()"></span>
+                            </div>
+
+                            <div class="flex items-center gap-1.5 shrink-0 ml-2">
+                                <template x-if="selectedProjectId">
+                                    <span @click.stop="selectProject('');" class="p-0.5 text-slate-400 hover:text-rose-600 rounded-full hover:bg-slate-100 transition cursor-pointer" title="Clear project selection">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                                    </span>
+                                </template>
+                                <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200" :class="projectDropdownOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                            </div>
+                        </button>
+
+                        <!-- Searchable Project Dropdown Menu -->
+                        <div x-show="projectDropdownOpen" x-cloak
+                             x-transition:enter="transition ease-out duration-150"
+                             x-transition:enter-start="opacity-0 translate-y-1"
+                             x-transition:enter-end="opacity-100 translate-y-0"
+                             x-transition:leave="transition ease-in duration-100"
+                             x-transition:leave-start="opacity-100 translate-y-0"
+                             x-transition:leave-end="opacity-0 translate-y-1"
+                             class="erp-dropdown-popover"
+                             style="display: none;">
+
+                            <div class="p-2 bg-slate-50 border-b border-slate-100 sticky top-0 z-10">
+                                <div class="relative">
+                                    <svg class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                                    </svg>
+                                    <input type="text" x-model="projectSearch" x-ref="projectSearchInput" placeholder="Type project name to filter..."
+                                           class="w-full pl-8 pr-7 py-1.5 bg-white border border-slate-200 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/10 rounded-xl text-xs focus:outline-none transition-all placeholder:text-slate-400 font-medium"
+                                           @keydown.escape="projectDropdownOpen = false">
+                                    <template x-if="projectSearch">
+                                        <button type="button" @click="projectSearch = ''; $refs.projectSearchInput?.focus()" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">✕</button>
+                                    </template>
+                                </div>
+                            </div>
+
+                            {{-- All Projects Option --}}
+                            <button type="button" @click="selectProject('');"
+                                    class="w-full px-3.5 py-2 text-left text-xs font-bold text-slate-500 hover:bg-amber-50/50 hover:text-[#8a7522] border-b border-slate-100 flex items-center justify-between transition cursor-pointer"
+                                    :class="!selectedProjectId ? 'bg-[#a38c29]/10 text-[#8a7522] font-black' : ''">
+                                <div class="flex items-center gap-2">
+                                    <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5"/></svg>
+                                    <span>— All Projects —</span>
+                                </div>
+                                <span class="text-[10px] text-slate-400 font-normal" x-text="'(' + (projectsList ? projectsList.length : 0) + ')'"></span>
+                            </button>
+
+                            {{-- Project Options List --}}
+                            <div class="overflow-y-auto flex-1 p-1 space-y-0.5 max-h-52">
+                                <template x-for="proj in getFilteredProjectsList(projectSearch)" :key="proj.id">
+                                    <button type="button" @click="selectProject(proj.id);"
+                                            class="w-full px-2.5 py-1.5 text-left text-xs rounded-xl transition-all duration-150 flex items-center justify-between gap-2 group cursor-pointer font-medium"
+                                            :class="String(selectedProjectId) === String(proj.id) ? 'bg-[#a38c29]/15 text-[#8a7522] font-black' : 'hover:bg-slate-50 text-slate-700'">
+                                        <div class="flex items-center gap-2 min-w-0">
+                                            <div :class="String(selectedProjectId) === String(proj.id) ? 'bg-[#a38c29] text-white' : 'bg-slate-100 text-slate-600 group-hover:bg-[#a38c29]/10 group-hover:text-[#a38c29]'"
+                                                 class="w-5 h-5 rounded-full font-bold text-[9px] flex items-center justify-center shrink-0 transition-colors"
+                                                 x-text="(proj.name || '?').charAt(0).toUpperCase()">
+                                            </div>
+                                            <span class="truncate text-xs" :class="String(selectedProjectId) === String(proj.id) ? 'text-[#8a7522] font-bold' : 'text-slate-800'" x-text="proj.name"></span>
+                                        </div>
+                                        <span x-show="proj.is_active" class="text-[9px] px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold shrink-0">Active</span>
+                                    </button>
+                                </template>
+
+                                <div x-show="getFilteredProjectsList(projectSearch).length === 0" class="py-4 text-center text-slate-400 text-xs">
+                                    No projects found
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- 3. Financial Year (FY) Filter Dropdown (Custom Gold Popover) --}}
                     <div class="relative w-full" x-data="{ open: false }" @click.outside="open = false">
                         <button type="button"
                                 @click="open = !open"
@@ -642,6 +748,7 @@
                         <span>Showing <strong class="text-slate-800 font-bold" x-text="filteredLedgerEntries().length"></strong> transactions</span>
                         <span x-show="selectedLedgerContractorId">for <strong class="text-[#8a7522] font-bold" x-text="getSelectedContractorName()"></strong></span>
                         <span x-show="!selectedLedgerContractorId">across <strong class="text-slate-700 font-bold">all registered contractors</strong></span>
+                        <span x-show="selectedProjectId">· Project: <strong class="text-[#8a7522] font-bold" x-text="getSelectedProjectName()"></strong></span>
                     </p>
                 </div>
             </div>
@@ -1175,6 +1282,10 @@ function raBillLedger() {
     return {
         ledgerSearchQuery: '',
         selectedLedgerContractorId: '',
+        defaultProjectId: @json($defaultProjectId),
+        selectedProjectId: @json($defaultProjectId),
+        projectDropdownOpen: false,
+        projectSearch: '',
         selectedFinancialYear: 'All',
         isLoading: false,
         _loadingTimer: null,
@@ -1193,8 +1304,9 @@ function raBillLedger() {
             { value: '2015-16', label: 'FY 2015-16', from: '2015-04-01', to: '2016-03-31', range: 'Apr 15 - Mar 16' },
             { value: '2014-15', label: 'FY 2014-15', from: '2014-04-01', to: '2015-03-31', range: 'Apr 14 - Mar 15' }
         ],
-        allLedgerEntries: @json($allLedgerEntries ?? []),
+        allLedgerEntries: @json($normalizedLedgerEntries),
         contractorsList: @json($contractors ?? []),
+        projectsList: @json($filterProjects->map(fn($p) => ['id' => (string) $p->id, 'name' => $p->name, 'is_active' => (bool) $p->is_active])->values()),
         contractorLedgerSummaries: @json($contractorLedgerSummaries ?? []),
         viewModalOpen: false,
         selectedLedgerEntry: null,
@@ -1248,6 +1360,8 @@ function raBillLedger() {
 
                 const contractorTitle = (this.getSelectedContractorName() || '').trim();
                 const isContractorFiltered = Boolean(this.selectedLedgerContractorId && contractorTitle && contractorTitle !== 'All Contractors');
+                const projectTitle = (this.getSelectedProjectName() || '').trim();
+                const isProjectFiltered = Boolean(this.selectedProjectId && projectTitle && projectTitle !== 'All Projects');
 
                 let sheetName = 'Contractor Ledger';
                 if (isContractorFiltered) {
@@ -1260,6 +1374,9 @@ function raBillLedger() {
 
                 // 2. Active Contractor Name for Header
                 let reportTitleText = 'TABASCO HINDUSTAN INFRA DEVELOPERS PVT. LTD';
+                if (isProjectFiltered) {
+                    reportTitleText += ' - ' + projectTitle.toUpperCase();
+                }
                 if (isContractorFiltered) {
                     const cleanContractor = contractorTitle.toUpperCase();
                     if (!cleanContractor.includes('TABASCO HINDUSTAN INFRA DEVELOPERS')) {
@@ -1513,10 +1630,34 @@ function raBillLedger() {
 
         resetFilters() {
             this.selectedLedgerContractorId = '';
+            this.selectedProjectId = this.defaultProjectId;
+            this.projectDropdownOpen = false;
+            this.projectSearch = '';
             this.selectedFinancialYear = 'All';
             this.ledgerSearchQuery = '';
             this.expandedContractor = null;
             this.triggerLoadingEffect();
+        },
+
+        selectProject(projId) {
+            this.selectedProjectId = (projId !== '' && projId !== null && projId !== undefined) ? String(projId) : '';
+            this.projectDropdownOpen = false;
+            this.projectSearch = '';
+            this.expandedContractor = null;
+            this.triggerLoadingEffect();
+        },
+
+        getSelectedProjectName() {
+            if (!this.selectedProjectId) return 'All Projects';
+            const p = (this.projectsList || []).find(x => String(x.id) === String(this.selectedProjectId));
+            return p ? p.name : 'All Projects';
+        },
+
+        getFilteredProjectsList(search = '') {
+            const list = this.projectsList || [];
+            if (!search) return list;
+            const q = search.toLowerCase().trim();
+            return list.filter(p => (p.name || '').toLowerCase().includes(q));
         },
 
         getSelectedContractorName() {
@@ -1533,6 +1674,16 @@ function raBillLedger() {
 
         filteredLedgerEntries() {
             let entries = this.allLedgerEntries;
+            if (this.selectedProjectId) {
+                const projObj = (this.projectsList || []).find(x => String(x.id) === String(this.selectedProjectId));
+                const targetName = projObj ? (projObj.name || '').trim().toLowerCase() : '';
+                entries = entries.filter(e => {
+                    if (e.project_id !== undefined && e.project_id !== null && String(e.project_id) !== '') {
+                        return String(e.project_id) === String(this.selectedProjectId);
+                    }
+                    return targetName !== '' && (e.project_name || '').trim().toLowerCase() === targetName;
+                });
+            }
             if (this.selectedLedgerContractorId) {
                 entries = entries.filter(e => e.contractor_id == this.selectedLedgerContractorId);
             }
