@@ -346,8 +346,8 @@ class ProjectController extends Controller
 
     public function destroy(Project $project): RedirectResponse
     {
-        if (!Auth::user()?->hasRole('Super Admin')) {
-            abort(403, 'Only Super Admin can delete projects.');
+        if (!Auth::user()?->hasRole('Super Admin') && !Auth::user()?->hasRole('Owner')) {
+            abort(403, 'Only Owner or Super Admin can delete projects.');
         }
 
         if (!empty($project->image_url)) {

@@ -483,6 +483,16 @@ class UserController extends Controller
 
         $permissions = $this->ensurePermissionsExist((array) $request->input('permissions', []));
 
+        if ($role->name === 'Owner') {
+            $permissions = array_values(array_filter($permissions, function (string $perm): bool {
+                $lower = strtolower($perm);
+                return !str_starts_with($lower, 'lock-in-period')
+                    && !str_starts_with($lower, 'lock_in_period')
+                    && !str_starts_with($lower, 'database-backup')
+                    && !str_starts_with($lower, 'database_backup');
+            }));
+        }
+
         $role->syncPermissions($permissions);
         app()[\Spatie\Permission\PermissionRegistrar::class]->forgetCachedPermissions();
         $role->load('permissions');
@@ -527,6 +537,16 @@ class UserController extends Controller
         ))));
         $user->revoked_permissions = $revokedPermissions;
         $user->save();
+
+        if ($user->hasRole('Owner') && !$user->hasRole('Super Admin')) {
+            $permissions = array_values(array_filter($permissions, function (string $perm): bool {
+                $lower = strtolower($perm);
+                return !str_starts_with($lower, 'lock-in-period')
+                    && !str_starts_with($lower, 'lock_in_period')
+                    && !str_starts_with($lower, 'database-backup')
+                    && !str_starts_with($lower, 'database_backup');
+            }));
+        }
 
         $user->syncPermissions($permissions);
         app()[\Spatie\Permission\PermissionRegistrar::class]->forgetCachedPermissions();

@@ -1215,5 +1215,30 @@
                 "status": "active"
             }
         ]
+    },
+    {
+        "id": 22,
+        "name": "Database Backup",
+        "code": "database_backup",
+        "section": "Administration",
+        "icon": "circle-stack",
+        "description": "SQL database backups, archive folders, and Super Admin exports",
+        "order": 21,
+        "status": "active",
+        "sub_modules": [
+            {
+                "id": 75,
+                "name": "Database Backup",
+                "code": "database-backup.manage",
+                "route_name": "admin.database-backup.*",
+                "actions": [
+                    "view",
+                    "create",
+                    "delete"
+                ],
+                "description": "Generate, organize, download, and manage database SQL backups (Super Admin only)",
+                "status": "active"
+            }
+        ]
     }
 ]

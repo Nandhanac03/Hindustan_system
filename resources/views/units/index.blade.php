@@ -2582,8 +2582,8 @@ function unitsApp() {
             return this.filters.status.charAt(0).toUpperCase() + this.filters.status.slice(1);
         },
         permissions: {
-            manage: {{ auth()->user()->hasPermissionTo('units.manage') ? 'true' : 'false' }},
-            rateManage: {{ auth()->user()->hasPermissionTo('units.rate.manage') ? 'true' : 'false' }}
+            manage: {{ (auth()->user()->hasModulePermission('units.manage', 'edit') || auth()->user()->can('units.manage')) ? 'true' : 'false' }},
+            rateManage: {{ (auth()->user()->hasModulePermission('units.manage', 'edit') || auth()->user()->can('units.rate.manage')) ? 'true' : 'false' }}
         },
         modals: {
             add: { open: false },

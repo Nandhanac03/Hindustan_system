@@ -334,7 +334,20 @@ class UnitController extends Controller
 
     public function showJson(Unit $unit): JsonResponse
     {
-        if (!Auth::user()->hasPermissionTo('units.view')) {
+        $user = Auth::user();
+        $hasAccess = $user && (
+            $user->hasRole('Owner')
+            || $user->hasRole('Super Admin')
+            || $user->hasModulePermission('units.manage', 'view')
+            || (function () use ($user) {
+                try {
+                    return $user->hasPermissionTo('units.view');
+                } catch (\Throwable $e) {
+                    return false;
+                }
+            })()
+        );
+        if (!$hasAccess) {
             return response()->json(['error' => 'Unauthorized'], 403);
         }
 

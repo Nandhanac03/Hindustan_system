@@ -18,7 +18,10 @@ class LockInPeriodController extends Controller
     public function index(Request $request): View
     {
         $user = $request->user();
-        $isSuperAdmin = $user && $user->hasRole('Super Admin');
+        if (!$user || !$user->hasRole('Super Admin')) {
+            abort(403, 'Only Super Admin can access Lock In Period.');
+        }
+        $isSuperAdmin = true;
 
         $activeLock = LockInPeriod::currentActive();
 
@@ -109,8 +112,8 @@ class LockInPeriodController extends Controller
     public function requestUnlock(Request $request): RedirectResponse
     {
         $user = $request->user();
-        if (!$user) {
-            abort(403);
+        if (!$user || !$user->hasRole('Super Admin')) {
+            abort(403, 'Only Super Admin can access Lock In Period.');
         }
 
         $validated = $request->validate([

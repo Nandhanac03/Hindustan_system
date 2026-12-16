@@ -35,7 +35,25 @@ class EnforceModulePermission
             return $next($request);
         }
 
-        // 2. Owner and Super Admin roles bypass all restrictions
+        // 1b. Lock In Period and Database Backup are strictly Super Admin only (no Owner access)
+        if ($request->routeIs('admin.lock-in-period.*') || $request->routeIs('admin.database-backup.*')) {
+            if (!$user->hasRole('Super Admin')) {
+                if ($request->expectsJson() || $request->ajax()) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Access denied. Only Super Admin can access this module.'
+                    ], 403);
+                }
+
+                return response()->view('errors.403', [
+                    'message' => 'Access denied. Only Super Admin can access this module.'
+                ], 403);
+            }
+
+            return $next($request);
+        }
+
+        // 2. Owner and Super Admin roles bypass all other module restrictions
         if ($user->hasRole('Owner') || $user->hasRole('Super Admin')) {
             return $next($request);
         }

@@ -63,6 +63,15 @@ class User extends Authenticatable
         return $this->hasRole('Owner') || $this->hasRole('Super Admin');
     }
 
+    public function isSuperAdminOnlyModule(string $code): bool
+    {
+        $normalized = strtolower(trim($code));
+        return str_starts_with($normalized, 'lock-in-period')
+            || str_starts_with($normalized, 'lock_in_period')
+            || str_starts_with($normalized, 'database-backup')
+            || str_starts_with($normalized, 'database_backup');
+    }
+
     /**
      * Check if user has permission for a specific sub-module action.
      * Actions: view, create, edit, delete, excel, pdf
@@ -81,7 +90,12 @@ class User extends Authenticatable
             return false;
         }
 
-        // 1. Owner and Super Admin roles have unrestricted access to everything unless explicitly revoked for this user
+        // Lock In Period and Database Backup are strictly Super Admin only (Owner has no access)
+        if ($this->isSuperAdminOnlyModule($subCode)) {
+            return $this->hasRole('Super Admin');
+        }
+
+        // 1. Owner and Super Admin roles have unrestricted access to all other modules unless explicitly revoked for this user
         if ($this->hasRole('Owner') || $this->hasRole('Super Admin')) {
             return true;
         }
