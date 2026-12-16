@@ -13,6 +13,11 @@
     @if(!$showProject && request('project_id'))
         <input type="hidden" name="project_id" value="{{ request('project_id') }}">
     @endif
+    @if(!$showCustomer && request('customer_id'))
+        @foreach((array) request('customer_id') as $cid)
+            <input type="hidden" name="customer_id[]" value="{{ $cid }}">
+        @endforeach
+    @endif
     @if(request('category'))
         <input type="hidden" name="category" value="{{ request('category') }}">
     @endif

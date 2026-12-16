@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 
 class CancellationAdditionalWorkController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
         $cancellationCharges = Sale::where('status', 'cancelled')
             ->with([
@@ -94,8 +94,12 @@ class CancellationAdditionalWorkController extends Controller
         ->get();
 
         $projects = Project::orderBy('name')->get();
+        $activeProject = $projects->firstWhere('is_active', true) ?? $projects->first();
+        $defaultProjectId = $request->has('project_id')
+            ? (string) $request->query('project_id', '')
+            : (string) ($activeProject->id ?? '');
 
-        return view('cancellation-additional-work.index', compact('cancellationCharges', 'additionalWorks', 'projects'));
+        return view('cancellation-additional-work.index', compact('cancellationCharges', 'additionalWorks', 'projects', 'defaultProjectId'));
     }
 }
 

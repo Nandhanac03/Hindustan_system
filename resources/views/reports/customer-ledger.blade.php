@@ -15,7 +15,7 @@
              const formData = new FormData(form);
              const params = new URLSearchParams();
              for (const [k, v] of formData.entries()) {
-                 if (v) params.append(k, v);
+                 if (v || k === 'project_id') params.append(k, v);
              }
              const url = '{{ route('reports.customer_ledger') }}?' + params.toString();
              window.history.pushState({}, '', url);
@@ -78,6 +78,18 @@
                     Customer: {{ $activeCustomerName }}
                 </span>
                 @endif
+
+                <div class="w-full sm:w-auto shrink-0 relative z-40 print:hidden">
+                    @include('reports.partials.filter-bar', [
+                        'formId' => 'customerLedgerForm',
+                        'actionRoute' => route('reports.customer_ledger'),
+                        'showProject' => true,
+                        'showCustomer' => false,
+                        'showPrint' => false,
+                        'showExport' => false,
+                        'isAjax' => true
+                    ])
+                </div>
 
                 <button type="button" @click="exportCurrentTable()" 
                         class="h-[42px] px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black rounded-xl transition-all shadow-sm hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer active:scale-[0.98]">

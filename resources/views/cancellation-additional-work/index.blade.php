@@ -7,6 +7,7 @@
             $uDisplay = $charge->unit->formatted_name;
         }
         return [
+            'project_id' => (string) ($charge->project_id ?? ''),
             'sale_number' => $charge->sale_number ?? 'N/A',
             'customer_name' => $charge->customer->name ?? ($charge->customer_name ?? 'N/A'),
             'unit_display' => $uDisplay,
@@ -26,6 +27,7 @@
             $uDisplay = $work->sale->unit->formatted_name;
         }
         return [
+            'project_id' => (string) ($work->sale?->project_id ?? ''),
             'sale_number' => $work->sale->sale_number ?? 'N/A',
             'customer_name' => $work->sale?->customer?->name ?? ($work->sale?->customer_name ?? 'N/A'),
             'unit_display' => $uDisplay,
@@ -39,7 +41,8 @@
 @endphp
 
 @php
-    $defaultProjectName = strtoupper($projects->first()?->name ?? 'TABASCO HINDUSTAN INFRA DEVELOPERS PVT. LTD.');
+    $activeProjForBanner = $projects->firstWhere('is_active', true) ?? $projects->first();
+    $defaultProjectName = strtoupper($activeProjForBanner?->name ?? 'TABASCO HINDUSTAN INFRA DEVELOPERS PVT. LTD.');
 @endphp
 
 <style>
@@ -56,8 +59,46 @@
         activeTab: 'cancellation', 
         search: '', 
         status: '',
+        projectId: '{{ $defaultProjectId ?? '' }}',
+        projectsList: {{ Js::from($projects->map(fn($p) => ['id' => (string)$p->id, 'name' => $p->name, 'is_active' => (bool)($p->is_active ?? false)])->values()) }},
         allCancellationData: {{ Js::from($cancellationExportList) }},
         allAdditionalData: {{ Js::from($additionalExportList) }},
+        getSelectedProjectLabel() {
+            if (!this.projectId) return 'All Projects';
+            const found = (this.projectsList || []).find(p => String(p.id) === String(this.projectId));
+            return found ? found.name : 'All Projects';
+        },
+        getSelectedProjectBannerName() {
+            if (!this.projectId) return 'ALL PROJECTS';
+            const found = (this.projectsList || []).find(p => String(p.id) === String(this.projectId));
+            return found && found.name ? found.name.toUpperCase() : '{{ $defaultProjectName }}';
+        },
+        get filteredCancellationData() {
+            const searchLower = (this.search || '').toLowerCase().trim();
+            const statusLower = (this.status || '').toLowerCase().trim();
+            return (this.allCancellationData || []).filter(item => {
+                const matchesProject = !this.projectId || String(item.project_id ?? '') === String(this.projectId);
+                const matchesSearch = !searchLower || (item.search_text && item.search_text.includes(searchLower));
+                const matchesStatus = !statusLower || (item.status && item.status.toLowerCase() === statusLower);
+                return matchesProject && matchesSearch && matchesStatus;
+            });
+        },
+        get filteredAdditionalData() {
+            const searchLower = (this.search || '').toLowerCase().trim();
+            const statusLower = (this.status || '').toLowerCase().trim();
+            return (this.allAdditionalData || []).filter(item => {
+                const matchesProject = !this.projectId || String(item.project_id ?? '') === String(this.projectId);
+                const matchesSearch = !searchLower || (item.search_text && item.search_text.includes(searchLower));
+                const matchesStatus = !statusLower || (item.sale_status && item.sale_status.toLowerCase() === statusLower);
+                return matchesProject && matchesSearch && matchesStatus;
+            });
+        },
+        get totalCancellationCharges() {
+            return this.filteredCancellationData.reduce((sum, item) => sum + (parseFloat(item.cancellation_fee) || 0), 0);
+        },
+        get totalAdditionalWork() {
+            return this.filteredAdditionalData.reduce((sum, item) => sum + (parseFloat(item.amount) || 0), 0);
+        },
         printReport() { window.print(); },
 
         // Cancellation View Modal State
@@ -127,15 +168,10 @@
             workbook.created = new Date();
             workbook.modified = new Date();
 
-            const searchLower = (this.search || '').toLowerCase().trim();
-            const statusLower = (this.status || '').toLowerCase().trim();
+            const bannerProject = this.getSelectedProjectBannerName();
 
             if (isAdditional) {
-                let filteredData = (this.allAdditionalData || []).filter(item => {
-                    const matchesSearch = !searchLower || (item.search_text && item.search_text.includes(searchLower));
-                    const matchesStatus = !statusLower || (item.sale_status && item.sale_status.toLowerCase() === statusLower);
-                    return matchesSearch && matchesStatus;
-                });
+                const filteredData = this.filteredAdditionalData;
 
                 if (filteredData.length === 0) {
                     alert('No additional work records found to export.');
@@ -145,7 +181,7 @@
                 buildAdditionalWorkWorksheet(
                     workbook,
                     'Additional Work',
-                    '{{ $defaultProjectName }} - ADDITIONAL WORK',
+                    bannerProject + ' - ADDITIONAL WORK',
                     filteredData
                 );
 
@@ -158,11 +194,7 @@
                 a.click();
                 window.URL.revokeObjectURL(url);
             } else {
-                let filteredData = (this.allCancellationData || []).filter(item => {
-                    const matchesSearch = !searchLower || (item.search_text && item.search_text.includes(searchLower));
-                    const matchesStatus = !statusLower || (item.status && item.status.toLowerCase() === statusLower);
-                    return matchesSearch && matchesStatus;
-                });
+                const filteredData = this.filteredCancellationData;
 
                 if (filteredData.length === 0) {
                     alert('No cancellation charges found to export.');
@@ -172,7 +204,7 @@
                 buildCancellationWorksheet(
                     workbook,
                     'Cancellation Charges',
-                    '{{ $defaultProjectName }} - CANCELLATION CHARGES',
+                    bannerProject + ' - CANCELLATION CHARGES',
                     filteredData
                 );
 
@@ -499,7 +531,7 @@
                     <!-- <span class="px-2 py-0.5 rounded border border-slate-200 text-[9px] font-bold text-slate-400 uppercase tracking-widest bg-slate-50">Collected</span> -->
                 </div>
                 <div class="relative z-10">
-                    <h3 class="text-2xl font-black text-slate-900 tracking-tight transition-colors duration-300 group-hover:text-[#a38c29]">₹{{ number_format($cancellationCharges->sum('cancellation_fee'), 2) }}</h3>
+                    <h3 class="text-2xl font-black text-slate-900 tracking-tight transition-colors duration-300 group-hover:text-[#a38c29]" x-text="fmtMoney(totalCancellationCharges)">₹{{ number_format($cancellationCharges->sum('cancellation_fee'), 2) }}</h3>
                     <p class="text-[10px] font-bold text-slate-400 mt-1">Total Accumulated</p>
                 </div>
             </div>
@@ -516,7 +548,7 @@
                     <!-- <span class="px-2 py-0.5 rounded border border-slate-200 text-[9px] font-bold text-slate-400 uppercase tracking-widest bg-slate-50">Completed</span> -->
                 </div>
                 <div class="relative z-10">
-                    <h3 class="text-2xl font-black text-slate-900 tracking-tight transition-colors duration-300 group-hover:text-emerald-600">₹{{ number_format($additionalWorks->sum('amount'), 2) }}</h3>
+                    <h3 class="text-2xl font-black text-slate-900 tracking-tight transition-colors duration-300 group-hover:text-emerald-600" x-text="fmtMoney(totalAdditionalWork)">₹{{ number_format($additionalWorks->sum('amount'), 2) }}</h3>
                     <p class="text-[10px] font-bold text-slate-400 mt-1">Total Accumulated</p>
                 </div>
             </div>
@@ -525,7 +557,7 @@
         {{-- Ultra-Clean Modern Light Search & Filter Panel (Zero-Reload Reactive) --}}
         <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm transition-all mb-4">
             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 w-full">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1">
                     {{-- Search Input --}}
                     <div class="relative group">
                         <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#a38c29]">
@@ -541,6 +573,51 @@
                                     class="p-1 rounded-md bg-slate-200/70 hover:bg-rose-500 hover:text-white text-slate-600 transition cursor-pointer" title="Clear Search">
                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/></svg>
                             </button>
+                        </div>
+                    </div>
+
+                    {{-- Project Filter (Custom Gold Popover, Active Project Default) --}}
+                    <div class="relative" x-data="{ projectOpen: false }" @click.outside="projectOpen = false">
+                        <div @click="projectOpen = !projectOpen"
+                             class="erp-dropdown-trigger"
+                             :class="projectOpen ? 'active' : ''">
+                            <div class="flex items-center gap-2 truncate flex-1 min-w-0">
+                                <svg class="w-4 h-4 shrink-0 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                                </svg>
+                                <span class="truncate font-extrabold text-slate-800" x-text="getSelectedProjectLabel()"></span>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0 ml-2">
+                                <template x-if="projectId">
+                                    <span @click.stop="projectId = ''; projectOpen = false;" class="p-0.5 text-slate-400 hover:text-rose-600 rounded-full hover:bg-slate-100 transition cursor-pointer" title="Clear Project">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                                    </span>
+                                </template>
+                                <svg class="w-3.5 h-3.5 transition-transform duration-200 shrink-0 text-[#a38c29]" :class="projectOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                </svg>
+                            </div>
+                        </div>
+
+                        {{-- Project Popover Menu --}}
+                        <div x-show="projectOpen" x-transition
+                             class="erp-dropdown-popover"
+                             style="display: none;">
+                            <div class="overflow-y-auto divide-y divide-slate-100 max-h-56">
+                                <div @click="projectId = ''; projectOpen = false;"
+                                     class="erp-dropdown-option"
+                                     :class="!projectId ? 'selected-all' : ''">
+                                    <span>All Projects</span>
+                                </div>
+                                <template x-for="proj in projectsList" :key="proj.id">
+                                    <div @click="projectId = proj.id; projectOpen = false;"
+                                         class="erp-dropdown-option"
+                                         :class="String(projectId) === String(proj.id) ? 'selected' : ''">
+                                        <span x-text="proj.name" class="truncate"></span>
+                                        <span x-show="proj.is_active" class="text-[10px] text-emerald-600 font-bold shrink-0 ml-2">Active</span>
+                                    </div>
+                                </template>
+                            </div>
                         </div>
                     </div>
 
@@ -593,7 +670,7 @@
                 </div>
                 
                 {{-- Reset Filters Button --}}
-                <button type="button" @click="search = ''; status = '';"
+                <button type="button" @click="search = ''; status = ''; projectId = '{{ $defaultProjectId ?? '' }}';"
                         class="inline-flex items-center justify-center gap-2 rounded-xl theme-btn px-5 h-[38px] text-xs font-extrabold uppercase tracking-wider group active:scale-95 cursor-pointer">
                     <svg class="h-3.5 w-3.5 text-white transition-transform duration-300 group-hover:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                     <span>RESET FILTERS</span>
@@ -616,7 +693,8 @@
                     </div>
                     <span>Cancellation Charges</span>
                     <span class="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider transition-colors"
-                          :class="activeTab === 'cancellation' ? 'bg-white/25 text-white' : 'bg-slate-100 text-slate-500 group-hover:bg-[#a38c29]/15 group-hover:text-[#a38c29]'">
+                          :class="activeTab === 'cancellation' ? 'bg-white/25 text-white' : 'bg-slate-100 text-slate-500 group-hover:bg-[#a38c29]/15 group-hover:text-[#a38c29]'"
+                          x-text="filteredCancellationData.length">
                         {{ count($cancellationCharges) }}
                     </span>
                 </button>
@@ -633,7 +711,8 @@
                     </div>
                     <span>Additional Work</span>
                     <span class="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider transition-colors"
-                          :class="activeTab === 'additional' ? 'bg-white/25 text-white' : 'bg-slate-100 text-slate-500 group-hover:bg-[#a38c29]/15 group-hover:text-[#a38c29]'">
+                          :class="activeTab === 'additional' ? 'bg-white/25 text-white' : 'bg-slate-100 text-slate-500 group-hover:bg-[#a38c29]/15 group-hover:text-[#a38c29]'"
+                          x-text="filteredAdditionalData.length">
                         {{ count($additionalWorks) }}
                     </span>
                 </button>
@@ -720,7 +799,7 @@
                                     '{{ addslashes(strtolower($chargeUnitDisplay)) }}'.includes(search.trim().toLowerCase()) || 
                                     '{{ addslashes(strtolower($cReason)) }}'.includes(search.trim().toLowerCase()) || 
                                     '{{ addslashes($cSearchTerms) }}'.includes(search.trim().toLowerCase())
-                                ) && (status === '' || '{{ strtolower($charge->status ?? '') }}' === status.toLowerCase())">
+                                ) && (status === '' || '{{ strtolower($charge->status ?? '') }}' === status.toLowerCase()) && (!projectId || '{{ (string)($charge->project_id ?? '') }}' === String(projectId))">
                                 
                                 <td class="hidden" style="display: none;">
                                     <script type="application/json" id="cancel-sale-data-{{ $charge->id }}">
@@ -775,9 +854,9 @@
             {{-- Pagination Controls --}}
             <div class="px-5 py-3 border-t border-slate-100 bg-slate-50 flex items-center justify-between">
                 <div class="text-[10px] text-slate-500 font-bold uppercase tracking-wider">
-                    SHOWING <span class="text-slate-900">{{ count($cancellationCharges) > 0 ? 1 : 0 }}</span> TO 
-                    <span class="text-slate-900">{{ count($cancellationCharges) }}</span> OF 
-                    <span class="text-slate-900">{{ count($cancellationCharges) }}</span> ENTRIES
+                    SHOWING <span class="text-slate-900" x-text="filteredCancellationData.length > 0 ? 1 : 0">{{ count($cancellationCharges) > 0 ? 1 : 0 }}</span> TO 
+                    <span class="text-slate-900" x-text="filteredCancellationData.length">{{ count($cancellationCharges) }}</span> OF 
+                    <span class="text-slate-900" x-text="filteredCancellationData.length">{{ count($cancellationCharges) }}</span> ENTRIES
                 </div>
                 <div class="flex items-center gap-1.5">
                     <button type="button" disabled class="px-2.5 py-1 bg-white border border-slate-200 text-slate-650 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-colors opacity-50 cursor-not-allowed shadow-2xs">PREV</button>
@@ -862,7 +941,7 @@
                                     '{{ addslashes(strtolower($workUnitDisplay)) }}'.includes(search.trim().toLowerCase()) || 
                                     '{{ addslashes(strtolower($wDescription)) }}'.includes(search.trim().toLowerCase()) || 
                                     '{{ addslashes($wSearchTerms) }}'.includes(search.trim().toLowerCase())
-                                ) && (status === '' || '{{ strtolower($work->sale->status ?? '') }}' === status.toLowerCase())">
+                                ) && (status === '' || '{{ strtolower($work->sale->status ?? '') }}' === status.toLowerCase()) && (!projectId || '{{ (string)($work->sale?->project_id ?? '') }}' === String(projectId))">
                                 
                                 <td class="hidden" style="display: none;">
                                     <script type="application/json" id="work-data-{{ $work->id }}">
@@ -917,9 +996,9 @@
             {{-- Pagination Controls --}}
             <div class="px-5 py-3 border-t border-slate-100 bg-slate-50 flex items-center justify-between">
                 <div class="text-[10px] text-slate-500 font-bold uppercase tracking-wider">
-                    SHOWING <span class="text-slate-900">{{ count($additionalWorks) > 0 ? 1 : 0 }}</span> TO 
-                    <span class="text-slate-900">{{ count($additionalWorks) }}</span> OF 
-                    <span class="text-slate-900">{{ count($additionalWorks) }}</span> ENTRIES
+                    SHOWING <span class="text-slate-900" x-text="filteredAdditionalData.length > 0 ? 1 : 0">{{ count($additionalWorks) > 0 ? 1 : 0 }}</span> TO 
+                    <span class="text-slate-900" x-text="filteredAdditionalData.length">{{ count($additionalWorks) }}</span> OF 
+                    <span class="text-slate-900" x-text="filteredAdditionalData.length">{{ count($additionalWorks) }}</span> ENTRIES
                 </div>
                 <div class="flex items-center gap-1.5">
                     <button type="button" disabled class="px-2.5 py-1 bg-white border border-slate-200 text-slate-650 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-colors opacity-50 cursor-not-allowed shadow-2xs">PREV</button>
