@@ -4824,32 +4824,72 @@ class ReportController extends Controller
 
     public function collectionForecast(Request $request, CollectionAgeingService $ageingService, CollectionForecastService $forecastService): View
     {
+        $selectedProjectParam = $request->has('project_id') ? (string) $request->input('project_id', '') : null;
         $lookups = $this->getCommonLookups($request);
         $activeTab = 'collection_forecast';
 
         $asOfDate = $request->filled('as_of_date') ? Carbon::parse($request->as_of_date) : Carbon::today();
 
+        // Load across all active sales so Project/Customer/As-On filters work dynamically without empty client datasets
         $query = CustomerInstallment::with(['sale.customer', 'sale.project', 'sale.unit.unitType', 'sale.unit.floor', 'sale.saleUnits.unit.unitType', 'sale.saleUnits.unit.floor', 'sale.customerInstallments', 'collectionReminders' => function($q) {
             $q->orderByDesc('created_at');
         }])
-        ->whereNotIn('status', ['paid'])
+        ->whereHas('sale', function ($q) {
+            $q->where('status', 'active');
+        })
+        ->where(function ($q) {
+            $q->whereNull('status')
+              ->orWhere('status', '!=', 'paid');
+        })
         ->whereNotNull('due_date')
-        ->whereRaw('amount > paid_amount');
+        ->whereRaw('amount > COALESCE(paid_amount, 0)');
 
-        // Apply filters
-        if ($request->filled('project_id')) {
-            $query->whereHas('sale', function($q) use ($request) {
-                $q->where('project_id', $request->project_id);
-            });
-        }
         if ($request->filled('customer_id')) {
             $query->whereHas('sale', function($q) use ($request) {
                 $customerIds = is_array($request->customer_id) ? $request->customer_id : [$request->customer_id];
                 $q->whereIn('customer_id', $customerIds);
             });
         }
-        
+
         $allOutstanding = $query->get();
+
+        // Fallback: include active lump-sum / unscheduled sales that still carry remaining_balance > 0
+        $salesWithPendingInst = $allOutstanding->pluck('sale_id')->filter()->unique()->all();
+        $unscheduledSales = Sale::with(['customer', 'project', 'unit.unitType', 'unit.floor', 'saleUnits.unit.unitType', 'saleUnits.unit.floor', 'customerInstallments'])
+            ->where('status', 'active')
+            ->where('remaining_balance', '>', 0)
+            ->when(!empty($salesWithPendingInst), fn($q) => $q->whereNotIn('id', $salesWithPendingInst))
+            ->whereDoesntHave('customerInstallments', function ($q) {
+                $q->whereRaw('amount > COALESCE(paid_amount, 0)')
+                  ->where(function ($sub) {
+                      $sub->whereNull('status')->orWhere('status', '!=', 'paid');
+                  });
+            })
+            ->get();
+
+        foreach ($unscheduledSales as $unschedSale) {
+            $synthetic = new CustomerInstallment([
+                'sale_id'        => $unschedSale->id,
+                'installment_no' => 1,
+                'label'          => 'Balance Due',
+                'due_date'       => $unschedSale->agreement_date ?? $unschedSale->sale_date ?? $unschedSale->created_at ?? now(),
+                'amount'         => (float) $unschedSale->remaining_balance,
+                'paid_amount'    => 0,
+                'status'         => 'pending',
+                'schedule_type'  => $unschedSale->payment_plan ?? 'lump_sum',
+            ]);
+            $synthetic->id = 'sale-' . $unschedSale->id;
+            $synthetic->setRelation('sale', $unschedSale);
+            $synthetic->setRelation('collectionReminders', collect());
+            $allOutstanding->push($synthetic);
+        }
+
+        // Default project selection: keep requested project, or pre-fill active project (is_active = true)
+        $projectsCol = $lookups['projects'] ?? collect();
+        $activeDefaultProj = $projectsCol->firstWhere('is_active', true) ?? $projectsCol->first();
+        $defaultForecastProjectId = $selectedProjectParam !== null
+            ? $selectedProjectParam
+            : (string) ($activeDefaultProj?->id ?? '');
 
         $overdueInstallments = collect();
         $ageingSummary = [
@@ -4868,7 +4908,8 @@ class ReportController extends Controller
         $allCustomers = collect();
 
         foreach ($allOutstanding as $inst) {
-            $outstanding = (float) $inst->amount - (float) $inst->paid_amount;
+            if (!$inst->sale) continue;
+            $outstanding = (float) $inst->amount - (float) ($inst->paid_amount ?? 0);
             if ($outstanding <= 0) continue;
 
             $totalOutstanding += $outstanding;
@@ -4975,8 +5016,8 @@ class ReportController extends Controller
             'escalated' => CollectionReminder::where('status', 'escalated')->count(),
         ];
 
-        $allInstallmentsFormatted = $allOutstanding->map(function($inst) use ($ageingService, $forecastService, $asOfDate) {
-            $outstanding = (float) $inst->amount - (float) $inst->paid_amount;
+        $allInstallmentsFormatted = $allOutstanding->filter(fn($inst) => $inst->sale !== null)->values()->map(function($inst) use ($ageingService, $forecastService, $asOfDate) {
+            $outstanding = (float) $inst->amount - (float) ($inst->paid_amount ?? 0);
             $dueDate = $inst->due_date ? Carbon::parse($inst->due_date) : null;
             $daysOverdue = $dueDate ? $ageingService->calculateDaysOverdue($dueDate, $asOfDate) : 0;
             
@@ -5094,7 +5135,7 @@ class ReportController extends Controller
         }
 
         return view('reports.collection-forecast', array_merge($lookups, compact(
-            'activeTab', 'kpis', 'ageingSummary', 'forecastDetails', 'installmentsPaginated', 'reminderStats', 'chartData', 'allInstallmentsFormatted'
+            'activeTab', 'kpis', 'ageingSummary', 'forecastDetails', 'installmentsPaginated', 'reminderStats', 'chartData', 'allInstallmentsFormatted', 'defaultForecastProjectId'
         )));
     }
 

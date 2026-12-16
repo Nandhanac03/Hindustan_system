@@ -103,7 +103,7 @@
 }
 </style>
 
-<div class="max-w-[1800px] mx-auto p-6 space-y-6" x-data="collectionForecastApp()" x-init="init()">
+<div class="max-w-[1800px] mx-auto p-6 space-y-6" x-data="collectionForecastApp()">
 
     <!-- ── EXECUTIVE PRINT HEADER (ONLY VISIBLE IN PRINT/PDF) ── -->
     <div class="hidden print:block mb-5 border-b-2 border-[#a38c29] pb-4">
@@ -308,7 +308,7 @@
                             :class="open ? 'active' : ''">
                         <div class="flex items-center gap-2 truncate">
                             <svg class="w-4 h-4 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
-                            <span class="truncate" x-text="filters.project_id ? ($el.closest('[x-data]').querySelector(`[data-val='${filters.project_id}']`)?.innerText || 'Selected Project') : 'All Projects'">All Projects</span>
+                            <span class="truncate" x-text="selectedProjectName">All Projects</span>
                         </div>
                         <svg class="w-3.5 h-3.5 transition-transform duration-200 text-[#a38c29]" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                     </button>
@@ -971,11 +971,16 @@ function collectionForecastApp() {
         projects: @json($projects ?? []),
         filters: {
             as_of_date: '{{ request('as_of_date', now()->addYear()->format('Y-m-d')) }}',
-            project_id: '{{ request('project_id', '') }}',
+            project_id: '{{ $defaultForecastProjectId ?? request('project_id', '') }}',
             customer_id: '{{ request('customer_id', '') }}',
             ageing_bucket: '{{ request('ageing_bucket', '') }}',
             risk_level: '{{ request('risk_level', '') }}',
             reminder_status: '{{ request('reminder_status', '') }}',
+        },
+        get selectedProjectName() {
+            if (!this.filters.project_id) return 'All Projects';
+            const p = (this.projects || []).find(pr => String(pr.id) === String(this.filters.project_id));
+            return p ? p.name : 'Selected Project';
         },
         currentPage: 1,
         perPage: 50,
@@ -1282,7 +1287,7 @@ function collectionForecastApp() {
             const dd = String(nextYear.getDate()).padStart(2, '0');
             this.filters = {
                 as_of_date: `${yyyy}-${mm}-${dd}`,
-                project_id: '',
+                project_id: '{{ $defaultForecastProjectId ?? '' }}',
                 customer_id: '',
                 ageing_bucket: '',
                 risk_level: '',
