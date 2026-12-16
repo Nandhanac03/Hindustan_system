@@ -44,47 +44,65 @@ class CustomerController extends Controller
             }
         }
  
+        $projectId = $request->filled('project_id') ? (int) $request->project_id : null;
+
+        if ($projectId) {
+            $query->where(function ($q) use ($projectId) {
+                $q->whereHas('sales', fn($sq) => $sq->where('project_id', $projectId))
+                  ->orWhereHas('bookings', fn($bq) => $bq->where('project_id', $projectId));
+            });
+        }
+
         if ($request->has('status') && $request->status !== '') {
             $query->where('is_active', $request->status);
         }
- 
+
         $customers = $query->withCount([
-                'sales as sales_count' => function ($q) {
-                    $q->where('status', 'active');
+                'sales as sales_count' => function ($q) use ($projectId) {
+                    $q->where('status', 'active')
+                      ->when($projectId, fn($sq) => $sq->where('project_id', $projectId));
                 },
-                'sales as all_sales_count',
+                'sales as all_sales_count' => function ($q) use ($projectId) {
+                    $q->when($projectId, fn($sq) => $sq->where('project_id', $projectId));
+                },
             ])
-            ->withSum(['sales as total_purchase' => function ($q) {
-                $q->where('status', 'active');
+            ->withSum(['sales as total_purchase' => function ($q) use ($projectId) {
+                $q->where('status', 'active')
+                  ->when($projectId, fn($sq) => $sq->where('project_id', $projectId));
             }], 'total_amount')
-            ->withSum(['receipts as total_paid' => function($q) {
+            ->withSum(['receipts as total_paid' => function ($q) use ($projectId) {
                 $q->whereNull('partner_id')
-                  ->whereHas('sale', function($sq) {
-                      $sq->where('status', 'active');
+                  ->whereHas('sale', function ($sq) use ($projectId) {
+                      $sq->where('status', 'active')
+                         ->when($projectId, fn($pq) => $pq->where('project_id', $projectId));
                   })
-                  ->where(function($sub) {
+                  ->where(function ($sub) {
                       $sub->where('realization_status', 'realized')
                           ->orWhereNull('realization_status');
                   });
             }], 'amount')
-            ->withSum(['receipts as total_pending' => function($q) {
+            ->withSum(['receipts as total_pending' => function ($q) use ($projectId) {
                 $q->whereNull('partner_id')
-                  ->whereHas('sale', function($sq) {
-                      $sq->where('status', 'active');
+                  ->whereHas('sale', function ($sq) use ($projectId) {
+                      $sq->where('status', 'active')
+                         ->when($projectId, fn($pq) => $pq->where('project_id', $projectId));
                   })
                   ->whereIn('realization_status', ['pending', 'cheque_in_hand', 'deposited']);
             }], 'amount')
             ->orderBy('name')
             ->get();
-    
+
         if ($request->wantsJson() || $request->ajax()) {
             return response()->json(['customers' => $customers]);
         }
- 
-        $allCustomers = Customer::orderBy('name')->select('id', 'name', 'phone', 'email')->get();
-        $defaultProject = Project::first()?->name ?? 'Tabasco Hindustan Infra Developers Pvt. Ltd';
 
-        return view('customers.index', compact('allCustomers', 'defaultProject'));
+        $allCustomers = Customer::orderBy('name')->select('id', 'name', 'phone', 'email')->get();
+        $projects = Project::orderBy('name')->select('id', 'name', 'is_active')->get();
+        $activeProject = $projects->firstWhere('is_active', true) ?? $projects->first();
+        $defaultProjectId = (string) ($activeProject?->id ?? '');
+        $defaultProject = $activeProject?->name ?? 'Tabasco Hindustan Infra Developers Pvt. Ltd';
+
+        return view('customers.index', compact('allCustomers', 'projects', 'defaultProject', 'defaultProjectId'));
     }
 
     public function store(Request $request): JsonResponse|RedirectResponse

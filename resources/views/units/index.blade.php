@@ -510,7 +510,8 @@
             }
             #units-table td {
                 vertical-align: middle;
-                overflow-wrap: break-word;
+                overflow-wrap: anywhere;
+                word-break: break-word;
             }
             #units-tbody tr:nth-child(even) {
                 background-color: #F6F3E9 !important;
@@ -2895,9 +2896,9 @@ function unitsApp() {
                     }
 
                     html += `
-                        <td class="px-1.5 py-3.5 border font-extrabold text-slate-800 whitespace-nowrap">${unit.floor ? unit.floor.name : ''}</td>
-                        <td class="px-1.5 py-3.5 border text-slate-600">${unit.unit_type ? unit.unit_type.name : ''}</td>
-                        <td class="px-1.5 py-3.5 border font-bold text-slate-900">${unit.door_no}</td>
+                        <td class="px-1.5 py-3.5 border font-extrabold text-slate-800 whitespace-normal break-words leading-tight">${unit.floor ? unit.floor.name : ''}</td>
+                        <td class="px-1.5 py-3.5 border text-slate-600 whitespace-normal break-words leading-tight">${unit.unit_type ? unit.unit_type.name : ''}</td>
+                        <td class="px-1.5 py-3.5 border font-bold text-slate-900 whitespace-normal break-words leading-tight">${unit.door_no}</td>
                         <td class="px-1.5 py-3.5 border">${fmtArea(unit.built_up_area)}</td>
                         <td class="px-1.5 py-3.5 border">${fmtArea(unit.carpet_area)}</td>
                         <td class="px-1.5 py-3.5 border font-bold text-slate-900">${expRateDisp}</td>

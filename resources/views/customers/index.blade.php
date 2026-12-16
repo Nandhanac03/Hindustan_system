@@ -140,7 +140,7 @@
     <!-- ── ULTRA-CLEAN MODERN LIGHT SEARCH & FILTER PANEL ── -->
     <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm transition-all">
         <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3.5 w-full">
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 flex-1">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 flex-1">
 
                 {{-- 1. Search by Name / Email / Phone --}}
                 <div class="relative group">
@@ -162,7 +162,85 @@
                     </div>
                 </div>
 
-                {{-- 2. Search & Select Customer Name Dropdown --}}
+                {{-- 2. Project Filter Dropdown (Custom Gold Popover) --}}
+                <div class="relative"
+                     x-data="{
+                         open: false,
+                         search: '',
+                         get selectedProject() {
+                             return (projectsList || []).find(p => String(p.id) === String(filters.project_id));
+                         },
+                         getFilteredProjects() {
+                             const q = (this.search || '').toLowerCase().trim();
+                             if (!q) return projectsList || [];
+                             return (projectsList || []).filter(p => p.name && p.name.toLowerCase().includes(q));
+                         },
+                         selectProject(id) {
+                             filters.project_id = id;
+                             this.open = false;
+                             this.search = '';
+                             fetchCustomers();
+                         },
+                         clearProject() {
+                             filters.project_id = '';
+                             this.open = false;
+                             this.search = '';
+                             fetchCustomers();
+                         }
+                     }"
+                     @click.outside="open = false">
+                    <div @click="open = !open; if (open) { $nextTick(() => $refs.projectFilterSearch?.focus()); }"
+                         class="erp-dropdown-trigger h-[38px]"
+                         :class="open ? 'active' : ''">
+                        <div class="flex items-center gap-2 truncate flex-1 min-w-0">
+                            <svg class="w-4 h-4 shrink-0 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                            </svg>
+                            <span class="truncate font-extrabold text-slate-800"
+                                  :class="selectedProject ? 'text-slate-900 font-extrabold' : 'text-slate-600 font-semibold'"
+                                  x-text="selectedProject ? selectedProject.name : 'All Projects'">All Projects</span>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0 ml-1">
+                            <template x-if="selectedProject">
+                                <span @click.stop="clearProject()" class="p-0.5 text-slate-400 hover:text-rose-600 rounded-full hover:bg-slate-100 transition cursor-pointer" title="Clear Project Filter">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                                </span>
+                            </template>
+                            <svg class="w-3.5 h-3.5 transition-transform duration-200 shrink-0 text-[#a38c29]" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                            </svg>
+                        </div>
+                    </div>
+
+                    <div x-show="open" x-transition
+                         class="erp-dropdown-popover"
+                         style="display: none;">
+                        <div class="p-2 bg-slate-50 border-b border-slate-100 sticky top-0 z-10" x-show="(projectsList || []).length > 5">
+                            <div class="relative">
+                                <svg class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                                <input type="text" x-model="search" x-ref="projectFilterSearch" placeholder="Search project..."
+                                       @keydown.escape="open = false"
+                                       class="w-full pl-8 pr-7 py-1.5 bg-white border border-slate-200 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/10 rounded-xl text-xs focus:outline-none font-medium">
+                            </div>
+                        </div>
+                        <div class="overflow-y-auto divide-y divide-slate-100 max-h-56">
+                            <div @click="clearProject()"
+                                 class="erp-dropdown-option"
+                                 :class="!filters.project_id ? 'selected-all' : ''">
+                                <span>All Projects</span>
+                            </div>
+                            <template x-for="proj in getFilteredProjects()" :key="proj.id">
+                                <div @click="selectProject(proj.id)"
+                                     class="erp-dropdown-option"
+                                     :class="String(filters.project_id) === String(proj.id) ? 'selected' : ''">
+                                    <span x-text="proj.name"></span>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- 3. Search & Select Customer Name Dropdown --}}
                 <div class="relative" 
                      x-data="{ 
                          open: false, 
@@ -684,10 +762,13 @@
 function customersApp() {
     return {
         defaultProjectTitle: '{{ strtoupper($defaultProject ?? 'TABASCO HINDUSTAN INFRA DEVELOPERS PVT. LTD.') }}',
+        defaultProjectId: '{{ $defaultProjectId ?? '' }}',
         allCustomerList: {{ Js::from($allCustomers ?? []) }},
+        projectsList: {{ Js::from($projects ?? []) }},
         customers: [],
         filters: {
             search: '',
+            project_id: '{{ request('project_id', $defaultProjectId ?? '') }}',
             customer_id: '',
             status: ''
         },
@@ -730,6 +811,7 @@ function customersApp() {
         fetchCustomers() {
             let params = new URLSearchParams();
             if (this.filters.search) params.append('search', this.filters.search);
+            if (this.filters.project_id) params.append('project_id', this.filters.project_id);
             if (this.filters.customer_id) params.append('customer_id', this.filters.customer_id);
             if (this.filters.status !== '') params.append('status', this.filters.status);
 
@@ -751,6 +833,7 @@ function customersApp() {
 
         resetFilters() {
             this.filters.search = '';
+            this.filters.project_id = this.defaultProjectId || '';
             this.filters.customer_id = '';
             this.filters.status = '';
             this.fetchCustomers();
