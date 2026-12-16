@@ -2,6 +2,7 @@
     'formId' => 'reportFilterForm',
     'actionRoute' => '',
     'exportLabel' => 'Export Excel',
+    'showProject' => false,
     'showCustomer' => true,
     'showPrint' => true,
     'showExport' => true,
@@ -9,7 +10,7 @@
 ])
 
 <form id="{{ $formId }}" method="GET" action="{{ $actionRoute }}" @if($isAjax) data-ajax="true" @submit.prevent="fetchCustomerLedger()" @endif class="flex flex-wrap items-center gap-2.5 shrink-0 w-full">
-    @if(request('project_id'))
+    @if(!$showProject && request('project_id'))
         <input type="hidden" name="project_id" value="{{ request('project_id') }}">
     @endif
     @if(request('category'))
@@ -32,6 +33,95 @@
     @endif
     @if(request('broker_id'))
         <input type="hidden" name="broker_id" value="{{ request('broker_id') }}">
+    @endif
+
+    @if($showProject)
+    @php
+        $filterProjects = $projects ?? collect();
+        $activeFilterProject = $filterProjects->firstWhere('is_active', true) ?? $filterProjects->first();
+        $currentFilterProjectId = request()->has('project_id')
+            ? (string) request('project_id', '')
+            : (string) ($activeFilterProject->id ?? '');
+    @endphp
+    {{-- Project Dropdown Filter (Active Project Default) --}}
+    <div class="w-full sm:w-[230px] shrink-0 relative"
+         x-data="{
+             open: false,
+             selectedProjectId: '{{ $currentFilterProjectId }}',
+             projectsList: @js($filterProjects->map(fn($p) => ['id' => (string)$p->id, 'name' => $p->name, 'is_active' => (bool)($p->is_active ?? false)])->values()),
+             getSelectedProjectLabel() {
+                 if (!this.selectedProjectId) return 'All Projects';
+                 const found = (this.projectsList || []).find(p => String(p.id) === String(this.selectedProjectId));
+                 return found ? found.name : 'All Projects';
+             },
+             selectProject(id) {
+                 this.selectedProjectId = id ? String(id) : '';
+                 this.open = false;
+                 this.$nextTick(() => {
+                     const form = document.getElementById('{{ $formId }}');
+                     if (form) {
+                         if (form.getAttribute('data-ajax') === 'true' && typeof this.fetchCustomerLedger === 'function') {
+                             this.fetchCustomerLedger();
+                         } else if (form.getAttribute('data-ajax') === 'true') {
+                             form.dispatchEvent(new CustomEvent('filter-changed', { bubbles: true }));
+                         } else {
+                             form.submit();
+                         }
+                     }
+                 });
+             }
+         }"
+         @click.outside="open = false">
+        <input type="hidden" name="project_id" :value="selectedProjectId">
+
+        <div class="relative w-full">
+            <div role="button" tabindex="0"
+                 @click="open = !open"
+                 :class="open ? 'border-[#a38c29] ring-4 ring-[#a38c29]/10 bg-white shadow-sm' : 'border-slate-300 bg-white hover:bg-slate-50 hover:border-slate-400'"
+                 class="w-full min-h-[42px] px-3 py-1.5 border rounded-xl text-xs flex items-center justify-between transition-all cursor-pointer text-left shadow-2xs">
+                <div class="flex items-center gap-2 overflow-hidden min-w-0 flex-1">
+                    <svg class="w-4 h-4 text-[#a38c29] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                    <span x-text="getSelectedProjectLabel()" class="truncate text-xs font-bold text-slate-900"></span>
+                </div>
+                <div class="flex items-center gap-1 shrink-0 ml-2">
+                    <template x-if="selectedProjectId">
+                        <span @click.stop="selectProject('')" class="p-1 text-slate-400 hover:text-rose-600 rounded-full hover:bg-slate-100 transition" title="Show All Projects">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </span>
+                    </template>
+                    <svg class="w-4 h-4 text-[#a38c29] transition-transform duration-200" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                </div>
+            </div>
+
+            <div x-show="open"
+                 x-transition:enter="transition ease-out duration-200"
+                 x-transition:enter-start="opacity-0 translate-y-1 scale-98"
+                 x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                 x-transition:leave="transition ease-in duration-150"
+                 x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+                 x-transition:leave-end="opacity-0 translate-y-1 scale-98"
+                 class="absolute left-0 top-full mt-1.5 w-full min-w-[240px] bg-white border border-slate-200/90 shadow-2xl rounded-2xl overflow-hidden max-h-72 flex flex-col z-[100]"
+                 style="display: none;">
+                <div class="overflow-y-auto flex-1 p-1.5 space-y-1">
+                    <button type="button"
+                            @click="selectProject('')"
+                            :class="!selectedProjectId ? 'bg-[#a38c29]/10 border-[#a38c29]/20 text-[#8a7522] shadow-xs font-bold' : 'hover:bg-slate-50 border-transparent text-slate-700 font-medium'"
+                            class="w-full px-3 py-2 text-left text-xs rounded-xl border transition-all duration-150 flex items-center justify-between gap-2 cursor-pointer">
+                        <span>All Projects</span>
+                    </button>
+                    <template x-for="proj in projectsList" :key="proj.id">
+                        <button type="button"
+                                @click="selectProject(proj.id)"
+                                :class="String(selectedProjectId) === String(proj.id) ? 'bg-[#a38c29]/10 border-[#a38c29]/20 text-[#8a7522] shadow-xs font-bold' : 'hover:bg-slate-50 border-transparent text-slate-700 font-medium'"
+                                class="w-full px-3 py-2 text-left text-xs rounded-xl border transition-all duration-150 flex items-center justify-between gap-2 cursor-pointer">
+                            <span x-text="proj.name" class="truncate"></span>
+                            <span x-show="proj.is_active" class="text-[10px] text-emerald-600 font-bold shrink-0">Active</span>
+                        </button>
+                    </template>
+                </div>
+            </div>
+        </div>
+    </div>
     @endif
 
     @if($showCustomer)

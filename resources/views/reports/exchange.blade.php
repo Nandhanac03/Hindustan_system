@@ -271,7 +271,7 @@
 
             {{-- Filter, Print & Export Bar directly above Table (Web Only) --}}
             <div class="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs relative z-50 print:hidden">
-                @include('reports.partials.filter-bar', ['formId' => 'exchangeFilterForm', 'actionRoute' => route('reports.exchange_report'), 'exportLabel' => 'Export Exchanges'])
+                @include('reports.partials.filter-bar', ['formId' => 'exchangeFilterForm', 'actionRoute' => route('reports.exchange_report'), 'exportLabel' => 'Export Exchanges', 'showProject' => true])
             </div>
 
             {{-- Exchange Ledger Table Card --}}

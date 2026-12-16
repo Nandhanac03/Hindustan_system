@@ -195,7 +195,12 @@ class ReportController extends Controller
 
     public function gst(Request $request): View
     {
-        $lookups = $this->getCommonLookups($request);
+        $projects = DB::table('projects')->select('id', 'name', 'is_active')->orderBy('name')->get();
+        $activeProject = $projects->firstWhere('is_active', true) ?? $projects->first();
+        $defaultProjectId = $request->has('project_id')
+            ? (string) $request->query('project_id', '')
+            : (string) ($activeProject->id ?? '');
+
         $activeTab = 'gst_report';
         $gstReportEntries = collect();
         $sectionFilter = $request->query('section', 'all');
@@ -203,9 +208,6 @@ class ReportController extends Controller
         // 1. SALES & UNIT BOOKINGS SECTION (OUTPUT GST)
         if ($sectionFilter === 'all' || $sectionFilter === 'sales') {
             $salesQuery = Sale::with(['customer', 'unit.unitType', 'project', 'saleUnits.unit'])->where('status', 'active');
-            if ($request->filled('project_id')) {
-                $salesQuery->where('project_id', $request->project_id);
-            }
             if ($request->filled('customer_id')) {
                 $customerIds = is_array($request->customer_id) ? $request->customer_id : [$request->customer_id];
                 $salesQuery->whereIn('customer_id', $customerIds);
@@ -242,6 +244,7 @@ class ReportController extends Controller
                             'entity_name' => $sale->customer?->name ?? 'Customer',
                             'customer_name' => $sale->customer?->name ?? 'Customer',
                             'gstin' => $sale->customer?->gstin ?? 'N/A',
+                            'project_id' => $sale->project_id ?? null,
                             'project_name' => $sale->project?->name ?? 'N/A',
                             'unit_door' => $doorNo,
                             'hsn_sac' => '995411',
@@ -301,6 +304,7 @@ class ReportController extends Controller
                         'entity_name' => $sale->customer?->name ?? 'Customer',
                         'customer_name' => $sale->customer?->name ?? 'Customer',
                         'gstin' => $sale->customer?->gstin ?? 'N/A',
+                        'project_id' => $sale->project_id ?? null,
                         'project_name' => $sale->project?->name ?? 'N/A',
                         'unit_door' => $sale->unit?->door_no ?? 'N/A',
                         'hsn_sac' => '995411',
@@ -330,14 +334,12 @@ class ReportController extends Controller
                         'sale_extra_works.*',
                         'sales.sale_number',
                         'sales.sale_date',
+                        'sales.project_id as project_id',
                         'customers.name as customer_name',
                         'customers.id_proof_number as customer_gstin',
                         'projects.name as project_name'
                     );
 
-                if ($request->filled('project_id')) {
-                    $extraQuery->where('sales.project_id', $request->project_id);
-                }
                 if ($request->filled('customer_id')) {
                     $customerIds = is_array($request->customer_id) ? $request->customer_id : [$request->customer_id];
                     $extraQuery->whereIn('sales.customer_id', $customerIds);
@@ -384,6 +386,7 @@ class ReportController extends Controller
                         'entity_name' => $ew->customer_name ?? 'Customer',
                         'customer_name' => $ew->customer_name ?? 'Customer',
                         'gstin' => $ew->customer_gstin ?? 'N/A',
+                        'project_id' => $ew->project_id ?? null,
                         'project_name' => $ew->project_name ?? 'N/A',
                         'unit_door' => $ew->description ?? 'Custom Addition',
                         'hsn_sac' => '9954',
@@ -409,9 +412,6 @@ class ReportController extends Controller
                     ->leftJoin('projects', 'bills.project_id', '=', 'projects.id')
                     ->where('payees.type', 'Supplier')
                     ->select('bills.*', 'payees.name as payee_name', 'payees.gstin as payee_gstin', 'projects.name as project_name');
-                if ($request->filled('project_id')) {
-                    $supplierBillsQuery->where('bills.project_id', $request->project_id);
-                }
                 $supplierBills = $supplierBillsQuery->get();
 
                 foreach ($supplierBills as $bill) {
@@ -454,6 +454,7 @@ class ReportController extends Controller
                         'entity_name' => $bill->payee_name ?? 'Material Supplier',
                         'customer_name' => $bill->payee_name ?? 'Material Supplier',
                         'gstin' => $bill->payee_gstin ?? 'N/A',
+                        'project_id' => $bill->project_id ?? null,
                         'project_name' => $bill->project_name ?? 'N/A',
                         'unit_door' => 'Raw Materials',
                         'hsn_sac' => '6810',
@@ -471,9 +472,13 @@ class ReportController extends Controller
             } catch (\Exception $e) {}
         }
 
-        $gstReportEntries = $gstReportEntries->filter(function ($entry) {
+        $allGstReportEntries = $gstReportEntries->filter(function ($entry) {
             return (float)($entry->total_tax ?? 0) > 0 || (float)($entry->gst_rate ?? 0) > 0 || (float)($entry->taxable_value ?? 0) > 0;
         })->sortByDesc('raw_date')->values();
+
+        $gstReportEntries = $defaultProjectId !== ''
+            ? $allGstReportEntries->filter(fn($e) => (string)($e->project_id ?? '') === $defaultProjectId)->values()
+            : $allGstReportEntries;
 
         $outputEntries = $gstReportEntries->where('tax_nature', 'output');
         $inputEntries  = $gstReportEntries->where('tax_nature', 'input');
@@ -582,22 +587,23 @@ class ReportController extends Controller
 
         $perPage = 20;
         $page = LengthAwarePaginator::resolveCurrentPage() ?: 1;
-        $allGstReportEntries = $gstReportEntries;
+        $filteredGstEntries = $gstReportEntries;
         $gstReportEntries = new LengthAwarePaginator(
-            $allGstReportEntries->forPage($page, $perPage)->values(),
-            $allGstReportEntries->count(),
+            $filteredGstEntries->forPage($page, $perPage)->values(),
+            $filteredGstEntries->count(),
             $perPage,
             $page,
             ['path' => LengthAwarePaginator::resolveCurrentPath(), 'query' => $request->query()]
         );
 
         $lookups = [
-            'projects' => DB::table('projects')->select('id', 'name')->orderBy('name')->get(),
+            'projects' => $projects,
             'customers' => DB::table('customers')->select('id', 'name', 'phone', 'email')->orderBy('name')->get(),
         ];
 
         return view('reports.gst', array_merge($lookups, compact(
             'activeTab',
+            'defaultProjectId',
             'gstReportEntries',
             'allGstReportEntries',
             'gstStats',

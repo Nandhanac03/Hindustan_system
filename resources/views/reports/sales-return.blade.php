@@ -226,7 +226,7 @@
 
             {{-- Filter, Print & Export Bar directly above Table (Web Only) --}}
             <div class="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs relative z-50 print:hidden">
-                @include('reports.partials.filter-bar', ['formId' => 'salesReturnFilterForm', 'actionRoute' => route('reports.sales_return'), 'exportLabel' => 'Export Cancellations'])
+                @include('reports.partials.filter-bar', ['formId' => 'salesReturnFilterForm', 'actionRoute' => route('reports.sales_return'), 'exportLabel' => 'Export Cancellations', 'showProject' => true])
             </div>
 
             {{-- Sales Cancellation Table Card --}}

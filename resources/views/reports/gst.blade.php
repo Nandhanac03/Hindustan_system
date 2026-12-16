@@ -14,11 +14,22 @@ function gstReportApp() {
         _loadingTimer: null,
         filters: {
             search: '',
+            project_id: '{{ $defaultProjectId ?? '' }}',
             fy: '{{ request('fy', $curFyShort) }}',
             date_from: '{{ request('date_from', $curFyFrom) }}',
             date_to: '{{ request('date_to', $curFyTo) }}',
             filing_period: '{{ request('filing_period', 'August - 2026') }}',
             section: '{{ request('section', 'all') }}'
+        },
+        projectsList: @json(($projects ?? collect())->map(fn($p) => ['id' => (string)$p->id, 'name' => $p->name, 'is_active' => (bool)($p->is_active ?? false)])->values()),
+        getSelectedProjectLabel() {
+            if (!this.filters.project_id) return 'All Projects';
+            const found = (this.projectsList || []).find(p => String(p.id) === String(this.filters.project_id));
+            return found ? found.name : 'All Projects';
+        },
+        selectProject(id) {
+            this.filters.project_id = id ? String(id) : '';
+            this.triggerLoadingEffect();
         },
         financialYearsList: (() => {
             const list = [];
@@ -82,6 +93,9 @@ function gstReportApp() {
         
         get filteredEntries() {
             let entries = this.allEntries || [];
+            if (this.filters.project_id) {
+                entries = entries.filter(e => String(e.project_id ?? '') === String(this.filters.project_id));
+            }
             if (this.filters.section && this.filters.section !== 'all') {
                 entries = entries.filter(e => e.section_code === this.filters.section);
             }
@@ -173,6 +187,7 @@ function gstReportApp() {
         },
         resetFilters() {
             this.filters.search = '';
+            this.filters.project_id = '{{ $defaultProjectId ?? '' }}';
             this.filters.fy = '{{ $curFyShort }}';
             this.filters.date_from = '{{ $curFyFrom }}';
             this.filters.date_to = '{{ $curFyTo }}';
@@ -318,10 +333,17 @@ function gstReportApp() {
     </div>
 
     {{-- 3. Ultra-Clean Modern Search & Filter Panel (ERP Global Design System) --}}
-    <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 transition-all">
-        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-6 gap-3 flex-1">
+    <style>
+        @media (min-width: 1280px) {
+            .gst-filter-grid {
+                grid-template-columns: repeat(7, minmax(0, 1fr));
+            }
+        }
+    </style>
+    <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3 transition-all">
+        <div class="gst-filter-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 xl:grid-cols-7 gap-2.5 flex-1 min-w-0">
             {{-- Search Input --}}
-            <div class="relative group col-span-1 sm:col-span-2 xl:col-span-1">
+            <div class="relative group col-span-1 sm:col-span-2 lg:col-span-1 xl:col-span-1 min-w-0">
                 <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
                     <svg class="w-4 h-4 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
@@ -340,8 +362,47 @@ function gstReportApp() {
                 </div>
             </div>
 
+            {{-- Project Filter --}}
+            <div class="relative w-full min-w-0" x-data="{ open: false }" @click.outside="open = false">
+                <button type="button" @click="open = !open" class="erp-dropdown-trigger w-full" :class="open ? 'active' : ''">
+                    <div class="flex items-center gap-2 overflow-hidden min-w-0 flex-1">
+                        <svg class="w-4 h-4 text-[#a38c29] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                        <span x-text="getSelectedProjectLabel()" class="truncate text-xs font-bold text-slate-900"></span>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0 ml-2">
+                        <template x-if="filters.project_id">
+                            <span @click.stop="selectProject(''); open = false" class="p-0.5 text-slate-400 hover:text-rose-600 rounded-full hover:bg-slate-100 transition cursor-pointer" title="Clear Project">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                            </span>
+                        </template>
+                        <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                    </div>
+                </button>
+
+                <div x-show="open" x-cloak
+                     x-transition:enter="transition ease-out duration-150"
+                     x-transition:enter-start="opacity-0 translate-y-1"
+                     x-transition:enter-end="opacity-100 translate-y-0"
+                     x-transition:leave="transition ease-in duration-100"
+                     x-transition:leave-start="opacity-100 translate-y-0"
+                     x-transition:leave-end="opacity-0 translate-y-1"
+                     class="erp-dropdown-popover w-full" style="display: none;">
+                    <div class="overflow-y-auto divide-y divide-slate-100 max-h-60">
+                        <div @click="selectProject(''); open = false" class="erp-dropdown-option" :class="!filters.project_id ? 'selected-all' : ''">
+                            <span>All Projects</span>
+                        </div>
+                        <template x-for="proj in projectsList" :key="proj.id">
+                            <div @click="selectProject(proj.id); open = false" class="erp-dropdown-option" :class="String(filters.project_id) === String(proj.id) ? 'selected' : ''">
+                                <span x-text="proj.name" class="truncate"></span>
+                                <span x-show="proj.is_active" class="text-[10px] text-emerald-600 font-bold shrink-0 ml-2">Active</span>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+            </div>
+
             {{-- Financial Year Filter --}}
-            <div class="relative w-full" x-data="{ open: false }" @click.outside="open = false">
+            <div class="relative w-full min-w-0" x-data="{ open: false }" @click.outside="open = false">
                 <button type="button" @click="open = !open" class="erp-dropdown-trigger w-full" :class="open ? 'active' : ''">
                     <div class="flex items-center gap-2 overflow-hidden min-w-0 flex-1">
                         <svg class="w-4 h-4 text-[#a38c29] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
@@ -380,7 +441,7 @@ function gstReportApp() {
             </div>
 
             {{-- From Date --}}
-            <div class="relative">
+            <div class="relative min-w-0">
                 <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                     <svg class="w-4 h-4 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
@@ -391,7 +452,7 @@ function gstReportApp() {
             </div>
 
             {{-- To Date --}}
-            <div class="relative">
+            <div class="relative min-w-0">
                 <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                     <svg class="w-4 h-4 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
@@ -402,7 +463,7 @@ function gstReportApp() {
             </div>
 
             {{-- Return Filing Period Filter --}}
-            <div class="relative w-full" x-data="{
+            <div class="relative w-full min-w-0" x-data="{
                 open: false,
                 selectOption(val) {
                     filters.filing_period = val;
@@ -451,7 +512,7 @@ function gstReportApp() {
             </div>
 
             {{-- Report Type Filter --}}
-            <div class="relative w-full" x-data="{
+            <div class="relative w-full min-w-0" x-data="{
                 open: false,
                 getLabel() {
                     if (filters.section === 'sales') return 'Output Tax (Sales)';
@@ -508,7 +569,7 @@ function gstReportApp() {
 
         {{-- Reset Filters Button --}}
         <button type="button" @click="resetFilters()"
-                class="inline-flex items-center justify-center gap-2 rounded-xl bg-[#8C7A2E] hover:bg-[#786826] px-6 py-2.5 text-xs font-black text-white shadow-xs transition duration-200 flex-shrink-0 uppercase tracking-wider group cursor-pointer active:scale-95 whitespace-nowrap">
+                class="inline-flex items-center justify-center gap-2 rounded-xl bg-[#8C7A2E] hover:bg-[#786826] px-4 py-2.5 text-xs font-black text-white shadow-xs transition duration-200 flex-shrink-0 uppercase tracking-wider group cursor-pointer active:scale-95 whitespace-nowrap">
             <svg class="h-3.5 w-3.5 text-white transition-transform duration-300 group-hover:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
             <span>RESET FILTERS</span>
         </button>
@@ -678,9 +739,8 @@ function gstReportApp() {
             <span>This report is for information purpose only and should not be considered as final GST return.</span>
         </div>
     </div>
-</div>
 
-{{-- Hidden Excel Export Table --}}
+{{-- Hidden Excel Export Table (inside gstReportApp scope so exports reflect active filters) --}}
 <div class="hidden" style="display: none;">
     <table id="gstExcelTable" border="1" style="border-collapse: collapse; font-family: 'Calibri', 'Aptos', sans-serif; font-size: 10pt; border: 2.0pt solid #1e293b;">
         <colgroup>
@@ -722,38 +782,32 @@ function gstReportApp() {
             </tr>
         </thead>
         <tbody>
-            @php
-                $exportRows = $allGstReportEntries ?? $gstReportEntries;
-            @endphp
-            @foreach($exportRows as $index => $row)
-                @php 
-                    $bgColor = $loop->iteration % 2 == 0 ? '#F8FAFC' : '#FFFFFF';
-                    $taxNatureColor = ($row->tax_nature ?? 'output') === 'output' ? '#047857' : '#6B21A8';
-                @endphp
+            <template x-for="(row, index) in filteredEntries" :key="'excel_' + row.id">
                 <tr height="25" style="height: 25pt;">
-                    <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; color: {{ $taxNatureColor }}; font-weight: bold; mso-number-format: '\@';">{{ $row->type ?? 'GST' }}</td>
-                    <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-weight: bold; color: #000000; mso-number-format: '\@';">{{ $row->invoice_number ?? 'N/A' }}</td>
-                    <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; color: #000000; mso-number-format: 'dd-mmm-yyyy';">{{ $row->date ?? '' }}</td>
-                    <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: left; vertical-align: middle; border: 0.5pt solid #cbd5e1; padding-left: 8px; font-weight: bold; color: #000000; mso-number-format: '\@';">{{ $row->entity_name ?? $row->customer_name ?? 'N/A' }}</td>
-                    <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: right; vertical-align: middle; border: 0.5pt solid #cbd5e1; padding-right: 8px; font-weight: bold; mso-number-format:'\#\,\#\#0\.00'; color: #000000;">{{ $row->taxable_value ?? 0 }}</td>
-                    <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-weight: bold; mso-number-format:'0\.0%'; color: #a38c29;">{{ ($row->gst_rate ?? 0) / 100 }}</td>
-                    <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: right; vertical-align: middle; border: 0.5pt solid #cbd5e1; padding-right: 8px; font-weight: bold; mso-number-format:'\#\,\#\#0\.00'; color: #a38c29;">{{ $row->total_tax ?? 0 }}</td>
-                    <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: right; vertical-align: middle; border: 0.5pt solid #cbd5e1; padding-right: 8px; font-weight: bold; mso-number-format:'\#\,\#\#0\.00'; color: #000000;">{{ $row->grand_total ?? 0 }}</td>
+                    <td :bgcolor="index % 2 === 1 ? '#F8FAFC' : '#FFFFFF'" :style="`background-color: ${index % 2 === 1 ? '#F8FAFC' : '#FFFFFF'}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; color: ${(row.tax_nature || 'output') === 'output' ? '#047857' : '#6B21A8'}; font-weight: bold; mso-number-format: '\\@';`" x-text="row.type || 'GST'"></td>
+                    <td :bgcolor="index % 2 === 1 ? '#F8FAFC' : '#FFFFFF'" :style="`background-color: ${index % 2 === 1 ? '#F8FAFC' : '#FFFFFF'}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-weight: bold; color: #000000; mso-number-format: '\\@';`" x-text="row.invoice_number || 'N/A'"></td>
+                    <td :bgcolor="index % 2 === 1 ? '#F8FAFC' : '#FFFFFF'" :style="`background-color: ${index % 2 === 1 ? '#F8FAFC' : '#FFFFFF'}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; color: #000000; mso-number-format: 'dd-mmm-yyyy';`" x-text="row.date || ''"></td>
+                    <td :bgcolor="index % 2 === 1 ? '#F8FAFC' : '#FFFFFF'" :style="`background-color: ${index % 2 === 1 ? '#F8FAFC' : '#FFFFFF'}; text-align: left; vertical-align: middle; border: 0.5pt solid #cbd5e1; padding-left: 8px; font-weight: bold; color: #000000; mso-number-format: '\\@';`" x-text="row.entity_name || row.customer_name || 'N/A'"></td>
+                    <td :bgcolor="index % 2 === 1 ? '#F8FAFC' : '#FFFFFF'" :style="`background-color: ${index % 2 === 1 ? '#F8FAFC' : '#FFFFFF'}; text-align: right; vertical-align: middle; border: 0.5pt solid #cbd5e1; padding-right: 8px; font-weight: bold; mso-number-format:'\\#\\,\\#\\#0\\.00'; color: #000000;`" x-text="row.taxable_value ?? 0"></td>
+                    <td :bgcolor="index % 2 === 1 ? '#F8FAFC' : '#FFFFFF'" :style="`background-color: ${index % 2 === 1 ? '#F8FAFC' : '#FFFFFF'}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-weight: bold; mso-number-format:'0\\.0%'; color: #a38c29;`" x-text="(parseFloat(row.gst_rate) || 0) / 100"></td>
+                    <td :bgcolor="index % 2 === 1 ? '#F8FAFC' : '#FFFFFF'" :style="`background-color: ${index % 2 === 1 ? '#F8FAFC' : '#FFFFFF'}; text-align: right; vertical-align: middle; border: 0.5pt solid #cbd5e1; padding-right: 8px; font-weight: bold; mso-number-format:'\\#\\,\\#\\#0\\.00'; color: #a38c29;`" x-text="row.total_tax ?? 0"></td>
+                    <td :bgcolor="index % 2 === 1 ? '#F8FAFC' : '#FFFFFF'" :style="`background-color: ${index % 2 === 1 ? '#F8FAFC' : '#FFFFFF'}; text-align: right; vertical-align: middle; border: 0.5pt solid #cbd5e1; padding-right: 8px; font-weight: bold; mso-number-format:'\\#\\,\\#\\#0\\.00'; color: #000000;`" x-text="row.grand_total ?? 0"></td>
                 </tr>
-            @endforeach
+            </template>
         </tbody>
-        @if(count($exportRows) > 0)
         <tfoot>
-            <tr height="30" style="height: 30pt;">
-                <td colspan="4" bgcolor="#17365D" style="background-color: #17365D; color: #ffffff; font-weight: bold; text-align: left; vertical-align: middle; border: 1px solid #475569; padding-left: 8px; font-size: 11pt;">Total Combined GST Statutory Summary</td>
-                <td bgcolor="#17365D" style="background-color: #17365D; color: #ffffff; font-weight: bold; text-align: right; vertical-align: middle; border: 1px solid #475569; padding-right: 8px; font-size: 11pt; mso-number-format:'\#\,\#\#0\.00';">{{ $gstStats['total_taxable'] ?? 0 }}</td>
-                <td bgcolor="#17365D" style="background-color: #17365D; color: #ffffff; font-weight: bold; text-align: center; vertical-align: middle; border: 1px solid #475569; font-size: 11pt;">—</td>
-                <td bgcolor="#17365D" style="background-color: #17365D; color: #ffffff; font-weight: bold; text-align: right; vertical-align: middle; border: 1px solid #475569; padding-right: 8px; font-size: 11pt; mso-number-format:'\#\,\#\#0\.00';">{{ $gstStats['total_tax'] ?? 0 }}</td>
-                <td bgcolor="#17365D" style="background-color: #17365D; color: #ffffff; font-weight: bold; text-align: right; vertical-align: middle; border: 1px solid #475569; padding-right: 8px; font-size: 11pt; mso-number-format:'\#\,\#\#0\.00';">{{ ($gstStats['total_taxable'] ?? 0) + ($gstStats['total_tax'] ?? 0) }}</td>
-            </tr>
+            <template x-if="filteredEntries.length > 0">
+                <tr height="30" style="height: 30pt;">
+                    <td colspan="4" bgcolor="#17365D" style="background-color: #17365D; color: #ffffff; font-weight: bold; text-align: left; vertical-align: middle; border: 1px solid #475569; padding-left: 8px; font-size: 11pt;">Total Combined GST Statutory Summary</td>
+                    <td bgcolor="#17365D" style="background-color: #17365D; color: #ffffff; font-weight: bold; text-align: right; vertical-align: middle; border: 1px solid #475569; padding-right: 8px; font-size: 11pt; mso-number-format:'\#\,\#\#0\.00';" x-text="totalTaxableSales"></td>
+                    <td bgcolor="#17365D" style="background-color: #17365D; color: #ffffff; font-weight: bold; text-align: center; vertical-align: middle; border: 1px solid #475569; font-size: 11pt;">—</td>
+                    <td bgcolor="#17365D" style="background-color: #17365D; color: #ffffff; font-weight: bold; text-align: right; vertical-align: middle; border: 1px solid #475569; padding-right: 8px; font-size: 11pt; mso-number-format:'\#\,\#\#0\.00';" x-text="outputTax"></td>
+                    <td bgcolor="#17365D" style="background-color: #17365D; color: #ffffff; font-weight: bold; text-align: right; vertical-align: middle; border: 1px solid #475569; padding-right: 8px; font-size: 11pt; mso-number-format:'\#\,\#\#0\.00';" x-text="totalTaxableSales + outputTax"></td>
+                </tr>
+            </template>
         </tfoot>
-        @endif
     </table>
+</div>
 </div>
 
 @include('reports.partials.script')
