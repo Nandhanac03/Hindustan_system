@@ -547,6 +547,16 @@ class TreasuryController extends Controller
      */
     public function report(Request $request): View
     {
+        $projects = \App\Models\Project::orderBy('name')
+            ->get(['id', 'name', 'is_active']);
+        $defaultProject = $projects->firstWhere('is_active', true) ?? $projects->first();
+        $defaultProjectId = $defaultProject ? (string) $defaultProject->id : '';
+
+        $rawProjectId = $request->has('project_id')
+            ? (string) $request->query('project_id', '')
+            : $defaultProjectId;
+        $selectedProjectId = ($rawProjectId === 'all') ? '' : $rawProjectId;
+
         $bankAccounts = CompanyBankAccount::orderByDesc('is_default')
             ->orderBy('bank_name')
             ->get();
@@ -570,7 +580,7 @@ class TreasuryController extends Controller
         $allTransactions = [];
 
         // 1. INFLOW: Realized Customer Receipts
-        $receipts = Receipt::with(['customer', 'companyBankAccount', 'realizationLogs'])
+        $receipts = Receipt::with(['customer.sales.unit', 'customer.sales.project', 'sale.unit', 'sale.project', 'unit.project', 'project', 'companyBankAccount', 'realizationLogs'])
             ->where('realization_status', 'realized')
             ->whereNotNull('company_bank_account_id')
             ->get();
@@ -580,6 +590,17 @@ class TreasuryController extends Controller
             $realizedAt = $receipt->realized_at ? Carbon::parse($receipt->realized_at) : ($receipt->receipt_date ? Carbon::parse($receipt->receipt_date) : Carbon::parse($receipt->created_at));
             $log = $receipt->realizationLogs->first();
             $bankRef = $log?->bank_reference_no ?? $receipt->reference_no;
+            $rcptProject = $receipt->project
+                ?? $receipt->sale?->project
+                ?? $receipt->sale?->unit?->project
+                ?? $receipt->unit?->project
+                ?? $receipt->customer?->sales?->first()?->project
+                ?? $receipt->customer?->sales?->first()?->unit?->project;
+            $rcptProjectId = $receipt->project_id
+                ?? $receipt->sale?->project_id
+                ?? $receipt->sale?->unit?->project_id
+                ?? $receipt->unit?->project_id
+                ?? $rcptProject?->id;
 
             $allTransactions[] = [
                 'id'                 => 'rcpt_' . $receipt->id,
@@ -587,6 +608,8 @@ class TreasuryController extends Controller
                 'date'               => $realizedAt->format('Y-m-d'),
                 'date_formatted'     => $realizedAt->format('d M Y'),
                 'datetime_formatted' => $realizedAt->format('d M Y, h:i A'),
+                'project_id'         => $rcptProjectId,
+                'project_name'       => $rcptProject?->name ?? '',
                 'bank_account_id'    => $receipt->company_bank_account_id,
                 'bank_name'          => $acc?->bank_name ?? 'Treasury Bank',
                 'account_number'     => $acc?->account_number ?? '',
@@ -623,6 +646,8 @@ class TreasuryController extends Controller
                 'date'               => $cDate->format('Y-m-d'),
                 'date_formatted'     => $cDate->format('d M Y'),
                 'datetime_formatted' => $cDate->format('d M Y'),
+                'project_id'         => $pc->project_id,
+                'project_name'       => $pc->project?->name ?? '',
                 'bank_account_id'    => $pc->company_bank_account_id,
                 'bank_name'          => $acc?->bank_name ?? 'Treasury Bank',
                 'account_number'     => $acc?->account_number ?? '',
@@ -639,7 +664,7 @@ class TreasuryController extends Controller
         }
 
         // 2. OUTFLOW: Contractor RA Bill Payments
-        $raPayments = \App\Models\RaBillPayment::with(['raBill.contractor', 'companyBankAccount', 'voucher'])
+        $raPayments = \App\Models\RaBillPayment::with(['raBill.contractor', 'raBill.project', 'companyBankAccount', 'voucher'])
             ->whereNotNull('company_bank_account_id')
             ->where(function ($q) {
                 $q->where('is_historical', false)->orWhereNull('is_historical');
@@ -660,6 +685,8 @@ class TreasuryController extends Controller
                 'date'               => $payDate->format('Y-m-d'),
                 'date_formatted'     => $payDate->format('d M Y'),
                 'datetime_formatted' => $payDate->format('d M Y'),
+                'project_id'         => $raPay->raBill?->project_id,
+                'project_name'       => $raPay->raBill?->project?->name ?? '',
                 'bank_account_id'    => $raPay->company_bank_account_id,
                 'bank_name'          => $acc?->bank_name ?? 'Treasury Bank',
                 'account_number'     => $acc?->account_number ?? '',
@@ -676,7 +703,7 @@ class TreasuryController extends Controller
         }
 
         // 3. OUTFLOW: Site Expense Payments
-        $sepPayments = \App\Models\SiteExpensePayment::with(['companyBankAccount', 'siteExpense.vendor', 'siteExpense.payee', 'voucher'])
+        $sepPayments = \App\Models\SiteExpensePayment::with(['companyBankAccount', 'siteExpense.vendor', 'siteExpense.payee', 'siteExpense.project', 'voucher'])
             ->whereNotNull('company_bank_account_id')
             ->where(function ($q) {
                 $q->where('is_historical', false)->orWhereNull('is_historical');
@@ -696,6 +723,8 @@ class TreasuryController extends Controller
                 'date'               => $payDate->format('Y-m-d'),
                 'date_formatted'     => $payDate->format('d M Y'),
                 'datetime_formatted' => $payDate->format('d M Y'),
+                'project_id'         => $sep->siteExpense?->project_id,
+                'project_name'       => $sep->siteExpense?->project?->name ?? '',
                 'bank_account_id'    => $sep->company_bank_account_id,
                 'bank_name'          => $acc?->bank_name ?? 'Treasury Bank',
                 'account_number'     => $acc?->account_number ?? '',
@@ -713,7 +742,8 @@ class TreasuryController extends Controller
 
         // 4. OUTFLOW: Direct Site Expenses with payment_source_type = 'bank' (exclude ones already accounted for in SiteExpensePayment)
         $paidSiteExpenseIds = $sepPayments->pluck('site_expense_id')->filter()->all();
-        $directSiteExpenses = \App\Models\SiteExpense::where('payment_source_type', 'bank')
+        $directSiteExpenses = \App\Models\SiteExpense::with(['project', 'vendor'])
+            ->where('payment_source_type', 'bank')
             ->whereNotNull('company_bank_account_id')
             ->where('paid_amount', '>', 0)
             ->when(!empty($paidSiteExpenseIds), function ($q) use ($paidSiteExpenseIds) {
@@ -733,6 +763,8 @@ class TreasuryController extends Controller
                 'date'               => $payDate->format('Y-m-d'),
                 'date_formatted'     => $payDate->format('d M Y'),
                 'datetime_formatted' => $payDate->format('d M Y'),
+                'project_id'         => $dse->project_id,
+                'project_name'       => $dse->project?->name ?? '',
                 'bank_account_id'    => $dse->company_bank_account_id,
                 'bank_name'          => $acc?->bank_name ?? 'Treasury Bank',
                 'account_number'     => $acc?->account_number ?? '',
@@ -775,6 +807,11 @@ class TreasuryController extends Controller
             $sepPayments->pluck('voucher_id')->filter()->all()
         ));
 
+        $partnerAllocsByVoucherId = \App\Models\PartnerAllocation::with('project')
+            ->whereNotNull('voucher_id')
+            ->get()
+            ->keyBy('voucher_id');
+
         $vouchers = \App\Models\Voucher::whereIn('type', ['Payment', 'Contra'])->with(['lines.account'])->get();
         foreach ($vouchers as $v) {
             $date = $v->date ? Carbon::parse($v->date) : Carbon::parse($v->created_at);
@@ -782,6 +819,18 @@ class TreasuryController extends Controller
             $debitLine = $v->lines->firstWhere('debit', '>', 0);
             $amount = (float)($creditLine?->credit ?? $debitLine?->debit ?? 0);
             if ($amount <= 0) continue;
+
+            $voucherProject = $partnerAllocsByVoucherId->get($v->id)?->project;
+            $voucherProjectId = $partnerAllocsByVoucherId->get($v->id)?->project_id;
+            if (!$voucherProjectId && $v->narration) {
+                foreach ($projects as $projItem) {
+                    if ($projItem->name && stripos($v->narration, $projItem->name) !== false) {
+                        $voucherProject = $projItem;
+                        $voucherProjectId = $projItem->id;
+                        break;
+                    }
+                }
+            }
 
             if ($v->type === 'Contra') {
                 $sourceBank = $resolveBank($v->company_bank_account_id, $creditLine?->account);
@@ -812,6 +861,8 @@ class TreasuryController extends Controller
                         'date'               => $date->format('Y-m-d'),
                         'date_formatted'     => $date->format('d M Y'),
                         'datetime_formatted' => $date->format('d M Y'),
+                        'project_id'         => $voucherProjectId,
+                        'project_name'       => $voucherProject?->name ?? '',
                         'bank_account_id'    => $sourceBank->id,
                         'bank_name'          => $sourceBank->bank_name,
                         'account_number'     => $sourceBank->account_number ?? '',
@@ -836,6 +887,8 @@ class TreasuryController extends Controller
                         'date'               => $date->format('Y-m-d'),
                         'date_formatted'     => $date->format('d M Y'),
                         'datetime_formatted' => $date->format('d M Y'),
+                        'project_id'         => $voucherProjectId,
+                        'project_name'       => $voucherProject?->name ?? '',
                         'bank_account_id'    => $destBank->id,
                         'bank_name'          => $destBank->bank_name,
                         'account_number'     => $destBank->account_number ?? '',
@@ -930,6 +983,8 @@ class TreasuryController extends Controller
                 'date'               => $date->format('Y-m-d'),
                 'date_formatted'     => $date->format('d M Y'),
                 'datetime_formatted' => $date->format('d M Y'),
+                'project_id'         => $voucherProjectId,
+                'project_name'       => $voucherProject?->name ?? '',
                 'bank_account_id'    => $bankId,
                 'bank_name'          => $acc?->bank_name ?? 'Treasury Bank',
                 'account_number'     => $acc?->account_number ?? '',
@@ -969,7 +1024,20 @@ class TreasuryController extends Controller
         unset($txn);
 
         // Filter transactions based on request criteria
-        $filteredTransactions = array_filter($allTransactions, function ($txn) use ($selectedBankId, $flowType, $dateFrom, $dateTo, $search) {
+        $selectedProjectObj = $selectedProjectId ? $projects->firstWhere('id', (int) $selectedProjectId) : null;
+        $selectedProjectName = $selectedProjectObj ? strtolower(trim((string) $selectedProjectObj->name)) : '';
+
+        $filteredTransactions = array_filter($allTransactions, function ($txn) use ($selectedProjectId, $selectedProjectName, $selectedBankId, $flowType, $dateFrom, $dateTo, $search) {
+            if ($selectedProjectId && $selectedProjectId !== 'all') {
+                $tProjId = $txn['project_id'] ?? null;
+                if ($tProjId !== null && $tProjId !== '') {
+                    if ((string) $tProjId !== (string) $selectedProjectId) {
+                        return false;
+                    }
+                } elseif ($selectedProjectName === '' || strtolower(trim((string) ($txn['project_name'] ?? ''))) !== $selectedProjectName) {
+                    return false;
+                }
+            }
             if ($selectedBankId && $selectedBankId !== 'all' && (string)$txn['bank_account_id'] !== (string)$selectedBankId) {
                 return false;
             }
@@ -1042,6 +1110,9 @@ class TreasuryController extends Controller
         usort($allTransactions, fn($a, $b) => ($b['raw_timestamp'] <=> $a['raw_timestamp']));
 
         return view('treasury.report', compact(
+            'projects',
+            'defaultProjectId',
+            'selectedProjectId',
             'bankAccounts',
             'allTransactions',
             'selectedBankId',

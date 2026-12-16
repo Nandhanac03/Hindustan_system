@@ -275,20 +275,17 @@
     }
 }
 
-/* Force single-row compact filter bar on desktop */
+/* Responsive multi-row filter bar on desktop so 7 filters + Reset never overlap */
 @media (min-width: 1024px) {
     .trp-filter-bar {
-        display: flex !important;
-        flex-direction: row !important;
-        flex-wrap: nowrap !important;
-        align-items: center !important;
-        gap: 8px !important;
+        display: block !important;
+        width: 100% !important;
     }
     .trp-filter-grid {
         display: grid !important;
-        grid-template-columns: minmax(130px, 1.2fr) minmax(130px, 1.1fr) minmax(120px, 1fr) minmax(115px, 0.95fr) 130px 130px !important;
-        gap: 8px !important;
-        flex: 1 1 0% !important;
+        grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+        width: 100% !important;
         min-width: 0 !important;
     }
     .trp-filter-grid .erp-search-input,
@@ -299,21 +296,24 @@
         min-height: 38px !important;
         padding-top: 0 !important;
         padding-bottom: 0 !important;
-        font-size: 11px !important;
+        font-size: 12px !important;
+        width: 100% !important;
+        min-width: 0 !important;
     }
     .trp-filter-grid .erp-dropdown-trigger {
-        padding-left: 10px !important;
-        padding-right: 8px !important;
+        padding-left: 12px !important;
+        padding-right: 10px !important;
     }
     .trp-filter-grid input[type="date"] {
-        padding-left: 10px !important;
-        padding-right: 6px !important;
+        padding-left: 12px !important;
+        padding-right: 10px !important;
     }
     .trp-reset-btn {
         height: 38px !important;
         min-height: 38px !important;
-        padding: 0 14px !important;
-        font-size: 11px !important;
+        width: 100% !important;
+        padding: 0 16px !important;
+        font-size: 11.5px !important;
         white-space: nowrap !important;
     }
 }
@@ -625,7 +625,7 @@
         {{-- ── 4. Standard ERP Filter Bar Directly Above Table ── --}}
         <div class="erp-filter-card print:hidden">
             <div class="erp-filter-container trp-filter-bar">
-                <div class="trp-filter-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 items-center gap-2 flex-1 min-w-0 w-full">
+                <div class="trp-filter-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 items-center gap-2.5 w-full min-w-0">
                     
                     {{-- 1. Live Instant Search Input --}}
                     <div class="relative group min-w-0">
@@ -643,7 +643,80 @@
                         </div>
                     </div>
 
-                    {{-- 2. Bank Account Filter (Custom Popover) --}}
+                    {{-- 2. Project Filter (Custom Searchable Gold Popover) --}}
+                    <div class="relative w-full min-w-0" @click.outside="projectDropdownOpen = false">
+                        <button type="button"
+                                @click="projectDropdownOpen = !projectDropdownOpen; if (projectDropdownOpen) { fyFilterOpen = false; $nextTick(() => $refs.projectSearchInput?.focus()); }"
+                                class="erp-dropdown-trigger"
+                                :class="projectDropdownOpen ? 'active' : ''">
+                            <div class="flex items-center gap-1.5 overflow-hidden min-w-0 flex-1">
+                                <svg class="w-3.5 h-3.5 text-[#a38c29] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21h18M5 21V7l8-4v18m6 0V11l-6-3"/>
+                                </svg>
+                                <span class="truncate text-xs font-bold"
+                                      :class="filters.project_id ? 'text-slate-900 font-extrabold' : 'text-slate-500 font-medium'"
+                                      x-text="getSelectedProjectName()">— All Projects —</span>
+                            </div>
+
+                            <div class="flex items-center gap-1 shrink-0 ml-1">
+                                <template x-if="filters.project_id">
+                                    <span @click.stop="selectProject('');" class="p-0.5 text-slate-400 hover:text-rose-600 rounded-full hover:bg-slate-100 transition cursor-pointer" title="Clear project selection">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                                    </span>
+                                </template>
+                                <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200" :class="projectDropdownOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                            </div>
+                        </button>
+
+                        <div x-show="projectDropdownOpen" x-cloak
+                             x-transition:enter="transition ease-out duration-150"
+                             x-transition:enter-start="opacity-0 translate-y-1"
+                             x-transition:enter-end="opacity-100 translate-y-0"
+                             x-transition:leave="transition ease-in duration-100"
+                             x-transition:leave-start="opacity-100 translate-y-0"
+                             x-transition:leave-end="opacity-0 translate-y-1"
+                             class="erp-dropdown-popover"
+                             style="display: none;">
+
+                            <div class="p-2 bg-slate-50 border-b border-slate-100 sticky top-0 z-10">
+                                <div class="relative">
+                                    <svg class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                                    </svg>
+                                    <input type="text" x-model="projectSearch" x-ref="projectSearchInput" placeholder="Search project..."
+                                           class="w-full pl-8 pr-7 py-1.5 bg-white border border-slate-200 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/10 rounded-xl text-xs focus:outline-none transition-all placeholder:text-slate-400 font-medium"
+                                           @keydown.escape="projectDropdownOpen = false">
+                                    <template x-if="projectSearch">
+                                        <button type="button" @click="projectSearch = ''; $refs.projectSearchInput?.focus()" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">✕</button>
+                                    </template>
+                                </div>
+                            </div>
+
+                            <button type="button" @click="selectProject('');"
+                                    class="w-full px-3.5 py-2 text-left text-xs font-bold text-slate-500 hover:bg-amber-50/50 hover:text-[#8a7522] border-b border-slate-100 flex items-center justify-between transition cursor-pointer"
+                                    :class="!filters.project_id ? 'bg-[#a38c29]/10 text-[#8a7522] font-black' : ''">
+                                <span>— All Projects —</span>
+                                <span class="text-[10px] text-slate-400 font-normal" x-text="'(' + (projectsList ? projectsList.length : 0) + ')'"></span>
+                            </button>
+
+                            <div class="overflow-y-auto flex-1 p-1 space-y-0.5 max-h-52">
+                                <template x-for="proj in getFilteredProjectsList(projectSearch)" :key="proj.id">
+                                    <button type="button" @click="selectProject(proj.id);"
+                                            class="w-full px-2.5 py-1.5 text-left text-xs rounded-xl transition-all duration-150 flex items-center justify-between gap-2 group cursor-pointer font-medium"
+                                            :class="String(filters.project_id) === String(proj.id) ? 'bg-[#a38c29]/15 text-[#8a7522] font-black' : 'hover:bg-slate-50 text-slate-700'">
+                                        <span class="truncate text-xs" :class="String(filters.project_id) === String(proj.id) ? 'text-[#8a7522] font-bold' : 'text-slate-800'" x-text="proj.name"></span>
+                                        <span x-show="proj.is_active" class="text-[9px] px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold shrink-0">Active</span>
+                                    </button>
+                                </template>
+
+                                <div x-show="getFilteredProjectsList(projectSearch).length === 0" class="py-4 text-center text-slate-400 text-xs">
+                                    No projects found
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- 3. Bank Account Filter (Custom Popover) --}}
                     <div class="relative w-full min-w-0" 
                          x-data="{ 
                             open: false, 
@@ -856,15 +929,15 @@
                                class="w-full erp-input erp-date-input">
                     </div>
 
-                </div>
+                    {{-- 7. Signature Gold RESET FILTERS Button --}}
+                    <div class="min-w-0 flex items-center">
+                        <button type="button" @click="resetFilters()"
+                                class="trp-reset-btn theme-btn w-full h-[38px] px-4 py-2 text-xs font-extrabold flex items-center justify-center gap-1.5 rounded-xl transition-all shadow-sm uppercase tracking-wider group active:scale-95 cursor-pointer">
+                            <svg class="h-3.5 w-3.5 text-white transition-transform duration-300 group-hover:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                            <span>RESET FILTERS</span>
+                        </button>
+                    </div>
 
-                {{-- Signature Gold RESET FILTERS Button --}}
-                <div class="shrink-0 flex items-center">
-                    <button type="button" @click="resetFilters()"
-                            class="trp-reset-btn theme-btn h-[38px] px-4 py-2 text-xs font-extrabold flex items-center justify-center gap-1.5 rounded-xl transition-all shadow-sm shrink-0 uppercase tracking-wider group active:scale-95 cursor-pointer">
-                        <svg class="h-3.5 w-3.5 text-white transition-transform duration-300 group-hover:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-                        <span>RESET FILTERS</span>
-                    </button>
                 </div>
 
             </div>
@@ -892,6 +965,9 @@
                         </template>
                         <template x-if="filters.bank_account_id === 'all'">
                             <span>across <strong class="text-slate-700 font-bold">all company accounts</strong></span>
+                        </template>
+                        <template x-if="filters.project_id">
+                            <span>· Project: <strong class="text-[#8a7522] font-bold" x-text="getSelectedProjectName()"></strong></span>
                         </template>
                         <template x-if="filters.date_from || filters.date_to">
                             <span>
@@ -1313,8 +1389,13 @@ function treasuryReportApp() {
 
         allTransactions: @js($allTransactions),
         bankAccounts: @js($bankAccounts),
+        projectsList: @js(collect($projects ?? [])->map(fn($p) => ['id' => (string) $p->id, 'name' => $p->name, 'is_active' => (bool) $p->is_active])->values()),
+        defaultProjectId: @js((string) ($defaultProjectId ?? '')),
+        projectDropdownOpen: false,
+        projectSearch: '',
         fyFilterOpen: false,
         filters: {
+            project_id: @js((string) ($selectedProjectId ?? '')),
             bank_account_id: @js((string)$selectedBankId),
             flow_type: @js($flowType),
             financial_year: @js($financialYear ?? 'All'),
@@ -1421,6 +1502,9 @@ function treasuryReportApp() {
         },
 
         resetFilters() {
+            this.filters.project_id = this.defaultProjectId;
+            this.projectDropdownOpen = false;
+            this.projectSearch = '';
             this.filters.bank_account_id = 'all';
             this.filters.flow_type = 'all';
             this.filters.financial_year = 'All';
@@ -1430,7 +1514,30 @@ function treasuryReportApp() {
             this.currentPage = 1;
         },
 
+        selectProject(projId) {
+            this.filters.project_id = (projId !== '' && projId !== null && projId !== undefined) ? String(projId) : '';
+            this.projectDropdownOpen = false;
+            this.projectSearch = '';
+            this.currentPage = 1;
+        },
+
+        getSelectedProjectName() {
+            if (!this.filters.project_id || this.filters.project_id === 'all') return '— All Projects —';
+            const p = (this.projectsList || []).find(x => String(x.id) === String(this.filters.project_id));
+            return p ? p.name : '— All Projects —';
+        },
+
+        getFilteredProjectsList(search = '') {
+            const list = this.projectsList || [];
+            if (!search) return list;
+            const q = search.toLowerCase().trim();
+            return list.filter(p => (p.name || '').toLowerCase().includes(q));
+        },
+
         get filteredTransactions() {
+            const pId = this.filters.project_id;
+            const pObj = (pId && pId !== 'all') ? (this.projectsList || []).find(x => String(x.id) === String(pId)) : null;
+            const targetProjectName = pObj ? (pObj.name || '').trim().toLowerCase() : '';
             const bId = this.filters.bank_account_id;
             const flow = this.filters.flow_type;
             const from = this.filters.date_from;
@@ -1438,6 +1545,13 @@ function treasuryReportApp() {
             const q = (this.filters.search || '').trim().toLowerCase();
 
             return this.allTransactions.filter(t => {
+                if (pId && pId !== 'all') {
+                    if (t.project_id !== undefined && t.project_id !== null && String(t.project_id) !== '') {
+                        if (String(t.project_id) !== String(pId)) return false;
+                    } else if (!targetProjectName || (t.project_name || '').trim().toLowerCase() !== targetProjectName) {
+                        return false;
+                    }
+                }
                 if (bId && bId !== 'all' && String(t.bank_account_id) !== String(bId)) {
                     return false;
                 }
@@ -1678,9 +1792,10 @@ function treasuryReportApp() {
                 row2.height = 26;
                 worksheet.mergeCells('A2:M2');
                 const subCell = worksheet.getCell('A2');
+                const projectLabel = (this.filters.project_id && this.filters.project_id !== 'all') ? this.getSelectedProjectName() : 'All Projects';
                 const bankLabel = this.filters.bank_account_id === 'all' ? 'All Company Accounts' : this.activeBankName;
                 const rangeLabel = (this.filters.date_from || this.filters.date_to) ? `${this.filters.date_from || 'Beginning'} to ${this.filters.date_to || 'Today'}` : 'All Dates';
-                subCell.value = `Bank Account: ${bankLabel} | Period: ${rangeLabel} | Generated: ${new Date().toLocaleDateString('en-GB')}`;
+                subCell.value = `Project: ${projectLabel} | Bank Account: ${bankLabel} | Period: ${rangeLabel} | Generated: ${new Date().toLocaleDateString('en-GB')}`;
                 subCell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
                 subCell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
                 for (let c = 1; c <= totalCols; c++) {
