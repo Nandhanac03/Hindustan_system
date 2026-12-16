@@ -241,7 +241,7 @@ class ChequeReceiptEntryController extends Controller
                 'company_bank_account_upi_id' => $upiId,
                 'company_bank_account_ifsc'   => $ifsc,
                 'customer_bank'               => $custBank,
-                'project_id'                  => $r->project_id,
+                'project_id'                  => $r->project_id ?? $r->sale?->project_id ?? $r->unit?->project_id,
                 'project_name'                => $r->project?->name ?? ($r->sale?->project?->name ?? '—'),
                 'project_company_name'        => $projectName,
                 'project_company_subtitle'    => $projectDesc,
@@ -286,7 +286,19 @@ class ChequeReceiptEntryController extends Controller
         $defaultBankAccount = $companyBankAccounts->firstWhere('is_default', true);
 
         $customers    = Customer::orderBy('name')->get(['id', 'name', 'phone']);
-        $projects     = Project::where('is_active', true)->orderBy('name')->get(['id', 'name']);
+        $projects     = Project::orderBy('name')->get(['id', 'name', 'is_active']);
+        $activeProject = $projects->firstWhere('is_active', true) ?? $projects->first();
+        $defaultProjectId = $request->has('project_id')
+            ? (string) $request->input('project_id', '')
+            : (string) ($activeProject?->id ?? '');
+
+        $allKpiReceipts = Receipt::with(['sale:id,project_id', 'unit:id,project_id'])
+            ->get(['id', 'sale_id', 'unit_id', 'project_id', 'realization_status', 'amount'])
+            ->map(fn($rec) => [
+                'project_id'         => $rec->project_id ?? $rec->sale?->project_id ?? $rec->unit?->project_id,
+                'realization_status' => $rec->realization_status,
+                'amount'             => (float) $rec->amount,
+            ]);
 
         $paymentModes = class_exists(PaymentMode::class)
             ? PaymentMode::where('status', 'active')->orderBy('id')->get(['id', 'name', 'code', 'requires_reference', 'requires_bank'])
@@ -337,6 +349,8 @@ class ChequeReceiptEntryController extends Controller
             'defaultBankAccount',
             'customers',
             'projects',
+            'defaultProjectId',
+            'allKpiReceipts',
             'paymentModes',
             'realizationStatuses',
             'chequeStatusesMaster',

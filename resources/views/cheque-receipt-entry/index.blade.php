@@ -163,15 +163,17 @@
                         </div>
                         <span class="text-[10px] font-extrabold text-slate-700 uppercase tracking-wider">Total Realized</span>
                     </div>
-                    <span class="text-[9px] text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 uppercase tracking-wider shadow-sm transition-all duration-300 group-hover:border-emerald-300 group-hover:bg-emerald-100/60">
+                    <span class="text-[9px] text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 uppercase tracking-wider shadow-sm transition-all duration-300 group-hover:border-emerald-300 group-hover:bg-emerald-100/60"
+                          x-text="kpiRealizedCount + ' Cleared'">
                         {{ $realizedCount ?? 0 }} Cleared
                     </span>
                 </div>
                 <div class="relative z-10 mt-1">
-                    <span class="text-2xl font-black text-emerald-600 font-mono tracking-tight block group-hover:text-emerald-700 transition-colors duration-300">
+                    <span class="text-2xl font-black text-emerald-600 font-mono tracking-tight block group-hover:text-emerald-700 transition-colors duration-300"
+                          x-text="'₹' + Number(kpiRealizedAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })">
                         ₹{{ number_format($totalCollectionAmount ?? 0, 2) }}
                     </span>
-                    <p class="text-[9px] text-slate-400 mt-1.5 font-medium">{{ $totalReceiptsCount ?? 0 }} total receipts registered</p>
+                    <p class="text-[9px] text-slate-400 mt-1.5 font-medium" x-text="kpiTotalReceiptsCount + ' total receipts registered'">{{ $totalReceiptsCount ?? 0 }} total receipts registered</p>
                 </div>
             </a>
 
@@ -185,12 +187,14 @@
                         </div>
                         <span class="text-[10px] font-extrabold text-slate-700 uppercase tracking-wider">Pending Clearance</span>
                     </div>
-                    <span class="text-[9px] text-amber-700 font-bold bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200 uppercase tracking-wider shadow-sm transition-all duration-300 group-hover:border-amber-300 group-hover:bg-amber-100/60">
+                    <span class="text-[9px] text-amber-700 font-bold bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200 uppercase tracking-wider shadow-sm transition-all duration-300 group-hover:border-amber-300 group-hover:bg-amber-100/60"
+                          x-text="kpiPendingCount + ' Pending'">
                         {{ $pendingRealizationCount ?? 0 }} Pending
                     </span>
                 </div>
                 <div class="relative z-10 mt-1">
-                    <span class="text-2xl font-black text-amber-600 font-mono tracking-tight block group-hover:text-amber-700 transition-colors duration-300">
+                    <span class="text-2xl font-black text-amber-600 font-mono tracking-tight block group-hover:text-amber-700 transition-colors duration-300"
+                          x-text="'₹' + Number(kpiPendingAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })">
                         ₹{{ number_format($pendingRealizationAmount ?? 0, 2) }}
                     </span>
                     <p class="text-[9px] text-slate-400 mt-1.5 font-medium">Awaiting bank deposit & realization</p>
@@ -228,12 +232,14 @@
                         </div>
                         <span class="text-[10px] font-extrabold text-slate-700 uppercase tracking-wider">Bounced Cheques</span>
                     </div>
-                    <span class="text-[9px] text-rose-700 font-bold bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200 uppercase tracking-wider shadow-sm transition-all duration-300 group-hover:border-rose-300 group-hover:bg-rose-100/60">
+                    <span class="text-[9px] text-rose-700 font-bold bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200 uppercase tracking-wider shadow-sm transition-all duration-300 group-hover:border-rose-300 group-hover:bg-rose-100/60"
+                          x-text="kpiBouncedCount + ' Bounced'">
                         {{ $bouncedCount ?? 0 }} Bounced
                     </span>
                 </div>
                 <div class="relative z-10 mt-1">
-                    <span class="text-2xl font-black text-rose-600 font-mono tracking-tight block group-hover:text-rose-700 transition-colors duration-300">
+                    <span class="text-2xl font-black text-rose-600 font-mono tracking-tight block group-hover:text-rose-700 transition-colors duration-300"
+                          x-text="'₹' + Number(kpiBouncedAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })">
                         ₹{{ number_format($bouncedAmount ?? 0, 2) }}
                     </span>
                     <p class="text-[9px] text-slate-400 mt-1.5 font-medium">Dishonored entries requiring follow-up</p>
@@ -244,7 +250,46 @@
         <!-- ── ULTRA-CLEAN MODERN LIGHT SEARCH & FILTER PANEL ── -->
         <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm transition-all print:hidden print-hide filter-panel">
             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 w-full">
-                <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 flex-1">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 xl:grid-cols-5 gap-3 flex-1 min-w-0">
+
+                    {{-- 0. Project Filter (Active Project Default) --}}
+                    <div class="relative min-w-0" x-data="{ open: false }" @click.outside="open = false">
+                        <button type="button" @click="open = !open"
+                                class="erp-dropdown-trigger w-full"
+                                :class="open ? 'active' : ''">
+                            <div class="flex items-center gap-2 overflow-hidden min-w-0 flex-1">
+                                <svg class="w-4 h-4 shrink-0 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                                <span class="truncate text-xs font-bold"
+                                      :class="filters.project_id ? 'text-slate-900 font-extrabold' : 'text-slate-500 font-medium'"
+                                      x-text="getSelectedProjectLabel()">All Projects</span>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0 ml-2">
+                                <template x-if="filters.project_id">
+                                    <span @click.stop="filters.project_id = ''; currentPage = 1; open = false" class="p-0.5 text-slate-400 hover:text-rose-600 rounded-full hover:bg-slate-100 transition cursor-pointer" title="Clear Project">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                                    </span>
+                                </template>
+                                <svg class="w-3.5 h-3.5 transition-transform duration-200 text-[#a38c29]" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                            </div>
+                        </button>
+                        <div x-show="open" x-cloak class="erp-dropdown-popover" style="display: none;">
+                            <div class="overflow-y-auto divide-y divide-slate-100 max-h-56">
+                                <div @click="filters.project_id = ''; currentPage = 1; open = false"
+                                     class="erp-dropdown-option"
+                                     :class="!filters.project_id ? 'selected-all' : ''">
+                                    <span>All Projects</span>
+                                </div>
+                                <template x-for="proj in projectsList" :key="proj.id">
+                                    <div @click="filters.project_id = proj.id; currentPage = 1; open = false"
+                                         class="erp-dropdown-option"
+                                         :class="String(filters.project_id) === String(proj.id) ? 'selected' : ''">
+                                        <span x-text="proj.name" class="truncate"></span>
+                                        <span x-show="proj.is_active" class="text-[10px] text-emerald-600 font-bold shrink-0 ml-2">Active</span>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
 
                     {{-- 1. Customer Filter (Search & Select) --}}
                     <div class="relative"
@@ -1073,13 +1118,53 @@
 
             paymentModesList: @json($paymentModes ?? []),
             banksList: @json($banks ?? []),
+            projectsList: @json(($projects ?? collect())->map(fn($p) => ['id' => (string)$p->id, 'name' => $p->name, 'is_active' => (bool)($p->is_active ?? false)])->values()),
+            kpiReceiptsList: @json($allKpiReceipts ?? []),
             allReceipts: @json($allReceiptsFormatted ?? []),
             filters: {
                 search: '{{ request('search', '') }}',
+                project_id: '{{ $defaultProjectId ?? '' }}',
                 customer_id: '{{ request('customer_id', '') }}',
                 payment_mode: '{{ request('payment_mode', '') }}',
                 realization_status: '{{ request('realization_status', '') }}',
                 date: '{{ request('date', '') }}'
+            },
+            getSelectedProjectLabel() {
+                if (!this.filters.project_id) return 'All Projects';
+                const p = (this.projectsList || []).find(pr => String(pr.id) === String(this.filters.project_id));
+                return p ? p.name : 'All Projects';
+            },
+            get kpiScopedReceipts() {
+                const list = this.kpiReceiptsList || [];
+                if (!this.filters.project_id) return list;
+                return list.filter(r => String(r.project_id ?? '') === String(this.filters.project_id));
+            },
+            get kpiRealizedCount() {
+                return this.kpiScopedReceipts.filter(r => String(r.realization_status || '').toLowerCase() === 'realized').length;
+            },
+            get kpiRealizedAmount() {
+                return this.kpiScopedReceipts
+                    .filter(r => String(r.realization_status || '').toLowerCase() === 'realized')
+                    .reduce((sum, r) => sum + (parseFloat(r.amount) || 0), 0);
+            },
+            get kpiTotalReceiptsCount() {
+                return this.kpiScopedReceipts.length;
+            },
+            get kpiPendingCount() {
+                return this.kpiScopedReceipts.filter(r => ['pending', 'cheque_in_hand', 'deposited'].includes(String(r.realization_status || '').toLowerCase())).length;
+            },
+            get kpiPendingAmount() {
+                return this.kpiScopedReceipts
+                    .filter(r => ['pending', 'cheque_in_hand', 'deposited'].includes(String(r.realization_status || '').toLowerCase()))
+                    .reduce((sum, r) => sum + (parseFloat(r.amount) || 0), 0);
+            },
+            get kpiBouncedCount() {
+                return this.kpiScopedReceipts.filter(r => String(r.realization_status || '').toLowerCase() === 'bounced').length;
+            },
+            get kpiBouncedAmount() {
+                return this.kpiScopedReceipts
+                    .filter(r => String(r.realization_status || '').toLowerCase() === 'bounced')
+                    .reduce((sum, r) => sum + (parseFloat(r.amount) || 0), 0);
             },
             currentPage: 1,
             perPage: 20,
@@ -1110,6 +1195,10 @@
 
             get filteredReceipts() {
                 let list = this.allReceipts || [];
+
+                if (this.filters.project_id) {
+                    list = list.filter(r => String(r.project_id ?? '') === String(this.filters.project_id));
+                }
 
                 if (this.filters.customer_id) {
                     list = list.filter(r => r.customer_id == this.filters.customer_id);
@@ -1175,6 +1264,7 @@
 
             resetFilters() {
                 this.filters.search = '';
+                this.filters.project_id = '{{ $defaultProjectId ?? '' }}';
                 this.filters.customer_id = '';
                 this.filters.payment_mode = '';
                 this.filters.realization_status = '';
