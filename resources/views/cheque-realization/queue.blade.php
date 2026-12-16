@@ -141,8 +141,11 @@
             return this.selectedBankBalance + this.receiptAmount;
         },
         
+        projectsList: {{ Js::from(($projects ?? collect())->map(fn($p) => ['id' => (string)$p->id, 'name' => $p->name, 'is_active' => (bool)($p->is_active ?? false)])->values()) }},
+        kpiReceiptsList: {{ Js::from($allKpiReceipts ?? []) }},
         allReceipts: {{ json_encode($allReceiptsFormatted) }},
         filters: {
+            project_id: '{{ $defaultProjectId ?? '' }}',
             customer_id: '{{ request('customer_id') }}',
             company_bank_account_id: '{{ request('company_bank_account_id') }}',
             status: '{{ request('status') }}',
@@ -150,6 +153,50 @@
             financial_year: '{{ request('financial_year') }}',
             date_from: '{{ request('date_from') }}',
             date_to: '{{ request('date_to') }}',
+        },
+        getSelectedProjectName() {
+            if (!this.filters.project_id) return 'All Projects';
+            const p = (this.projectsList || []).find(pr => String(pr.id) === String(this.filters.project_id));
+            return p ? p.name : 'All Projects';
+        },
+        get kpiScopedReceipts() {
+            const list = this.kpiReceiptsList || [];
+            if (!this.filters.project_id) return list;
+            return list.filter(r => String(r.project_id ?? '') === String(this.filters.project_id));
+        },
+        get kpiPendingCount() {
+            return this.kpiScopedReceipts.filter(r => ['pending', 'cheque_in_hand', 'deposited', 'in_clearing'].includes(String(r.realization_status || '').toLowerCase())).length;
+        },
+        get kpiPendingAmount() {
+            return this.kpiScopedReceipts
+                .filter(r => ['pending', 'cheque_in_hand', 'deposited', 'in_clearing'].includes(String(r.realization_status || '').toLowerCase()))
+                .reduce((sum, r) => sum + (parseFloat(r.amount) || 0), 0);
+        },
+        get kpiInProgressCount() {
+            return this.kpiScopedReceipts.filter(r => ['cheque_in_hand', 'deposited', 'in_clearing'].includes(String(r.realization_status || '').toLowerCase())).length;
+        },
+        get kpiInProgressAmount() {
+            return this.kpiScopedReceipts
+                .filter(r => ['cheque_in_hand', 'deposited', 'in_clearing'].includes(String(r.realization_status || '').toLowerCase()))
+                .reduce((sum, r) => sum + (parseFloat(r.amount) || 0), 0);
+        },
+        get kpiRealizedCount() {
+            return this.kpiScopedReceipts.filter(r => String(r.realization_status || '').toLowerCase() === 'realized').length;
+        },
+        get kpiRealizedAmount() {
+            const gross = this.kpiScopedReceipts
+                .filter(r => String(r.realization_status || '').toLowerCase() === 'realized')
+                .reduce((sum, r) => sum + (parseFloat(r.amount) || 0), 0);
+            const refundDeduct = !this.filters.project_id ? {{ (float)($totalRefundsPaid ?? 0) }} : 0;
+            return Math.max(0, gross - refundDeduct);
+        },
+        get kpiBouncedCount() {
+            return this.kpiScopedReceipts.filter(r => String(r.realization_status || '').toLowerCase() === 'bounced').length;
+        },
+        get kpiBouncedAmount() {
+            return this.kpiScopedReceipts
+                .filter(r => String(r.realization_status || '').toLowerCase() === 'bounced')
+                .reduce((sum, r) => sum + (parseFloat(r.amount) || 0), 0);
         },
         currentPage: 1,
         perPage: 25,
@@ -230,6 +277,7 @@
         
         get filteredReceipts() {
             return this.allReceipts.filter(r => {
+                if (this.filters.project_id && String(r.project_id ?? '') !== String(this.filters.project_id)) return false;
                 if (this.filters.customer_id && String(r.customer_id) !== String(this.filters.customer_id)) return false;
                 if (this.filters.company_bank_account_id && String(r.company_bank_account_id) !== String(this.filters.company_bank_account_id)) return false;
                 if (this.filters.status && r.realization_status !== this.filters.status) return false;
@@ -261,6 +309,7 @@
         
         resetFilters() {
             this.filters = {
+                project_id: '{{ $defaultProjectId ?? '' }}',
                 customer_id: '',
                 company_bank_account_id: '',
                 status: '',
@@ -685,12 +734,14 @@
                         </div>
                         <span class="text-[10px] font-extrabold text-slate-700 uppercase tracking-wider truncate">Uncleared Amount</span>
                     </div>
-                    <span class="shrink-0 whitespace-nowrap text-[9px] text-slate-600 font-bold bg-slate-50 px-2 py-0.5 rounded-md border border-slate-200 uppercase tracking-wider shadow-sm transition-all duration-300 group-hover:border-[#a38c29]/50 group-hover:text-[#a38c29] group-hover:bg-[#a38c29]/5">
+                    <span class="shrink-0 whitespace-nowrap text-[9px] text-slate-600 font-bold bg-slate-50 px-2 py-0.5 rounded-md border border-slate-200 uppercase tracking-wider shadow-sm transition-all duration-300 group-hover:border-[#a38c29]/50 group-hover:text-[#a38c29] group-hover:bg-[#a38c29]/5"
+                          x-text="kpiPendingCount + ' Pending'">
                         {{ $totalPendingCount ?? 0 }} Pending
                     </span>
                 </div>
                 <div class="relative z-10 mt-1">
-                    <span class="text-2xl font-black text-slate-900 font-mono tracking-tight block group-hover:text-[#a38c29] transition-colors duration-300">
+                    <span class="text-2xl font-black text-slate-900 font-mono tracking-tight block group-hover:text-[#a38c29] transition-colors duration-300"
+                          x-text="'₹' + Number(kpiPendingAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })">
                         ₹{{ number_format($totalPendingAmount ?? 0, 2) }}
                     </span>
                     <p class="text-[9px] text-slate-400 mt-1.5 font-medium">Awaiting deposit & bank realization</p>
@@ -706,12 +757,14 @@
                         </div>
                         <span class="text-[10px] font-extrabold text-slate-700 uppercase tracking-wider truncate">In Clearing</span>
                     </div>
-                    <span class="shrink-0 whitespace-nowrap text-[9px] text-amber-700 font-bold bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200 uppercase tracking-wider shadow-sm transition-all duration-300 group-hover:border-amber-300 group-hover:bg-amber-100/60">
+                    <span class="shrink-0 whitespace-nowrap text-[9px] text-amber-700 font-bold bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200 uppercase tracking-wider shadow-sm transition-all duration-300 group-hover:border-amber-300 group-hover:bg-amber-100/60"
+                          x-text="kpiInProgressCount + ' In Transit'">
                         {{ $inProgressCount ?? 0 }} In Transit
                     </span>
                 </div>
                 <div class="relative z-10 mt-1">
-                    <span class="text-2xl font-black text-amber-600 font-mono tracking-tight block group-hover:text-amber-700 transition-colors duration-300">
+                    <span class="text-2xl font-black text-amber-600 font-mono tracking-tight block group-hover:text-amber-700 transition-colors duration-300"
+                          x-text="'₹' + Number(kpiInProgressAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })">
                         ₹{{ number_format($inProgressAmount ?? 0, 2) }}
                     </span>
                     <p class="text-[9px] text-slate-400 mt-1.5 font-medium">Instruments in hand or sent to bank</p>
@@ -728,12 +781,14 @@
                         </div>
                         <span class="text-[10px] font-extrabold text-slate-700 uppercase tracking-wider truncate">Total Realized</span>
                     </div>
-                    <span class="shrink-0 whitespace-nowrap text-[9px] text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 uppercase tracking-wider shadow-sm transition-all duration-300 group-hover:border-emerald-300 group-hover:bg-emerald-100/60">
+                    <span class="shrink-0 whitespace-nowrap text-[9px] text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 uppercase tracking-wider shadow-sm transition-all duration-300 group-hover:border-emerald-300 group-hover:bg-emerald-100/60"
+                          x-text="kpiRealizedCount + ' Cleared'">
                         {{ $realizedCount ?? 0 }} Cleared
                     </span>
                 </div>
                 <div class="relative z-10 mt-1" title="Gross Realized: ₹{{ number_format($grossRealizedAmount ?? $realizedAmount, 2) }} - Refund Paid: ₹{{ number_format($totalRefundsPaid ?? 0, 2) }}">
-                    <span class="text-2xl font-black text-emerald-600 font-mono tracking-tight block group-hover:text-emerald-700 transition-colors duration-300">
+                    <span class="text-2xl font-black text-emerald-600 font-mono tracking-tight block group-hover:text-emerald-700 transition-colors duration-300"
+                          x-text="'₹' + Number(kpiRealizedAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })">
                         ₹{{ number_format($realizedAmount ?? 0, 2) }}
                     </span>
                     <p class="text-[9px] text-slate-400 mt-1.5 font-medium">
@@ -755,12 +810,14 @@
                         </div>
                         <span class="text-[10px] font-extrabold text-slate-700 uppercase tracking-wider truncate">Bounced Cheques</span>
                     </div>
-                    <span class="shrink-0 whitespace-nowrap text-[9px] text-rose-700 font-bold bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200 uppercase tracking-wider shadow-sm transition-all duration-300 group-hover:border-rose-300 group-hover:bg-rose-100/60">
+                    <span class="shrink-0 whitespace-nowrap text-[9px] text-rose-700 font-bold bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200 uppercase tracking-wider shadow-sm transition-all duration-300 group-hover:border-rose-300 group-hover:bg-rose-100/60"
+                          x-text="kpiBouncedCount + ' Bounced'">
                         {{ $bouncedCount ?? 0 }} Bounced
                     </span>
                 </div>
                 <div class="relative z-10 mt-1">
-                    <span class="text-2xl font-black text-rose-600 font-mono tracking-tight block group-hover:text-rose-700 transition-colors duration-300">
+                    <span class="text-2xl font-black text-rose-600 font-mono tracking-tight block group-hover:text-rose-700 transition-colors duration-300"
+                          x-text="'₹' + Number(kpiBouncedAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })">
                         ₹{{ number_format($bouncedAmount ?? 0, 2) }}
                     </span>
                     <p class="text-[9px] text-slate-400 mt-1.5 font-medium">Dishonored entries requiring action</p>
@@ -769,9 +826,102 @@
         </div>
 
         {{-- ── ULTRA-CLEAN MODERN LIGHT SEARCH & FILTER PANEL (ZERO-RELOAD REACTIVE) ── --}}
+        <style>
+            @media (min-width: 1280px) {
+                .queue-filter-grid {
+                    grid-template-columns: minmax(130px, 1.35fr) minmax(115px, 1.15fr) minmax(105px, 1fr) minmax(100px, 1fr) minmax(90px, 0.85fr) minmax(105px, 1fr) minmax(105px, 1fr);
+                }
+            }
+        </style>
         <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm transition-all">
-            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 w-full">
-                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 flex-1">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 w-full">
+                <div class="queue-filter-grid grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-7 xl:grid-cols-7 gap-2.5 flex-1 min-w-0">
+
+                    {{-- 0. Project Filter (Active Project Default with Search) --}}
+                    <div class="relative min-w-0"
+                         x-data="{
+                             open: false,
+                             search: '',
+                             get filteredProjects() {
+                                 const q = (this.search || '').toLowerCase().trim();
+                                 const list = projectsList || [];
+                                 if (!q) return list;
+                                 return list.filter(p => p.name && p.name.toLowerCase().includes(q));
+                             },
+                             selectProj(id) {
+                                 filters.project_id = id ? String(id) : '';
+                                 currentPage = 1;
+                                 this.open = false;
+                                 this.search = '';
+                                 triggerLoading();
+                             }
+                         }"
+                         @click.outside="open = false">
+                        <button type="button" @click="open = !open; if (open) { $nextTick(() => $refs.projectSearchInput?.focus()); }"
+                                class="erp-dropdown-trigger w-full"
+                                :class="open ? 'active' : ''">
+                            <div class="flex items-center gap-2 overflow-hidden min-w-0 flex-1">
+                                <svg class="w-4 h-4 shrink-0 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                                <span class="truncate text-xs font-bold"
+                                      :class="filters.project_id ? 'text-slate-900 font-extrabold' : 'text-slate-500 font-medium'"
+                                      x-text="getSelectedProjectName()">All Projects</span>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0 ml-1">
+                                <template x-if="filters.project_id">
+                                    <span @click.stop="selectProj('')" class="p-0.5 text-slate-400 hover:text-rose-600 rounded-full hover:bg-slate-100 transition cursor-pointer" title="Clear Project">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                                    </span>
+                                </template>
+                                <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200 shrink-0" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                            </div>
+                        </button>
+
+                        <div x-show="open" x-cloak
+                             x-transition:enter="transition ease-out duration-150"
+                             x-transition:enter-start="opacity-0 translate-y-1"
+                             x-transition:enter-end="opacity-100 translate-y-0"
+                             x-transition:leave="transition ease-in duration-100"
+                             x-transition:leave-start="opacity-100 translate-y-0"
+                             x-transition:leave-end="opacity-0 translate-y-1"
+                             class="erp-dropdown-popover min-w-[240px]" style="display: none;">
+                            {{-- Search Input inside Project Popover --}}
+                            <div class="p-2 bg-slate-50 border-b border-slate-100 sticky top-0 z-10">
+                                <div class="relative">
+                                    <svg class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                                    <input type="text"
+                                           x-model="search"
+                                           x-ref="projectSearchInput"
+                                           placeholder="Type to search project..."
+                                           @keydown.escape="open = false"
+                                           class="w-full pl-8 pr-7 py-1.5 bg-white border border-slate-200 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/10 rounded-xl text-xs focus:outline-none transition-all placeholder:text-slate-400 font-medium">
+                                    <template x-if="search">
+                                        <button type="button" @click="search = ''; $refs.projectSearchInput?.focus()" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">✕</button>
+                                    </template>
+                                </div>
+                            </div>
+
+                            <div class="overflow-y-auto divide-y divide-slate-100 max-h-56">
+                                <div @click="selectProj('')"
+                                     x-show="!search || 'all projects'.includes(search.toLowerCase())"
+                                     class="erp-dropdown-option"
+                                     :class="!filters.project_id ? 'selected-all' : ''">
+                                    <span>All Projects</span>
+                                </div>
+                                <template x-for="proj in filteredProjects" :key="proj.id">
+                                    <div @click="selectProj(proj.id)"
+                                         class="erp-dropdown-option flex items-center justify-between gap-2"
+                                         :class="String(filters.project_id) === String(proj.id) ? 'selected' : ''">
+                                        <span x-text="proj.name" class="truncate"></span>
+                                        <span x-show="proj.is_active" class="text-[10px] text-emerald-600 font-bold shrink-0 ml-2">Active</span>
+                                    </div>
+                                </template>
+                                <div x-show="filteredProjects.length === 0 && !'all projects'.includes((search || '').toLowerCase())"
+                                     class="py-4 text-center text-slate-400 text-xs">
+                                    No projects found
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                     
                     {{-- 1. Customer Filter (Search & Select) --}}
                     <div class="relative"
@@ -1171,18 +1321,18 @@
                     {{-- 5. Date From --}}
                     <input type="date" id="queueDateFromInput" x-model="filters.date_from" @change="submitCustomDates()"
                            title="From Date"
-                           class="w-full erp-search-input">
+                           class="w-full min-w-0 erp-search-input">
 
                     {{-- 6. Date To --}}
                     <input type="date" id="queueDateToInput" x-model="filters.date_to" @change="submitCustomDates()"
                            title="To Date"
-                           class="w-full erp-search-input">
+                           class="w-full min-w-0 erp-search-input">
 
                 </div>
 
                 {{-- Reset Filters Button --}}
                 <button type="button" @click="resetFilters()"
-                   class="theme-btn h-[38px] px-5 py-2 text-xs font-extrabold flex items-center justify-center gap-2 rounded-xl transition-all shadow-sm flex-shrink-0 uppercase tracking-wider group active:scale-95 cursor-pointer">
+                   class="theme-btn h-[38px] px-4 py-2 text-xs font-extrabold flex items-center justify-center gap-2 rounded-xl transition-all shadow-sm flex-shrink-0 uppercase tracking-wider group active:scale-95 cursor-pointer whitespace-nowrap">
                     <svg class="h-3.5 w-3.5 text-white transition-transform duration-300 group-hover:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                     <span>RESET FILTERS</span>
                 </button>

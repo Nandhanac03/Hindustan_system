@@ -21,7 +21,7 @@ class ChequeRealizationController extends Controller
      */
     public function realizationQueue(Request $request): View
     {
-        $query = Receipt::with(['companyBankAccount', 'customer', 'project', 'unit', 'bank', 'realizedBy', 'realizationLogs.changedBy'])
+        $query = Receipt::with(['companyBankAccount', 'customer.sales.project', 'project', 'sale.project', 'unit', 'bank', 'realizedBy', 'realizationLogs.changedBy'])
             ->whereIn('realization_status', ['pending', 'cheque_in_hand', 'deposited', 'in_clearing', 'bounced', 'cancelled'])
             ->latest('receipt_date');
 
@@ -47,6 +47,20 @@ class ChequeRealizationController extends Controller
         $bouncedCount       = Receipt::where('realization_status', 'bounced')->count();
         $bouncedAmount      = (float) Receipt::where('realization_status', 'bounced')->sum('amount');
 
+        $projects = \App\Models\Project::orderBy('name')->get(['id', 'name', 'is_active']);
+        $activeProject = $projects->firstWhere('is_active', true) ?? $projects->first();
+        $defaultProjectId = $request->has('project_id')
+            ? (string) $request->input('project_id', '')
+            : (string) ($activeProject?->id ?? '');
+
+        $allKpiReceipts = Receipt::with(['sale:id,project_id', 'unit:id,project_id', 'customer.sales:id,customer_id,project_id'])
+            ->get(['id', 'sale_id', 'unit_id', 'customer_id', 'project_id', 'realization_status', 'amount'])
+            ->map(fn($rec) => [
+                'project_id'         => $rec->project_id ?? $rec->sale?->project_id ?? $rec->unit?->project_id ?? $rec->customer?->sales?->first()?->project_id,
+                'realization_status' => $rec->realization_status,
+                'amount'             => (float) $rec->amount,
+            ]);
+
         $customers = \App\Models\Customer::orderBy('name')->get(['id', 'name']);
         $chequeStatuses = \App\Models\ChequeStatus::where('is_active', 1)->get();
         $paymentModes = PaymentMode::where('status', 'active')->orderBy('name')->get();
@@ -71,6 +85,9 @@ class ChequeRealizationController extends Controller
             'totalRefundsPaid',
             'bouncedCount',
             'bouncedAmount',
+            'projects',
+            'defaultProjectId',
+            'allKpiReceipts',
             'customers',
             'chequeStatuses',
             'paymentModes',
@@ -83,7 +100,7 @@ class ChequeRealizationController extends Controller
      */
     public function realizedReceipts(Request $request): View
     {
-        $query = Receipt::with(['companyBankAccount', 'customer', 'project', 'unit', 'bank', 'realizedBy', 'realizationLogs.changedBy'])
+        $query = Receipt::with(['companyBankAccount', 'customer.sales.project', 'project', 'sale.project', 'unit', 'bank', 'realizedBy', 'realizationLogs.changedBy'])
             ->where('realization_status', 'realized')
             ->latest('receipt_date');
 
@@ -109,6 +126,20 @@ class ChequeRealizationController extends Controller
         $bouncedCount       = Receipt::where('realization_status', 'bounced')->count();
         $bouncedAmount      = (float) Receipt::where('realization_status', 'bounced')->sum('amount');
 
+        $projects = \App\Models\Project::orderBy('name')->get(['id', 'name', 'is_active']);
+        $activeProject = $projects->firstWhere('is_active', true) ?? $projects->first();
+        $defaultProjectId = $request->has('project_id')
+            ? (string) $request->input('project_id', '')
+            : (string) ($activeProject?->id ?? '');
+
+        $allKpiReceipts = Receipt::with(['sale:id,project_id', 'unit:id,project_id', 'customer.sales:id,customer_id,project_id'])
+            ->get(['id', 'sale_id', 'unit_id', 'customer_id', 'project_id', 'realization_status', 'amount'])
+            ->map(fn($rec) => [
+                'project_id'         => $rec->project_id ?? $rec->sale?->project_id ?? $rec->unit?->project_id ?? $rec->customer?->sales?->first()?->project_id,
+                'realization_status' => $rec->realization_status,
+                'amount'             => (float) $rec->amount,
+            ]);
+
         $customers = \App\Models\Customer::orderBy('name')->get(['id', 'name']);
         $chequeStatuses = \App\Models\ChequeStatus::where('is_active', 1)->get();
         $paymentModes = PaymentMode::where('status', 'active')->orderBy('name')->get();
@@ -133,6 +164,9 @@ class ChequeRealizationController extends Controller
             'totalRefundsPaid',
             'bouncedCount',
             'bouncedAmount',
+            'projects',
+            'defaultProjectId',
+            'allKpiReceipts',
             'customers',
             'chequeStatuses',
             'paymentModes',
@@ -330,7 +364,8 @@ class ChequeRealizationController extends Controller
                 'customer_phone'              => $r->customer?->phone ?? '—',
                 'customer_email'              => $r->customer?->email ?? '—',
                 'customer_address'            => $r->customer?->address ?? '—',
-                'project_name'                => $r->project?->name ?? '—',
+                'project_id'                  => $r->project_id ?? $r->sale?->project_id ?? $r->unit?->project_id ?? $r->customer?->sales?->first()?->project_id,
+                'project_name'                => $r->project?->name ?? $r->sale?->project?->name ?? $r->customer?->sales?->first()?->project?->name ?? '—',
                 'unit_number'                 => $r->unit?->unit_number ?? ($r->unit?->door_no ?? '—'),
                 'company_bank_account_id'     => $r->company_bank_account_id,
                 'company_bank_account_name'   => $bankName,
