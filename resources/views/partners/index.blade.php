@@ -3,18 +3,73 @@
 <div class="max-w-[1800px] mx-auto space-y-6" x-data="partnerManagementApp()" x-init="init()">
 
     {{-- Header --}}
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
+    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="min-w-0 flex-1">
             <h1 class="text-lg font-bold text-slate-900 tracking-tight uppercase">Partner Management</h1>
             <p class="text-xs text-slate-500 mt-1">Manage project partners, configure capital/collections share percentages, and track capital accounts & statements.</p>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2.5">
-            <div x-data="{ open: false }">
+        <div class="flex flex-wrap sm:flex-nowrap items-center gap-2.5 shrink-0">
+            @if(isset($projects) && $projects->count() > 0)
+                <div class="relative min-w-[240px]" x-data="{ open: false, search: '' }" @click.outside="open = false">
+                    <button type="button"
+                            @click="open = !open; if (open) { $nextTick(() => $refs.topPartnerProjSearch?.focus()); }"
+                            class="erp-dropdown-trigger w-full h-[38px] bg-white border border-slate-200/90 hover:border-[#a38c29]/60 shadow-xs"
+                            :class="open ? 'active ring-2 ring-[#a38c29]/25 border-[#a38c29]' : ''">
+                        <div class="flex items-center gap-2 overflow-hidden min-w-0 flex-1">
+                            <svg class="w-4 h-4 text-[#a38c29] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                            </svg>
+                            <span class="truncate text-xs font-extrabold uppercase tracking-wide text-slate-900">
+                                {{ $dashboardProject ? $dashboardProject->name : 'Select Project' }}
+                            </span>
+                            @if($dashboardProject && $dashboardProject->is_active)
+                                <span class="px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[9px] font-black uppercase tracking-wider shrink-0">Active</span>
+                            @endif
+                        </div>
+                        <svg class="w-4 h-4 text-[#a38c29] shrink-0 ml-2 transition-transform duration-200" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                        </svg>
+                    </button>
+
+                    <div x-show="open" x-cloak
+                         x-transition:enter="transition ease-out duration-150"
+                         x-transition:enter-start="opacity-0 scale-95"
+                         x-transition:enter-end="opacity-100 scale-100"
+                         x-transition:leave="transition ease-in duration-100"
+                         x-transition:leave-start="opacity-100 scale-100"
+                         x-transition:leave-end="opacity-0 scale-95"
+                         class="erp-dropdown-popover right-0 min-w-[280px] z-50">
+                        <div class="p-2 border-b border-slate-100">
+                            <input type="text" x-ref="topPartnerProjSearch" x-model="search" placeholder="Search project..."
+                                   @keydown.escape="open = false"
+                                   class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#a38c29] focus:outline-none">
+                        </div>
+                        <div class="overflow-y-auto divide-y divide-slate-100 max-h-56">
+                            @foreach($projects as $p)
+                                <a href="{{ route('partners.index', ['project_id' => $p->id]) }}"
+                                   x-show="!search || {{ \Illuminate\Support\Js::from(strtolower($p->name)) }}.includes(search.toLowerCase())"
+                                   class="erp-dropdown-option flex items-center justify-between gap-2 {{ ($dashboardProject && $dashboardProject->id == $p->id) ? 'selected' : '' }}">
+                                    <span class="truncate font-bold text-xs">{{ $p->name }}</span>
+                                    <span class="flex items-center gap-1.5 shrink-0">
+                                        @if($p->is_active)
+                                            <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[9px] font-black uppercase">Active</span>
+                                        @endif
+                                        @if($dashboardProject && $dashboardProject->id == $p->id)
+                                            <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+                                        @endif
+                                    </span>
+                                </a>
+                            @endforeach
+                        </div>
+                    </div>
+                </div>
+            @endif
+            <div x-data="{ open: false }" class="shrink-0">
                 <button @click="open = true" 
-                        class="inline-flex items-center gap-2 rounded-xl bg-[#a38c29] hover:bg-[#8e7a23] px-4 py-2 text-xs font-bold uppercase tracking-wide text-white shadow-md transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5 cursor-pointer shrink-0">
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                    Register Partner
+                        class="h-[38px] inline-flex items-center gap-2 rounded-xl bg-[#a38c29] hover:bg-[#8e7a23] px-4 text-xs font-bold uppercase tracking-wide text-white shadow-md transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5 cursor-pointer shrink-0 whitespace-nowrap">
+                    <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                    <span>Register Partner</span>
                 </button>
 
                 {{-- Register Modal --}}
@@ -61,7 +116,7 @@
                               <select name="project_id" class="w-full px-3 py-2.5 erp-select cursor-pointer">
                                   <option value="">— No project assignment —</option>
                                   @foreach($projects as $proj)
-                                      <option value="{{ $proj->id }}" {{ $loop->first ? 'selected' : '' }}>{{ $proj->name }}</option>
+                                      <option value="{{ $proj->id }}" {{ ($dashboardProject && $dashboardProject->id == $proj->id) ? 'selected' : ($loop->first && !$dashboardProject ? 'selected' : '') }}>{{ $proj->name }}</option>
                                   @endforeach
                               </select>
                           </div>
@@ -176,7 +231,7 @@
                                         {{ number_format($partner->equity_share_pct, 1) }}%
                                     </span>
                                 </div>
-                                <button type="button" @click="openPayoutModal({{ $partner->id }})" 
+                                <button type="button" @click="openPayoutModal({{ $partner->id }}, {{ $dashboardProject?->id ?? 'null' }})" 
                                         class="px-2.5 py-1.5 bg-[#a38c29] hover:bg-[#8d7923] text-white text-[10px] font-black uppercase tracking-wider rounded-lg transition-all shadow-xs flex items-center gap-1 cursor-pointer">
                                     <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
                                     Record Payout
@@ -747,65 +802,22 @@
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
                 </div>
                 <div>
-                    <h2 class="text-base font-extrabold text-[#7E6A1B] uppercase tracking-wider">Tabasco Hindustan Infra - Executive Overview</h2>
+                    <h2 class="text-base font-extrabold text-[#7E6A1B] uppercase tracking-wider">{{ $dashboardProject ? ($dashboardProject->name . ' - Executive Overview') : 'Project Executive Overview' }}</h2>
                     <p class="text-[10px] text-slate-500 font-medium">Real-time Project Performance & Property Allocation Matrix</p>
                 </div>
             </div>
             
-            <div class="flex items-center gap-3">
-                <div class="relative min-w-[260px]" x-data="{ open: false, search: '' }" @click.outside="open = false">
-                    <button type="button"
-                            @click="open = !open; if (open) { $nextTick(() => $refs.partnerProjSearch?.focus()); }"
-                            class="erp-dropdown-trigger w-full bg-white border border-[#EAE3CD] hover:border-[#a38c29] shadow-xs"
-                            :class="open ? 'active ring-2 ring-[#a38c29]/25 border-[#a38c29]' : ''">
-                        <div class="flex items-center gap-2 overflow-hidden min-w-0 flex-1">
-                            <svg class="w-4 h-4 text-[#a38c29] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
-                            </svg>
-                            <span class="truncate text-xs font-extrabold text-slate-900">
-                                {{ $dashboardProject ? $dashboardProject->name : 'Select Project...' }}
-                            </span>
-                            @if($dashboardProject && $dashboardProject->is_active)
-                                <span class="px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[9px] font-black uppercase tracking-wider shrink-0">Active</span>
-                            @endif
-                        </div>
-                        <svg class="w-4 h-4 text-[#a38c29] shrink-0 ml-2 transition-transform duration-200" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-                        </svg>
-                    </button>
-
-                    <div x-show="open" x-cloak
-                         x-transition:enter="transition ease-out duration-150"
-                         x-transition:enter-start="opacity-0 scale-95"
-                         x-transition:enter-end="opacity-100 scale-100"
-                         x-transition:leave="transition ease-in duration-100"
-                         x-transition:leave-start="opacity-100 scale-100"
-                         x-transition:leave-end="opacity-0 scale-95"
-                         class="erp-dropdown-popover right-0 min-w-[280px] z-30">
-                        <div class="p-2 border-b border-slate-100">
-                            <input type="text" x-ref="partnerProjSearch" x-model="search" placeholder="Search project..."
-                                   class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#a38c29] focus:outline-none">
-                        </div>
-                        <div class="overflow-y-auto divide-y divide-slate-100 max-h-56">
-                            @foreach($projects as $proj)
-                                <a href="{{ route('partners.index', ['project_id' => $proj->id]) }}"
-                                   x-show="!search || '{{ strtolower(addslashes($proj->name)) }}'.includes(search.toLowerCase())"
-                                   class="erp-dropdown-option flex items-center justify-between gap-2 {{ ($dashboardProject && $dashboardProject->id == $proj->id) ? 'selected' : '' }}">
-                                    <span class="truncate font-bold text-xs">{{ $proj->name }}</span>
-                                    <span class="flex items-center gap-1.5 shrink-0">
-                                        @if($proj->is_active)
-                                            <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[9px] font-black uppercase">Active</span>
-                                        @endif
-                                        @if($dashboardProject && $dashboardProject->id == $proj->id)
-                                            <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
-                                        @endif
-                                    </span>
-                                </a>
-                            @endforeach
-                        </div>
-                    </div>
+            @if($dashboardProject)
+                <div class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-[#EAE3CD] shadow-2xs">
+                    <svg class="w-4 h-4 text-[#a38c29] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                    </svg>
+                    <span class="text-xs font-extrabold uppercase tracking-wide text-slate-900">{{ $dashboardProject->name }}</span>
+                    @if($dashboardProject->is_active)
+                        <span class="px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[9px] font-black uppercase tracking-wider">Active</span>
+                    @endif
                 </div>
-            </div>
+            @endif
         </div>
 
         <!-- Project Profile Card -->

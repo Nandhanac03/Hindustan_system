@@ -133,31 +133,49 @@ class PartnerController extends Controller
             );
         }
 
+        $projects = Project::with(['partnerShares.partner'])
+            ->orderBy('name')
+            ->get();
+
+        $projectId = $request->query('project_id');
+        $dashboardProject = null;
+        if ($projectId) {
+            $dashboardProject = $projects->firstWhere('id', (int) $projectId) ?? Project::find($projectId);
+        }
+        if (!$dashboardProject) {
+            $dashboardProject = $projects->firstWhere('is_active', true) ?? $projects->first() ?? Project::first();
+        }
+        $selectedProjectId = $dashboardProject ? $dashboardProject->id : null;
+
         $partners = Payee::where('type', 'Partner')
             ->with(['linkedAccount', 'partnerShares.project'])
             ->get()
-            ->map(function (Payee $partner) {
-                // Partner equity share ratio
-                $shares = DB::table('partner_shares')->where('partner_id', $partner->id)->get();
+            ->map(function (Payee $partner) use ($selectedProjectId) {
+                // Partner equity share ratio for selected project
+                $sharesQuery = DB::table('partner_shares')->where('partner_id', $partner->id);
+                if ($selectedProjectId) {
+                    $sharesQuery->where('project_id', $selectedProjectId);
+                }
+                $shares = $sharesQuery->get();
                 $partner->shares = $shares;
                 $partner->equity_share_pct = (float) ($shares->first()?->share_pct ?? 0);
 
-                // Total actual payouts / drawings disbursed to partner (the amount they got only, flexible and independent of sales)
-                $partner->total_allocated = (float) PartnerAllocation::where('partner_id', $partner->id)->sum('allocated_amount');
+                // Total actual payouts / drawings disbursed to partner for selected project
+                $partner->total_allocated = (float) PartnerAllocation::where('partner_id', $partner->id)
+                    ->when($selectedProjectId, fn($q) => $q->where('project_id', $selectedProjectId))
+                    ->sum('allocated_amount');
                 $partner->total_collected = $partner->total_allocated;
 
-                // Total capital contributed by partner
-                $partner->total_contributed = (float) PartnerContribution::where('partner_id', $partner->id)->sum('amount');
+                // Total capital contributed by partner for selected project
+                $partner->total_contributed = (float) PartnerContribution::where('partner_id', $partner->id)
+                    ->when($selectedProjectId, fn($q) => $q->where('project_id', $selectedProjectId))
+                    ->sum('amount');
 
                 // Balance is no longer artificially tied to customer receipts
                 $partner->balance = $partner->total_allocated;
 
                 return $partner;
             });
-
-        $projects = Project::with(['partnerShares.partner'])
-            ->orderBy('name')
-            ->get();
 
         $companyBankAccounts = \App\Models\CompanyBankAccount::orderByDesc('is_default')->orderBy('bank_name')->get();
         $paymentModes = \App\Models\PaymentMode::where('status', 'active')->orderBy('id')->get();
@@ -166,11 +184,13 @@ class PartnerController extends Controller
         }
 
         // Matrix partners for partner statements & ledger balance matching
-        $allPartnerShares = PartnerShare::all();
+        $allPartnerShares = $selectedProjectId
+            ? PartnerShare::where('project_id', $selectedProjectId)->get()
+            : PartnerShare::all();
         $matrixPartners = collect();
         foreach ($partners as $partner) {
             $pShare = $allPartnerShares->where('partner_id', $partner->id)->first();
-            $sharePct = $pShare ? (float)$pShare->share_pct : ($partner->id == 1 ? 57.5 : 42.5);
+            $sharePct = $pShare ? (float)$pShare->share_pct : 0.0;
 
             $partnerContribTotal = (float)($partner->total_contributed ?? 0);
             $partnerPayoutTotal = (float)($partner->total_allocated ?? 0);
@@ -193,14 +213,6 @@ class PartnerController extends Controller
         // ────────────────────────────────────────────────────────────────
         // DASHBOARD DATA FOR LATEST UI BELOW
         // ────────────────────────────────────────────────────────────────
-        $projectId = $request->query('project_id');
-        $dashboardProject = null;
-        if ($projectId) {
-            $dashboardProject = Project::find($projectId);
-        }
-        if (!$dashboardProject) {
-            $dashboardProject = $projects->firstWhere('is_active', true) ?? $projects->first() ?? Project::first();
-        }
         $floors = collect();
         $floorMatrix = [];
         $parkingRows = [];
