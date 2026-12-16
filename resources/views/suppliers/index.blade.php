@@ -141,7 +141,100 @@
         {{-- Ultra-Clean Modern Light Search & Filter Panel (Live Instant Filter - No Page Refresh) --}}
         <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm transition-all">
             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 w-full">
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-3 flex-1 w-full">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-4 gap-3 flex-1 w-full">
+                    {{-- 0. Project Filter (Active Project Default with Search) --}}
+                    @php
+                        $projectsJson = collect($projects ?? [])->map(fn($p) => ['id' => (string)$p->id, 'name' => $p->name, 'is_active' => (bool)($p->is_active ?? false)])->values()->toJson();
+                    @endphp
+                    <div class="relative w-full"
+                         x-data="{
+                            open: false,
+                            search: '',
+                            projectsList: {{ $projectsJson }},
+                            getSelectedProjectName() {
+                                if (!filterProjectId) return 'All Projects';
+                                const p = this.projectsList.find(x => String(x.id) === String(filterProjectId));
+                                return p ? p.name : 'All Projects';
+                            },
+                            getFilteredProjectsList() {
+                                const q = (this.search || '').toLowerCase().trim();
+                                if (!q) return this.projectsList;
+                                return this.projectsList.filter(p => p.name && p.name.toLowerCase().includes(q));
+                            },
+                            selectProject(id) {
+                                this.open = false;
+                                this.search = '';
+                                navigateWithProject(id ? String(id) : '');
+                            }
+                         }"
+                         @click.outside="open = false">
+                        <button type="button"
+                                @click="open = !open; if (open) { $nextTick(() => $refs.projectSearchInput?.focus()); }"
+                                class="erp-dropdown-trigger w-full"
+                                :class="open ? 'active' : ''">
+                            <div class="flex items-center gap-2 overflow-hidden min-w-0 flex-1">
+                                <svg class="w-4 h-4 shrink-0 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                                </svg>
+                                <span class="truncate text-xs font-bold"
+                                      :class="filterProjectId ? 'text-slate-900 font-extrabold' : 'text-slate-500 font-medium'"
+                                      x-text="getSelectedProjectName()">All Projects</span>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0 ml-2">
+                                <template x-if="filterProjectId">
+                                    <span @click.stop="selectProject('')" class="p-0.5 text-slate-400 hover:text-rose-600 rounded-full hover:bg-slate-100 transition cursor-pointer" title="Clear Project">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                                    </span>
+                                </template>
+                                <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                            </div>
+                        </button>
+
+                        <div x-show="open" x-cloak
+                             x-transition:enter="transition ease-out duration-150"
+                             x-transition:enter-start="opacity-0 translate-y-1"
+                             x-transition:enter-end="opacity-100 translate-y-0"
+                             x-transition:leave="transition ease-in duration-100"
+                             x-transition:leave-start="opacity-100 translate-y-0"
+                             x-transition:leave-end="opacity-0 translate-y-1"
+                             class="erp-dropdown-popover"
+                             style="display: none;">
+                            <div class="p-2 bg-slate-50 border-b border-slate-100 sticky top-0 z-10">
+                                <div class="relative">
+                                    <svg class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                                    <input type="text"
+                                           x-model="search"
+                                           x-ref="projectSearchInput"
+                                           placeholder="Type to search project..."
+                                           @keydown.escape="open = false"
+                                           class="w-full pl-8 pr-7 py-1.5 bg-white border border-slate-200 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/10 rounded-xl text-xs focus:outline-none transition-all placeholder:text-slate-400 font-medium">
+                                    <template x-if="search">
+                                        <button type="button" @click="search = ''; $refs.projectSearchInput?.focus()" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">✕</button>
+                                    </template>
+                                </div>
+                            </div>
+                            <button type="button" @click="selectProject('')"
+                                    x-show="!search || 'all projects'.includes(search.toLowerCase())"
+                                    class="w-full px-3.5 py-2 text-left text-xs font-bold text-slate-500 hover:bg-amber-50/50 hover:text-[#8a7522] border-b border-slate-100 flex items-center gap-2 transition cursor-pointer"
+                                    :class="!filterProjectId ? 'bg-[#a38c29]/10 text-[#8a7522] font-black' : ''">
+                                <span>— All Projects —</span>
+                            </button>
+                            <div class="overflow-y-auto flex-1 p-1 space-y-0.5 max-h-52">
+                                <template x-for="proj in getFilteredProjectsList()" :key="proj.id">
+                                    <button type="button" @click="selectProject(proj.id)"
+                                            class="w-full px-2.5 py-1.5 text-left text-xs rounded-xl transition-all duration-150 flex items-center justify-between gap-2 group cursor-pointer font-medium"
+                                            :class="String(filterProjectId) === String(proj.id) ? 'bg-[#a38c29]/15 text-[#8a7522] font-black' : 'hover:bg-slate-50 text-slate-700'">
+                                        <span class="truncate text-xs" x-text="proj.name"></span>
+                                        <span x-show="proj.is_active" class="text-[10px] text-emerald-600 font-bold shrink-0">Active</span>
+                                    </button>
+                                </template>
+                                <div x-show="getFilteredProjectsList().length === 0 && !'all projects'.includes((search || '').toLowerCase())" class="py-4 text-center text-slate-400 text-xs">
+                                    No projects found
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     {{-- 1. Live Instant Search Input --}}
                     <div class="relative group">
                         <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
@@ -860,6 +953,7 @@
     <script>
         function contractorDirectoryApp() {
             return {
+                filterProjectId: '{{ $defaultProjectId ?? '' }}',
                 filterSearch: '{{ request("search", "") }}',
                 filterContractorId: '{{ request("contractor_id", "") }}',
                 filterStatus: '{{ request("status", "") }}',
@@ -940,7 +1034,23 @@
                     } catch (e) {}
                 },
 
+                navigateWithProject(projId) {
+                    const url = new URL(window.location.href);
+                    url.searchParams.set('project_id', projId || '');
+                    if (this.filterSearch) url.searchParams.set('search', this.filterSearch);
+                    else url.searchParams.delete('search');
+                    if (this.filterContractorId) url.searchParams.set('contractor_id', this.filterContractorId);
+                    else url.searchParams.delete('contractor_id');
+                    if (this.filterStatus) url.searchParams.set('status', this.filterStatus);
+                    else url.searchParams.delete('status');
+                    window.location.href = url.toString();
+                },
+
                 resetFilters() {
+                    if (new URL(window.location.href).searchParams.has('project_id')) {
+                        window.location.href = '{{ route("contractors.index") }}';
+                        return;
+                    }
                     this.filterSearch = '';
                     this.filterContractorId = '';
                     this.filterStatus = '';

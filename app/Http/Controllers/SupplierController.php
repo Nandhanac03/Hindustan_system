@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Payee;
 use App\Models\Account;
+use App\Models\Project;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -19,50 +20,134 @@ class SupplierController extends Controller
         $user = Auth::user();
         $systemId = $user->system_id;
 
-        $query = Payee::where('system_id', $systemId)
-            ->whereIn('type', ['Contractor', 'Supplier'])
-            ->with('linkedAccount')
-            ->withCount('raBills')
-            ->withSum('raBills as total_billed', 'net_approved_amount');
+        $projects = Project::where('system_id', $systemId)->orderBy('name')->get(['id', 'name', 'is_active']);
+        if ($projects->isEmpty()) {
+            $projects = Project::orderBy('name')->get(['id', 'name', 'is_active']);
+        }
+        $activeProject = $projects->firstWhere('is_active', true) ?? $projects->first();
+        $defaultProjectId = $request->has('project_id')
+            ? (string) $request->input('project_id', '')
+            : (string) ($activeProject?->id ?? '');
+        $projectId = $defaultProjectId !== '' ? (int) $defaultProjectId : null;
 
-        $suppliers = $query->orderBy('name')->get();
+        // Sync any unlinked RA bills by contractor_name before project filtering
+        $unlinkedNames = RaBill::where('system_id', $systemId)
+            ->whereNotNull('contractor_name')
+            ->where(function ($q) {
+                $q->whereNull('contractor_id')->orWhere('contractor_id', 0);
+            })
+            ->distinct()
+            ->pluck('contractor_name');
 
-        // Ensure any RA bills matched by contractor name or ID are linked and reflected accurately
-        foreach ($suppliers as $sup) {
-            if (!$sup->ra_bills_count || $sup->ra_bills_count == 0) {
-                $matchedBills = RaBill::where('system_id', $systemId)
-                    ->where(function($q) use ($sup) {
-                        $q->where('contractor_id', $sup->id)
-                          ->orWhere('contractor_name', $sup->name);
-                    })->get();
-                
-                if ($matchedBills->isNotEmpty()) {
-                    RaBill::where('system_id', $systemId)
-                        ->where('contractor_name', $sup->name)
-                        ->where(function($q) {
-                            $q->whereNull('contractor_id')->orWhere('contractor_id', 0);
-                        })
-                        ->update(['contractor_id' => $sup->id]);
-
-                    $sup->ra_bills_count = $matchedBills->count();
-                    $sup->total_billed = $matchedBills->sum('net_approved_amount');
-                }
+        if ($unlinkedNames->isNotEmpty()) {
+            $payeeMap = Payee::where('system_id', $systemId)
+                ->whereIn('type', ['Contractor', 'Supplier'])
+                ->whereIn('name', $unlinkedNames)
+                ->pluck('id', 'name');
+            foreach ($payeeMap as $pName => $pId) {
+                RaBill::where('system_id', $systemId)
+                    ->where('contractor_name', $pName)
+                    ->where(function ($q) {
+                        $q->whereNull('contractor_id')->orWhere('contractor_id', 0);
+                    })
+                    ->update(['contractor_id' => $pId]);
             }
         }
 
-        $totalContractors = Payee::where('system_id', $systemId)->whereIn('type', ['Contractor', 'Supplier'])->count();
-        $activeContractorsCount = Payee::where('system_id', $systemId)->whereIn('type', ['Contractor', 'Supplier'])->where('is_active', true)->count();
-        $inactiveContractorsCount = Payee::where('system_id', $systemId)->whereIn('type', ['Contractor', 'Supplier'])->where('is_active', false)->count();
-        $gstinCount = Payee::where('system_id', $systemId)->whereIn('type', ['Contractor', 'Supplier'])->whereNotNull('gstin')->where('gstin', '!=', '')->count();
-        $totalBillsAmount = RaBill::where('system_id', $systemId)->sum('net_approved_amount');
-        $activeWithBills = RaBill::where('system_id', $systemId)->distinct('contractor_id')->count('contractor_id');
-
-        $allContractorsList = Payee::where('system_id', $systemId)
+        $query = Payee::where('system_id', $systemId)
             ->whereIn('type', ['Contractor', 'Supplier'])
-            ->orderBy('name')
-            ->get(['id', 'name', 'type', 'is_active']);
+            ->with('linkedAccount')
+            ->withCount(['raBills' => function ($q) use ($projectId) {
+                $q->when($projectId, fn($pq) => $pq->where('project_id', $projectId));
+            }])
+            ->withSum(['raBills as total_billed' => function ($q) use ($projectId) {
+                $q->when($projectId, fn($pq) => $pq->where('project_id', $projectId));
+            }], 'net_approved_amount');
 
-        return view('suppliers.index', compact('suppliers', 'totalContractors', 'activeContractorsCount', 'inactiveContractorsCount', 'gstinCount', 'totalBillsAmount', 'activeWithBills', 'allContractorsList'));
+        if ($projectId) {
+            $raIds = RaBill::where('system_id', $systemId)
+                ->where('project_id', $projectId)
+                ->whereNotNull('contractor_id')
+                ->pluck('contractor_id');
+            $billIds = DB::table('bills')
+                ->where('project_id', $projectId)
+                ->whereNotNull('payee_id')
+                ->pluck('payee_id');
+            $expenseIds = DB::table('site_expenses')
+                ->where('project_id', $projectId)
+                ->whereNotNull('payee_id')
+                ->pluck('payee_id');
+
+            $matchedIds = $raIds->merge($billIds)->merge($expenseIds)->map(fn($id) => (int) $id)->unique()->values();
+
+            $assignedRaIds = RaBill::where('system_id', $systemId)
+                ->whereNotNull('project_id')
+                ->whereNotNull('contractor_id')
+                ->pluck('contractor_id');
+            $assignedBillIds = DB::table('bills')
+                ->whereNotNull('project_id')
+                ->whereNotNull('payee_id')
+                ->pluck('payee_id');
+            $assignedExpenseIds = DB::table('site_expenses')
+                ->whereNotNull('project_id')
+                ->whereNotNull('payee_id')
+                ->pluck('payee_id');
+
+            $anyProjectAssignedIds = $assignedRaIds
+                ->merge($assignedBillIds)
+                ->merge($assignedExpenseIds)
+                ->map(fn($id) => (int) $id)
+                ->unique()
+                ->values();
+
+            // Show contractors linked to this project OR unassigned master payees with no project transactions yet
+            $query->where(function ($q) use ($matchedIds, $anyProjectAssignedIds) {
+                if ($matchedIds->isNotEmpty()) {
+                    $q->whereIn('id', $matchedIds);
+                    if ($anyProjectAssignedIds->isNotEmpty()) {
+                        $q->orWhereNotIn('id', $anyProjectAssignedIds);
+                    } else {
+                        $q->orWhereRaw('1 = 1');
+                    }
+                } elseif ($anyProjectAssignedIds->isNotEmpty()) {
+                    $q->whereNotIn('id', $anyProjectAssignedIds);
+                }
+            });
+        }
+
+        $suppliers = $query->orderBy('name')->get();
+
+        $totalContractors = $suppliers->count();
+        $activeContractorsCount = $suppliers->filter(fn($s) => (bool) ($s->is_active ?? true))->count();
+        $inactiveContractorsCount = $totalContractors - $activeContractorsCount;
+        $gstinCount = $suppliers->filter(fn($s) => !empty($s->gstin))->count();
+        $totalBillsAmount = RaBill::where('system_id', $systemId)
+            ->when($projectId, fn($q) => $q->where('project_id', $projectId))
+            ->sum('net_approved_amount');
+        $activeWithBills = RaBill::where('system_id', $systemId)
+            ->when($projectId, fn($q) => $q->where('project_id', $projectId))
+            ->distinct('contractor_id')
+            ->count('contractor_id');
+
+        $allContractorsList = $suppliers->map(fn($s) => (object) [
+            'id' => $s->id,
+            'name' => $s->name,
+            'type' => $s->type,
+            'is_active' => $s->is_active,
+        ]);
+
+        return view('suppliers.index', compact(
+            'suppliers',
+            'totalContractors',
+            'activeContractorsCount',
+            'inactiveContractorsCount',
+            'gstinCount',
+            'totalBillsAmount',
+            'activeWithBills',
+            'allContractorsList',
+            'projects',
+            'defaultProjectId'
+        ));
     }
 
     public function store(Request $request)
