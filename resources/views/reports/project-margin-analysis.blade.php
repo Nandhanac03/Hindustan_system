@@ -22,21 +22,76 @@
             </div>
         </div>
 
-        {{-- Project Filter Dropdown --}}
-        <form method="GET" action="{{ route('reports.project_margin_analysis') }}" class="flex items-center gap-2 shrink-0">
-            <label for="margin_project_id" class="text-[10px] font-black uppercase tracking-wider text-slate-500">Project:</label>
-            <select id="margin_project_id"
-                    name="project_id"
-                    onchange="this.form.submit()"
-                    class="min-w-[220px] px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-white focus:bg-white focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/30 text-xs font-bold text-slate-800 cursor-pointer focus:outline-none transition">
-                @foreach($allProjects as $projOption)
-                    <option value="{{ $projOption->id }}" {{ (string) $selectedProjectId === (string) $projOption->id ? 'selected' : '' }}>
-                        {{ $projOption->name }}
-                    </option>
-                @endforeach
-                <option value="all" {{ (string) $selectedProjectId === 'all' ? 'selected' : '' }}>All Projects</option>
-            </select>
-        </form>
+        {{-- Project Filter Dropdown (Matches Unit Master Style) --}}
+        @php
+            $selectedMarginProj = $allProjects->firstWhere('id', (int) $selectedProjectId);
+            $isAllProjectsSelected = (string) $selectedProjectId === 'all';
+        @endphp
+        <div class="flex items-center gap-3 shrink-0">
+            <span class="text-[10px] font-black uppercase tracking-wider text-slate-500">Project:</span>
+            <div class="relative min-w-[260px]" x-data="{ open: false, search: '' }" @click.outside="open = false">
+                <button type="button"
+                        @click="open = !open; if (open) { $nextTick(() => $refs.marginProjSearch?.focus()); }"
+                        class="erp-dropdown-trigger w-full bg-slate-50 hover:bg-white border border-slate-200/90 hover:border-[#a38c29]/60 shadow-xs"
+                        :class="open ? 'active ring-2 ring-[#a38c29]/25 border-[#a38c29]' : ''">
+                    <div class="flex items-center gap-2 overflow-hidden min-w-0 flex-1">
+                        <svg class="w-4 h-4 text-[#a38c29] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                        </svg>
+                        <span class="truncate text-xs font-extrabold uppercase tracking-wide text-slate-900">
+                            {{ $isAllProjectsSelected ? 'All Projects' : ($selectedMarginProj ? $selectedMarginProj->name : 'Select Project') }}
+                        </span>
+                        @if(!$isAllProjectsSelected && $selectedMarginProj && $selectedMarginProj->is_active)
+                            <span class="px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[9px] font-black uppercase tracking-wider shrink-0">Active</span>
+                        @endif
+                    </div>
+                    <svg class="w-4 h-4 text-[#a38c29] shrink-0 ml-2 transition-transform duration-200" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                    </svg>
+                </button>
+
+                <div x-show="open" x-cloak
+                     x-transition:enter="transition ease-out duration-150"
+                     x-transition:enter-start="opacity-0 scale-95"
+                     x-transition:enter-end="opacity-100 scale-100"
+                     x-transition:leave="transition ease-in duration-100"
+                     x-transition:leave-start="opacity-100 scale-100"
+                     x-transition:leave-end="opacity-0 scale-95"
+                     class="erp-dropdown-popover min-w-[280px] z-50"
+                     style="display: none;">
+                    <div class="p-2 border-b border-slate-100">
+                        <input type="text" x-ref="marginProjSearch" x-model="search" placeholder="Search project..."
+                               @keydown.escape="open = false"
+                               class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#a38c29] focus:outline-none">
+                    </div>
+                    <div class="overflow-y-auto divide-y divide-slate-100 max-h-56">
+                        @foreach($allProjects as $projOption)
+                            <a href="{{ route('reports.project_margin_analysis', ['project_id' => $projOption->id]) }}"
+                               x-show="!search || {{ \Illuminate\Support\Js::from(strtolower($projOption->name)) }}.includes(search.toLowerCase())"
+                               class="erp-dropdown-option flex items-center justify-between gap-2 {{ (!$isAllProjectsSelected && (string) $selectedProjectId === (string) $projOption->id) ? 'selected' : '' }}">
+                                <span class="truncate font-bold text-xs">{{ $projOption->name }}</span>
+                                <span class="flex items-center gap-1.5 shrink-0">
+                                    @if($projOption->is_active)
+                                        <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[9px] font-black uppercase">Active</span>
+                                    @endif
+                                    @if(!$isAllProjectsSelected && (string) $selectedProjectId === (string) $projOption->id)
+                                        <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+                                    @endif
+                                </span>
+                            </a>
+                        @endforeach
+                        <a href="{{ route('reports.project_margin_analysis', ['project_id' => 'all']) }}"
+                           x-show="!search || 'all projects'.includes(search.toLowerCase())"
+                           class="erp-dropdown-option flex items-center justify-between gap-2 {{ $isAllProjectsSelected ? 'selected-all' : '' }}">
+                            <span class="truncate font-bold text-xs">— All Projects —</span>
+                            @if($isAllProjectsSelected)
+                                <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+                            @endif
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 
     {{-- PROJECT MARGIN REPORT CONTENT LOOP --}}
@@ -141,7 +196,6 @@
                     </span>
                     <div class="flex items-center justify-between text-[9px] text-slate-400 mt-1.5 font-medium">
                         <span>Cost: ₹{{ number_format($projData->cost_per_sqft, 0) }}/Sq.Ft</span>
-                        <span class="text-emerald-600 font-extrabold">Net Profit: ₹{{ number_format($projData->net_profit / 10000000, 2) }} Cr</span>
                     </div>
                 </div>
             </div>
