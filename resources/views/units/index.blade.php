@@ -510,6 +510,7 @@
             }
             #units-table td {
                 vertical-align: middle;
+                overflow-wrap: break-word;
             }
             #units-tbody tr:nth-child(even) {
                 background-color: #F6F3E9 !important;
@@ -523,16 +524,16 @@
                 <thead class="sticky top-0 z-10 sales-desk-table-header">
                     <tr class="sales-desk-table-header text-white border-b text-center font-bold uppercase tracking-wider text-[10px]">
                         <th class="px-1 py-3.5 border sticky top-0 shadow-sm text-center sales-desk-table-header" style="width: 62px;">FLOOR</th>
-                        <th class="px-1 py-3.5 border sticky top-0 shadow-sm whitespace-nowrap text-center sales-desk-table-header" style="width: 8.5%;">FLOOR NO.</th>
+                        <th class="px-1 py-3.5 border sticky top-0 shadow-sm text-center sales-desk-table-header" style="width: 8%;">FLOOR NO.</th>
                         <th class="px-1 py-3.5 border sticky top-0 shadow-sm text-center sales-desk-table-header" style="width: 5.5%;">TYPE</th>
-                        <th class="px-1 py-3.5 border sticky top-0 shadow-sm whitespace-nowrap text-center sales-desk-table-header" style="width: 5.5%;">DOOR NO</th>
-                        <th class="px-1 py-3.5 border sticky top-0 shadow-sm text-center sales-desk-table-header" style="width: 8.5%;">BUILT UP AREA (In Sq Ft)</th>
-                        <th class="px-1 py-3.5 border sticky top-0 shadow-sm text-center sales-desk-table-header" style="width: 8.5%;">CARPET AREA (In Sq Ft)</th>
-                        <th class="px-1 py-3.5 border sticky top-0 shadow-sm text-center sales-desk-table-header" style="width: 8.5%;">₹ EXPECTED / SQ.FT</th>
-                        <th class="px-1 py-3.5 border sticky top-0 shadow-sm text-center sales-desk-table-header" style="width: 10.5%;">₹ EXPECTED SALE</th>
+                        <th class="px-1 py-3.5 border sticky top-0 shadow-sm text-center sales-desk-table-header" style="width: 6%;">DOOR NO</th>
+                        <th class="px-1 py-3.5 border sticky top-0 shadow-sm text-center sales-desk-table-header" style="width: 8%;">BUILT UP AREA (In Sq Ft)</th>
+                        <th class="px-1 py-3.5 border sticky top-0 shadow-sm text-center sales-desk-table-header" style="width: 8%;">CARPET AREA (In Sq Ft)</th>
+                        <th class="px-1 py-3.5 border sticky top-0 shadow-sm text-center sales-desk-table-header" style="width: 8%;">₹ EXPECTED / SQ.FT</th>
+                        <th class="px-1 py-3.5 border sticky top-0 shadow-sm text-center sales-desk-table-header" style="width: 10%;">₹ EXPECTED SALE</th>
                         <th class="px-1 py-3.5 border sticky top-0 shadow-sm text-center sales-desk-table-header" style="width: 8%;">₹ SALE PER SQ.FT</th>
-                        <th class="px-1 py-3.5 border sticky top-0 shadow-sm text-center sales-desk-table-header" style="width: 10.5%;">₹ SALE AMOUNT</th>
-                        <th class="px-1 py-3.5 border sticky top-0 shadow-sm text-center sales-desk-table-header" style="width: 7.5%;">DIFFERENCE</th>
+                        <th class="px-1 py-3.5 border sticky top-0 shadow-sm text-center sales-desk-table-header" style="width: 11.5%;">₹ SALE AMOUNT</th>
+                        <th class="px-1 py-3.5 border sticky top-0 shadow-sm text-center sales-desk-table-header" style="width: 8.5%;">DIFFERENCE</th>
                         <th class="px-1 py-3.5 border sticky top-0 shadow-sm text-center sales-desk-table-header" style="width: 7.5%;">STATUS</th>
                         <th class="px-1 py-3.5 border sticky top-0 shadow-sm text-center sales-desk-table-header" style="width: 10%;">Actions</th>
                     </tr>
@@ -2888,7 +2889,7 @@ function unitsApp() {
                                 unitDifference = Number(unit.expected_sale_amount) - Number(totalContractVal);
                             }
                             if (activeSale.customer) {
-                                saleAmountDisp += `<br><div class="mt-1.5 inline-flex items-center gap-1.5 bg-emerald-50/50 text-emerald-700 px-2 py-0.5 rounded-md shadow-sm border border-emerald-500"><span class="text-[9px] font-extrabold uppercase tracking-wider whitespace-nowrap text-emerald-700">Sold: ${activeSale.customer.name}</span></div>`;
+                                saleAmountDisp += `<div class="mt-1.5 inline-block max-w-full bg-emerald-50/50 text-emerald-700 px-1.5 py-0.5 rounded-md shadow-sm border border-emerald-500 whitespace-normal break-words leading-tight text-center"><span class="text-[9px] font-extrabold uppercase tracking-wide text-emerald-700 whitespace-normal break-words">Sold: ${activeSale.customer.name}</span></div>`;
                             }
                         }
                     }
