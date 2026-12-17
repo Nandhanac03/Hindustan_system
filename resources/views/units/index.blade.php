@@ -1407,7 +1407,7 @@
                                     <div class="grid grid-cols-2 gap-4">
                                         <div class="space-y-1.5">
                                             <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider">Built Up Area (Sq Ft)</label>
-                                            <input type="number" step="0.01" x-model="forms.edit.built_up_area"
+                                            <input type="number" step="0.01" x-model="forms.edit.built_up_area" @input="recalculateEditExpectedSale()"
                                                 class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#a38c29]/40 focus:border-[#a38c29] outline-none transition">
                                             <template x-if="errors.built_up_area"><p class="text-[10px] text-rose-600 font-semibold" x-text="errors.built_up_area[0]"></p></template>
                                         </div>
@@ -1443,7 +1443,7 @@
                                         </template>
                                         <div>
                                             <span class="text-[9px] text-slate-400 uppercase tracking-wider block">Expected Sale</span>
-                                            <strong class="text-emerald-700 text-xs" x-text="activeUnit.expected_sale_amount ? '₹' + Number(activeUnit.expected_sale_amount).toLocaleString() : 'N/A'"></strong>
+                                            <strong class="text-emerald-700 text-xs" x-text="editPreviewExpectedSale() !== null ? '₹' + Number(editPreviewExpectedSale()).toLocaleString() : 'N/A'"></strong>
                                         </div>
                                     </div>
                                     <template x-if="activeUnit.sale_rate_per_sqft">
@@ -1458,7 +1458,7 @@
                                             </div>
                                             <div class="col-span-2 border-t border-slate-200 pt-2">
                                                 <span class="text-[9px] text-slate-400 uppercase tracking-wider block">Difference</span>
-                                                <strong class="text-rose-600 text-xs" x-text="'₹' + Number(activeUnit.difference).toLocaleString()"></strong>
+                                                <strong class="text-rose-600 text-xs" x-text="'₹' + Number((editPreviewExpectedSale() ?? activeUnit.expected_sale_amount ?? 0) - (activeUnit.sale_amount ?? 0)).toLocaleString()"></strong>
                                             </div>
                                         </div>
                                     </template>
@@ -3246,6 +3246,29 @@ function unitsApp() {
             });
         },
 
+        recalculateEditExpectedSale() {
+            if (!this.isParking(this.forms.edit.unit_type_id)) {
+                const area = parseFloat(this.forms.edit.built_up_area);
+                const rate = parseFloat(this.activeUnit?.expected_rate_per_sqft);
+                if (!isNaN(area) && !isNaN(rate)) {
+                    this.forms.edit.expected_sale_amount = Math.round(area * rate * 100) / 100;
+                }
+            }
+        },
+        editPreviewExpectedSale() {
+            if (!this.isParking(this.forms.edit.unit_type_id)) {
+                const area = parseFloat(this.forms.edit.built_up_area);
+                const rate = parseFloat(this.activeUnit?.expected_rate_per_sqft);
+                if (!isNaN(area) && !isNaN(rate)) {
+                    return Math.round(area * rate * 100) / 100;
+                }
+            }
+            if (this.forms.edit.expected_sale_amount !== '' && this.forms.edit.expected_sale_amount !== null && this.forms.edit.expected_sale_amount !== undefined) {
+                return Number(this.forms.edit.expected_sale_amount);
+            }
+            return this.activeUnit?.expected_sale_amount ? Number(this.activeUnit.expected_sale_amount) : null;
+        },
+
         submitEditUnit() {
             // Client-side required field validation
             let clientErrors = {};
@@ -3272,6 +3295,7 @@ function unitsApp() {
             }
 
             let csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '{{ csrf_token() }}';
+            this.recalculateEditExpectedSale();
             let payload = {
                 ...this.forms.edit,
                 _token: csrfToken,

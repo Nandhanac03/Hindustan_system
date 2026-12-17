@@ -433,19 +433,26 @@ class UnitController extends Controller
                 $validated['difference'] = $validated['expected_sale_amount'] - (float)$unit->sale_amount;
             }
         } else {
-            if (isset($validated['expected_rate_per_sqft']) && $validated['expected_rate_per_sqft'] !== null && $validated['expected_rate_per_sqft'] !== '') {
-                $expectedRate = (float)$validated['expected_rate_per_sqft'];
-                $validated['expected_rate_per_sqft'] = $expectedRate;
-                $validated['expected_sale_amount'] = $builtUpArea !== null ? ($builtUpArea * $expectedRate) : (isset($validated['expected_sale_amount']) ? (float)$validated['expected_sale_amount'] : $unit->expected_sale_amount);
-                
+            $hasInputRate = isset($validated['expected_rate_per_sqft']) && $validated['expected_rate_per_sqft'] !== null && $validated['expected_rate_per_sqft'] !== '';
+            $effectiveRate = $hasInputRate
+                ? (float) $validated['expected_rate_per_sqft']
+                : ($unit->expected_rate_per_sqft !== null ? (float) $unit->expected_rate_per_sqft : null);
+
+            if ($hasInputRate) {
+                $validated['expected_rate_per_sqft'] = $effectiveRate;
+
                 // If expected_rate_per_sqft changed, log to UnitRateLog
-                if ((float)($unit->expected_rate_per_sqft ?? 0) !== $expectedRate) {
-                    $this->rateService->updateRate($unit, $expectedRate, now()->toDateString(), 'Edited in unit details');
+                if ((float)($unit->expected_rate_per_sqft ?? 0) !== $effectiveRate) {
+                    $this->rateService->updateRate($unit, $effectiveRate, now()->toDateString(), 'Edited in unit details');
                 }
+            }
+
+            if ($builtUpArea !== null && $effectiveRate !== null) {
+                $validated['expected_sale_amount'] = round($builtUpArea * $effectiveRate, 2);
             } elseif (isset($validated['expected_sale_amount']) && $validated['expected_sale_amount'] !== null && $validated['expected_sale_amount'] !== '') {
-                $validated['expected_sale_amount'] = (float)$validated['expected_sale_amount'];
+                $validated['expected_sale_amount'] = (float) $validated['expected_sale_amount'];
             } else {
-                $validated['expected_sale_amount'] = $builtUpArea !== null ? ($builtUpArea * (float)($unit->expected_rate_per_sqft ?? 0.0)) : $unit->expected_sale_amount;
+                $validated['expected_sale_amount'] = $unit->expected_sale_amount;
             }
 
             if ($unit->sale_amount !== null) {
