@@ -524,6 +524,21 @@
                                                 @if(!empty($sub['description']))
                                                     <span class="block text-[10px] text-slate-400 mt-0.5 line-clamp-1">{{ $sub['description'] }}</span>
                                                 @endif
+                                            <div class="flex items-start gap-2.5 pl-1">
+                                                <label class="inline-flex items-center pt-0.5 select-none cursor-pointer shrink-0" title="Select / Unselect all permissions for {{ $sub['name'] }}">
+                                                    <input type="checkbox"
+                                                           :checked="isSubmoduleAllChecked('{{ $sub['code'] }}')"
+                                                           x-effect="$el.indeterminate = isSubmodulePartialChecked('{{ $sub['code'] }}')"
+                                                           @change="toggleSubmoduleRow('{{ $sub['code'] }}')"
+                                                           style="width: 1.05rem; height: 1.05rem; accent-color: #a38c29;"
+                                                           class="rounded cursor-pointer">
+                                                </label>
+                                                <div class="min-w-0">
+                                                    <span class="block text-xs font-bold text-slate-800 cursor-pointer" @click="toggleSubmoduleRow('{{ $sub['code'] }}')">{{ $sub['name'] }}</span>
+                                                    @if(!empty($sub['description']))
+                                                        <span class="block text-[10px] text-slate-400 mt-0.5 line-clamp-1">{{ $sub['description'] }}</span>
+                                                    @endif
+                                                </div>
                                             </div>
                                         </td>
 
@@ -1285,6 +1300,37 @@
                             if (!roleSet.has(key)) directSet.add(key);
                         }
                     });
+                });
+
+                this.directPermsList = Array.from(directSet);
+                this.revokedPermsList = Array.from(revokedSet);
+            },
+
+            isSubmoduleAllChecked(subCode) {
+                return (this.matrixActions || []).every(act => this.isUserPermChecked(subCode, act));
+            },
+
+            isSubmodulePartialChecked(subCode) {
+                const actions = this.matrixActions || [];
+                const checkedCount = actions.filter(act => this.isUserPermChecked(subCode, act)).length;
+                return checkedCount > 0 && checkedCount < actions.length;
+            },
+
+            toggleSubmoduleRow(subCode) {
+                const roleSet = new Set(this.rolePermsList || []);
+                const directSet = new Set(this.directPermsList || []);
+                const revokedSet = new Set(this.revokedPermsList || []);
+                const allChecked = this.isSubmoduleAllChecked(subCode);
+
+                (this.matrixActions || []).forEach(act => {
+                    const key = this.permKey(subCode, act);
+                    if (allChecked) {
+                        if (roleSet.has(key)) revokedSet.add(key);
+                        directSet.delete(key);
+                    } else {
+                        revokedSet.delete(key);
+                        if (!roleSet.has(key)) directSet.add(key);
+                    }
                 });
 
                 this.directPermsList = Array.from(directSet);
