@@ -4,6 +4,317 @@
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 
 <script>
+window.exportHtmlTableToExcel = function(table, filename, isSales = false, activeTab = '') {
+    if (!table) {
+        alert("No table available on this report tab to export.");
+        return Promise.resolve();
+    }
+
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = 'Hindustan ERP';
+    workbook.lastModifiedBy = 'Hindustan ERP';
+    workbook.created = new Date();
+    workbook.modified = new Date();
+
+    const sheetName = isSales ? 'Sales Booking Master' : (activeTab === 'sales_return' ? 'Sales Cancel Report' : (activeTab === 'exchange_report' ? 'Unit Exchange Report' : 'Report Ledger'));
+    const worksheet = workbook.addWorksheet(sheetName);
+
+    worksheet.autoFilter = null;
+    if (isSales) {
+        worksheet.views = [{ state: 'frozen', xSplit: 2, ySplit: 3, activePane: 'bottomRight' }];
+        worksheet.pageSetup = {
+            paperSize: 8,
+            orientation: 'landscape',
+            fitToPage: true,
+            fitToWidth: 1,
+            fitToHeight: 0
+        };
+        worksheet.pageSetup.printTitles = '1:3';
+    } else {
+        worksheet.views = [{ showGridLines: true }];
+    }
+
+    const cols = table.querySelectorAll("colgroup col");
+    if (cols.length > 0) {
+        worksheet.columns = Array.from(cols).map((col) => {
+            const widthPt = col.style.width || col.getAttribute("width");
+            let widthVal = 18;
+            if (widthPt) {
+                const match = widthPt.match(/[\d\.]+/);
+                if (match) {
+                    const val = parseFloat(match[0]);
+                    widthVal = widthPt.includes("pt") ? (val / 6.0) : (val / 7.0);
+                }
+            }
+            return { width: Math.max(widthVal + 6, 16) };
+        });
+    }
+
+    function cssColorToHex(cssColor) {
+        if (!cssColor) return null;
+        cssColor = cssColor.trim();
+        if (cssColor.startsWith('#')) {
+            let hex = cssColor.substring(1);
+            if (hex.length === 3) {
+                hex = hex.split('').map(c => c + c).join('');
+            }
+            return 'FF' + hex.toUpperCase();
+        }
+        if (cssColor.startsWith('rgb')) {
+            const parts = cssColor.match(/\d+/g);
+            if (parts && parts.length >= 3) {
+                const r = parseInt(parts[0]).toString(16).padStart(2, '0');
+                const g = parseInt(parts[1]).toString(16).padStart(2, '0');
+                const b = parseInt(parts[2]).toString(16).padStart(2, '0');
+                return 'FF' + (r + g + b).toUpperCase();
+            }
+        }
+        const nameMap = {
+            'white': 'FFFFFFFF',
+            'black': 'FF000000',
+            'red': 'FFFF0000',
+            'green': 'FF00FF00',
+            'blue': 'FF0000FF'
+        };
+        return nameMap[cssColor.toLowerCase()] || null;
+    }
+
+    const rows = table.querySelectorAll("tr");
+    const mergedCells = [];
+
+    function isMerged(r, c) {
+        return mergedCells.some(m => r >= m.s.r && r <= m.e.r && c >= m.s.c && c <= m.e.c);
+    }
+
+    rows.forEach((tr, rIdx) => {
+        const sheetRow = worksheet.getRow(rIdx + 1);
+        const heightAttr = tr.getAttribute("height") || tr.style.height;
+        if (heightAttr) {
+            const match = heightAttr.match(/[\d\.]+/);
+            sheetRow.height = match ? Math.max(parseFloat(match[0]), 26) : 26;
+        } else {
+            sheetRow.height = 26;
+        }
+
+        const cells = tr.cells;
+        let colIdx = 1;
+
+        for (let cIdx = 0; cIdx < cells.length; cIdx++) {
+            const cell = cells[cIdx];
+
+            while (isMerged(rIdx + 1, colIdx)) {
+                colIdx++;
+            }
+
+            const colspan = parseInt(cell.getAttribute("colspan")) || 1;
+            const rowspan = parseInt(cell.getAttribute("rowspan")) || 1;
+
+            if (colspan > 1 || rowspan > 1) {
+                worksheet.mergeCells(rIdx + 1, colIdx, rIdx + rowspan, colIdx + colspan - 1);
+                mergedCells.push({
+                    s: { r: rIdx + 1, c: colIdx },
+                    e: { r: rIdx + rowspan, c: colIdx + colspan - 1 }
+                });
+            }
+
+            const excelCell = worksheet.getCell(rIdx + 1, colIdx);
+            const rawVal = cell.textContent ? cell.textContent.trim() : '';
+
+            const bgColorAttr = cell.getAttribute("bgcolor") || cell.style.backgroundColor;
+            const bgColorHex = cssColorToHex(bgColorAttr);
+
+            const textColorAttr = cell.style.color;
+            const textColorHex = cssColorToHex(textColorAttr) || 'FF000000';
+
+            const isBold = cell.tagName === 'TH' || cell.style.fontWeight === 'bold';
+            const fontSizeMatch = (cell.style.fontSize || '').match(/[\d\.]+/);
+            const fontSize = fontSizeMatch ? parseFloat(fontSizeMatch[0]) : 10;
+
+            let horizAlign = cell.style.textAlign || (cell.tagName === 'TH' ? 'center' : 'left');
+            if (horizAlign === 'start') horizAlign = 'left';
+            if (horizAlign === 'end') horizAlign = 'right';
+
+            const vertAlign = cell.style.verticalAlign || 'middle';
+
+            const styleAttr = cell.getAttribute("style") || '';
+            let numberFormat = cell.getAttribute("data-format") || cell.style.msoNumberFormat || '';
+            if (!numberFormat && styleAttr.includes('mso-number-format')) {
+                const match = styleAttr.match(/mso-number-format\s*:\s*['"]?([^;'"]+)['"]?/i);
+                if (match) {
+                    numberFormat = match[1];
+                }
+            }
+
+            if (numberFormat.includes('\\@') || numberFormat.includes('@') || cell.getAttribute("data-type") === 'text') {
+                excelCell.value = rawVal.toString();
+                excelCell.numFmt = '@';
+            } else if (numberFormat.includes('dd-mmm-yyyy') || numberFormat.includes('dd\\-mmm\\-yyyy')) {
+                if (rawVal && /^\d{4}-\d{2}-\d{2}$/.test(rawVal)) {
+                    excelCell.value = new Date(rawVal);
+                } else {
+                    excelCell.value = rawVal;
+                }
+                excelCell.numFmt = 'dd-mmm-yyyy';
+            } else if (numberFormat.includes('0\\.0%') || numberFormat.includes('0.0%')) {
+                const parsedFloat = parseFloat(rawVal);
+                excelCell.value = !isNaN(parsedFloat) ? parsedFloat : rawVal;
+                excelCell.numFmt = '0.0%';
+            } else if (numberFormat.includes('₹') || rawVal.startsWith('₹') || (rawVal.includes('₹') && !rawVal.includes(':'))) {
+                const cleanVal = rawVal.replace(/[^\d\.\-]/g, '');
+                const parsedNum = parseFloat(cleanVal);
+                if (rawVal && !isNaN(parsedNum)) {
+                    excelCell.value = parsedNum;
+                    excelCell.numFmt = '"₹"#,##0.00';
+                } else {
+                    excelCell.value = rawVal;
+                }
+            } else if (numberFormat.includes('\\#\\,\\#\\#0') || numberFormat.includes('#,##0')) {
+                const cleanVal = rawVal.replace(/[^\d\.\-]/g, '');
+                const parsedNum = parseFloat(cleanVal);
+                excelCell.value = (rawVal && !isNaN(parsedNum)) ? parsedNum : '';
+                excelCell.numFmt = '#,##0.00';
+            } else {
+                if (rawVal && /^\+?\d{10,12}$/.test(rawVal.trim())) {
+                    excelCell.value = rawVal.trim();
+                    excelCell.numFmt = '@';
+                } else if (rawVal && /^\-?\d+(\.\d+)?$/.test(rawVal)) {
+                    excelCell.value = parseFloat(rawVal);
+                } else {
+                    excelCell.value = rawVal;
+                }
+            }
+
+            excelCell.font = {
+                name: 'Calibri',
+                size: fontSize,
+                bold: isBold,
+                color: { argb: textColorHex }
+            };
+
+            let indentVal = 0;
+            if (horizAlign === 'left') {
+                if (!rawVal.startsWith('HINDUSTAN REAL ESTATE') && !rawVal.startsWith('Comprehensive Accounts') && !rawVal.startsWith('ACCOUNT SUMMARY') && !rawVal.startsWith('LEDGER TRANSACTION')) {
+                    indentVal = 1;
+                }
+            }
+
+            excelCell.alignment = {
+                horizontal: horizAlign,
+                vertical: vertAlign,
+                wrapText: isSales || cell.style.whiteSpace === 'normal',
+                indent: indentVal
+            };
+
+            const borderDef = (cell.getAttribute("data-no-border") !== "true" && tr.getAttribute("data-no-border") !== "true") ? {
+                top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+                left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+                bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+                right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
+            } : null;
+
+            if (colspan > 1 || rowspan > 1) {
+                for (let r = rIdx + 1; r <= rIdx + rowspan; r++) {
+                    for (let c = colIdx; c <= colIdx + colspan - 1; c++) {
+                        const targetCell = worksheet.getCell(r, c);
+                        if (bgColorHex) {
+                            targetCell.fill = {
+                                type: 'pattern',
+                                pattern: 'solid',
+                                fgColor: { argb: bgColorHex }
+                            };
+                        }
+                        if (borderDef) {
+                            targetCell.border = borderDef;
+                        }
+                    }
+                }
+            } else {
+                if (bgColorHex) {
+                    excelCell.fill = {
+                        type: 'pattern',
+                        pattern: 'solid',
+                        fgColor: { argb: bgColorHex }
+                    };
+                }
+                if (borderDef) {
+                    excelCell.border = borderDef;
+                }
+            }
+
+            colIdx += colspan;
+        }
+    });
+
+    const colCount = worksheet.columnCount || 10;
+    for (let i = 1; i <= colCount; i++) {
+        const column = worksheet.getColumn(i);
+        let maxLen = 0;
+        column.eachCell({ includeEmpty: false }, (cell) => {
+            if (!cell.isMerged && cell.value !== null && cell.value !== undefined) {
+                const strVal = cell.value.toString();
+                if (strVal.length > maxLen && strVal.length < 60) {
+                    maxLen = strVal.length;
+                }
+            }
+        });
+        const existingWidth = column.width || 0;
+        column.width = Math.max(existingWidth, maxLen + 6, 18);
+    }
+
+    worksheet.eachRow({ includeEmpty: false }, (sheetRow) => {
+        let maxLines = 1;
+        sheetRow.eachCell({ includeEmpty: false }, (cell, colNumber) => {
+            if (!cell.isMerged && cell.alignment && cell.alignment.wrapText && cell.value !== null && cell.value !== undefined) {
+                const colWidth = worksheet.getColumn(colNumber).width || 20;
+                const usableCharsPerLine = Math.max(Math.floor(colWidth * 1.05), 14);
+                const paragraphs = cell.value.toString().split(/\r?\n/);
+                let totalLines = 0;
+                paragraphs.forEach((p) => {
+                    const words = p.trim().split(/\s+/);
+                    if (!words.length || (words.length === 1 && words[0] === '')) {
+                        totalLines += 1;
+                        return;
+                    }
+                    let lineLen = 0;
+                    let pLines = 1;
+                    words.forEach((w) => {
+                        if (w.length > usableCharsPerLine) {
+                            if (lineLen > 0) { pLines++; lineLen = 0; }
+                            pLines += Math.floor((w.length - 1) / usableCharsPerLine);
+                            lineLen = w.length % usableCharsPerLine || usableCharsPerLine;
+                        } else if (lineLen === 0) {
+                            lineLen = w.length;
+                        } else if (lineLen + 1 + w.length <= usableCharsPerLine) {
+                            lineLen += 1 + w.length;
+                        } else {
+                            pLines++;
+                            lineLen = w.length;
+                        }
+                    });
+                    totalLines += pLines;
+                });
+                if (totalLines > maxLines) {
+                    maxLines = totalLines;
+                }
+            }
+        });
+        if (maxLines > 1) {
+            const neededHeight = Math.ceil(maxLines * 13.5) + 8;
+            sheetRow.height = Math.max(sheetRow.height || 26, neededHeight);
+        }
+    });
+
+    return workbook.xlsx.writeBuffer().then(function (data) {
+        const blob = new Blob([data], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+        const url = window.URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = filename;
+        anchor.click();
+        window.URL.revokeObjectURL(url);
+    });
+};
+
 function reportsApp() {
     return {
         activeTab: '{{ $activeTab }}',
@@ -515,301 +826,7 @@ function reportsApp() {
                 return;
             }
 
-            // Create workbook and worksheet
-            const workbook = new ExcelJS.Workbook();
-            workbook.creator = 'Hindustan ERP';
-            workbook.lastModifiedBy = 'Hindustan ERP';
-            workbook.created = new Date();
-            workbook.modified = new Date();
-
-            const sheetName = isSales ? 'Sales Booking Master' : (this.activeTab === 'sales_return' ? 'Sales Cancel Report' : (this.activeTab === 'exchange_report' ? 'Unit Exchange Report' : 'Report Ledger'));
-            const worksheet = workbook.addWorksheet(sheetName);
-
-            // Configure views and page setups
-            worksheet.autoFilter = null;
-            if (isSales) {
-                worksheet.views = [{ state: 'frozen', xSplit: 2, ySplit: 3, activePane: 'bottomRight' }];
-                worksheet.pageSetup = {
-                    paperSize: 8, // A3
-                    orientation: 'landscape',
-                    fitToPage: true,
-                    fitToWidth: 1,
-                    fitToHeight: 0
-                };
-                worksheet.pageSetup.printTitles = '1:3';
-            } else {
-                worksheet.views = [{ showGridLines: true }];
-            }
-
-            // Set column widths from colgroup/cols
-            const cols = table.querySelectorAll("colgroup col");
-            if (cols.length > 0) {
-                worksheet.columns = Array.from(cols).map((col) => {
-                    const widthPt = col.style.width || col.getAttribute("width");
-                    let widthVal = 18; // default
-                    if (widthPt) {
-                        const match = widthPt.match(/[\d\.]+/);
-                        if (match) {
-                            const val = parseFloat(match[0]);
-                            if (widthPt.includes("pt")) {
-                                widthVal = val / 6.0;
-                            } else {
-                                widthVal = val / 7.0;
-                            }
-                        }
-                    }
-                    return { width: Math.max(widthVal + 6, 16) };
-                });
-            }
-
-            // Helper to convert CSS color to Hex
-            function cssColorToHex(cssColor) {
-                if (!cssColor) return null;
-                cssColor = cssColor.trim();
-                if (cssColor.startsWith('#')) {
-                    let hex = cssColor.substring(1);
-                    if (hex.length === 3) {
-                        hex = hex.split('').map(c => c + c).join('');
-                    }
-                    return 'FF' + hex.toUpperCase();
-                }
-                if (cssColor.startsWith('rgb')) {
-                    const parts = cssColor.match(/\d+/g);
-                    if (parts && parts.length >= 3) {
-                        const r = parseInt(parts[0]).toString(16).padStart(2, '0');
-                        const g = parseInt(parts[1]).toString(16).padStart(2, '0');
-                        const b = parseInt(parts[2]).toString(16).padStart(2, '0');
-                        return 'FF' + (r + g + b).toUpperCase();
-                    }
-                }
-                const nameMap = {
-                    'white': 'FFFFFFFF',
-                    'black': 'FF000000',
-                    'red': 'FFFF0000',
-                    'green': 'FF00FF00',
-                    'blue': 'FF0000FF'
-                };
-                return nameMap[cssColor.toLowerCase()] || null;
-            }
-
-            // Parse grid rows and cells
-            const rows = table.querySelectorAll("tr");
-            const mergedCells = [];
-
-            function isMerged(r, c) {
-                return mergedCells.some(m => r >= m.s.r && r <= m.e.r && c >= m.s.c && c <= m.e.c);
-            }
-
-            rows.forEach((tr, rIdx) => {
-                const sheetRow = worksheet.getRow(rIdx + 1);
-                
-                // Set row height with generous padding
-                const heightAttr = tr.getAttribute("height") || tr.style.height;
-                if (heightAttr) {
-                    const match = heightAttr.match(/[\d\.]+/);
-                    if (match) {
-                        sheetRow.height = Math.max(parseFloat(match[0]), 26);
-                    } else {
-                        sheetRow.height = 26;
-                    }
-                } else {
-                    sheetRow.height = 26;
-                }
-
-                const cells = tr.cells;
-                let colIdx = 1;
-
-                for (let cIdx = 0; cIdx < cells.length; cIdx++) {
-                    const cell = cells[cIdx];
-
-                    // Find next free cell column in sheet
-                    while (isMerged(rIdx + 1, colIdx)) {
-                        colIdx++;
-                    }
-
-                    const colspan = parseInt(cell.getAttribute("colspan")) || 1;
-                    const rowspan = parseInt(cell.getAttribute("rowspan")) || 1;
-
-                    if (colspan > 1 || rowspan > 1) {
-                        worksheet.mergeCells(rIdx + 1, colIdx, rIdx + rowspan, colIdx + colspan - 1);
-                        mergedCells.push({
-                            s: { r: rIdx + 1, c: colIdx },
-                            e: { r: rIdx + rowspan, c: colIdx + colspan - 1 }
-                        });
-                    }
-
-                    const excelCell = worksheet.getCell(rIdx + 1, colIdx);
-                    const rawVal = cell.textContent ? cell.textContent.trim() : '';
-
-                    // Styling extractions (using inline style attributes directly to support hidden table)
-                    const bgColorAttr = cell.getAttribute("bgcolor") || cell.style.backgroundColor;
-                    const bgColorHex = cssColorToHex(bgColorAttr);
-                    
-                    const textColorAttr = cell.style.color;
-                    const textColorHex = cssColorToHex(textColorAttr) || 'FF000000';
-
-                    const isBold = cell.tagName === 'TH' || cell.style.fontWeight === 'bold';
-                    const fontSizeMatch = (cell.style.fontSize || '').match(/[\d\.]+/);
-                    const fontSize = fontSizeMatch ? parseFloat(fontSizeMatch[0]) : 10;
-
-                    // Alignments
-                    let horizAlign = cell.style.textAlign || (cell.tagName === 'TH' ? 'center' : 'left');
-                    if (horizAlign === 'start') horizAlign = 'left';
-                    if (horizAlign === 'end') horizAlign = 'right';
-
-                    let vertAlign = cell.style.verticalAlign || 'middle';
-
-                    // Formatting detection from custom mso-number-format, data attributes, or style attribute
-                    const styleAttr = cell.getAttribute("style") || '';
-                    let numberFormat = cell.getAttribute("data-format") || cell.style.msoNumberFormat || '';
-                    if (!numberFormat && styleAttr.includes('mso-number-format')) {
-                        const match = styleAttr.match(/mso-number-format\s*:\s*['"]?([^;'"]+)['"]?/i);
-                        if (match) {
-                            numberFormat = match[1];
-                        }
-                    }
-                    
-                    // Populate excelCell value and format
-                    if (numberFormat.includes('\\@') || numberFormat.includes('@') || cell.getAttribute("data-type") === 'text') {
-                        // Text / Phone number formatting - prevent scientific notation
-                        excelCell.value = rawVal.toString();
-                        excelCell.numFormat = '@';
-                    } else if (numberFormat.includes('dd-mmm-yyyy') || numberFormat.includes('dd\\-mmm\\-yyyy')) {
-                        // Check if valid date string YYYY-MM-DD
-                        if (rawVal && /^\d{4}-\d{2}-\d{2}$/.test(rawVal)) {
-                            excelCell.value = new Date(rawVal);
-                        } else {
-                            excelCell.value = rawVal;
-                        }
-                        excelCell.numFormat = 'dd-mmm-yyyy';
-                    } else if (numberFormat.includes('0\\.0%') || numberFormat.includes('0.0%')) {
-                        const parsedFloat = parseFloat(rawVal);
-                        if (!isNaN(parsedFloat)) {
-                            excelCell.value = parsedFloat;
-                        } else {
-                            excelCell.value = rawVal;
-                        }
-                        excelCell.numFormat = '0.0%';
-                    } else if (numberFormat.includes('₹') || rawVal.startsWith('₹') || (rawVal.includes('₹') && !rawVal.includes(':'))) {
-                        const cleanVal = rawVal.replace(/[^\d\.\-]/g, '');
-                        const parsedNum = parseFloat(cleanVal);
-                        if (rawVal && !isNaN(parsedNum)) {
-                            excelCell.value = parsedNum;
-                            excelCell.numFormat = '₹#,##0.00_ ';
-                        } else {
-                            excelCell.value = rawVal;
-                        }
-                    } else if (numberFormat.includes('\\#\\,\\#\\#0') || numberFormat.includes('#,##0')) {
-                        const cleanVal = rawVal.replace(/[^\d\.\-]/g, '');
-                        const parsedNum = parseFloat(cleanVal);
-                        if (rawVal && !isNaN(parsedNum)) {
-                            excelCell.value = parsedNum;
-                        } else {
-                            excelCell.value = '';
-                        }
-                        excelCell.numFormat = '#,##0.00_ ';
-                    } else {
-                        // Check if text is phone number (e.g. 10-12 digits without decimal)
-                        if (rawVal && /^\+?\d{10,12}$/.test(rawVal.trim())) {
-                            excelCell.value = rawVal.trim();
-                            excelCell.numFormat = '@';
-                        } else if (rawVal && /^\-?\d+(\.\d+)?$/.test(rawVal)) {
-                            excelCell.value = parseFloat(rawVal);
-                        } else {
-                            excelCell.value = rawVal;
-                        }
-                    }
-
-                    // Apply formatting styles
-                    excelCell.font = {
-                        name: 'Calibri',
-                        size: fontSize,
-                        bold: isBold,
-                        color: { argb: textColorHex }
-                    };
-
-                    let indentVal = 0;
-                    if (horizAlign === 'left') {
-                        if (!rawVal.startsWith('HINDUSTAN REAL ESTATE') && !rawVal.startsWith('Comprehensive Accounts') && !rawVal.startsWith('ACCOUNT SUMMARY') && !rawVal.startsWith('LEDGER TRANSACTION')) {
-                            indentVal = 1;
-                        }
-                    }
-
-                    excelCell.alignment = {
-                        horizontal: horizAlign,
-                        vertical: vertAlign,
-                        wrapText: isSales || cell.style.whiteSpace === 'normal',
-                        indent: indentVal
-                    };
-
-                    // Fill and border application (for single and merged cells)
-                    const borderDef = (cell.getAttribute("data-no-border") !== "true" && tr.getAttribute("data-no-border") !== "true") ? {
-                        top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
-                        left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
-                        bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
-                        right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
-                    } : null;
-
-                    if (colspan > 1 || rowspan > 1) {
-                        for (let r = rIdx + 1; r <= rIdx + rowspan; r++) {
-                            for (let c = colIdx; c <= colIdx + colspan - 1; c++) {
-                                const targetCell = worksheet.getCell(r, c);
-                                if (bgColorHex) {
-                                    targetCell.fill = {
-                                        type: 'pattern',
-                                        pattern: 'solid',
-                                        fgColor: { argb: bgColorHex }
-                                    };
-                                }
-                                if (borderDef) {
-                                    targetCell.border = borderDef;
-                                }
-                            }
-                        }
-                    } else {
-                        if (bgColorHex) {
-                            excelCell.fill = {
-                                type: 'pattern',
-                                pattern: 'solid',
-                                fgColor: { argb: bgColorHex }
-                            };
-                        }
-                        if (borderDef) {
-                            excelCell.border = borderDef;
-                        }
-                    }
-
-                    colIdx += colspan;
-                }
-            });
-
-            // Auto calculate generous column widths across all populated columns
-            const colCount = worksheet.columnCount || 10;
-            for (let i = 1; i <= colCount; i++) {
-                const column = worksheet.getColumn(i);
-                let maxLen = 0;
-                column.eachCell({ includeEmpty: false }, (cell) => {
-                    if (!cell.isMerged && cell.value !== null && cell.value !== undefined) {
-                        const strVal = cell.value.toString();
-                        if (strVal.length > maxLen && strVal.length < 60) {
-                            maxLen = strVal.length;
-                        }
-                    }
-                });
-                const existingWidth = column.width || 0;
-                column.width = Math.max(existingWidth, maxLen + 6, 18);
-            }
-
-            // Write workbook and download
-            workbook.xlsx.writeBuffer().then(function (data) {
-                const blob = new Blob([data], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
-                const url = window.URL.createObjectURL(blob);
-                const anchor = document.createElement("a");
-                anchor.href = url;
-                anchor.download = filename;
-                anchor.click();
-                window.URL.revokeObjectURL(url);
-            });
+            window.exportHtmlTableToExcel(table, filename, isSales, this.activeTab);
         },
 
         renderAllCharts() {

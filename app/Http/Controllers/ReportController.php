@@ -851,6 +851,47 @@ class ReportController extends Controller
         return view('reports.emi-collections', array_merge($lookups, compact('activeTab', 'emiCollectionsSummary', 'cashBookEntries', 'emiChartData')));
     }
 
+    protected function calculateInstallmentDelays(Sale $sale): array
+    {
+        $installments = ($sale->customerInstallments ?? collect())->sortBy('installment_no')->values();
+        if ($installments->isEmpty()) {
+            return [
+                'by_id' => [],
+                'overdue_emi_count' => 0,
+                'max_overdue_days' => 0,
+            ];
+        }
+
+        $today = Carbon::now('Asia/Kolkata')->startOfDay();
+        $byId = [];
+        $overdueEmiCount = 0;
+        $maxOverdueDays = 0;
+
+        foreach ($installments as $inst) {
+            $dueDate = $inst->due_date
+                ? Carbon::createFromFormat('Y-m-d', Carbon::parse($inst->due_date)->format('Y-m-d'), 'Asia/Kolkata')->startOfDay()
+                : null;
+            $isPaid = (strtolower((string)$inst->status) === 'paid') || (round((float)$inst->amount - (float)($inst->paid_amount ?? 0), 2) <= 0.01);
+            $overdueDays = 0;
+
+            if ($dueDate !== null && !$isPaid && $today->gt($dueDate)) {
+                $overdueDays = (int)$dueDate->diffInDays($today);
+                $overdueEmiCount++;
+                if ($overdueDays > $maxOverdueDays) {
+                    $maxOverdueDays = $overdueDays;
+                }
+            }
+
+            $byId[$inst->id] = $overdueDays;
+        }
+
+        return [
+            'by_id' => $byId,
+            'overdue_emi_count' => $overdueEmiCount,
+            'max_overdue_days' => $maxOverdueDays,
+        ];
+    }
+
     public function customerLedger(Request $request): View
     {
         $lookups = $this->getCommonLookups($request);
@@ -894,6 +935,7 @@ class ReportController extends Controller
                 $totalRealizedCredits = 0.0;
 
                 foreach ($sales as $sale) {
+                    $delayStats = $this->calculateInstallmentDelays($sale);
                     $cName = $sale->customer?->name ?? 'Customer #' . $sale->customer_id;
                     $saleDate = Carbon::parse($sale->sale_date);
 
@@ -971,7 +1013,7 @@ class ReportController extends Controller
                                 'remarks'      => $r->remarks ?? '—',
                             ];
                         })->all(),
-                        'installments' => ($sale->customerInstallments ?? collect())->map(function($inst) {
+                        'installments' => ($sale->customerInstallments ?? collect())->map(function($inst) use ($delayStats) {
                             return [
                                 'id'             => $inst->id,
                                 'installment_no' => $inst->installment_no,
@@ -982,26 +1024,29 @@ class ReportController extends Controller
                                 'outstanding'    => max(0, (float)$inst->amount - (float)$inst->paid_amount),
                                 'status'         => ucfirst($inst->status ?? 'pending'),
                                 'is_overdue'     => $inst->is_overdue ?? false,
+                                'overdue_days'   => $delayStats['by_id'][$inst->id] ?? 0,
                             ];
                         })->all(),
                     ];
 
                     $customerSummaryList->push([
-                        'sale_id'         => $sale->id,
-                        'customer_id'     => $sale->customer_id,
-                        'customer_name'   => $cName,
-                        'phone'           => $sale->customer?->phone,
-                        'email'           => $sale->customer?->email,
-                        'project'         => $sale->project?->name ?? '-',
-                        'unit'            => $sale->unit?->door_no ?? '-',
-                        'unit_formatted'  => $unitDisplay,
-                        'sale_number'     => $sale->sale_number,
-                        'total_amount'    => (float)$sale->total_amount,
-                        'paid_amount'     => $paidRealizedAmount,
-                        'pending_amount'  => $pendingAmount,
-                        'outstanding'     => max(0, (float)$sale->total_amount - $paidRealizedAmount),
-                        'last_payment'    => $lastReceipt ? Carbon::parse($lastReceipt->receipt_date)->format('d M Y') : 'No receipts',
-                        'modal_payload'   => $saleModalPayload,
+                        'sale_id'           => $sale->id,
+                        'customer_id'       => $sale->customer_id,
+                        'customer_name'     => $cName,
+                        'phone'             => $sale->customer?->phone,
+                        'email'             => $sale->customer?->email,
+                        'project'           => $sale->project?->name ?? '-',
+                        'unit'              => $sale->unit?->door_no ?? '-',
+                        'unit_formatted'    => $unitDisplay,
+                        'sale_number'       => $sale->sale_number,
+                        'total_amount'      => (float)$sale->total_amount,
+                        'paid_amount'       => $paidRealizedAmount,
+                        'pending_amount'    => $pendingAmount,
+                        'outstanding'       => max(0, (float)$sale->total_amount - $paidRealizedAmount),
+                        'last_payment'      => $lastReceipt ? Carbon::parse($lastReceipt->receipt_date)->format('d M Y') : 'No receipts',
+                        'max_overdue_days'  => $delayStats['max_overdue_days'],
+                        'overdue_emi_count' => $delayStats['overdue_emi_count'],
+                        'modal_payload'     => $saleModalPayload,
                     ]);
 
                     if ($sale->customerInstallments && $sale->customerInstallments->isNotEmpty()) {
@@ -1022,6 +1067,7 @@ class ReportController extends Controller
                                 'paid_amount'     => $instPaid,
                                 'outstanding'     => $instDue,
                                 'status'          => ucfirst($inst->status ?? 'pending'),
+                                'overdue_days'    => $delayStats['by_id'][$inst->id] ?? 0,
                             ]);
                         }
                     }
@@ -1155,6 +1201,7 @@ class ReportController extends Controller
             $totalPendingCredits = 0.0;
 
             foreach ($allSales as $sale) {
+                $delayStats = $this->calculateInstallmentDelays($sale);
                 $cName = $sale->customer?->name ?? 'Customer #' . $sale->customer_id;
                 $totalSale = (float)$sale->total_amount;
                 
@@ -1236,7 +1283,7 @@ class ReportController extends Controller
                             'remarks'      => $r->remarks ?? '—',
                         ];
                     })->all(),
-                    'installments' => ($sale->customerInstallments ?? collect())->map(function($inst) {
+                    'installments' => ($sale->customerInstallments ?? collect())->map(function($inst) use ($delayStats) {
                         return [
                             'id'             => $inst->id,
                             'installment_no' => $inst->installment_no,
@@ -1247,26 +1294,29 @@ class ReportController extends Controller
                             'outstanding'    => max(0, (float)$inst->amount - (float)$inst->paid_amount),
                             'status'         => ucfirst($inst->status ?? 'pending'),
                             'is_overdue'     => $inst->is_overdue ?? false,
+                            'overdue_days'   => $delayStats['by_id'][$inst->id] ?? 0,
                         ];
                     })->all(),
                 ];
 
                 $customerSummaryList->push([
-                    'sale_id'         => $sale->id,
-                    'customer_id'     => $sale->customer_id,
-                    'customer_name'   => $cName,
-                    'phone'           => $sale->customer?->phone,
-                    'email'           => $sale->customer?->email,
-                    'project'         => $sale->project?->name ?? '-',
-                    'unit'            => $sale->unit?->door_no ?? '-',
-                    'unit_formatted'  => $unitDisplay,
-                    'sale_number'     => $sale->sale_number,
-                    'total_amount'    => $totalSale,
-                    'paid_amount'     => $paidRealizedAmount,
-                    'pending_amount'  => $pendingAmount,
-                    'outstanding'     => $outstanding,
-                    'last_payment'    => $lastReceipt ? Carbon::parse($lastReceipt->receipt_date)->format('d M Y') : 'No receipts',
-                    'modal_payload'   => $saleModalPayload,
+                    'sale_id'           => $sale->id,
+                    'customer_id'       => $sale->customer_id,
+                    'customer_name'     => $cName,
+                    'phone'             => $sale->customer?->phone,
+                    'email'             => $sale->customer?->email,
+                    'project'           => $sale->project?->name ?? '-',
+                    'unit'              => $sale->unit?->door_no ?? '-',
+                    'unit_formatted'    => $unitDisplay,
+                    'sale_number'       => $sale->sale_number,
+                    'total_amount'      => $totalSale,
+                    'paid_amount'       => $paidRealizedAmount,
+                    'pending_amount'    => $pendingAmount,
+                    'outstanding'       => $outstanding,
+                    'last_payment'      => $lastReceipt ? Carbon::parse($lastReceipt->receipt_date)->format('d M Y') : 'No receipts',
+                    'max_overdue_days'  => $delayStats['max_overdue_days'],
+                    'overdue_emi_count' => $delayStats['overdue_emi_count'],
+                    'modal_payload'     => $saleModalPayload,
                 ]);
 
                 $saleDate = Carbon::parse($sale->sale_date);

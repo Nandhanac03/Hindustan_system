@@ -4,6 +4,7 @@
      x-data="{
          ...reportsApp(),
          isLoading: false,
+         isPdfExporting: false,
          
          fetchCustomerLedger() {
              this.isLoading = true;
@@ -42,6 +43,24 @@
              .finally(() => {
                  this.isLoading = false;
              });
+         },
+
+         exportCustomerLedgerPdf() {
+             if (typeof window.exportCustomerLedgerExcelToPdf === 'function') {
+                 window.exportCustomerLedgerExcelToPdf(this);
+             }
+         },
+
+         downloadCustomerRowPdf(customerId, customerName) {
+             if (typeof window.exportSingleCustomerLedgerPdf === 'function') {
+                 window.exportSingleCustomerLedgerPdf(customerId, customerName);
+             }
+         },
+
+         downloadCustomerRowExcel(customerId, customerName, btnEl = null) {
+             if (typeof window.exportSingleCustomerLedgerExcel === 'function') {
+                 window.exportSingleCustomerLedgerExcel(customerId, customerName, btnEl);
+             }
          }
      }"
      @filter-changed="fetchCustomerLedger()">
@@ -95,6 +114,13 @@
                         class="h-[42px] px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black rounded-xl transition-all shadow-sm hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer active:scale-[0.98]">
                     <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                     <span>Export Excel</span>
+                </button>
+                <button type="button" @click="exportCustomerLedgerPdf()" 
+                        :disabled="isPdfExporting"
+                        class="h-[42px] px-6 py-2.5 bg-rose-600 hover:bg-rose-700 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-black rounded-xl transition-all shadow-sm hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer active:scale-[0.98]">
+                    <svg x-show="!isPdfExporting" class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 11v6m0 0l-2.5-2.5M12 17l2.5-2.5"/></svg>
+                    <svg x-show="isPdfExporting" class="w-4 h-4 text-white animate-spin" style="display: none;" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                    <span x-text="isPdfExporting ? 'Generating PDF...' : 'Export PDF'">Export PDF</span>
                 </button>
             </div>
         </div>
@@ -474,6 +500,27 @@
                                                 </button>
                                                 <script id="customer-sale-data-{{ $cs['sale_id'] }}" type="application/json">{!! json_encode($cs['modal_payload'] ?? $cs) !!}</script>
                                                 @endif
+
+                                                <button type="button"
+                                                        @click.stop="downloadCustomerRowExcel({{ (int)$cs['customer_id'] }}, @js($cs['customer_name']), $el)"
+                                                        class="w-8 h-8 rounded-xl bg-emerald-50 hover:bg-emerald-600 text-emerald-600 hover:text-white border border-emerald-200/70 hover:border-emerald-600 transition-all inline-flex items-center justify-center shadow-2xs cursor-pointer group active:scale-95 disabled:opacity-50 disabled:cursor-wait"
+                                                        title="Download Excel Ledger for {{ $cs['customer_name'] }}"
+                                                        aria-label="Download Excel Ledger for {{ $cs['customer_name'] }}">
+                                                    <svg class="w-4 h-4 transition-transform group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                                </button>
+
+                                                <button type="button"
+                                                        @click.stop="downloadCustomerRowPdf({{ (int)$cs['customer_id'] }}, @js($cs['customer_name']))"
+                                                        class="w-8 h-8 rounded-xl bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200/70 hover:border-rose-600 transition-all inline-flex items-center justify-center shadow-2xs cursor-pointer group active:scale-95"
+                                                        title="Download PDF Ledger for {{ $cs['customer_name'] }}"
+                                                        aria-label="Download PDF Ledger for {{ $cs['customer_name'] }}">
+                                                    <svg class="w-4 h-4 transition-transform group-hover:scale-110" viewBox="0 0 24 24" fill="none">
+                                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                                                        <polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                                                        <rect x="3" y="11.5" width="18" height="7.5" rx="1.5" fill="currentColor"/>
+                                                        <text x="12" y="17" text-anchor="middle" font-size="5.8" font-weight="900" font-family="Arial, Helvetica, sans-serif" class="fill-white group-hover:fill-rose-600">PDF</text>
+                                                    </svg>
+                                                </button>
                                             </div>
                                         </td>
                                     </tr>
@@ -626,6 +673,11 @@
                 @endif
 
                 {{-- Hidden Formatted Excel Export Table --}}
+                @php
+                    $excelActiveProj = request('project_id') ? \App\Models\Project::find(request('project_id')) : null;
+                    $excelProjectName = $excelActiveProj ? $excelActiveProj->name : 'All Projects';
+                    $excelProjectHeader = strtoupper($excelProjectName);
+                @endphp
                 <div class="hidden">
                     <table id="customerLedgerExcelTable" border="1" style="border-collapse: collapse; font-family: 'Calibri', 'Aptos', sans-serif; font-size: 10pt; border: 2.0pt solid #1e293b;">
                         @if($selectedCustomers && $selectedCustomers->isNotEmpty())
@@ -634,49 +686,50 @@
                                 <col width="220" style="width: 165pt;" /> {{-- INSTALLMENT / MILESTONE --}}
                                 <col width="140" style="width: 105pt;" /> {{-- DUE DATE --}}
                                 <col width="240" style="width: 180pt;" /> {{-- PROJECT NAME --}}
-                                <col width="120" style="width: 90pt;" />  {{-- UNIT NO --}}
+                                <col width="280" style="width: 210pt;" />  {{-- UNIT NO --}}
                                 <col width="180" style="width: 135pt;" /> {{-- INSTALLMENT AMOUNT (₹) --}}
                                 <col width="180" style="width: 135pt;" /> {{-- PAID AMOUNT (₹) --}}
                                 <col width="180" style="width: 135pt;" /> {{-- OUTSTANDING (₹) --}}
                                 <col width="140" style="width: 105pt;" /> {{-- STATUS --}}
+                                <col width="120" style="width: 90pt;" />  {{-- OVERDUE (DAYS) --}}
                             </colgroup>
                             <thead>
                                 {{-- Row 1: Spacer --}}
                                 <tr height="20" style="height: 20pt;" data-no-border="true">
-                                    <th colspan="9" style="background-color: #ffffff; border: none;"></th>
+                                    <th colspan="10" style="background-color: #ffffff; border: none;"></th>
                                 </tr>
                                 <tr height="38" style="height: 38pt;">
-                                    <th colspan="9" bgcolor="#A38C29" style="background-color: #A38C29; color: #ffffff; font-size: 14pt; font-weight: bold; text-align: center; vertical-align: middle; border: 1px solid #8A7522; font-family: 'Calibri', 'Aptos', sans-serif;">
-                                        HINDUSTAN REAL ESTATE & INFRASTRUCTURE @if(request('project_id') && ($activeProj = \App\Models\Project::find(request('project_id')))) - {{ strtoupper($activeProj->name) }} @endif - CUSTOMER EMI & ACCOUNT STATEMENT
+                                    <th colspan="10" bgcolor="#A38C29" style="background-color: #A38C29; color: #ffffff; font-size: 14pt; font-weight: bold; text-align: center; vertical-align: middle; border: 1px solid #8A7522; font-family: 'Calibri', 'Aptos', sans-serif;">
+                                        {{ $excelProjectHeader }} - CUSTOMER EMI & ACCOUNT STATEMENT
                                     </th>
                                 </tr>
                                 <tr height="26" style="height: 26pt;">
-                                    <th colspan="9" bgcolor="#0B3B2E" style="background-color: #0B3B2E; color: #ffffff; font-size: 11pt; font-weight: bold; text-align: center; vertical-align: middle; border: 1px solid #047857; font-family: 'Calibri', 'Aptos', sans-serif;">
-                                        Target Customer(s): {{ $selectedCustomers->pluck('name')->implode(', ') }} @if(request('project_id') && ($activeProj = \App\Models\Project::find(request('project_id')))) | Project: {{ $activeProj->name }} @else | Project: All Projects @endif | Generated On: {{ date('d M Y, h:i A') }}
+                                    <th colspan="10" bgcolor="#0B3B2E" style="background-color: #0B3B2E; color: #ffffff; font-size: 11pt; font-weight: bold; text-align: center; vertical-align: middle; border: 1px solid #047857; font-family: 'Calibri', 'Aptos', sans-serif;">
+                                        Target Customer(s): {{ $selectedCustomers->pluck('name')->implode(', ') }} | Project: {{ $excelProjectName }} | Generated On: {{ date('d M Y, h:i A') }}
                                     </th>
                                 </tr>
                                 <tr height="26" style="height: 26pt;">
-                                    <th colspan="9" bgcolor="#8A7522" style="background-color: #8A7522; color: #ffffff; font-size: 11pt; font-weight: bold; text-align: center; vertical-align: middle; border: 1px solid #6B5B1E; font-family: 'Calibri', 'Aptos', sans-serif;">
+                                    <th colspan="10" bgcolor="#8A7522" style="background-color: #8A7522; color: #ffffff; font-size: 11pt; font-weight: bold; text-align: center; vertical-align: middle; border: 1px solid #6B5B1E; font-family: 'Calibri', 'Aptos', sans-serif;">
                                         ACCOUNT SUMMARY & EMI INSTALLMENTS
                                     </th>
                                 </tr>
                                 <tr height="15" style="height: 15pt;" data-no-border="true">
-                                    <th colspan="9" style="background-color: #ffffff; border: none;"></th>
+                                    <th colspan="10" style="background-color: #ffffff; border: none;"></th>
                                 </tr>
                                 <tr height="30" style="height: 30pt;">
                                     <td colspan="2" bgcolor="#FEF9C3" style="background-color: #FEF9C3; font-weight: bold; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-size: 10pt; color: #8A7522;">TOTAL SALES AGREEMENTS:</td>
                                     <td colspan="2" bgcolor="#FEF9C3" style="background-color: #FEF9C3; font-weight: bold; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-size: 11pt; color: #0F172A;" data-format="₹#,##0.00">₹{{ number_format($totalDebits, 2) }}</td>
                                     <td colspan="2" bgcolor="#ECFDF5" style="background-color: #ECFDF5; font-weight: bold; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-size: 10pt; color: #047857;">TOTAL COLLECTIONS:</td>
-                                    <td colspan="3" bgcolor="#ECFDF5" style="background-color: #ECFDF5; font-weight: bold; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-size: 11pt; color: #047857;" data-format="₹#,##0.00">₹{{ number_format($totalCredits, 2) }}</td>
+                                    <td colspan="4" bgcolor="#ECFDF5" style="background-color: #ECFDF5; font-weight: bold; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-size: 11pt; color: #047857;" data-format="₹#,##0.00">₹{{ number_format($totalCredits, 2) }}</td>
                                 </tr>
                                 <tr height="30" style="height: 30pt;">
                                     <td colspan="2" bgcolor="#FFF1F2" style="background-color: #FFF1F2; font-weight: bold; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-size: 10pt; color: #BE123C;">NET OUTSTANDING DUES:</td>
                                     <td colspan="2" bgcolor="#FFF1F2" style="background-color: #FFF1F2; font-weight: bold; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-size: 11pt; color: #BE123C;" data-format="₹#,##0.00">₹{{ number_format($closingBalance, 2) }}</td>
                                     <td colspan="2" bgcolor="#FEF3C7" style="background-color: #FEF3C7; font-weight: bold; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-size: 10pt; color: #B45309;">PENDING REALIZATION:</td>
-                                    <td colspan="3" bgcolor="#FEF3C7" style="background-color: #FEF3C7; font-weight: bold; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-size: 11pt; color: #B45309;" data-format="₹#,##0.00">₹{{ number_format($totalPendingCredits, 2) }}</td>
+                                    <td colspan="4" bgcolor="#FEF3C7" style="background-color: #FEF3C7; font-weight: bold; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-size: 11pt; color: #B45309;" data-format="₹#,##0.00">₹{{ number_format($totalPendingCredits, 2) }}</td>
                                 </tr>
                                 <tr height="15" style="height: 15pt;" data-no-border="true">
-                                    <th colspan="9" style="background-color: #ffffff; border: none;"></th>
+                                    <th colspan="10" style="background-color: #ffffff; border: none;"></th>
                                 </tr>
                                 <tr height="32" style="height: 32pt;">
                                     <th bgcolor="#A38C29" style="background-color: #A38C29; color: #ffffff; font-weight: bold; font-size: 11pt; text-align: center; vertical-align: middle; border: 1px solid #8A7522;">SL NO</th>
@@ -688,37 +741,46 @@
                                     <th bgcolor="#A38C29" style="background-color: #A38C29; color: #ffffff; font-weight: bold; font-size: 11pt; text-align: center; vertical-align: middle; border: 1px solid #8A7522;">PAID AMOUNT (₹)</th>
                                     <th bgcolor="#A38C29" style="background-color: #A38C29; color: #ffffff; font-weight: bold; font-size: 11pt; text-align: center; vertical-align: middle; border: 1px solid #8A7522;">OUTSTANDING (₹)</th>
                                     <th bgcolor="#A38C29" style="background-color: #A38C29; color: #ffffff; font-weight: bold; font-size: 11pt; text-align: center; vertical-align: middle; border: 1px solid #8A7522;">STATUS</th>
+                                    <th bgcolor="#A38C29" style="background-color: #A38C29; color: #ffffff; font-weight: bold; font-size: 11pt; text-align: center; vertical-align: middle; border: 1px solid #8A7522;">OVERDUE (DAYS)</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @if(isset($customerInstallmentsList) && $customerInstallmentsList->isNotEmpty())
                                     @foreach($customerInstallmentsList as $idx => $inst)
-                                    @php $bgColor = $loop->iteration % 2 == 0 ? '#FFFFFF' : '#F8FAF5'; @endphp
+                                    @php
+                                        $bgColor = $loop->iteration % 2 == 0 ? '#FFFFFF' : '#F8FAF5';
+                                        $overdueDaysVal = (int)($inst['overdue_days'] ?? 0);
+                                    @endphp
                                     <tr height="25" style="height: 25pt;">
                                         <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-weight: bold; color: #000000;">{{ $idx + 1 }}</td>
                                         <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-weight: bold; color: #000000;">{{ $inst['label'] }}</td>
                                         <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; color: #000000;">{{ $inst['due_date'] }}</td>
                                         <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; color: #000000;">{{ $inst['project'] }}</td>
-                                        <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; color: #000000;">{{ $inst['unit'] }}</td>
+                                        <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; color: #000000; white-space: normal;">{{ $inst['unit'] }}</td>
                                         <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-weight: bold; mso-number-format:'\#\,\#\#0\.00'; color: #000000;">{{ $inst['amount'] }}</td>
                                         <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-weight: bold; mso-number-format:'\#\,\#\#0\.00'; color: #047857;">{{ $inst['paid_amount'] }}</td>
                                         <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-weight: bold; mso-number-format:'\#\,\#\#0\.00'; color: #be123c;">{{ $inst['outstanding'] }}</td>
                                         <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-weight: bold; color: {{ strtolower($inst['status']) === 'paid' ? '#047857' : (strtolower($inst['status']) === 'overdue' ? '#be123c' : '#b45309') }};">{{ $inst['status'] }}</td>
+                                        <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-weight: bold; color: {{ $overdueDaysVal > 0 ? '#be123c' : '#047857' }};">{{ $overdueDaysVal }}</td>
                                     </tr>
                                     @endforeach
                                 @else
                                     @foreach($customerSummaryList as $idx => $cs)
-                                    @php $bgColor = $loop->iteration % 2 == 0 ? '#FFFFFF' : '#F8FAF5'; @endphp
+                                    @php
+                                        $bgColor = $loop->iteration % 2 == 0 ? '#FFFFFF' : '#F8FAF5';
+                                        $maxOverdueVal = (int)($cs['max_overdue_days'] ?? 0);
+                                    @endphp
                                     <tr height="25" style="height: 25pt;">
                                         <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-weight: bold; color: #000000;">{{ $idx + 1 }}</td>
                                         <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-weight: bold; color: #000000;">{{ $cs['customer_name'] }}</td>
                                         <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; mso-number-format:'\@'; color: #000000;" data-type="text" data-format="@">{{ $cs['phone'] ?? '-' }}</td>
                                         <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; color: #000000;">{{ $cs['project'] }}</td>
-                                        <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; color: #000000;">{{ $cs['unit_formatted'] ?? $cs['unit'] }}</td>
+                                        <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; color: #000000; white-space: normal;">{{ $cs['unit_formatted'] ?? $cs['unit'] }}</td>
                                         <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-weight: bold; mso-number-format:'\#\,\#\#0\.00'; color: #000000;">{{ $cs['total_amount'] }}</td>
                                         <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-weight: bold; mso-number-format:'\#\,\#\#0\.00'; color: #047857;">{{ $cs['paid_amount'] }}</td>
                                         <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-weight: bold; mso-number-format:'\#\,\#\#0\.00'; color: #be123c;">{{ $cs['outstanding'] }}</td>
                                         <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; color: #000000;">{{ $cs['last_payment'] }}</td>
+                                        <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-weight: bold; color: {{ $maxOverdueVal > 0 ? '#be123c' : '#047857' }};">{{ $maxOverdueVal }}</td>
                                     </tr>
                                     @endforeach
                                 @endif
@@ -730,6 +792,7 @@
                                     <td bgcolor="#0B3B2E" style="background-color: #0B3B2E; color: #ffffff; font-weight: bold; text-align: center; vertical-align: middle; border: 1px solid #047857; font-size: 14pt; font-family: 'Calibri', 'Aptos', sans-serif; mso-number-format:'\#\,\#\#0\.00';">{{ $totalCredits }}</td>
                                     <td bgcolor="#0B3B2E" style="background-color: #0B3B2E; color: #ffffff; font-weight: bold; text-align: center; vertical-align: middle; border: 1px solid #047857; font-size: 14pt; font-family: 'Calibri', 'Aptos', sans-serif; mso-number-format:'\#\,\#\#0\.00';">{{ $closingBalance }}</td>
                                     <td bgcolor="#0B3B2E" style="background-color: #0B3B2E; border: 1px solid #047857; font-size: 14pt; font-family: 'Calibri', 'Aptos', sans-serif; text-align: center; vertical-align: middle;"></td>
+                                    <td bgcolor="#0B3B2E" style="background-color: #0B3B2E; color: #ffffff; font-weight: bold; border: 1px solid #047857; font-size: 14pt; font-family: 'Calibri', 'Aptos', sans-serif; text-align: center; vertical-align: middle;">{{ isset($customerInstallmentsList) && $customerInstallmentsList->isNotEmpty() ? $customerInstallmentsList->where('overdue_days', '>', 0)->count() . ' Overdue' : '' }}</td>
                                 </tr>
                             </tfoot>
                         @else
@@ -738,49 +801,50 @@
                                 <col width="240" style="width: 180pt;" /> {{-- Customer Name --}}
                                 <col width="160" style="width: 120pt;" /> {{-- Phone Number --}}
                                 <col width="260" style="width: 195pt;" /> {{-- Project Name --}}
-                                <col width="140" style="width: 105pt;" /> {{-- Unit No --}}
+                                <col width="280" style="width: 210pt;" /> {{-- Unit No --}}
                                 <col width="180" style="width: 135pt;" /> {{-- Total Sale --}}
                                 <col width="180" style="width: 135pt;" /> {{-- Total Paid --}}
                                 <col width="180" style="width: 135pt;" /> {{-- Outstanding --}}
                                 <col width="160" style="width: 120pt;" /> {{-- Last Payment --}}
+                                <col width="120" style="width: 90pt;" />  {{-- Overdue (Days) --}}
                             </colgroup>
                             <thead>
                                 {{-- Row 1: Spacer --}}
                                 <tr height="20" style="height: 20pt;" data-no-border="true">
-                                    <th colspan="9" style="background-color: #ffffff; border: none;"></th>
+                                    <th colspan="10" style="background-color: #ffffff; border: none;"></th>
                                 </tr>
                                 <tr height="38" style="height: 38pt;">
-                                    <th colspan="9" bgcolor="#A38C29" style="background-color: #A38C29; color: #ffffff; font-size: 14pt; font-weight: bold; text-align: center; vertical-align: middle; border: 1px solid #8A7522; font-family: 'Calibri', 'Aptos', sans-serif;">
-                                        HINDUSTAN REAL ESTATE & INFRASTRUCTURE @if(request('project_id') && ($activeProj = \App\Models\Project::find(request('project_id')))) - {{ strtoupper($activeProj->name) }} @endif - ALL CUSTOMERS ACCOUNTS DIRECTORY
+                                    <th colspan="10" bgcolor="#A38C29" style="background-color: #A38C29; color: #ffffff; font-size: 14pt; font-weight: bold; text-align: center; vertical-align: middle; border: 1px solid #8A7522; font-family: 'Calibri', 'Aptos', sans-serif;">
+                                        {{ $excelProjectHeader }} - ALL CUSTOMERS ACCOUNTS DIRECTORY
                                     </th>
                                 </tr>
                                 <tr height="26" style="height: 26pt;">
-                                    <th colspan="9" bgcolor="#0B3B2E" style="background-color: #0B3B2E; color: #ffffff; font-size: 11pt; font-weight: bold; text-align: center; vertical-align: middle; border: 1px solid #047857; font-family: 'Calibri', 'Aptos', sans-serif;">
-                                        @if(request('project_id') && ($activeProj = \App\Models\Project::find(request('project_id')))) Project: {{ $activeProj->name }} | @endif Comprehensive Accounts Balances & Receivables Overview | Generated On: {{ date('d M Y, h:i A') }}
+                                    <th colspan="10" bgcolor="#0B3B2E" style="background-color: #0B3B2E; color: #ffffff; font-size: 11pt; font-weight: bold; text-align: center; vertical-align: middle; border: 1px solid #047857; font-family: 'Calibri', 'Aptos', sans-serif;">
+                                        Project: {{ $excelProjectName }} | Comprehensive Accounts Balances & Receivables Overview | Generated On: {{ date('d M Y, h:i A') }}
                                     </th>
                                 </tr>
                                 <tr height="26" style="height: 26pt;">
-                                    <th colspan="9" bgcolor="#8A7522" style="background-color: #8A7522; color: #ffffff; font-size: 11pt; font-weight: bold; text-align: center; vertical-align: middle; border: 1px solid #6B5B1E; font-family: 'Calibri', 'Aptos', sans-serif;">
+                                    <th colspan="10" bgcolor="#8A7522" style="background-color: #8A7522; color: #ffffff; font-size: 11pt; font-weight: bold; text-align: center; vertical-align: middle; border: 1px solid #6B5B1E; font-family: 'Calibri', 'Aptos', sans-serif;">
                                         ACCOUNT SUMMARY & RECEIVABLES
                                     </th>
                                 </tr>
                                 <tr height="15" style="height: 15pt;" data-no-border="true">
-                                    <th colspan="9" style="background-color: #ffffff; border: none;"></th>
+                                    <th colspan="10" style="background-color: #ffffff; border: none;"></th>
                                 </tr>
                                 <tr height="30" style="height: 30pt;">
                                     <td colspan="2" bgcolor="#FEF9C3" style="background-color: #FEF9C3; font-weight: bold; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-size: 10pt; color: #8A7522;">TOTAL SALES AGREEMENTS:</td>
                                     <td colspan="2" bgcolor="#FEF9C3" style="background-color: #FEF9C3; font-weight: bold; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-size: 11pt; color: #0F172A;" data-format="₹#,##0.00">₹{{ number_format($totalDebits, 2) }}</td>
                                     <td colspan="2" bgcolor="#ECFDF5" style="background-color: #ECFDF5; font-weight: bold; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-size: 10pt; color: #047857;">TOTAL COLLECTIONS:</td>
-                                    <td colspan="3" bgcolor="#ECFDF5" style="background-color: #ECFDF5; font-weight: bold; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-size: 11pt; color: #047857;" data-format="₹#,##0.00">₹{{ number_format($totalCredits, 2) }}</td>
+                                    <td colspan="4" bgcolor="#ECFDF5" style="background-color: #ECFDF5; font-weight: bold; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-size: 11pt; color: #047857;" data-format="₹#,##0.00">₹{{ number_format($totalCredits, 2) }}</td>
                                 </tr>
                                 <tr height="30" style="height: 30pt;">
                                     <td colspan="2" bgcolor="#FFF1F2" style="background-color: #FFF1F2; font-weight: bold; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-size: 10pt; color: #BE123C;">NET OUTSTANDING DUES:</td>
                                     <td colspan="2" bgcolor="#FFF1F2" style="background-color: #FFF1F2; font-weight: bold; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-size: 11pt; color: #BE123C;" data-format="₹#,##0.00">₹{{ number_format($closingBalance, 2) }}</td>
                                     <td colspan="2" bgcolor="#FEF3C7" style="background-color: #FEF3C7; font-weight: bold; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-size: 10pt; color: #B45309;">ACTIVE CUSTOMER ACCOUNTS:</td>
-                                    <td colspan="3" bgcolor="#FEF3C7" style="background-color: #FEF3C7; font-weight: bold; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-size: 11pt; color: #B45309;">{{ count($customerSummaryList) }} Accounts</td>
+                                    <td colspan="4" bgcolor="#FEF3C7" style="background-color: #FEF3C7; font-weight: bold; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-size: 11pt; color: #B45309;">{{ count($customerSummaryList) }} Accounts</td>
                                 </tr>
                                 <tr height="15" style="height: 15pt;" data-no-border="true">
-                                    <th colspan="9" style="background-color: #ffffff; border: none;"></th>
+                                    <th colspan="10" style="background-color: #ffffff; border: none;"></th>
                                 </tr>
                                 <tr height="32" style="height: 32pt;">
                                     <th bgcolor="#A38C29" style="background-color: #A38C29; color: #ffffff; font-weight: bold; font-size: 11pt; text-align: center; vertical-align: middle; border: 1px solid #8A7522;">SL NO</th>
@@ -792,21 +856,26 @@
                                     <th bgcolor="#A38C29" style="background-color: #A38C29; color: #ffffff; font-weight: bold; font-size: 11pt; text-align: center; vertical-align: middle; border: 1px solid #8A7522;">TOTAL PAID (₹)</th>
                                     <th bgcolor="#A38C29" style="background-color: #A38C29; color: #ffffff; font-weight: bold; font-size: 11pt; text-align: center; vertical-align: middle; border: 1px solid #8A7522;">OUTSTANDING (₹)</th>
                                     <th bgcolor="#A38C29" style="background-color: #A38C29; color: #ffffff; font-weight: bold; font-size: 11pt; text-align: center; vertical-align: middle; border: 1px solid #8A7522;">LAST PAYMENT</th>
+                                    <th bgcolor="#A38C29" style="background-color: #A38C29; color: #ffffff; font-weight: bold; font-size: 11pt; text-align: center; vertical-align: middle; border: 1px solid #8A7522;">OVERDUE (DAYS)</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @foreach($customerSummaryList as $idx => $cs)
-                                @php $bgColor = $loop->iteration % 2 == 0 ? '#FFFFFF' : '#F8FAF5'; @endphp
+                                @php
+                                    $bgColor = $loop->iteration % 2 == 0 ? '#FFFFFF' : '#F8FAF5';
+                                    $maxOverdueVal = (int)($cs['max_overdue_days'] ?? 0);
+                                @endphp
                                 <tr height="25" style="height: 25pt;">
                                     <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-weight: bold; color: #000000;">{{ $idx + 1 }}</td>
                                     <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-weight: bold; color: #000000;">{{ $cs['customer_name'] }}</td>
                                     <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; mso-number-format:'\@'; color: #000000;" data-type="text" data-format="@">{{ $cs['phone'] ?? '-' }}</td>
                                     <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; color: #000000;">{{ $cs['project'] }}</td>
-                                    <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; color: #000000;">{{ $cs['unit_formatted'] ?? $cs['unit'] }}</td>
+                                    <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; color: #000000; white-space: normal;">{{ $cs['unit_formatted'] ?? $cs['unit'] }}</td>
                                     <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-weight: bold; mso-number-format:'\#\,\#\#0\.00'; color: #000000;">{{ $cs['total_amount'] }}</td>
                                     <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-weight: bold; mso-number-format:'\#\,\#\#0\.00'; color: #047857;">{{ $cs['paid_amount'] }}</td>
                                     <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-weight: bold; mso-number-format:'\#\,\#\#0\.00'; color: #be123c;">{{ $cs['outstanding'] }}</td>
                                     <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; color: #000000;">{{ $cs['last_payment'] }}</td>
+                                    <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-weight: bold; color: {{ $maxOverdueVal > 0 ? '#be123c' : '#047857' }};">{{ $maxOverdueVal }}</td>
                                 </tr>
                                 @endforeach
                             </tbody>
@@ -817,6 +886,7 @@
                                     <td bgcolor="#0B3B2E" style="background-color: #0B3B2E; color: #ffffff; font-weight: bold; text-align: center; vertical-align: middle; border: 1px solid #047857; font-size: 14pt; font-family: 'Calibri', 'Aptos', sans-serif; mso-number-format:'\#\,\#\#0\.00';">{{ $totalCredits }}</td>
                                     <td bgcolor="#0B3B2E" style="background-color: #0B3B2E; color: #ffffff; font-weight: bold; text-align: center; vertical-align: middle; border: 1px solid #047857; font-size: 14pt; font-family: 'Calibri', 'Aptos', sans-serif; mso-number-format:'\#\,\#\#0\.00';">{{ $closingBalance }}</td>
                                     <td bgcolor="#0B3B2E" style="background-color: #0B3B2E; border: 1px solid #047857; font-size: 14pt; font-family: 'Calibri', 'Aptos', sans-serif; text-align: center; vertical-align: middle;"></td>
+                                    <td bgcolor="#0B3B2E" style="background-color: #0B3B2E; color: #ffffff; font-weight: bold; border: 1px solid #047857; font-size: 14pt; font-family: 'Calibri', 'Aptos', sans-serif; text-align: center; vertical-align: middle;">{{ collect($customerSummaryList instanceof \Illuminate\Pagination\LengthAwarePaginator ? $customerSummaryList->items() : $customerSummaryList)->where('overdue_emi_count', '>', 0)->count() . ' Overdue' }}</td>
                                 </tr>
                             </tfoot>
                         @endif
@@ -1088,6 +1158,384 @@
             </div>
         </div>
     </div>
+
+<script>
+window.renderCustomerLedgerExcelTableToPdfTab = function(srcTable, baseFilename, existingWin) {
+    if (!srcTable) {
+        if (existingWin && !existingWin.closed) existingWin.close();
+        alert('No customer ledger data available to export as PDF.');
+        return;
+    }
+
+    const esc = function(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    };
+
+    const formatCellText = function(cell) {
+        const styleAttr = cell.getAttribute('style') || '';
+        const dataFormat = cell.getAttribute('data-format') || '';
+        const isFormattedNumeric = styleAttr.includes('#,##0') || styleAttr.includes('\\#\\,\\#\\#0') || dataFormat.includes('#,##0');
+        const rawText = (cell.textContent || '').trim();
+
+        if (isFormattedNumeric && rawText && !rawText.startsWith('₹') && /^\-?\d+(\.\d+)?$/.test(rawText)) {
+            const num = parseFloat(rawText);
+            if (!isNaN(num)) {
+                return num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            }
+        }
+        return rawText;
+    };
+
+    // Extract ONLY the Excel table contents from #customerLedgerExcelTable (preserve internal spacer rows)
+    const allTheadRows = Array.from(srcTable.querySelectorAll('thead tr'));
+    const theadRows = allTheadRows.filter((tr, idx) => !(idx === 0 && tr.getAttribute('data-no-border') === 'true'));
+    const bannerRows = theadRows.slice(0, Math.max(0, theadRows.length - 1));
+    const colHeaderRow = theadRows.length ? theadRows[theadRows.length - 1] : null;
+    const bodyRows = Array.from(srcTable.querySelectorAll('tbody tr'));
+    const footerRows = Array.from(srcTable.querySelectorAll('tfoot tr'));
+
+    const colWidths = ['4.5%', '12.5%', '9.5%', '11%', '15%', '11%', '11%', '11%', '7.5%', '7%'];
+    const colGroupHtml = '<colgroup>' + colWidths.map(w => `<col style="width:${w};">`).join('') + '</colgroup>';
+
+    const renderExcelRowCells = function(tr, isBannerSection, isTotalFooter) {
+        if (tr.getAttribute('data-no-border') === 'true') {
+            return `<td colspan="10" class="excel-spacer-cell"></td>`;
+        }
+        return Array.from(tr.cells).map((cell, cIdx) => {
+            const tag = cell.tagName.toLowerCase();
+            const colspan = parseInt(cell.getAttribute('colspan')) || 1;
+            const rowspan = parseInt(cell.getAttribute('rowspan')) || 1;
+            const bg = cell.getAttribute('bgcolor') || cell.style.backgroundColor || '';
+            const color = cell.style.color || (tag === 'th' ? '#ffffff' : '#000000');
+            const text = formatCellText(cell);
+
+            let cls = '';
+            let extraStyle = '';
+            if (isBannerSection) {
+                cls = 'excel-banner-cell';
+                const fSize = cell.style.fontSize === '14pt' ? '10.5pt' : (cell.style.fontSize === '11pt' ? '8.2pt' : '7.5pt');
+                extraStyle = `font-size:${fSize};text-align:center;`;
+            } else if (isTotalFooter) {
+                const isNum = (cIdx >= 1 && cIdx <= 3) && text !== '';
+                cls = isNum ? 'excel-num-cell excel-total-cell' : 'excel-total-cell';
+                extraStyle = `text-align:center;`;
+            } else if (tag === 'th') {
+                cls = cIdx === 0 ? 'excel-col-th excel-sl-cell' : 'excel-col-th';
+                extraStyle = `text-align:center;`;
+            } else {
+                const isNum = (cIdx >= 5 && cIdx <= 7);
+                cls = isNum ? 'excel-num-cell' : ((cIdx === 0 || cIdx === 9) ? 'excel-sl-cell' : '');
+                extraStyle = `text-align:center;`;
+            }
+
+            const fontWeight = (tag === 'th' || cell.style.fontWeight === 'bold' || isTotalFooter) ? '700' : '500';
+            const border = cell.style.border || '0.5pt solid #cbd5e1';
+
+            return `<${tag} colspan="${colspan}" rowspan="${rowspan}" class="${cls}" style="background:${esc(bg)};color:${esc(color)};font-weight:${fontWeight};border:${esc(border)};${extraStyle}">${esc(text)}</${tag}>`;
+        }).join('');
+    };
+
+    const bannerRowsHtml = bannerRows.map(tr => `<tr>${renderExcelRowCells(tr, true, false)}</tr>`).join('');
+    const colHeaderHtml = colHeaderRow ? `<tr>${renderExcelRowCells(colHeaderRow, false, false)}</tr>` : '';
+    const dataRowsHtml = bodyRows.map((tr, rIdx) => {
+        const fallbackBg = rIdx % 2 === 0 ? '#F8FAF5' : '#FFFFFF';
+        return `<tr style="background:${fallbackBg};">${renderExcelRowCells(tr, false, false)}</tr>`;
+    }).join('');
+    const totalRowsHtml = footerRows.map(tr => `<tr class="excel-total-row">${renderExcelRowCells(tr, false, true)}</tr>`).join('');
+
+    const excelContentHtml = `
+        <div class="no-print print-toolbar">
+            <button type="button" class="pt-btn" onclick="window.close()">Close</button>
+            <button type="button" id="downloadPdfBtn" class="pt-btn pt-btn-dark" onclick="downloadExcelPdfDirect()">Download PDF</button>
+        </div>
+        <div class="excel-sheet">
+            <table class="excel-top-table">
+                ${colGroupHtml}
+                <tbody>
+                    ${bannerRowsHtml}
+                </tbody>
+            </table>
+            <table class="excel-data-table">
+                ${colGroupHtml}
+                <thead>
+                    ${colHeaderHtml}
+                </thead>
+                <tbody>
+                    ${dataRowsHtml}
+                    ${totalRowsHtml}
+                </tbody>
+            </table>
+        </div>
+    `;
+
+    const printCss = `
+        @page { size: A4 portrait; margin: 8mm; }
+        * { box-sizing: border-box; }
+        html, body {
+            margin: 0;
+            padding: 0;
+            background: #ffffff;
+            font-family: 'Calibri', 'Aptos', Arial, Helvetica, sans-serif;
+            color: #000000;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+        .print-toolbar {
+            max-width: 740px;
+            margin: 12px auto 8px;
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+        }
+        .pt-btn {
+            padding: 7px 14px;
+            border-radius: 6px;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #1e293b;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .pt-btn-primary {
+            background: #a38c29;
+            border-color: #a38c29;
+            color: #ffffff;
+        }
+        .pt-btn-dark {
+            background: #0B3B2E;
+            border-color: #0B3B2E;
+            color: #ffffff;
+        }
+        .excel-sheet {
+            width: 100%;
+            max-width: 740px;
+            margin: 0 auto;
+            padding: 8px 0;
+            background: #ffffff;
+        }
+        .excel-top-table,
+        .excel-data-table {
+            width: 100%;
+            table-layout: fixed;
+            border-collapse: collapse;
+            border-left: 1.5pt solid #1e293b;
+            border-right: 1.5pt solid #1e293b;
+        }
+        .excel-top-table {
+            border-top: 1.5pt solid #1e293b;
+            border-bottom: none;
+        }
+        .excel-data-table {
+            border-top: none;
+            border-bottom: 1.5pt solid #1e293b;
+        }
+        tr {
+            page-break-inside: avoid;
+            break-inside: avoid;
+        }
+        th, td {
+            vertical-align: middle;
+            word-break: break-word;
+            overflow-wrap: break-word;
+            line-height: 1.3;
+        }
+        .excel-banner-cell {
+            padding: 6px 6px;
+        }
+        .excel-spacer-cell {
+            height: 8px;
+            padding: 0 !important;
+            background: #ffffff !important;
+            border-left: none !important;
+            border-right: none !important;
+            border-top: 0.5pt solid #cbd5e1 !important;
+            border-bottom: 0.5pt solid #cbd5e1 !important;
+        }
+        .excel-col-th {
+            font-size: 6.9pt;
+            padding: 6px 4px;
+            text-transform: uppercase;
+        }
+        .excel-data-table tbody td {
+            font-size: 7.2pt;
+            padding: 5px 4px;
+        }
+        .excel-num-cell {
+            white-space: nowrap !important;
+            word-break: normal !important;
+            font-variant-numeric: tabular-nums;
+            font-size: 7.1pt !important;
+        }
+        .excel-sl-cell {
+            white-space: nowrap !important;
+            word-break: normal !important;
+        }
+        .excel-total-cell {
+            font-size: 7.8pt !important;
+            padding: 7px 4px !important;
+        }
+        @media print {
+            .no-print { display: none !important; }
+            .excel-sheet { max-width: 100%; padding: 0; }
+        }
+    `;
+
+    const fullDocHtml = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${esc(baseFilename)}</title><style>${printCss}</style><scr` + `ipt src="https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js"></scr` + `ipt></head><body>${excelContentHtml}<scr` + `ipt>function downloadExcelPdfDirect(){var el=document.querySelector('.excel-sheet');var btn=document.getElementById('downloadPdfBtn');if(!el||typeof html2pdf==='undefined'){if(btn)btn.textContent='Download PDF';return;}if(btn){btn.disabled=true;btn.textContent='Downloading...';}html2pdf().set({margin:[8,8,8,8],filename:${JSON.stringify(baseFilename + '.pdf')},image:{type:'jpeg',quality:0.98},html2canvas:{scale:2,useCORS:true,logging:false,backgroundColor:'#ffffff'},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['avoid-all','css','legacy']}}).from(el).save().then(function(){if(btn){btn.textContent='✓ Downloaded';setTimeout(function(){btn.textContent='Download PDF';btn.disabled=false;},2000);}}).catch(function(err){console.error('PDF Download Error:',err);if(btn){btn.textContent='Download PDF';btn.disabled=false;}});}window.addEventListener('load',function(){setTimeout(downloadExcelPdfDirect,250);});</scr` + `ipt></body></html>`;
+
+    const pdfWin = existingWin || window.open('', '_blank');
+    if (pdfWin) {
+        pdfWin.document.open();
+        pdfWin.document.write(fullDocHtml);
+        pdfWin.document.close();
+        pdfWin.document.title = baseFilename;
+        pdfWin.focus();
+        return;
+    }
+
+    // Fallback if browser blocks popups: trigger PDF download in hidden iframe
+    const oldFrame = document.getElementById('customerLedgerPrintIframe');
+    if (oldFrame) oldFrame.remove();
+
+    const iframe = document.createElement('iframe');
+    iframe.id = 'customerLedgerPrintIframe';
+    iframe.style.position = 'fixed';
+    iframe.style.left = '-10000px';
+    iframe.style.top = '0';
+    iframe.style.width = '780px';
+    iframe.style.height = '1120px';
+    iframe.style.border = '0';
+    document.body.appendChild(iframe);
+
+    const iDoc = iframe.contentDocument || iframe.contentWindow.document;
+    iDoc.open();
+    iDoc.write(fullDocHtml);
+    iDoc.close();
+
+    setTimeout(() => {
+        if (iframe && iframe.parentNode) iframe.parentNode.removeChild(iframe);
+    }, 10000);
+};
+
+window.exportCustomerLedgerExcelToPdf = function(app) {
+    const srcTable = document.querySelector('#customerLedgerExcelTable');
+
+    const resolveBaseFilename = function() {
+        const custNameBadge = document.querySelector('#customerBadgeName');
+        const rawCustName = custNameBadge ? custNameBadge.innerText.replace(/^Customer:\s*/i, '').trim() : '';
+        if (rawCustName && !rawCustName.includes('Customers Selected') && !rawCustName.includes('All Customers')) {
+            const cleanCust = rawCustName.replace(/[^a-zA-Z0-9_\-\s]/g, '').trim().replace(/\s+/g, '_');
+            if (cleanCust) return cleanCust + '_Ledger_Statement';
+        }
+        if (app && app.selectedCustomerId && Array.isArray(app.customerList)) {
+            const cust = app.customerList.find(c => String(c.id) === String(app.selectedCustomerId));
+            if (cust && cust.name) {
+                const cleanCust = cust.name.replace(/[^a-zA-Z0-9_\-\s]/g, '').trim().replace(/\s+/g, '_');
+                if (cleanCust) return cleanCust + '_Ledger_Statement';
+            }
+        }
+        return 'Customer_Ledger_Statement';
+    };
+
+    window.renderCustomerLedgerExcelTableToPdfTab(srcTable, resolveBaseFilename(), null);
+};
+
+window.exportSingleCustomerLedgerPdf = function(customerId, customerName) {
+    if (!customerId) return;
+
+    const cleanCust = String(customerName || 'Customer')
+        .replace(/[^a-zA-Z0-9_\-\s]/g, '')
+        .trim()
+        .replace(/\s+/g, '_') || 'Customer';
+    const baseFilename = cleanCust + '_Ledger_Statement';
+
+    const projInput = document.querySelector('#customerLedgerForm input[name="project_id"]');
+    const projectId = projInput ? projInput.value : '';
+
+    const params = new URLSearchParams();
+    params.set('customer_id', String(customerId));
+    if (projectId) params.set('project_id', String(projectId));
+
+    const url = '{{ route('reports.customer_ledger') }}?' + params.toString();
+
+    const pdfWin = window.open('', '_blank');
+    if (pdfWin) {
+        pdfWin.document.open();
+        pdfWin.document.write(
+            '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>' + baseFilename + '</title>' +
+            '<style>body{margin:0;height:100vh;display:flex;align-items:center;justify-content:center;font-family:Arial,sans-serif;background:#f8fafc;color:#1e293b;}</style>' +
+            '</head><body><div style="text-align:center;padding:24px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,0.06);">' +
+            '<div style="font-size:13px;font-weight:700;">Preparing PDF for ' + String(customerName || 'Customer').replace(/</g, '&lt;') + '...</div>' +
+            '<div style="font-size:11px;color:#64748b;margin-top:6px;">Generating statement &amp; starting download</div>' +
+            '</div></body></html>'
+        );
+        pdfWin.document.close();
+    }
+
+    fetch(url, {
+        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    })
+    .then(r => r.text())
+    .then(html => {
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(html, 'text/html');
+        const srcTable = doc.getElementById('customerLedgerExcelTable');
+        window.renderCustomerLedgerExcelTableToPdfTab(srcTable, baseFilename, pdfWin);
+    })
+    .catch(err => {
+        console.error('Per-customer PDF export error:', err);
+        if (pdfWin && !pdfWin.closed) pdfWin.close();
+        alert('Failed to generate customer PDF. Please try again.');
+    });
+};
+
+window.exportSingleCustomerLedgerExcel = function(customerId, customerName, btnEl) {
+    if (!customerId) return;
+
+    const cleanCust = String(customerName || 'Customer')
+        .replace(/[^a-zA-Z0-9_\-\s]/g, '')
+        .trim()
+        .replace(/\s+/g, '_') || 'Customer';
+    const filename = cleanCust + '_Ledger_Statement.xlsx';
+
+    const projInput = document.querySelector('#customerLedgerForm input[name="project_id"]');
+    const projectId = projInput ? projInput.value : '';
+
+    const params = new URLSearchParams();
+    params.set('customer_id', String(customerId));
+    if (projectId) params.set('project_id', String(projectId));
+
+    const url = '{{ route('reports.customer_ledger') }}?' + params.toString();
+
+    if (btnEl) btnEl.disabled = true;
+
+    fetch(url, {
+        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    })
+    .then(r => r.text())
+    .then(html => {
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(html, 'text/html');
+        const srcTable = doc.getElementById('customerLedgerExcelTable');
+        if (!srcTable) {
+            alert('No customer ledger data available to export as Excel.');
+            return;
+        }
+        return window.exportHtmlTableToExcel(srcTable, filename, false, 'customer_ledger');
+    })
+    .catch(err => {
+        console.error('Per-customer Excel export error:', err);
+        alert('Failed to generate customer Excel. Please try again.');
+    })
+    .finally(() => {
+        if (btnEl) btnEl.disabled = false;
+    });
+};
+</script>
 
 @include('reports.partials.script')
 
