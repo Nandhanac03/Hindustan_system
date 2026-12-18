@@ -292,12 +292,18 @@
                             </td>
                             <td class="px-4 py-4 text-slate-600 border-b border-slate-100" x-text="sale.customer ? sale.customer.name : 'N/A'"></td>
                             <td class="px-4 py-4 text-slate-500 border-b border-slate-100" x-text="sale.broker ? sale.broker.name : '—'"></td>
-                            <td class="px-4 py-4 font-bold text-slate-900 border-b border-slate-100" x-text="'₹' + Number(sale.sale_amount).toLocaleString()"></td>
+                            <td class="px-4 py-4 font-bold text-slate-900 border-b border-slate-100"
+                                :title="numberToWords(sale.sale_amount)"
+                                x-text="'₹' + Number(sale.sale_amount).toLocaleString()"></td>
                             <td class="px-4 py-4 border-b border-slate-100">
-                                <span x-show="sale.gst_amount > 0" x-text="'₹' + Number(sale.gst_amount).toLocaleString()"></span>
+                                <span x-show="sale.gst_amount > 0"
+                                      :title="numberToWords(sale.gst_amount)"
+                                      x-text="'₹' + Number(sale.gst_amount).toLocaleString()"></span>
                                 <span x-show="!sale.gst_amount || sale.gst_amount == 0" class="text-slate-400">N/A</span>
                             </td>
-                            <td class="px-4 py-4 font-bold text-emerald-700 border-b border-slate-100" x-text="'₹' + Number(sale.total_amount).toLocaleString()"></td>
+                            <td class="px-4 py-4 font-bold text-emerald-700 border-b border-slate-100"
+                                :title="numberToWords(sale.total_amount)"
+                                x-text="'₹' + Number(sale.total_amount).toLocaleString()"></td>
                             <td class="px-4 py-4 text-slate-500 border-b border-slate-100" x-text="formatDate(sale.sale_date)"></td>
                             <td class="px-4 py-4 border-b border-slate-100">
                                 <span class="badge-pill" :class="getStatusBadgeClass(sale.status)" x-text="sale.status"></span>

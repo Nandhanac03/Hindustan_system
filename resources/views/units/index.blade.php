@@ -496,6 +496,217 @@
         </button>
     </div>
 
+    @php
+        // Summary aggregates computed from Floor Matrix & Parking
+        $totalUnitsCount = 0;
+        $availableCount = 0;
+        $blockedCount = 0;
+        $soldCount = 0;
+        $parkingCount = 0;
+        $parkingSoldCount = 0;
+        $parkingAvailableCount = 0;
+        $parkingBlockedCount = 0;
+
+        $availableBuiltUpArea = 0.0;
+        $soldBuiltUpArea = 0.0;
+        $totalBuiltUpArea = 0.0;
+        $availableCarpetArea = 0.0;
+        $soldCarpetArea = 0.0;
+        $totalCarpetArea = 0.0;
+        $totalSaleAmount = 0.0;
+
+        $resolveUnitSaleAmount = function ($u, bool $isParking = false): float {
+            $activeSale = ($u->sale && strtolower((string) $u->sale->status) === 'active') ? $u->sale : null;
+            $activeSu = null;
+            if ($u->saleUnits && $u->saleUnits->isNotEmpty()) {
+                $activeSu = $u->saleUnits->first(fn($su) => $su->sale && strtolower((string) $su->sale->status) === 'active');
+                if (!$activeSale && $activeSu) {
+                    $activeSale = $activeSu->sale;
+                }
+            }
+            if ($isParking) {
+                if ($activeSu && (float) ($activeSu->line_total ?? 0) > 0) {
+                    return (float) $activeSu->line_total;
+                }
+                return (float) ($u->sale_amount ?? 0);
+            }
+            if ($activeSale && (float) ($activeSale->total_amount ?? 0) > 0) {
+                return (float) $activeSale->total_amount;
+            }
+            return (float) ($u->sale_amount ?? 0);
+        };
+
+        $fmtSqFtNum = function (float $val): string {
+            $rounded = round($val, 2);
+            if (abs($rounded - round($rounded)) < 0.005) {
+                return number_format($rounded, 0);
+            }
+            return rtrim(rtrim(number_format($rounded, 2), '0'), '.');
+        };
+
+        $fmtSqFt = fn(float $val): string => $fmtSqFtNum($val) . ' Sq Ft';
+
+        $fmtInrCurrency = function (float $val): string {
+            $neg = $val < 0;
+            $num = round(abs($val));
+            $str = (string) (int) $num;
+            if (strlen($str) > 3) {
+                $last3 = substr($str, -3);
+                $rest = substr($str, 0, -3);
+                $rest = preg_replace('/\B(?=(\d{2})+(?!\d))/', ',', $rest);
+                $formatted = $rest . ',' . $last3;
+            } else {
+                $formatted = $str;
+            }
+            return ($neg ? '₹-' : '₹') . $formatted;
+        };
+
+        foreach (($floorMatrix ?? []) as $row) {
+            foreach (($row['columns'] ?? []) as $u) {
+                if ($u) {
+                    $totalUnitsCount++;
+                    $st = strtolower((string) $u->status);
+                    $bArea = (float) ($u->built_up_area ?? 0);
+                    $cArea = (float) ($u->carpet_area ?? 0);
+                    $totalBuiltUpArea += $bArea;
+                    $totalCarpetArea += $cArea;
+                    if ($st === 'sold') {
+                        $soldCount++;
+                        $soldBuiltUpArea += $bArea;
+                        $soldCarpetArea += $cArea;
+                        $totalSaleAmount += $resolveUnitSaleAmount($u, false);
+                    } elseif ($st === 'blocked') {
+                        $blockedCount++;
+                    } elseif ($st === 'available') {
+                        $availableCount++;
+                        $availableBuiltUpArea += $bArea;
+                        $availableCarpetArea += $cArea;
+                    }
+                }
+            }
+        }
+
+        if (!empty($parkingRows)) {
+            foreach ($parkingRows as $pRow) {
+                foreach ($pRow['units'] as $pUnit) {
+                    $parkingCount++;
+                    $totalUnitsCount++;
+                    $pst = strtolower((string) $pUnit->status);
+                    if ($pst === 'sold') {
+                        $soldCount++;
+                        $parkingSoldCount++;
+                        $totalSaleAmount += $resolveUnitSaleAmount($pUnit, true);
+                    } elseif ($pst === 'blocked') {
+                        $blockedCount++;
+                        $parkingBlockedCount++;
+                    } elseif ($pst === 'available') {
+                        $availableCount++;
+                        $parkingAvailableCount++;
+                    }
+                }
+            }
+        }
+    @endphp
+
+    {{-- Filter-Reactive Summary Card (Directly Under Filter Bar) --}}
+    <div class="bg-gradient-to-r from-[#FAF8F2] to-white border border-[#EFECE1] shadow-sm rounded-3xl py-6 px-8 space-y-5">
+        <div class="grid grid-cols-2 sm:grid-cols-6 gap-6 items-center">
+            <!-- Summary Icon Column -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-[#FAF0D7] text-[#9C6D3B] flex items-center justify-center shadow-sm border border-[#EFECE1]">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16m-7 6h7"/>
+                    </svg>
+                </div>
+                <span class="font-extrabold text-[#0B1E36] text-sm uppercase tracking-widest">Summary</span>
+            </div>
+
+            <!-- Total Units -->
+            <div class="pl-2 border-l border-slate-200">
+                <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Total Units</span>
+                <span id="summaryTotalUnits" class="text-slate-800 font-black text-xl font-mono mt-0.5 block">{{ $totalUnitsCount }}</span>
+            </div>
+
+            <!-- Available -->
+            <div class="flex items-center gap-3 pl-2 border-l border-slate-200">
+                <span class="w-5 h-5 rounded-lg bg-emerald-500 shadow-sm shrink-0"></span>
+                <div>
+                    <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Available</span>
+                    <span id="summaryAvailableUnits" class="text-slate-800 font-black text-xl font-mono mt-0.5 block">{{ $availableCount }}</span>
+                </div>
+            </div>
+
+            <!-- Pending / Blocked -->
+            <div class="flex items-center gap-3 pl-2 border-l border-slate-200">
+                <span class="w-5 h-5 rounded-lg bg-amber-500 shadow-sm shrink-0"></span>
+                <div>
+                    <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Blocked</span>
+                    <span id="summaryBlockedUnits" class="text-slate-800 font-black text-xl font-mono mt-0.5 block">{{ $blockedCount }}</span>
+                </div>
+            </div>
+
+            <!-- Sold -->
+            <div class="flex items-center gap-3 pl-2 border-l border-slate-200">
+                <span class="w-5 h-5 rounded-lg bg-rose-600 shadow-sm shrink-0"></span>
+                <div>
+                    <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Sold</span>
+                    <span id="summarySoldUnits" class="text-slate-800 font-black text-xl font-mono mt-0.5 block">{{ $soldCount }}</span>
+                </div>
+            </div>
+
+            <!-- Parking -->
+            <div class="flex items-center gap-3 pl-2 border-l border-slate-200">
+                <span class="w-5 h-5 rounded-lg bg-[#0B1E36] shadow-sm shrink-0"></span>
+                <div>
+                    <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Parking</span>
+                    <div class="flex items-baseline gap-1.5 mt-0.5">
+                        <span id="summaryParkingUnits" class="text-slate-800 font-black text-xl font-mono block">{{ $parkingCount }}</span>
+                        <span id="summaryParkingSoldLabel" class="text-[9px] text-slate-400 font-bold font-mono">({{ $parkingSoldCount }} sold)</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Area & Sale Amount Summary Row -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-5 border-t border-[#EFECE1] items-center">
+            <!-- Total Built Up Area (Available & Sold in brackets) -->
+            <div class="flex items-center gap-3 pl-2 border-l border-slate-200">
+                <span class="w-5 h-5 rounded-lg bg-indigo-500 shadow-sm shrink-0"></span>
+                <div class="min-w-0">
+                    <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Built Up Area (In Sq Ft)</span>
+                    <div class="flex flex-wrap items-baseline gap-2 mt-1">
+                        <span id="summaryTotalBuiltUp" class="text-slate-800 font-black text-xl font-mono">{{ $fmtSqFt($totalBuiltUpArea) }}</span>
+                        <span class="font-bold font-mono text-slate-500" style="font-size: 11px;">(<span id="summaryAvailBuiltUp" class="text-emerald-700">{{ $fmtSqFtNum($availableBuiltUpArea) }} avail</span> · <span id="summarySoldBuiltUp" class="text-rose-600">{{ $fmtSqFtNum($soldBuiltUpArea) }} sold</span>)</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Total Carpet Area (Available & Sold in brackets) -->
+            <div class="flex items-center gap-3 pl-2 border-l border-slate-200">
+                <span class="w-5 h-5 rounded-lg bg-emerald-500 shadow-sm shrink-0"></span>
+                <div class="min-w-0">
+                    <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Carpet Area (In Sq Ft)</span>
+                    <div class="flex flex-wrap items-baseline gap-2 mt-1">
+                        <span id="summaryTotalCarpet" class="text-slate-800 font-black text-xl font-mono">{{ $fmtSqFt($totalCarpetArea) }}</span>
+                        <span class="font-bold font-mono text-slate-500" style="font-size: 11px;">(<span id="summaryAvailCarpet" class="text-emerald-700">{{ $fmtSqFtNum($availableCarpetArea) }} avail</span> · <span id="summarySoldCarpet" class="text-rose-600">{{ $fmtSqFtNum($soldCarpetArea) }} sold</span>)</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Total Sale Amount -->
+            <div class="flex items-center gap-3 pl-2 border-l border-slate-200">
+                <span class="w-5 h-5 rounded-lg shadow-sm shrink-0" style="background-color: #a38c29;"></span>
+                <div class="min-w-0">
+                    <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Total Sale Amount</span>
+                    <div class="flex flex-wrap items-baseline gap-2 mt-1">
+                        <span id="summaryTotalSaleAmt" class="text-emerald-700 font-black text-xl font-mono">{{ $fmtInrCurrency($totalSaleAmount) }}</span>
+                        <span class="font-bold font-mono text-slate-500" style="font-size: 11px;">(<span id="summarySoldCountLabel">{{ $soldCount }} sold</span>)</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     {{-- Units Table Card --}}
     <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden flex flex-col">
         <style>
@@ -611,48 +822,6 @@
                     foreach ($row['columns'] as $doorNo => $unit) {
                         if ($unit !== null) {
                             $colCounts[$doorNo] = ($colCounts[$doorNo] ?? 0) + 1;
-                        }
-                    }
-                }
-
-                // Summary aggregates
-                $totalUnitsCount = 0;
-                $availableCount = 0;
-                $blockedCount = 0;
-                $soldCount = 0;
-                $parkingCount = 0;
-                $parkingSoldCount = 0;
-                $parkingAvailableCount = 0;
-                $parkingBlockedCount = 0;
-
-                foreach ($floorMatrix as $row) {
-                    foreach ($row['columns'] as $u) {
-                        if ($u) {
-                            $totalUnitsCount++;
-                            $st = strtolower($u->status);
-                            if ($st === 'sold') $soldCount++;
-                            elseif ($st === 'blocked') $blockedCount++;
-                            elseif ($st === 'available') $availableCount++;
-                        }
-                    }
-                }
-                
-                if (!empty($parkingRows)) {
-                    foreach ($parkingRows as $pRow) {
-                        foreach ($pRow['units'] as $pUnit) {
-                            $parkingCount++;
-                            $totalUnitsCount++;
-                            $pst = strtolower($pUnit->status);
-                            if ($pst === 'sold') {
-                                $soldCount++;
-                                $parkingSoldCount++;
-                            } elseif ($pst === 'blocked') {
-                                $blockedCount++;
-                                $parkingBlockedCount++;
-                            } elseif ($pst === 'available') {
-                                $availableCount++;
-                                $parkingAvailableCount++;
-                            }
                         }
                     }
                 }
@@ -887,65 +1056,6 @@
                         <div class="col-span-2" x-show="hoveredUnit?.customer">
                             <span class="block text-[8px] text-slate-400 font-bold">Sold To</span>
                             <span class="text-emerald-700 font-extrabold uppercase tracking-widest" x-text="hoveredUnit?.customer"></span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Footer Summary Bar matching the design -->
-                <div class="grid grid-cols-2 sm:grid-cols-6 gap-6 py-6 px-8 bg-gradient-to-r from-[#FAF8F2] to-white border border-[#EFECE1] shadow-sm rounded-3xl items-center">
-                    
-                    <!-- Summary Icon Column -->
-                    <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-full bg-[#FAF0D7] text-[#9C6D3B] flex items-center justify-center shadow-sm border border-[#EFECE1]">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16m-7 6h7"/>
-                            </svg>
-                        </div>
-                        <span class="font-extrabold text-[#0B1E36] text-sm uppercase tracking-widest">Summary</span>
-                    </div>
-
-                    <!-- Total Units -->
-                    <div class="pl-2 border-l border-slate-200">
-                        <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Total Units</span>
-                        <span class="text-slate-800 font-black text-xl font-mono mt-0.5 block">{{ $totalUnitsCount }}</span>
-                    </div>
-
-                    <!-- Available -->
-                    <div class="flex items-center gap-3 pl-2 border-l border-slate-200">
-                        <span class="w-5 h-5 rounded-lg bg-emerald-500 shadow-sm shrink-0"></span>
-                        <div>
-                            <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Available</span>
-                            <span class="text-slate-800 font-black text-xl font-mono mt-0.5 block">{{ $availableCount }}</span>
-                        </div>
-                    </div>
-
-                    <!-- Pending / Blocked -->
-                    <div class="flex items-center gap-3 pl-2 border-l border-slate-200">
-                        <span class="w-5 h-5 rounded-lg bg-amber-500 shadow-sm shrink-0"></span>
-                        <div>
-                            <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Blocked</span>
-                            <span class="text-slate-800 font-black text-xl font-mono mt-0.5 block">{{ $blockedCount }}</span>
-                        </div>
-                    </div>
-
-                    <!-- Sold -->
-                    <div class="flex items-center gap-3 pl-2 border-l border-slate-200">
-                        <span class="w-5 h-5 rounded-lg bg-rose-600 shadow-sm shrink-0"></span>
-                        <div>
-                            <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Sold</span>
-                            <span class="text-slate-800 font-black text-xl font-mono mt-0.5 block">{{ $soldCount }}</span>
-                        </div>
-                    </div>
-
-                    <!-- Parking -->
-                    <div class="flex items-center gap-3 pl-2 border-l border-slate-200">
-                        <span class="w-5 h-5 rounded-lg bg-[#0B1E36] shadow-sm shrink-0"></span>
-                        <div>
-                            <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Parking</span>
-                            <div class="flex items-baseline gap-1.5 mt-0.5">
-                                <span class="text-slate-800 font-black text-xl font-mono block">{{ $parkingCount }}</span>
-                                <span class="text-[9px] text-slate-400 font-bold font-mono">({{ $parkingSoldCount }} sold)</span>
-                            </div>
                         </div>
                     </div>
                 </div>
@@ -2726,11 +2836,89 @@ function unitsApp() {
                 if(data.pagination) {
                     this.pagination = data.pagination;
                 }
+                this.updateSummaryAreaAndSales();
             })
             .catch(err => {
                 console.error('Error fetching units:', err);
                 this.showToast('Failed to fetch units list.', 'error');
             });
+        },
+
+        updateSummaryAreaAndSales() {
+            let totalUnitsCount = 0, availableCount = 0, blockedCount = 0, soldUnitsCount = 0;
+            let parkingCount = 0, parkingSoldCount = 0;
+            let totalBuiltUp = 0, availBuiltUp = 0, soldBuiltUp = 0;
+            let totalCarpet = 0, availCarpet = 0, soldCarpet = 0;
+            let totalSale = 0;
+            (this.units || []).forEach(u => {
+                totalUnitsCount++;
+                const st = (u.status || '').toLowerCase();
+                const isPkg = this.isParking(u);
+                if (isPkg) parkingCount++;
+                const bArea = Number(u.built_up_area || 0);
+                const cArea = Number(u.carpet_area || 0);
+                if (!isPkg) {
+                    totalBuiltUp += bArea;
+                    totalCarpet += cArea;
+                }
+                if (st === 'available') {
+                    availableCount++;
+                    if (!isPkg) {
+                        availBuiltUp += bArea;
+                        availCarpet += cArea;
+                    }
+                } else if (st === 'blocked') {
+                    blockedCount++;
+                } else if (st === 'sold') {
+                    soldUnitsCount++;
+                    if (isPkg) {
+                        parkingSoldCount++;
+                    } else {
+                        soldBuiltUp += bArea;
+                        soldCarpet += cArea;
+                    }
+                    const activeSale = this.getUnitActiveSale(u);
+                    let saleVal = Number(u.sale_amount || 0);
+                    if (isPkg) {
+                        if (saleVal <= 0 && u.sale_units && u.sale_units.length > 0) {
+                            const su = u.sale_units.find(s => (activeSale && s.sale_id === activeSale.id) || (s.sale && s.sale.status === 'active'));
+                            if (su && su.line_total) saleVal = Number(su.line_total);
+                        }
+                    } else if (activeSale && activeSale.total_amount != null && Number(activeSale.total_amount) > 0) {
+                        saleVal = Number(activeSale.total_amount);
+                    }
+                    totalSale += saleVal;
+                }
+            });
+            const fmtNum = (v) => (Math.round(v * 100) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+            const elTU = document.getElementById('summaryTotalUnits');
+            const elAU = document.getElementById('summaryAvailableUnits');
+            const elBU = document.getElementById('summaryBlockedUnits');
+            const elSU = document.getElementById('summarySoldUnits');
+            const elPU = document.getElementById('summaryParkingUnits');
+            const elPS = document.getElementById('summaryParkingSoldLabel');
+            const elTB = document.getElementById('summaryTotalBuiltUp');
+            const elAB = document.getElementById('summaryAvailBuiltUp');
+            const elSB = document.getElementById('summarySoldBuiltUp');
+            const elTC = document.getElementById('summaryTotalCarpet');
+            const elAC = document.getElementById('summaryAvailCarpet');
+            const elSC = document.getElementById('summarySoldCarpet');
+            const elSA = document.getElementById('summaryTotalSaleAmt');
+            const elSL = document.getElementById('summarySoldCountLabel');
+            if (elTU) elTU.textContent = totalUnitsCount;
+            if (elAU) elAU.textContent = availableCount;
+            if (elBU) elBU.textContent = blockedCount;
+            if (elSU) elSU.textContent = soldUnitsCount;
+            if (elPU) elPU.textContent = parkingCount;
+            if (elPS) elPS.textContent = `(${parkingSoldCount} sold)`;
+            if (elTB) elTB.textContent = fmtNum(totalBuiltUp) + ' Sq Ft';
+            if (elAB) elAB.textContent = fmtNum(availBuiltUp) + ' avail';
+            if (elSB) elSB.textContent = fmtNum(soldBuiltUp) + ' sold';
+            if (elTC) elTC.textContent = fmtNum(totalCarpet) + ' Sq Ft';
+            if (elAC) elAC.textContent = fmtNum(availCarpet) + ' avail';
+            if (elSC) elSC.textContent = fmtNum(soldCarpet) + ' sold';
+            if (elSA) elSA.textContent = '₹' + Math.round(totalSale).toLocaleString('en-IN');
+            if (elSL) elSL.textContent = soldUnitsCount + ' sold';
         },
 
         getPageNumbers() {
