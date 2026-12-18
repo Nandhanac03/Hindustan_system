@@ -172,6 +172,7 @@ class SalesController extends Controller
             'projects' => $projectsList,
             'project' => $selectedProject,
             'salesList' => $salesList,
+            'initialSalesData' => $sales,
             'customers' => Customer::orderBy('name')->get(),
             'brokers' => Broker::orderBy('name')->get(),
             'bankAccounts' => Bank::where('status', 'active')->orderBy('bank_name')->get(),

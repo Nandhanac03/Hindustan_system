@@ -250,6 +250,90 @@
             </button>
         </div>
     </div>
+
+    {{-- Filter-Reactive Summary Bar (Matching Unit Master Summary Style) --}}
+    <div class="bg-gradient-to-r from-[#FAF8F2] to-white border border-[#EFECE1] shadow-sm rounded-3xl py-6 px-8">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6 items-center">
+            <!-- Summary Icon Column -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-[#FAF0D7] text-[#9C6D3B] flex items-center justify-center shadow-sm border border-[#EFECE1] shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16m-7 6h7"/>
+                    </svg>
+                </div>
+                <span class="font-extrabold text-[#0B1E36] text-sm uppercase tracking-widest">Summary</span>
+            </div>
+
+            <!-- Total Sale Units -->
+            <div class="flex items-center gap-3 pl-2 border-l border-slate-200">
+                <span class="w-5 h-5 rounded-lg bg-rose-600 shadow-sm shrink-0"></span>
+                <div class="min-w-0">
+                    <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Total Sale Units</span>
+                    <div class="flex flex-wrap items-baseline gap-2 mt-1">
+                        <span id="salesSummaryTotalUnits"
+                              class="text-slate-800 font-black text-xl font-mono"
+                              x-text="salesSummary.totalSaleUnits">0</span>
+                        <span id="salesSummaryUnitsBreakdown"
+                              class="font-bold font-mono text-slate-500"
+                              style="font-size: 11px;"
+                              x-text="'(' + salesSummary.soldNonParkingUnits + (salesSummary.soldNonParkingUnits === 1 ? ' Unit' : ' Units') + ' · ' + salesSummary.soldParkingUnits + ' Parking)'">(0 Units · 0 Parking)</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Total Sales -->
+            <div class="flex items-center gap-3 pl-2 border-l border-slate-200">
+                <span class="w-5 h-5 rounded-lg bg-emerald-500 shadow-sm shrink-0"></span>
+                <div class="min-w-0">
+                    <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Total Sales</span>
+                    <div class="flex flex-wrap items-baseline gap-2 mt-1">
+                        <span id="salesSummaryTotalSales"
+                              class="text-slate-800 font-black text-xl font-mono"
+                              x-text="formatSummaryCurrency(salesSummary.totalSales)">₹0.00</span>
+                        <span id="salesSummaryBookingsCount"
+                              class="font-bold font-mono text-emerald-700"
+                              style="font-size: 11px;"
+                              x-text="'(' + salesSummary.bookingsCount + (salesSummary.bookingsCount === 1 ? ' Booking' : ' Bookings') + ')'">(0 Bookings)</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Collections -->
+            <div class="flex items-center gap-3 pl-2 border-l border-slate-200"
+                 :title="'Gross Realized: ' + formatSummaryCurrency(salesSummary.grossRealized) + ' - Refund Paid: ' + formatSummaryCurrency(salesSummary.totalRefundsPaid)">
+                <span class="w-5 h-5 rounded-lg shadow-sm shrink-0" style="background-color: #a38c29;"></span>
+                <div class="min-w-0">
+                    <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Collections</span>
+                    <div class="flex flex-wrap items-baseline gap-2 mt-1">
+                        <span id="salesSummaryTotalCollections"
+                              class="text-slate-800 font-black text-xl font-mono"
+                              x-text="formatSummaryCurrency(salesSummary.totalCollections)">₹0.00</span>
+                        <span class="font-bold font-mono text-slate-500" style="font-size: 11px;">
+                            (Realized Collections<span id="salesSummaryRefundNote" x-show="salesSummary.totalRefundsPaid > 0" x-cloak class="text-rose-600" x-text="' · After ' + formatSummaryCurrency(salesSummary.totalRefundsPaid) + ' Refund'"></span>)
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Total Sale Per Sq Ft -->
+            <div class="flex items-center gap-3 pl-2 border-l border-slate-200"
+                 :title="'Sum of Sale Rate / Sq Ft across ' + salesSummary.bookingsCount + (salesSummary.bookingsCount === 1 ? ' booking' : ' bookings') + ' | Built Up Area (In Sq Ft): ' + salesSummary.totalSoldSqFt.toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' Sq Ft'">
+                <span class="w-5 h-5 rounded-lg bg-indigo-500 shadow-sm shrink-0"></span>
+                <div class="min-w-0">
+                    <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Total Sale / Sq Ft</span>
+                    <div class="flex flex-wrap items-baseline gap-2 mt-1">
+                        <span id="salesSummaryPerSqFt"
+                              class="text-slate-800 font-black text-xl font-mono"
+                              x-text="formatSummaryCurrency(salesSummary.totalSalePerSqFt)">₹0.00</span>
+                        <span id="salesSummarySqFtMeta"
+                              class="font-bold font-mono text-indigo-700"
+                              style="font-size: 11px;">(Built Up Area (In Sq Ft): <span id="salesSummarySqFtNum" class="text-rose-600" x-text="(Math.round(salesSummary.totalSoldSqFt * 100) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })">0</span> Sq Ft)</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     {{-- Sales Table --}}
     <div class="relative bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden flex flex-col">
         {{-- Table Loading State Overlay (Matching Trial Balance) --}}
@@ -2399,7 +2483,7 @@ function salesApp() {
                 window.exportUnitsExcel();
             }
         },
-        sales: [],
+        sales: @js($initialSalesData ?? []),
         currentPage: 1,
         perPage: 10,
         isLoading: false,
@@ -2689,6 +2773,100 @@ function salesApp() {
             const currentPage = this.currentPage || 1;
             const start = (currentPage - 1) * perPage;
             return (this.sales || []).slice(start, start + perPage);
+        },
+        get salesSummary() {
+            const list = this.sales || [];
+            const hasStatusFilter = Boolean(this.filters && this.filters.status);
+            let totalSales = 0;
+            let totalSaleUnits = 0;
+            let soldNonParkingUnits = 0;
+            let soldParkingUnits = 0;
+            let totalSoldSqFt = 0;
+            let totalSalePerSqFt = 0;
+            let bookingsCount = 0;
+            let grossRealized = 0;
+            let totalRefundsPaid = 0;
+
+            const isParkingUnitObj = (u) => {
+                if (!u) return false;
+                const ut = u.unit_type || {};
+                const name = (ut.name || '').toLowerCase();
+                const cat = (ut.category || '').toLowerCase();
+                return name.includes('park') || cat === 'parking';
+            };
+
+            list.forEach(s => {
+                const st = (s.status || '').toLowerCase();
+                if (hasStatusFilter || st === 'active') {
+                    totalSales += Number(s.total_amount || 0);
+                    bookingsCount++;
+
+                    let saleSqFt = 0;
+                    let saleRateSum = 0;
+                    let saleUnitsCount = 0;
+                    let saleNonParking = 0;
+                    let saleParking = 0;
+
+                    if (Array.isArray(s.sale_units) && s.sale_units.length > 0) {
+                        s.sale_units.forEach(su => {
+                            saleUnitsCount++;
+                            if (isParkingUnitObj(su.unit)) {
+                                saleParking++;
+                            } else {
+                                saleNonParking++;
+                                const area = Number((su.unit ? su.unit.built_up_area : 0) || su.area_sqft || 0);
+                                saleSqFt += area;
+                                let rate = Number(su.rate_per_sqft || (su.unit ? su.unit.sale_rate_per_sqft : 0) || 0);
+                                if (rate <= 0 && area > 0) {
+                                    const amt = Number(su.base_amount || su.line_total || 0);
+                                    if (amt > 0) rate = amt / area;
+                                }
+                                saleRateSum += rate;
+                            }
+                        });
+                    } else if (s.unit) {
+                        saleUnitsCount = 1;
+                        if (isParkingUnitObj(s.unit)) {
+                            saleParking = 1;
+                        } else {
+                            saleNonParking = 1;
+                            saleSqFt = Number(s.unit.built_up_area || 0);
+                            saleRateSum = Number(s.unit.sale_rate_per_sqft || (saleSqFt > 0 && s.sale_amount ? Number(s.sale_amount) / saleSqFt : 0));
+                        }
+                    }
+                    totalSaleUnits += saleUnitsCount;
+                    soldNonParkingUnits += saleNonParking;
+                    soldParkingUnits += saleParking;
+                    totalSoldSqFt += saleSqFt;
+                    totalSalePerSqFt += saleRateSum;
+                }
+                if (Array.isArray(s.receipts)) {
+                    s.receipts.forEach(r => {
+                        if ((r.partner_id === null || r.partner_id === undefined) && (r.realization_status || '').toLowerCase() === 'realized') {
+                            grossRealized += Number(r.amount || 0);
+                        }
+                    });
+                }
+                totalRefundsPaid += Number(s.refund_paid || 0);
+            });
+
+            const totalCollections = Math.max(0, grossRealized - totalRefundsPaid);
+            return {
+                totalSales,
+                totalSaleUnits,
+                soldNonParkingUnits,
+                soldParkingUnits,
+                totalSoldSqFt,
+                totalSalePerSqFt,
+                bookingsCount,
+                grossRealized,
+                totalRefundsPaid,
+                totalCollections,
+            };
+        },
+        formatSummaryCurrency(amount) {
+            const val = Number(amount || 0);
+            return '₹' + val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         },
         getTotalPages() {
             const perPage = this.perPage || 10;
