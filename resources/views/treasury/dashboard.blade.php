@@ -2,11 +2,148 @@
 
 <div class="max-w-[1800px] mx-auto space-y-6" 
      x-data="{ 
+         stats: @js($dashboardPayload),
          bankTransactions: @js($recentTransactions),
+         accountsMetrics: @js($dashboardPayload['accountsMetrics'] ?? []),
          expandedBanks: {},
          customerSearch: {},
          viewModalOpen: false,
          selectedTxn: null,
+         isLoading: false,
+         projectsList: @js(($projects ?? collect())->map(fn($p) => ['id' => (string)$p->id, 'name' => $p->name, 'is_active' => (bool)$p->is_active])->values()),
+         contractorsList: @js(($contractors ?? collect())->map(fn($c) => ['id' => (string)$c->id, 'name' => $c->name])->values()),
+         vendorsList: @js(($vendors ?? collect())->map(fn($v) => ['id' => (string)$v->id, 'name' => $v->name])->values()),
+         selectedProjectId: @js((string)($selectedProjectId ?? '')),
+         defaultProjectId: @js((string)($defaultProjectId ?? '')),
+         selectedContractorId: @js((string)($selectedContractorId ?? '')),
+         selectedVendorId: @js((string)($selectedVendorId ?? '')),
+         projectDropdownOpen: false,
+         contractorDropdownOpen: false,
+         vendorDropdownOpen: false,
+         projectSearch: '',
+         contractorSearch: '',
+         vendorSearch: '',
+
+         formatMoney(val, showPlus = false) {
+             const num = Number(val || 0);
+             const absFormatted = Math.abs(num).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+             if (num < 0) return '-₹' + absFormatted;
+             return (showPlus ? '+₹' : '₹') + absFormatted;
+         },
+
+         getAcctMetric(bankId) {
+             return this.accountsMetrics[String(bankId)] || this.accountsMetrics[bankId] || {
+                 realized_count: 0,
+                 gross_realized_sum: 0,
+                 realized_sum: 0,
+                 refund_sum: 0,
+                 pending_count: 0,
+                 pending_sum: 0,
+                 debit_sum: 0,
+                 debit_count: 0,
+                 display_balance: 0,
+             };
+         },
+
+         getSelectedProjectName() {
+             if (!this.selectedProjectId) return '— All Projects —';
+             const p = (this.projectsList || []).find(x => String(x.id) === String(this.selectedProjectId));
+             return p ? p.name : '— All Projects —';
+         },
+
+         getFilteredProjectsList() {
+             const list = this.projectsList || [];
+             const q = (this.projectSearch || '').trim().toLowerCase();
+             if (!q) return list;
+             return list.filter(p => (p.name || '').toLowerCase().includes(q));
+         },
+
+         getSelectedContractorName() {
+             if (!this.selectedContractorId) return '— All Contractors —';
+             const c = (this.contractorsList || []).find(x => String(x.id) === String(this.selectedContractorId));
+             return c ? c.name : '— All Contractors —';
+         },
+
+         getFilteredContractorsList() {
+             const list = this.contractorsList || [];
+             const q = (this.contractorSearch || '').trim().toLowerCase();
+             if (!q) return list;
+             return list.filter(c => (c.name || '').toLowerCase().includes(q));
+         },
+
+         getSelectedVendorName() {
+             if (!this.selectedVendorId) return '— All Vendors —';
+             const v = (this.vendorsList || []).find(x => String(x.id) === String(this.selectedVendorId));
+             return v ? v.name : '— All Vendors —';
+         },
+
+         getFilteredVendorsList() {
+             const list = this.vendorsList || [];
+             const q = (this.vendorSearch || '').trim().toLowerCase();
+             if (!q) return list;
+             return list.filter(v => (v.name || '').toLowerCase().includes(q));
+         },
+
+         fetchDashboardData() {
+             this.isLoading = true;
+             const params = new URLSearchParams();
+             params.set('project_id', this.selectedProjectId ? String(this.selectedProjectId) : 'all');
+             if (this.selectedContractorId) params.set('contractor_id', String(this.selectedContractorId));
+             if (this.selectedVendorId) params.set('vendor_id', String(this.selectedVendorId));
+
+             fetch('{{ route('treasury.dashboard') }}?' + params.toString(), {
+                 headers: {
+                     'X-Requested-With': 'XMLHttpRequest',
+                     'Accept': 'application/json'
+                 }
+             })
+             .then(res => res.json())
+             .then(data => {
+                 this.stats = data;
+                 this.accountsMetrics = data.accountsMetrics || {};
+                 this.bankTransactions = data.recentTransactions || {};
+             })
+             .catch(err => {
+                 console.error('Error loading treasury data:', err);
+             })
+             .finally(() => {
+                 this.isLoading = false;
+             });
+         },
+
+         selectProject(projId) {
+             this.selectedProjectId = (projId !== '' && projId !== null && projId !== undefined) ? String(projId) : '';
+             this.projectDropdownOpen = false;
+             this.projectSearch = '';
+             this.fetchDashboardData();
+         },
+
+         selectContractor(contractorId) {
+             this.selectedContractorId = (contractorId !== '' && contractorId !== null && contractorId !== undefined) ? String(contractorId) : '';
+             this.contractorDropdownOpen = false;
+             this.contractorSearch = '';
+             this.fetchDashboardData();
+         },
+
+         selectVendor(vendorId) {
+             this.selectedVendorId = (vendorId !== '' && vendorId !== null && vendorId !== undefined) ? String(vendorId) : '';
+             this.vendorDropdownOpen = false;
+             this.vendorSearch = '';
+             this.fetchDashboardData();
+         },
+
+         resetFilters() {
+             this.selectedProjectId = this.defaultProjectId || '';
+             this.selectedContractorId = '';
+             this.selectedVendorId = '';
+             this.projectDropdownOpen = false;
+             this.contractorDropdownOpen = false;
+             this.vendorDropdownOpen = false;
+             this.projectSearch = '';
+             this.contractorSearch = '';
+             this.vendorSearch = '';
+             this.fetchDashboardData();
+         },
 
          selectTxn(txn) {
              this.selectedTxn = txn;
@@ -43,7 +180,7 @@
          }
      }">
 
-    {{-- Top Navigation & Action Header --}}
+    {{-- Top Header --}}
     <div class="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div class="flex items-center gap-4">
             <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#a38c29]/20 to-[#a38c29]/5 text-[#8a7522] flex items-center justify-center text-xl shrink-0 shadow-2xs border border-[#a38c29]/30">
@@ -60,34 +197,233 @@
             </div>
         </div>
 
-        {{-- Quick Navigation Actions --}}
-        <div class="flex flex-wrap items-center gap-2.5">
-            <!-- {{-- Return to Cheque Realization Console --}}
-            <a href="{{ route('cheque-realization.queue') }}" 
-               class="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-black rounded-xl shadow-xs hover:shadow transition-all group">
-                <svg class="w-4 h-4 transition-transform group-hover:-translate-x-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
-                </svg>
-                <span>Back to Cheque Realization Console</span>
-                @if($totalPendingCount > 0)
-                    <span class="px-2 py-0.5 rounded-full bg-white/25 text-white text-[10px] font-black">{{ $totalPendingCount }} Pending</span>
-                @endif
-            </a> -->
-
-            {{-- Bank Statement Reports Button --}}
-            <!-- <a href="{{ route('reports.bank_reports') }}" 
-               class="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-[#a38c29] via-[#b89635] to-[#8a7522] hover:from-[#8a7522] hover:to-[#73611b] text-white text-xs font-black rounded-xl shadow-xs hover:shadow-md transition-all duration-200 group border border-[#8a7522]/60">
-                <div class="w-5 h-5 rounded-lg bg-white/20 flex items-center justify-center text-white shrink-0 group-hover:scale-110 transition-transform">
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                    </svg>
-                </div>
-                <span>Bank Statement</span>
-                <svg class="w-3.5 h-3.5 opacity-70 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/>
-                </svg>
-            </a> -->
+        <div x-show="isLoading" x-cloak style="display: none;" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-[#8a7522] text-xs font-bold">
+            <svg class="animate-spin w-3.5 h-3.5 text-[#a38c29]" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+            </svg>
+            <span>Updating...</span>
         </div>
+    </div>
+
+    {{-- Unit Master-Style Horizontal Filter Bar (No Page Reload / No URL Change) --}}
+    <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1">
+            {{-- Project Dropdown --}}
+            <div class="relative min-w-0" @click.outside="projectDropdownOpen = false">
+                <button type="button"
+                        @click="projectDropdownOpen = !projectDropdownOpen; contractorDropdownOpen = false; vendorDropdownOpen = false; if (projectDropdownOpen) { $nextTick(() => $refs.treasuryProjSearchInput?.focus()); }"
+                        class="erp-dropdown-trigger"
+                        :class="projectDropdownOpen ? 'active' : ''">
+                    <div class="flex items-center gap-2 truncate flex-1 min-w-0">
+                        <svg class="w-4 h-4 text-[#a38c29] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21h18M5 21V7l8-4v18m6 0V11l-6-3"/>
+                        </svg>
+                        <span class="truncate text-xs font-extrabold text-slate-800"
+                              x-text="getSelectedProjectName()">— All Projects —</span>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0 ml-1">
+                        <template x-if="selectedProjectId">
+                            <span @click.stop="selectProject('')" class="p-0.5 text-slate-400 hover:text-rose-600 rounded-full hover:bg-slate-100 transition cursor-pointer" title="Show All Projects">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                            </span>
+                        </template>
+                        <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200" :class="projectDropdownOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                    </div>
+                </button>
+
+                <div x-show="projectDropdownOpen" x-cloak
+                     x-transition:enter="transition ease-out duration-150"
+                     x-transition:enter-start="opacity-0 translate-y-1"
+                     x-transition:enter-end="opacity-100 translate-y-0"
+                     x-transition:leave="transition ease-in duration-100"
+                     x-transition:leave-start="opacity-100 translate-y-0"
+                     x-transition:leave-end="opacity-0 translate-y-1"
+                     class="erp-dropdown-popover"
+                     style="display: none;">
+                    <div class="p-2 bg-slate-50 border-b border-slate-100 sticky top-0 z-10">
+                        <div class="relative">
+                            <svg class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                            </svg>
+                            <input type="text" x-model="projectSearch" x-ref="treasuryProjSearchInput" placeholder="Search project..."
+                                   class="w-full pl-8 pr-7 py-1.5 bg-white border border-slate-200 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/10 rounded-xl text-xs focus:outline-none transition-all placeholder:text-slate-400 font-medium"
+                                   @keydown.escape="projectDropdownOpen = false">
+                            <template x-if="projectSearch">
+                                <button type="button" @click="projectSearch = ''; $refs.treasuryProjSearchInput?.focus()" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">✕</button>
+                            </template>
+                        </div>
+                    </div>
+
+                    <button type="button" @click="selectProject('')"
+                            class="w-full px-3.5 py-2 text-left text-xs font-bold text-slate-500 hover:bg-amber-50/50 hover:text-[#8a7522] border-b border-slate-100 flex items-center justify-between transition cursor-pointer"
+                            :class="!selectedProjectId ? 'bg-[#a38c29]/10 text-[#8a7522] font-black' : ''">
+                        <span>— All Projects —</span>
+                        <span class="text-[10px] text-slate-400 font-normal" x-text="'(' + (projectsList ? projectsList.length : 0) + ')'"></span>
+                    </button>
+
+                    <div class="overflow-y-auto flex-1 p-1 space-y-0.5 max-h-52">
+                        <template x-for="proj in getFilteredProjectsList()" :key="proj.id">
+                            <button type="button" @click="selectProject(proj.id)"
+                                    class="w-full px-2.5 py-1.5 text-left text-xs rounded-xl transition-all duration-150 flex items-center justify-between gap-2 group cursor-pointer font-medium"
+                                    :class="String(selectedProjectId) === String(proj.id) ? 'bg-[#a38c29]/15 text-[#8a7522] font-black' : 'hover:bg-slate-50 text-slate-700'">
+                                <span class="truncate text-xs" :class="String(selectedProjectId) === String(proj.id) ? 'text-[#8a7522] font-bold' : 'text-slate-800'" x-text="proj.name"></span>
+                                <span x-show="proj.is_active" class="text-[9px] px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold shrink-0">Active</span>
+                            </button>
+                        </template>
+
+                        <div x-show="getFilteredProjectsList().length === 0" class="py-4 text-center text-slate-400 text-xs">
+                            No projects found
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {{-- Contractor Dropdown --}}
+            <div class="relative min-w-0" @click.outside="contractorDropdownOpen = false">
+                <button type="button"
+                        @click="contractorDropdownOpen = !contractorDropdownOpen; projectDropdownOpen = false; vendorDropdownOpen = false; if (contractorDropdownOpen) { $nextTick(() => $refs.treasuryContractorSearchInput?.focus()); }"
+                        class="erp-dropdown-trigger"
+                        :class="contractorDropdownOpen ? 'active' : ''">
+                    <div class="flex items-center gap-2 truncate flex-1 min-w-0">
+                        <svg class="w-4 h-4 text-[#a38c29] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
+                        </svg>
+                        <span class="truncate text-xs font-extrabold text-slate-800"
+                              x-text="getSelectedContractorName()">— All Contractors —</span>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0 ml-1">
+                        <template x-if="selectedContractorId">
+                            <span @click.stop="selectContractor('')" class="p-0.5 text-slate-400 hover:text-rose-600 rounded-full hover:bg-slate-100 transition cursor-pointer" title="Clear Contractor Filter">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                            </span>
+                        </template>
+                        <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200" :class="contractorDropdownOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                    </div>
+                </button>
+
+                <div x-show="contractorDropdownOpen" x-cloak
+                     x-transition:enter="transition ease-out duration-150"
+                     x-transition:enter-start="opacity-0 translate-y-1"
+                     x-transition:enter-end="opacity-100 translate-y-0"
+                     x-transition:leave="transition ease-in duration-100"
+                     x-transition:leave-start="opacity-100 translate-y-0"
+                     x-transition:leave-end="opacity-0 translate-y-1"
+                     class="erp-dropdown-popover"
+                     style="display: none;">
+                    <div class="p-2 bg-slate-50 border-b border-slate-100 sticky top-0 z-10">
+                        <div class="relative">
+                            <svg class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                            </svg>
+                            <input type="text" x-model="contractorSearch" x-ref="treasuryContractorSearchInput" placeholder="Search contractor..."
+                                   class="w-full pl-8 pr-7 py-1.5 bg-white border border-slate-200 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/10 rounded-xl text-xs focus:outline-none transition-all placeholder:text-slate-400 font-medium"
+                                   @keydown.escape="contractorDropdownOpen = false">
+                            <template x-if="contractorSearch">
+                                <button type="button" @click="contractorSearch = ''; $refs.treasuryContractorSearchInput?.focus()" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">✕</button>
+                            </template>
+                        </div>
+                    </div>
+
+                    <button type="button" @click="selectContractor('')"
+                            class="w-full px-3.5 py-2 text-left text-xs font-bold text-slate-500 hover:bg-amber-50/50 hover:text-[#8a7522] border-b border-slate-100 flex items-center justify-between transition cursor-pointer"
+                            :class="!selectedContractorId ? 'bg-[#a38c29]/10 text-[#8a7522] font-black' : ''">
+                        <span>— All Contractors —</span>
+                        <span class="text-[10px] text-slate-400 font-normal" x-text="'(' + (contractorsList ? contractorsList.length : 0) + ')'"></span>
+                    </button>
+
+                    <div class="overflow-y-auto flex-1 p-1 space-y-0.5 max-h-52">
+                        <template x-for="c in getFilteredContractorsList()" :key="c.id">
+                            <button type="button" @click="selectContractor(c.id)"
+                                    class="w-full px-2.5 py-1.5 text-left text-xs rounded-xl transition-all duration-150 flex items-center justify-between gap-2 group cursor-pointer font-medium"
+                                    :class="String(selectedContractorId) === String(c.id) ? 'bg-[#a38c29]/15 text-[#8a7522] font-black' : 'hover:bg-slate-50 text-slate-700'">
+                                <span class="truncate text-xs" :class="String(selectedContractorId) === String(c.id) ? 'text-[#8a7522] font-bold' : 'text-slate-800'" x-text="c.name"></span>
+                            </button>
+                        </template>
+
+                        <div x-show="getFilteredContractorsList().length === 0" class="py-4 text-center text-slate-400 text-xs">
+                            No contractors found
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {{-- Vendor Dropdown --}}
+            <div class="relative min-w-0" @click.outside="vendorDropdownOpen = false">
+                <button type="button"
+                        @click="vendorDropdownOpen = !vendorDropdownOpen; projectDropdownOpen = false; contractorDropdownOpen = false; if (vendorDropdownOpen) { $nextTick(() => $refs.treasuryVendorSearchInput?.focus()); }"
+                        class="erp-dropdown-trigger"
+                        :class="vendorDropdownOpen ? 'active' : ''">
+                    <div class="flex items-center gap-2 truncate flex-1 min-w-0">
+                        <svg class="w-4 h-4 text-[#a38c29] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                        </svg>
+                        <span class="truncate text-xs font-extrabold text-slate-800"
+                              x-text="getSelectedVendorName()">— All Vendors —</span>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0 ml-1">
+                        <template x-if="selectedVendorId">
+                            <span @click.stop="selectVendor('')" class="p-0.5 text-slate-400 hover:text-rose-600 rounded-full hover:bg-slate-100 transition cursor-pointer" title="Clear Vendor Filter">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                            </span>
+                        </template>
+                        <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200" :class="vendorDropdownOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                    </div>
+                </button>
+
+                <div x-show="vendorDropdownOpen" x-cloak
+                     x-transition:enter="transition ease-out duration-150"
+                     x-transition:enter-start="opacity-0 translate-y-1"
+                     x-transition:enter-end="opacity-100 translate-y-0"
+                     x-transition:leave="transition ease-in duration-100"
+                     x-transition:leave-start="opacity-100 translate-y-0"
+                     x-transition:leave-end="opacity-0 translate-y-1"
+                     class="erp-dropdown-popover"
+                     style="display: none;">
+                    <div class="p-2 bg-slate-50 border-b border-slate-100 sticky top-0 z-10">
+                        <div class="relative">
+                            <svg class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                            </svg>
+                            <input type="text" x-model="vendorSearch" x-ref="treasuryVendorSearchInput" placeholder="Search vendor..."
+                                   class="w-full pl-8 pr-7 py-1.5 bg-white border border-slate-200 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/10 rounded-xl text-xs focus:outline-none transition-all placeholder:text-slate-400 font-medium"
+                                   @keydown.escape="vendorDropdownOpen = false">
+                            <template x-if="vendorSearch">
+                                <button type="button" @click="vendorSearch = ''; $refs.treasuryVendorSearchInput?.focus()" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">✕</button>
+                            </template>
+                        </div>
+                    </div>
+
+                    <button type="button" @click="selectVendor('')"
+                            class="w-full px-3.5 py-2 text-left text-xs font-bold text-slate-500 hover:bg-amber-50/50 hover:text-[#8a7522] border-b border-slate-100 flex items-center justify-between transition cursor-pointer"
+                            :class="!selectedVendorId ? 'bg-[#a38c29]/10 text-[#8a7522] font-black' : ''">
+                        <span>— All Vendors —</span>
+                        <span class="text-[10px] text-slate-400 font-normal" x-text="'(' + (vendorsList ? vendorsList.length : 0) + ')'"></span>
+                    </button>
+
+                    <div class="overflow-y-auto flex-1 p-1 space-y-0.5 max-h-52">
+                        <template x-for="v in getFilteredVendorsList()" :key="v.id">
+                            <button type="button" @click="selectVendor(v.id)"
+                                    class="w-full px-2.5 py-1.5 text-left text-xs rounded-xl transition-all duration-150 flex items-center justify-between gap-2 group cursor-pointer font-medium"
+                                    :class="String(selectedVendorId) === String(v.id) ? 'bg-[#a38c29]/15 text-[#8a7522] font-black' : 'hover:bg-slate-50 text-slate-700'">
+                                <span class="truncate text-xs" :class="String(selectedVendorId) === String(v.id) ? 'text-[#8a7522] font-bold' : 'text-slate-800'" x-text="v.name"></span>
+                            </button>
+                        </template>
+
+                        <div x-show="getFilteredVendorsList().length === 0" class="py-4 text-center text-slate-400 text-xs">
+                            No vendors found
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {{-- Reset Filters Button (Matching Unit Master) --}}
+        <button type="button" @click="resetFilters()"
+                class="inline-flex items-center justify-center gap-2 rounded-xl theme-btn px-5 h-[38px] text-xs font-extrabold uppercase tracking-wider group active:scale-95 shrink-0">
+            <svg class="h-3.5 w-3.5 text-white transition-transform duration-300 group-hover:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            <span>Reset Filters</span>
+        </button>
     </div>
 
     {{-- Flash Success Alert Banner --}}
@@ -113,8 +449,8 @@
     {{-- ── TOP EXECUTIVE KPI SUMMARY CARDS GRID ── --}}
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         
-        {{-- Card 4: Total Realized Collections --}}
-        <a href="{{ route('cheque-realization.realized') }}"
+        {{-- Card 1: Total Realized Collections --}}
+        <a :href="'{{ route('cheque-realization.realized') }}' + (selectedProjectId ? ('?project_id=' + encodeURIComponent(selectedProjectId)) : '')"
            class="bg-white rounded-2xl shadow-sm border border-slate-200/80 border-l-[6px] border-l-indigo-500 p-5 flex flex-col justify-between relative overflow-hidden group hover:border-indigo-200 transition-all duration-300 hover:-translate-y-1.5 hover:shadow-[0_10px_40px_-10px_rgba(99,102,241,0.15)] cursor-pointer block">
             <div class="flex flex-wrap items-start justify-between gap-2 mb-4 relative z-10">
                 <div class="flex items-center gap-2.5">
@@ -123,25 +459,27 @@
                     </div>
                     <span class="text-[10px] font-extrabold text-slate-700 uppercase tracking-wider">Total Realized</span>
                 </div>
-                <span class="text-[9px] text-indigo-700 font-bold bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-200 uppercase tracking-wider shadow-sm transition-all duration-300 group-hover:border-indigo-300 group-hover:bg-indigo-100/60">
+                <span class="text-[9px] text-indigo-700 font-bold bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-200 uppercase tracking-wider shadow-sm transition-all duration-300 group-hover:border-indigo-300 group-hover:bg-indigo-100/60"
+                      x-text="(stats.totalRealizedCount || 0) + ' Cleared'">
                     {{ $totalRealizedCount ?? 0 }} Cleared
                 </span>
             </div>
-            <div class="relative z-10 mt-1" title="Gross Realized: ₹{{ number_format($grossRealizedAmount ?? $totalRealizedAmount, 2) }} - Refund Paid: ₹{{ number_format($totalRefundsPaid ?? 0, 2) }}">
-                <span class="text-2xl font-black text-indigo-600 font-mono tracking-tight block group-hover:text-indigo-700 transition-colors duration-300">
+            <div class="relative z-10 mt-1" :title="'Gross Realized: ' + formatMoney(stats.grossRealizedAmount) + ' - Refund Paid: ' + formatMoney(stats.totalRefundsPaid)">
+                <span id="treasuryTotalRealizedAmt"
+                      class="text-2xl font-black text-indigo-600 font-mono tracking-tight block group-hover:text-indigo-700 transition-colors duration-300"
+                      x-text="formatMoney(stats.totalRealizedAmount)">
                     ₹{{ number_format($totalRealizedAmount ?? 0, 2) }}
                 </span>
                 <p class="text-[9px] text-slate-400 mt-1.5 font-medium">
-                    Today: +₹{{ number_format($todayRealizedAmount ?? 0, 2) }} ({{ $todayRealizedCount }} receipts)
-                    @if(!empty($totalRefundsPaid) && $totalRefundsPaid > 0)
-                        <span class="text-rose-600 font-semibold block sm:inline mt-0.5 sm:mt-0">(After ₹{{ number_format($totalRefundsPaid, 2) }} Refund Deducted)</span>
-                    @endif
+                    <span x-text="'Today: +' + formatMoney(stats.todayRealizedAmount) + ' (' + (stats.todayRealizedCount || 0) + ' receipts)'">Today: +₹{{ number_format($todayRealizedAmount ?? 0, 2) }} ({{ $todayRealizedCount }} receipts)</span>
+                    <span x-show="Number(stats.totalRefundsPaid || 0) > 0" x-cloak class="text-rose-600 font-semibold block sm:inline mt-0.5 sm:mt-0"
+                          x-text="'(After ' + formatMoney(stats.totalRefundsPaid) + ' Refund Deducted)'"></span>
                 </p>
             </div>
         </a>
 
         {{-- Card 2: Total Bank Debits --}}
-        <a href="{{ route('treasury.report', ['flow_type' => 'outflow']) }}"
+        <a :href="'{{ route('treasury.report') }}?flow_type=outflow&project_id=' + encodeURIComponent(selectedProjectId ? selectedProjectId : 'all')"
            class="bg-white rounded-2xl shadow-sm border border-slate-200/80 border-l-[6px] border-l-rose-500 p-5 flex flex-col justify-between relative overflow-hidden group hover:border-rose-200 transition-all duration-300 hover:-translate-y-1.5 hover:shadow-[0_10px_40px_-10px_rgba(244,63,94,0.15)] cursor-pointer block">
             <div class="flex flex-wrap items-start justify-between gap-2 mb-4 relative z-10">
                 <div class="flex items-center gap-2.5">
@@ -150,26 +488,26 @@
                     </div>
                     <span class="text-[10px] font-extrabold text-slate-700 uppercase tracking-wider">Total Bank Debits</span>
                 </div>
-                <span class="text-[9px] text-rose-700 font-bold bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200 uppercase tracking-wider shadow-sm transition-all duration-300 group-hover:border-rose-300 group-hover:bg-rose-100/60">
+                <span class="text-[9px] text-rose-700 font-bold bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200 uppercase tracking-wider shadow-sm transition-all duration-300 group-hover:border-rose-300 group-hover:bg-rose-100/60"
+                      x-text="(stats.totalDebitCount || 0) + ' Debits'">
                     {{ $totalDebitCount ?? 0 }} Debits
                 </span>
             </div>
             <div class="relative z-10 mt-1">
-                <span class="text-2xl font-black text-rose-600 font-mono tracking-tight block group-hover:text-rose-700 transition-colors duration-300">
+                <span id="treasuryTotalDebitsAmt"
+                      class="text-2xl font-black text-rose-600 font-mono tracking-tight block group-hover:text-rose-700 transition-colors duration-300"
+                      x-text="formatMoney(stats.totalDebitAmount)">
                     ₹{{ number_format($totalDebitAmount ?? 0, 2) }}
                 </span>
-                <p class="text-[9px] text-slate-400 mt-1.5 font-medium">
-                    @if(!empty($todayDebitAmount) && $todayDebitAmount > 0)
-                        Today: -₹{{ number_format($todayDebitAmount, 2) }} ({{ $todayDebitCount }} payments)
-                    @else
-                        Total payments & withdrawals across accounts
-                    @endif
+                <p class="text-[9px] text-slate-400 mt-1.5 font-medium"
+                   x-text="Number(stats.todayDebitAmount || 0) > 0 ? ('Today: -' + formatMoney(stats.todayDebitAmount) + ' (' + (stats.todayDebitCount || 0) + ' payments)') : 'Total payments & withdrawals across accounts'">
+                    Total payments &amp; withdrawals across accounts
                 </p>
             </div>
         </a>
 
         {{-- Card 3: Pending Cheques --}}
-        <a href="{{ route('cheque-realization.queue') }}"
+        <a :href="'{{ route('cheque-realization.queue') }}' + (selectedProjectId ? ('?project_id=' + encodeURIComponent(selectedProjectId)) : '')"
            class="bg-white rounded-2xl shadow-sm border border-slate-200/80 border-l-[6px] border-l-amber-500 p-5 flex flex-col justify-between relative overflow-hidden group hover:border-amber-200 transition-all duration-300 hover:-translate-y-1.5 hover:shadow-[0_10px_40px_-10px_rgba(245,158,11,0.15)] cursor-pointer block">
             <div class="flex flex-wrap items-start justify-between gap-2 mb-4 relative z-10">
                 <div class="flex items-center gap-2.5">
@@ -178,19 +516,22 @@
                     </div>
                     <span class="text-[10px] font-extrabold text-slate-700 uppercase tracking-wider">Pending Cheques</span>
                 </div>
-                <span class="text-[9px] text-amber-700 font-bold bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200 uppercase tracking-wider shadow-sm transition-all duration-300 group-hover:border-amber-300 group-hover:bg-amber-100/60">
+                <span class="text-[9px] text-amber-700 font-bold bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200 uppercase tracking-wider shadow-sm transition-all duration-300 group-hover:border-amber-300 group-hover:bg-amber-100/60"
+                      x-text="(stats.totalPendingCount || 0) + ' Pending'">
                     {{ $totalPendingCount ?? 0 }} Pending
                 </span>
             </div>
             <div class="relative z-10 mt-1">
-                <span class="text-2xl font-black text-amber-600 font-mono tracking-tight block group-hover:text-amber-700 transition-colors duration-300">
+                <span id="treasuryTotalPendingAmt"
+                      class="text-2xl font-black text-amber-600 font-mono tracking-tight block group-hover:text-amber-700 transition-colors duration-300"
+                      x-text="formatMoney(stats.totalPendingAmount)">
                     ₹{{ number_format($totalPendingAmount ?? 0, 2) }}
                 </span>
-                <p class="text-[9px] text-slate-400 mt-1.5 font-medium">Awaiting deposit & bank realization</p>
+                <p class="text-[9px] text-slate-400 mt-1.5 font-medium">Awaiting deposit &amp; bank realization</p>
             </div>
         </a>
 
-        {{-- Card 1: Total Bank Balance --}}
+        {{-- Card 4: Total Bank Balance --}}
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 border-l-[6px] border-l-[#a38c29] p-5 flex flex-col justify-between relative overflow-hidden group hover:border-[#a38c29]/50 transition-all duration-300 hover:-translate-y-1.5 hover:shadow-[0_10px_40px_-10px_rgba(163,140,41,0.15)] cursor-default">
             <div class="flex flex-wrap items-start justify-between gap-2 mb-4 relative z-10">
                 <div class="flex items-center gap-2.5">
@@ -199,15 +540,21 @@
                     </div>
                     <span class="text-[10px] font-extrabold text-slate-700 uppercase tracking-wider">Total Bank Balance</span>
                 </div>
-                <span class="text-[9px] text-slate-600 font-bold bg-slate-50 px-2 py-0.5 rounded-md border border-slate-200 uppercase tracking-wider shadow-sm transition-all duration-300 group-hover:border-[#a38c29]/50 group-hover:text-[#a38c29] group-hover:bg-[#a38c29]/5">
-                    {{ $bankAccounts->count() }} Accounts
+                <span class="text-[9px] text-slate-600 font-bold bg-slate-50 px-2 py-0.5 rounded-md border border-slate-200 uppercase tracking-wider shadow-sm transition-all duration-300 group-hover:border-[#a38c29]/50 group-hover:text-[#a38c29] group-hover:bg-[#a38c29]/5"
+                      x-text="(stats.displayAccountsCount || 0) + ((stats.displayAccountsCount || 0) === 1 ? ' Account' : ' Accounts')">
+                    {{ $displayAccountsCount ?? $bankAccounts->count() }} {{ ($displayAccountsCount ?? $bankAccounts->count()) === 1 ? 'Account' : 'Accounts' }}
                 </span>
             </div>
             <div class="relative z-10 mt-1">
-                <span class="text-2xl font-black text-slate-900 font-mono tracking-tight block group-hover:text-[#a38c29] transition-colors duration-300">
-                    ₹{{ number_format($totalBalance, 2) }}
+                <span id="treasuryTotalBankBalanceAmt"
+                      class="text-2xl font-black text-slate-900 font-mono tracking-tight block group-hover:text-[#a38c29] transition-colors duration-300"
+                      x-text="formatMoney(stats.totalBalance)">
+                    {{ ($totalBalance < 0 ? '-' : '') }}₹{{ number_format(abs($totalBalance), 2) }}
                 </span>
-                <p class="text-[9px] text-slate-400 mt-1.5 font-medium">Across all registered company accounts</p>
+                <p class="text-[9px] text-slate-400 mt-1.5 font-medium"
+                   x-text="stats.selectedProjectId ? 'Project Net Balance (Inflows − Debits)' : 'Across all registered company accounts'">
+                    Across all registered company accounts
+                </p>
             </div>
         </div>
     </div>
@@ -280,30 +627,36 @@
                         <td class="px-5 py-4 text-center align-middle">
                             <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono font-bold text-xs"
                                   style="font-size: 13px;"
-                                  @if(!empty($account->refund_sum) && $account->refund_sum > 0) title="Gross Realized: ₹{{ number_format($account->gross_realized_sum ?? $account->realized_sum, 2) }} - Refund Paid: ₹{{ number_format($account->refund_sum, 2) }}" @endif>
+                                  :title="Number(getAcctMetric({{ $account->id }}).refund_sum || 0) > 0 ? ('Gross Realized: ' + formatMoney(getAcctMetric({{ $account->id }}).gross_realized_sum) + ' - Refund Paid: ' + formatMoney(getAcctMetric({{ $account->id }}).refund_sum)) : ''"
+                                  x-text="getAcctMetric({{ $account->id }}).realized_count + ' (' + formatMoney(getAcctMetric({{ $account->id }}).realized_sum) + ')'">
                                 {{ $account->realized_count }} (₹{{ number_format($account->realized_sum, 2) }})
                             </span>
-                            @if(!empty($account->refund_sum) && $account->refund_sum > 0)
-                                <div class="text-[10px] text-rose-600 font-semibold mt-0.5 whitespace-nowrap" style="font-size: 11px;">
-                                    (-₹{{ number_format($account->refund_sum, 2) }} Refund)
-                                </div>
-                            @endif
+                            <div x-show="Number(getAcctMetric({{ $account->id }}).refund_sum || 0) > 0"
+                                 x-cloak
+                                 class="text-[10px] text-rose-600 font-semibold mt-0.5 whitespace-nowrap"
+                                 style="font-size: 11px;"
+                                 x-text="'(-' + formatMoney(getAcctMetric({{ $account->id }}).refund_sum) + ' Refund)'">
+                            </div>
                         </td>
                         <td class="px-5 py-4 text-center align-middle">
-                            @if($account->pending_count > 0)
-                                <a href="{{ route('cheque-realization.queue', ['bank_account_id' => $account->id]) }}" 
+                            <template x-if="Number(getAcctMetric({{ $account->id }}).pending_count || 0) > 0">
+                                <a :href="'{{ route('cheque-realization.queue', ['bank_account_id' => $account->id]) }}&project_id=' + encodeURIComponent(selectedProjectId ? selectedProjectId : 'all')" 
                                    @click.stop
                                    style="font-size: 13px;"
                                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-mono font-bold text-xs hover:bg-amber-100 transition">
-                                    <span>⏳ {{ $account->pending_count }}</span>
-                                    <span class="text-amber-600 font-normal">({{ number_format($account->pending_sum, 2) }})</span>
+                                    <span x-text="'⏳ ' + getAcctMetric({{ $account->id }}).pending_count"></span>
+                                    <span class="text-amber-600 font-normal" x-text="'(' + Number(getAcctMetric({{ $account->id }}).pending_sum || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ')'"></span>
                                 </a>
-                            @else
+                            </template>
+                            <template x-if="Number(getAcctMetric({{ $account->id }}).pending_count || 0) === 0">
                                 <span class="text-slate-400 font-mono text-xs" style="font-size: 13px;">0</span>
-                            @endif
+                            </template>
                         </td>
-                        <td class="px-5 py-4 text-right font-mono font-black text-base text-[#8a7522] align-middle" style="font-size: 15px;">
-                            ₹{{ number_format($account->current_balance, 2) }}
+                        @php $dispBal = (float) ($account->display_balance ?? $account->current_balance); @endphp
+                        <td class="px-5 py-4 text-right font-mono font-black text-base text-[#8a7522] align-middle"
+                            style="font-size: 15px;"
+                            x-text="formatMoney(getAcctMetric({{ $account->id }}).display_balance)">
+                            {{ ($dispBal < 0 ? '-' : '') }}₹{{ number_format(abs($dispBal), 2) }}
                         </td>
                     </tr>
 
@@ -334,8 +687,12 @@
                                     </div>
                                     <div class="flex items-center gap-2.5">
                                         <div class="bg-slate-50 px-3 py-1 rounded-lg border border-slate-200/80 text-right">
-                                            <span class="text-[8px] text-slate-400 uppercase tracking-widest block font-extrabold" style="font-size: 8px;">Ledger Balance</span>
-                                            <span class="text-[11px] font-black text-emerald-600 font-mono" style="font-size: 11px;">₹{{ number_format($account->current_balance, 2) }}</span>
+                                            <span class="text-[8px] text-slate-400 uppercase tracking-widest block font-extrabold"
+                                                  style="font-size: 8px;"
+                                                  x-text="stats.selectedProjectId ? 'Project Balance' : 'Ledger Balance'">{{ $selectedProjectId !== '' ? 'Project Balance' : 'Ledger Balance' }}</span>
+                                            <span class="text-[11px] font-black text-emerald-600 font-mono"
+                                                  style="font-size: 11px;"
+                                                  x-text="formatMoney(getAcctMetric({{ $account->id }}).display_balance)">{{ ($dispBal < 0 ? '-' : '') }}₹{{ number_format(abs($dispBal), 2) }}</span>
                                         </div>
                                         <button type="button" 
                                                 @click="toggleBank({{ $account->id }})"
@@ -350,16 +707,16 @@
                                 <div class="px-4 py-2 bg-white border-b border-slate-200/60 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 shadow-xs">
                                     <div class="flex flex-wrap items-center gap-1.5 text-[10px]" style="font-size: 9px;">
                                         <span class="px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-slate-100 text-slate-600 border border-slate-200" x-text="getBankTransactions({{ $account->id }}).length + ' Entries'"></span>
-                                        @if($account->realized_count > 0)
-                                            <span class="px-2 py-0.5 rounded text-[9px] bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold tracking-wider uppercase">
-                                                Realized: ₹{{ number_format($account->realized_sum, 2) }}
-                                            </span>
-                                        @endif
-                                        @if(!empty($account->debit_sum) && $account->debit_sum > 0)
-                                            <span class="px-2 py-0.5 rounded text-[9px] bg-rose-50 text-rose-800 border border-rose-200 font-bold tracking-wider uppercase">
-                                                Debits: ₹{{ number_format($account->debit_sum, 2) }}
-                                            </span>
-                                        @endif
+                                        <span x-show="Number(getAcctMetric({{ $account->id }}).realized_count || 0) > 0"
+                                              x-cloak
+                                              class="px-2 py-0.5 rounded text-[9px] bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold tracking-wider uppercase"
+                                              x-text="'Realized: ' + formatMoney(getAcctMetric({{ $account->id }}).realized_sum)">
+                                        </span>
+                                        <span x-show="Number(getAcctMetric({{ $account->id }}).debit_sum || 0) > 0"
+                                              x-cloak
+                                              class="px-2 py-0.5 rounded text-[9px] bg-rose-50 text-rose-800 border border-rose-200 font-bold tracking-wider uppercase"
+                                              x-text="'Debits: ' + formatMoney(getAcctMetric({{ $account->id }}).debit_sum)">
+                                        </span>
                                         <span x-show="customerSearch[{{ $account->id }}]" 
                                               class="px-2 py-0.5 rounded text-[9px] bg-amber-50 text-[#8a7522] border border-amber-200 font-bold tracking-wider uppercase">
                                             Filtered

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\CompanyBankAccount;
 use App\Models\Receipt;
 use Illuminate\Http\Request;
+use Illuminate\Http\JsonResponse;
 use Illuminate\View\View;
 use Carbon\Carbon;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -16,8 +17,39 @@ class TreasuryController extends Controller
     /**
      * Show the treasury dashboard.
      */
- public function dashboard(Request $request): View
+ public function dashboard(Request $request): View|JsonResponse
     {
+        $projects = \App\Models\Project::orderBy('name')->get(['id', 'name', 'is_active']);
+        $contractors = \App\Models\Payee::where('type', 'Contractor')->orderBy('name')->get(['id', 'name']);
+        $vendors = \App\Models\Vendor::orderBy('name')->get(['id', 'name']);
+
+        $defaultProject = $projects->firstWhere('is_active', true) ?? $projects->first();
+        $defaultProjectId = $defaultProject ? (string) $defaultProject->id : '';
+
+        $rawProjectId = $request->has('project_id')
+            ? (string) $request->query('project_id', '')
+            : $defaultProjectId;
+        $selectedProjectId = ($rawProjectId === 'all') ? '' : $rawProjectId;
+
+        $selectedContractorId = trim((string) $request->query('contractor_id', ''));
+        $selectedVendorId     = trim((string) $request->query('vendor_id', ''));
+        $hasPartyFilter       = ($selectedContractorId !== '' || $selectedVendorId !== '');
+
+        $matchesProject = function (?int $pid) use ($selectedProjectId): bool {
+            if ($selectedProjectId === '') {
+                return true;
+            }
+            return $pid !== null && (string) $pid === (string) $selectedProjectId;
+        };
+
+        $resolveReceiptProjectId = function (Receipt $r): ?int {
+            return $r->project_id
+                ?? $r->sale?->project_id
+                ?? $r->sale?->unit?->project_id
+                ?? $r->unit?->project_id
+                ?? $r->customer?->sales?->first()?->project_id;
+        };
+
         $bankAccounts = CompanyBankAccount::orderByDesc('is_default')
             ->orderBy('bank_name')
             ->get();
@@ -28,46 +60,60 @@ class TreasuryController extends Controller
             $availableBalance = $totalBalance;
         }
 
-        // Pending Instruments Pipeline (Waiting for Realization)
         $pendingStatuses = ['pending', 'cheque_in_hand', 'deposited', 'in_clearing'];
-        $totalPendingCount = Receipt::whereIn('realization_status', $pendingStatuses)->count();
-        $totalPendingAmount = (float) Receipt::whereIn('realization_status', $pendingStatuses)->sum('amount');
+
+        $allScopedReceiptsRaw = Receipt::with(['customer.sales.unit', 'sale.unit', 'unit', 'companyBankAccount', 'realizationLogs'])
+            ->get();
+
+        $scopedReceipts = $selectedProjectId !== ''
+            ? $allScopedReceiptsRaw->filter(fn (Receipt $r) => $matchesProject($resolveReceiptProjectId($r)))->values()
+            : $allScopedReceiptsRaw;
+
+        $totalRefundsPaid = $this->getTotalCustomerRefunds($selectedProjectId);
+        $refundsByBank    = $this->getCustomerRefundsByBankAccount($selectedProjectId);
+
+        $allPartnerContributionsQuery = \App\Models\PartnerContribution::with(['partner', 'project', 'companyBankAccount', 'paymentMode'])
+            ->whereNotNull('company_bank_account_id')
+            ->where(function ($q) {
+                $q->where('is_historical', false)->orWhereNull('is_historical');
+            })
+            ->when($selectedProjectId !== '', function ($q) use ($selectedProjectId) {
+                $q->where('project_id', $selectedProjectId);
+            })
+            ->orderByDesc('contribution_date')
+            ->orderByDesc('id')
+            ->get();
+
+        // Pending Instruments Pipeline (Waiting for Realization)
+        $pendingReceipts    = $scopedReceipts->whereIn('realization_status', $pendingStatuses);
+        $totalPendingCount  = $pendingReceipts->count();
+        $totalPendingAmount = (float) $pendingReceipts->sum('amount');
 
         // Realized Metrics
-        $totalRealizedCount  = Receipt::where('realization_status', 'realized')->count();
-        $grossRealizedAmount = (float) Receipt::where('realization_status', 'realized')->sum('amount');
-        $totalRefundsPaid    = $this->getTotalCustomerRefunds();
+        $realizedReceipts    = $scopedReceipts->where('realization_status', 'realized');
+        $totalRealizedCount  = $realizedReceipts->count();
+        $grossRealizedAmount = (float) $realizedReceipts->sum('amount');
         $totalRealizedAmount = max(0.00, $grossRealizedAmount - $totalRefundsPaid);
 
         // Today's Realized
-        $todayRealizedCount = Receipt::where('realization_status', 'realized')
-            ->whereDate('realized_at', Carbon::today())
-            ->count();
-        $todayRealizedAmount = (float) Receipt::where('realization_status', 'realized')
-            ->whereDate('realized_at', Carbon::today())
-            ->sum('amount');
+        $todayRealizedReceipts = $realizedReceipts->filter(fn (Receipt $r) => $r->realized_at && Carbon::parse($r->realized_at)->isToday());
+        $todayRealizedCount    = $todayRealizedReceipts->count();
+        $todayRealizedAmount   = (float) $todayRealizedReceipts->sum('amount');
 
         // Bounced / Attention Required
-        $bouncedCount = Receipt::where('realization_status', 'bounced')->count();
-        $bouncedAmount = (float) Receipt::where('realization_status', 'bounced')->sum('amount');
-
-        $refundsByBank = $this->getCustomerRefundsByBankAccount();
+        $bouncedReceipts = $scopedReceipts->where('realization_status', 'bounced');
+        $bouncedCount    = $bouncedReceipts->count();
+        $bouncedAmount   = (float) $bouncedReceipts->sum('amount');
 
         // Populate per-bank metrics (Receipts + Partner Contributions)
         foreach ($bankAccounts as $account) {
-            $rcptCount = Receipt::where('company_bank_account_id', $account->id)
-                ->where('realization_status', 'realized')
-                ->count();
-            $rcptSum = (float) Receipt::where('company_bank_account_id', $account->id)
-                ->where('realization_status', 'realized')
-                ->sum('amount');
+            $bankRealized = $realizedReceipts->where('company_bank_account_id', $account->id);
+            $rcptCount = $bankRealized->count();
+            $rcptSum   = (float) $bankRealized->sum('amount');
 
-            $pcBase = \App\Models\PartnerContribution::where('company_bank_account_id', $account->id)
-                ->where(function ($q) {
-                    $q->where('is_historical', false)->orWhereNull('is_historical');
-                });
-            $pcCount = (clone $pcBase)->count();
-            $pcSum = (float) (clone $pcBase)->sum('amount');
+            $bankPc  = $allPartnerContributionsQuery->where('company_bank_account_id', $account->id);
+            $pcCount = $bankPc->count();
+            $pcSum   = (float) $bankPc->sum('amount');
 
             $bankRefund = (float) ($refundsByBank[$account->id] ?? 0.0);
             $account->refund_sum = $bankRefund;
@@ -75,23 +121,21 @@ class TreasuryController extends Controller
             $account->gross_realized_sum = $rcptSum + $pcSum;
             $account->realized_sum = max(0.00, ($rcptSum + $pcSum) - $bankRefund);
 
-            $account->pending_count = Receipt::where('company_bank_account_id', $account->id)
-                ->whereIn('realization_status', $pendingStatuses)
-                ->count();
-            $account->pending_sum = (float) Receipt::where('company_bank_account_id', $account->id)
-                ->whereIn('realization_status', $pendingStatuses)
-                ->sum('amount');
+            $bankPending = $pendingReceipts->where('company_bank_account_id', $account->id);
+            $account->pending_count = $bankPending->count();
+            $account->pending_sum   = (float) $bankPending->sum('amount');
         }
 
         // Fetch recent transactions (Credits: Realized Receipts & Partner Contributions, Debits: RA Bill & Site Expense Payments)
         $recentTransactions = [];
         $allRecentTxns = [];
 
-        $allReceipts = Receipt::with(['customer', 'companyBankAccount', 'realizationLogs'])
-            ->where('realization_status', 'realized')
-            ->orderByDesc('realized_at')
-            ->orderByDesc('id')
-            ->get();
+        $allReceipts = $realizedReceipts
+            ->sortByDesc(function (Receipt $r) {
+                $dt = $r->realized_at ? Carbon::parse($r->realized_at)->timestamp : 0;
+                return [$dt, $r->id];
+            })
+            ->values();
 
         foreach ($allReceipts as $receipt) {
             $acc = $receipt->companyBankAccount;
@@ -128,14 +172,7 @@ class TreasuryController extends Controller
         }
 
         // Inward Credit: Partner Contributions
-        $allPartnerContributions = \App\Models\PartnerContribution::with(['partner', 'project', 'companyBankAccount', 'paymentMode'])
-            ->whereNotNull('company_bank_account_id')
-            ->where(function ($q) {
-                $q->where('is_historical', false)->orWhereNull('is_historical');
-            })
-            ->orderByDesc('contribution_date')
-            ->orderByDesc('id')
-            ->get();
+        $allPartnerContributions = $allPartnerContributionsQuery;
 
         foreach ($allPartnerContributions as $pc) {
             $acc = $pc->companyBankAccount;
@@ -176,6 +213,9 @@ class TreasuryController extends Controller
                 $q->where('is_historical', false)->orWhereNull('is_historical');
             })
             ->whereNotNull('company_bank_account_id')
+            ->when($selectedProjectId !== '', function ($q) use ($selectedProjectId) {
+                $q->whereHas('raBill', fn($rq) => $rq->where('project_id', $selectedProjectId));
+            })
             ->orderByDesc('payment_date')
             ->orderByDesc('id')
             ->get();
@@ -188,6 +228,7 @@ class TreasuryController extends Controller
 
             $debitTxn = [
                 'id' => 'ra_' . $raPay->id,
+                'contractor_id' => $raPay->raBill?->contractor_id,
                 'date' => $payDate ? $payDate->format('d/m/Y') : '—',
                 'raw_date' => $payDate ? $payDate->timestamp : 0,
                 'datetime_formatted' => $payDate ? $payDate->format('d M Y') : '—',
@@ -214,10 +255,13 @@ class TreasuryController extends Controller
         }
 
         // Outward Debits: Site Expense Payments
-        $allSiteExpenses = \App\Models\SiteExpensePayment::with(['companyBankAccount'])
+        $allSiteExpenses = \App\Models\SiteExpensePayment::with(['companyBankAccount', 'siteExpense.vendor', 'siteExpense.payee', 'voucher'])
             ->whereNotNull('company_bank_account_id')
             ->where(function ($q) {
                 $q->where('is_historical', false)->orWhereNull('is_historical');
+            })
+            ->when($selectedProjectId !== '', function ($q) use ($selectedProjectId) {
+                $q->whereHas('siteExpense', fn($sq) => $sq->where('project_id', $selectedProjectId));
             })
             ->orderByDesc('payment_date')
             ->orderByDesc('id')
@@ -226,16 +270,22 @@ class TreasuryController extends Controller
         foreach ($allSiteExpenses as $sep) {
             $acc = $sep->companyBankAccount;
             $payDate = $sep->payment_date ? Carbon::parse($sep->payment_date) : null;
+            $payeeName = $sep->siteExpense?->vendor?->name
+                ?: ($sep->siteExpense?->payee?->name
+                ?: ($sep->siteExpense?->casual_payee_name ?: 'Site Expense'));
+            $sepVno = $sep->voucher?->voucher_number ?? ($sep->siteExpense?->voucher_number ?? ('EXP/' . str_pad((string)$sep->id, 5, '0', STR_PAD_LEFT)));
 
             $sepTxn = [
                 'id' => 'sep_' . $sep->id,
+                'vendor_id' => $sep->siteExpense?->vendor_id,
+                'contractor_id' => $sep->siteExpense?->payee_id,
                 'date' => $payDate ? $payDate->format('d/m/Y') : '—',
                 'raw_date' => $payDate ? $payDate->timestamp : 0,
                 'datetime_formatted' => $payDate ? $payDate->format('d M Y') : '—',
-                'voucher_no' => 'EXP/' . str_pad((string)$sep->id, 5, '0', STR_PAD_LEFT),
-                'customer_name' => 'Site Expense (' . ($sep->payment_mode ?? 'Bank') . ')',
+                'voucher_no' => $sepVno,
+                'customer_name' => $payeeName . ' (Site Expense)',
                 'customer_phone' => '',
-                'narration' => 'Site Expense Payment',
+                'narration' => $sep->siteExpense?->narration ?: ('Site Expense Payment to ' . $payeeName),
                 'payment_mode' => str_replace('_', ' ', $sep->payment_mode ?: 'Bank Transfer'),
                 'cheque_no' => $sep->reference_no ?: '—',
                 'drawee_bank' => '—',
@@ -253,6 +303,53 @@ class TreasuryController extends Controller
                 $recentTransactions[$sep->company_bank_account_id][] = $sepTxn;
             }
         }
+
+        // Helper maps to resolve project_id on Contra and Payment vouchers
+        $saleProjectMap = \App\Models\Sale::pluck('project_id', 'id')->all();
+        $partnerAllocProjMap = \App\Models\PartnerAllocation::whereNotNull('voucher_id')->pluck('project_id', 'voucher_id')->all();
+        $pettyBoxProjByVoucher = DB::table('petty_cash_transactions')
+            ->join('petty_cash_boxes', 'petty_cash_transactions.petty_cash_box_id', '=', 'petty_cash_boxes.id')
+            ->whereNotNull('petty_cash_transactions.voucher_id')
+            ->pluck('petty_cash_boxes.project_id', 'petty_cash_transactions.voucher_id')
+            ->all();
+        $brokerageProjByBroker = \App\Models\Brokerage::with('sale')
+            ->get()
+            ->groupBy('broker_id')
+            ->map(function ($rows) {
+                $paid = $rows->first(fn($b) => (float)$b->paid_amount > 0 && $b->sale?->project_id);
+                return ($paid ?? $rows->first(fn($b) => $b->sale?->project_id))?->sale?->project_id;
+            })
+            ->all();
+
+        $resolveVoucherProjectId = function ($v, ?array $refData = null) use ($projects, $saleProjectMap, $partnerAllocProjMap, $pettyBoxProjByVoucher, $brokerageProjByBroker): ?int {
+            if (isset($partnerAllocProjMap[$v->id])) {
+                return (int) $partnerAllocProjMap[$v->id];
+            }
+            if (isset($pettyBoxProjByVoucher[$v->id])) {
+                return (int) $pettyBoxProjByVoucher[$v->id];
+            }
+            if ($refData && !empty($refData['allocations']) && is_array($refData['allocations'])) {
+                foreach ($refData['allocations'] as $alloc) {
+                    if (!empty($alloc['target_id']) && isset($saleProjectMap[(int)$alloc['target_id']])) {
+                        return (int) $saleProjectMap[(int)$alloc['target_id']];
+                    }
+                }
+            }
+            if (preg_match('/^pv-broker-(\d+)/i', $v->voucher_number ?? '', $bm)) {
+                $bId = (int) $bm[1];
+                if (isset($brokerageProjByBroker[$bId])) {
+                    return (int) $brokerageProjByBroker[$bId];
+                }
+            }
+            if ($v->narration) {
+                foreach ($projects as $projItem) {
+                    if ($projItem->name && stripos($v->narration, $projItem->name) !== false) {
+                        return (int) $projItem->id;
+                    }
+                }
+            }
+            return null;
+        };
 
         // Contra Vouchers: Bank Cash Withdrawals & Bank-to-Bank Transfers
         $allContraVouchers = \App\Models\Voucher::where('type', 'Contra')
@@ -283,6 +380,15 @@ class TreasuryController extends Controller
         };
 
         foreach ($allContraVouchers as $cv) {
+            if ($selectedProjectId !== '') {
+                $cvRef = null;
+                if ($cv->reference_no && (str_starts_with(trim($cv->reference_no), '{') || str_starts_with(trim($cv->reference_no), '['))) {
+                    $cvRef = json_decode(trim($cv->reference_no), true);
+                }
+                if (!$matchesProject($resolveVoucherProjectId($cv, is_array($cvRef) ? $cvRef : null))) {
+                    continue;
+                }
+            }
             $cvDate = $cv->date ? Carbon::parse($cv->date) : Carbon::parse($cv->created_at);
             $creditLine = $cv->lines->firstWhere('credit', '>', 0);
             $debitLine = $cv->lines->firstWhere('debit', '>', 0);
@@ -371,15 +477,18 @@ class TreasuryController extends Controller
             $allSiteExpenses->pluck('voucher_id')->filter()->all()
         ));
 
+        $partnerAllocBankMap = \App\Models\PartnerAllocation::whereNotNull('voucher_id')->pluck('company_bank_account_id', 'voucher_id')->all();
         $allPaymentVouchers = \App\Models\Voucher::where('type', 'Payment')
             ->where('narration', 'not like', '%[Historical]%')
             ->when(!empty($excludedDashboardVoucherIds), function ($q) use ($excludedDashboardVoucherIds) {
                 $q->whereNotIn('id', $excludedDashboardVoucherIds);
             })
-            ->where(function ($q) {
+            ->where(function ($q) use ($partnerAllocBankMap) {
                 $q->whereNotNull('company_bank_account_id')
                   ->orWhere('voucher_number', 'LIKE', 'PY-REF-%')
-                  ->orWhere('narration', 'LIKE', '%Customer Refund%');
+                  ->orWhere('voucher_number', 'LIKE', 'PY-PTR-%')
+                  ->orWhere('narration', 'LIKE', '%Customer Refund%')
+                  ->when(!empty($partnerAllocBankMap), fn($sub) => $sub->orWhereIn('id', array_keys($partnerAllocBankMap)));
             })
             ->orderByDesc('date')
             ->orderByDesc('id')
@@ -406,8 +515,15 @@ class TreasuryController extends Controller
                 }
             }
 
+            if ($selectedProjectId !== '' && !$matchesProject($resolveVoucherProjectId($pv, is_array($refData) ? $refData : null))) {
+                continue;
+            }
+
             if (!$bankAccId && is_array($refData) && !empty($refData['company_bank_account_id'])) {
                 $bankAccId = (int) $refData['company_bank_account_id'];
+            }
+            if (!$bankAccId && isset($partnerAllocBankMap[$pv->id])) {
+                $bankAccId = (int) $partnerAllocBankMap[$pv->id];
             }
 
             $acc = $bankAccounts->firstWhere('id', $bankAccId);
@@ -438,7 +554,7 @@ class TreasuryController extends Controller
             } elseif (str_starts_with($vNoLower, 'pv-broker-') || str_contains($narrationLower, 'broker')) {
                 $customerName = 'Broker Commission Payout';
                 $paymentMode = 'BANK TRANSFER';
-            } elseif (str_starts_with($vNoLower, 'pv-partner-') || str_contains($narrationLower, 'partner') || str_contains($narrationLower, 'allocation')) {
+            } elseif (str_starts_with($vNoLower, 'py-ptr-') || str_starts_with($vNoLower, 'pv-partner-') || str_contains($narrationLower, 'partner') || str_contains($narrationLower, 'allocation')) {
                 $customerName = 'Partner Profit Distribution';
                 $paymentMode = 'BANK TRANSFER';
             } else {
@@ -473,6 +589,74 @@ class TreasuryController extends Controller
             }
         }
 
+        // Outward Debits: Paid Office Rents (where payment was made from a company bank account without a Payment voucher)
+        $paidOfficeRents = \App\Models\OfficeRent::where('payment_status', 'Paid')
+            ->whereNotNull('company_bank_account_id')
+            ->when($allPaymentVouchers->isNotEmpty(), function ($q) use ($allPaymentVouchers) {
+                $pvIds = $allPaymentVouchers->pluck('id')->all();
+                $q->where(function ($sub) use ($pvIds) {
+                    $sub->whereNull('payment_voucher_id')->orWhereNotIn('payment_voucher_id', $pvIds);
+                });
+            })
+            ->orderByDesc('payment_date')
+            ->orderByDesc('id')
+            ->get();
+
+        foreach ($paidOfficeRents as $rent) {
+            $acc = $bankAccounts->firstWhere('id', $rent->company_bank_account_id);
+            if ($selectedProjectId !== '') {
+                $rentProjId = null;
+                $rentText = trim(($rent->office_location ?? '') . ' ' . ($rent->remarks ?? ''));
+                foreach ($projects as $projItem) {
+                    if ($projItem->name && stripos($rentText, $projItem->name) !== false) {
+                        $rentProjId = (int) $projItem->id;
+                        break;
+                    }
+                }
+                if (!$rentProjId && $acc && $acc->account_name) {
+                    foreach ($projects as $projItem) {
+                        if ($projItem->name && stripos($acc->account_name, $projItem->name) !== false) {
+                            $rentProjId = (int) $projItem->id;
+                            break;
+                        }
+                    }
+                }
+                if (!$matchesProject($rentProjId)) {
+                    continue;
+                }
+            }
+
+            $rentAmt = (float) ($rent->net_payable_amount ?? $rent->gross_rent_amount ?? 0);
+            if ($rentAmt <= 0) continue;
+
+            $rentDate = $rent->payment_date ? Carbon::parse($rent->payment_date) : ($rent->voucher_date ? Carbon::parse($rent->voucher_date) : Carbon::parse($rent->created_at));
+            $rentTxn = [
+                'id' => 'rent_' . $rent->id,
+                'date' => $rentDate ? $rentDate->format('d/m/Y') : '—',
+                'raw_date' => $rentDate ? $rentDate->timestamp : 0,
+                'datetime_formatted' => $rentDate ? $rentDate->format('d M Y') : '—',
+                'voucher_no' => 'RENT/' . str_pad((string)$rent->id, 5, '0', STR_PAD_LEFT),
+                'customer_name' => ($rent->landlord_name ?: 'Landlord') . ' (Office Rent - ' . ($rent->rent_period_label ?: ($rent->office_location ?: 'Office')) . ')',
+                'customer_phone' => '',
+                'narration' => 'Office Rent paid to ' . ($rent->landlord_name ?: 'Landlord') . ($rent->rent_period_label ? ' (' . $rent->rent_period_label . ')' : ''),
+                'payment_mode' => 'BANK TRANSFER',
+                'cheque_no' => $rent->payment_reference ?: '—',
+                'drawee_bank' => '—',
+                'bank_ref_no' => $rent->payment_reference ?: ('RENT/' . str_pad((string)$rent->id, 5, '0', STR_PAD_LEFT)),
+                'bank_name' => $acc?->bank_name ?? 'Treasury',
+                'bank_account_id' => $rent->company_bank_account_id,
+                'type' => 'Debit',
+                'amount' => $rentAmt,
+                'balance' => (float)($acc?->current_balance ?? 0),
+                'remarks' => $rent->remarks ?: 'Office Rent Payment'
+            ];
+
+            $allRecentTxns[] = $rentTxn;
+            if ($rent->company_bank_account_id) {
+                $recentTransactions[$rent->company_bank_account_id][] = $rentTxn;
+            }
+        }
+
         // Ensure all bank accounts have an array entry and sort by date descending
         foreach ($bankAccounts as $account) {
             if (!isset($recentTransactions[$account->id])) {
@@ -483,7 +667,67 @@ class TreasuryController extends Controller
         }
         usort($allRecentTxns, fn($a, $b) => ($b['raw_date'] <=> $a['raw_date']));
 
-        // Aggregate All Bank Account Debit Metrics (Payments, Outward Transfers, Expenses)
+        // Compute true project-level bank balances BEFORE applying Contractor/Vendor filter
+        // so Total Bank Balance & per-bank Current Balance always show the corresponding project's balance.
+        foreach ($bankAccounts as $account) {
+            $acctTxns = $recentTransactions[$account->id] ?? [];
+            $acctCreditSum = 0.0;
+            $acctDebitSum = 0.0;
+            foreach ($acctTxns as $t) {
+                if (($t['type'] ?? '') === 'Credit') {
+                    $acctCreditSum += (float)($t['amount'] ?? 0);
+                } elseif (($t['type'] ?? '') === 'Debit') {
+                    $acctDebitSum += (float)($t['amount'] ?? 0);
+                }
+            }
+            $account->project_balance = (float) ($acctCreditSum - $acctDebitSum);
+            $account->display_balance = ($selectedProjectId !== '')
+                ? $account->project_balance
+                : (float) $account->current_balance;
+        }
+
+        if ($selectedProjectId !== '') {
+            $totalBalance = (float) $bankAccounts->sum('display_balance');
+            $availableBalance = $totalBalance;
+            $displayAccountsCount = $bankAccounts->filter(fn ($a) => count($recentTransactions[$a->id] ?? []) > 0 || ($a->pending_count ?? 0) > 0)->count();
+        } else {
+            $displayAccountsCount = $bankAccounts->count();
+        }
+
+        $projectNetBalance = (float) $bankAccounts->sum('project_balance');
+
+        // Now apply Contractor / Vendor party filter ONLY to transactions & debit/realized activity
+        if ($hasPartyFilter) {
+            $matchesParty = function (array $txn) use ($selectedContractorId, $selectedVendorId): bool {
+                $cMatch = ($selectedContractorId !== '' && (string) ($txn['contractor_id'] ?? '') === (string) $selectedContractorId);
+                $vMatch = ($selectedVendorId !== '' && (string) ($txn['vendor_id'] ?? '') === (string) $selectedVendorId);
+                return $cMatch || $vMatch;
+            };
+
+            $allRecentTxns = array_values(array_filter($allRecentTxns, $matchesParty));
+            foreach ($bankAccounts as $account) {
+                $recentTransactions[$account->id] = array_values(array_filter($recentTransactions[$account->id] ?? [], $matchesParty));
+                $account->realized_count = 0;
+                $account->gross_realized_sum = 0.0;
+                $account->realized_sum = 0.0;
+                $account->refund_sum = 0.0;
+                $account->pending_count = 0;
+                $account->pending_sum = 0.0;
+            }
+
+            $totalPendingCount = 0;
+            $totalPendingAmount = 0.0;
+            $totalRealizedCount = 0;
+            $grossRealizedAmount = 0.0;
+            $totalRefundsPaid = 0.0;
+            $totalRealizedAmount = 0.0;
+            $todayRealizedCount = 0;
+            $todayRealizedAmount = 0.0;
+            $bouncedCount = 0;
+            $bouncedAmount = 0.0;
+        }
+
+        // Aggregate Bank Account Debit Metrics (from current filtered transactions)
         $todayStart = Carbon::today()->timestamp;
         $todayEnd = Carbon::tomorrow()->timestamp - 1;
         $totalDebitAmount = 0.0;
@@ -504,22 +748,79 @@ class TreasuryController extends Controller
             }
         }
 
-        // Compute debit totals per individual bank account for statements
+        // Compute credit & debit totals per individual bank account for statements
         foreach ($bankAccounts as $account) {
             $acctTxns = $recentTransactions[$account->id] ?? [];
+            $acctCreditSum = 0.0;
             $acctDebitSum = 0.0;
             $acctDebitCount = 0;
             foreach ($acctTxns as $t) {
-                if (($t['type'] ?? '') === 'Debit') {
+                if (($t['type'] ?? '') === 'Credit') {
+                    $acctCreditSum += (float)($t['amount'] ?? 0);
+                } elseif (($t['type'] ?? '') === 'Debit') {
                     $acctDebitSum += (float)($t['amount'] ?? 0);
                     $acctDebitCount++;
                 }
             }
+            $account->credit_sum = $acctCreditSum;
             $account->debit_sum = $acctDebitSum;
             $account->debit_count = $acctDebitCount;
         }
 
+        $accountsMetrics = [];
+        foreach ($bankAccounts as $account) {
+            $accountsMetrics[(string) $account->id] = [
+                'realized_count'     => (int) $account->realized_count,
+                'gross_realized_sum' => (float) $account->gross_realized_sum,
+                'realized_sum'       => (float) $account->realized_sum,
+                'refund_sum'         => (float) $account->refund_sum,
+                'pending_count'      => (int) $account->pending_count,
+                'pending_sum'        => (float) $account->pending_sum,
+                'debit_sum'          => (float) $account->debit_sum,
+                'debit_count'        => (int) $account->debit_count,
+                'display_balance'    => (float) $account->display_balance,
+            ];
+        }
+
+        $dashboardPayload = [
+            'selectedProjectId'    => $selectedProjectId,
+            'selectedContractorId' => $selectedContractorId,
+            'selectedVendorId'     => $selectedVendorId,
+            'hasPartyFilter'       => $hasPartyFilter,
+            'displayAccountsCount' => $displayAccountsCount,
+            'totalBalance'         => $totalBalance,
+            'totalDebitAmount'     => $totalDebitAmount,
+            'totalDebitCount'      => $totalDebitCount,
+            'todayDebitAmount'     => $todayDebitAmount,
+            'todayDebitCount'      => $todayDebitCount,
+            'totalPendingCount'    => $totalPendingCount,
+            'totalPendingAmount'   => $totalPendingAmount,
+            'totalRealizedCount'   => $totalRealizedCount,
+            'grossRealizedAmount'  => $grossRealizedAmount,
+            'totalRefundsPaid'     => $totalRefundsPaid,
+            'totalRealizedAmount'  => $totalRealizedAmount,
+            'todayRealizedCount'   => $todayRealizedCount,
+            'todayRealizedAmount'  => $todayRealizedAmount,
+            'accountsMetrics'      => $accountsMetrics,
+            'recentTransactions'   => $recentTransactions,
+        ];
+
+        if ($request->ajax() || $request->wantsJson()) {
+            return response()->json($dashboardPayload);
+        }
+
         return view('treasury.dashboard', compact(
+            'projects',
+            'contractors',
+            'vendors',
+            'defaultProjectId',
+            'selectedProjectId',
+            'selectedContractorId',
+            'selectedVendorId',
+            'hasPartyFilter',
+            'displayAccountsCount',
+            'projectNetBalance',
+            'dashboardPayload',
             'bankAccounts',
             'totalBalance',
             'availableBalance',
@@ -1139,8 +1440,12 @@ class TreasuryController extends Controller
     /**
      * Get total customer refunds paid out from posted vouchers.
      */
-    private function getTotalCustomerRefunds(): float
+    private function getTotalCustomerRefunds(?string $projectId = null): float
     {
+        $saleIds = ($projectId !== null && $projectId !== '')
+            ? \App\Models\Sale::where('project_id', $projectId)->pluck('id')->all()
+            : null;
+
         $postedRefundVouchers = DB::table('vouchers')
             ->whereIn('type', ['Receipt', 'Payment'])
             ->where('status', 'Posted')
@@ -1153,6 +1458,9 @@ class TreasuryController extends Controller
             if (!empty($refData['allocations']) && is_array($refData['allocations'])) {
                 foreach ($refData['allocations'] as $alloc) {
                     if (($alloc['type'] ?? '') === 'refund' && !empty($alloc['target_id'])) {
+                        if ($saleIds !== null && !in_array((int)$alloc['target_id'], $saleIds, true)) {
+                            continue;
+                        }
                         $totalRefundsPaid += (float)($alloc['amount'] ?? 0);
                     }
                 }
@@ -1164,8 +1472,12 @@ class TreasuryController extends Controller
     /**
      * Get customer refunds broken down by company bank account ID.
      */
-    private function getCustomerRefundsByBankAccount(): array
+    private function getCustomerRefundsByBankAccount(?string $projectId = null): array
     {
+        $saleIds = ($projectId !== null && $projectId !== '')
+            ? \App\Models\Sale::where('project_id', $projectId)->pluck('id')->all()
+            : null;
+
         $postedRefundVouchers = DB::table('vouchers')
             ->whereIn('type', ['Receipt', 'Payment'])
             ->where('status', 'Posted')
@@ -1178,6 +1490,9 @@ class TreasuryController extends Controller
             if (!empty($refData['allocations']) && is_array($refData['allocations'])) {
                 foreach ($refData['allocations'] as $alloc) {
                     if (($alloc['type'] ?? '') === 'refund' && !empty($alloc['target_id'])) {
+                        if ($saleIds !== null && !in_array((int)$alloc['target_id'], $saleIds, true)) {
+                            continue;
+                        }
                         $amount = (float)($alloc['amount'] ?? 0);
                         $bankId = $v->company_bank_account_id ?: ($refData['company_bank_account_id'] ?? null);
                         if (!$bankId) {
