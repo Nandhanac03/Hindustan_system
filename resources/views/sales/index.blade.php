@@ -253,9 +253,9 @@
 
     {{-- Filter-Reactive Summary Bar (Matching Unit Master Summary Style) --}}
     <div class="bg-gradient-to-r from-[#FAF8F2] to-white border border-[#EFECE1] shadow-sm rounded-3xl py-6 px-8">
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6 items-center">
+        <div class="flex flex-wrap items-center justify-between gap-6">
             <!-- Summary Icon Column -->
-            <div class="flex items-center gap-3">
+            <div class="flex items-center gap-3 shrink-0">
                 <div class="w-10 h-10 rounded-full bg-[#FAF0D7] text-[#9C6D3B] flex items-center justify-center shadow-sm border border-[#EFECE1] shrink-0">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16m-7 6h7"/>
@@ -265,70 +265,62 @@
             </div>
 
             <!-- Total Sale Units -->
-            <div class="flex items-center gap-3 pl-2 border-l border-slate-200">
+            <div class="flex items-center gap-3 pl-4 border-l border-slate-200 shrink-0">
                 <span class="w-5 h-5 rounded-lg bg-rose-600 shadow-sm shrink-0"></span>
                 <div class="min-w-0">
                     <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Total Sale Units</span>
-                    <div class="flex flex-wrap items-baseline gap-2 mt-1">
-                        <span id="salesSummaryTotalUnits"
-                              class="text-slate-800 font-black text-xl font-mono"
-                              x-text="salesSummary.totalSaleUnits">0</span>
-                        <span id="salesSummaryUnitsBreakdown"
-                              class="font-bold font-mono text-slate-500"
-                              style="font-size: 11px;"
-                              x-text="'(' + salesSummary.soldNonParkingUnits + (salesSummary.soldNonParkingUnits === 1 ? ' Unit' : ' Units') + ' · ' + salesSummary.soldParkingUnits + ' Parking)'">(0 Units · 0 Parking)</span>
-                    </div>
+                    <span id="salesSummaryTotalUnits"
+                          class="block text-slate-800 font-black text-lg font-mono whitespace-nowrap mt-0.5"
+                          x-text="salesSummary.totalSaleUnits">0</span>
+                    <span id="salesSummaryUnitsBreakdown"
+                          class="block font-bold font-mono text-slate-500 whitespace-nowrap mt-0.5"
+                          style="font-size: 11px;"
+                          x-text="'(' + salesSummary.soldNonParkingUnits + (salesSummary.soldNonParkingUnits === 1 ? ' Unit' : ' Units') + ' · ' + salesSummary.soldParkingUnits + ' Parking)'">(0 Units · 0 Parking)</span>
                 </div>
             </div>
 
             <!-- Total Sales -->
-            <div class="flex items-center gap-3 pl-2 border-l border-slate-200">
+            <div class="flex items-center gap-3 pl-4 border-l border-slate-200 shrink-0">
                 <span class="w-5 h-5 rounded-lg bg-emerald-500 shadow-sm shrink-0"></span>
                 <div class="min-w-0">
                     <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Total Sales</span>
-                    <div class="flex flex-wrap items-baseline gap-2 mt-1">
-                        <span id="salesSummaryTotalSales"
-                              class="text-slate-800 font-black text-xl font-mono"
-                              x-text="formatSummaryCurrency(salesSummary.totalSales)">₹0.00</span>
-                        <span id="salesSummaryBookingsCount"
-                              class="font-bold font-mono text-emerald-700"
-                              style="font-size: 11px;"
-                              x-text="'(' + salesSummary.bookingsCount + (salesSummary.bookingsCount === 1 ? ' Booking' : ' Bookings') + ')'">(0 Bookings)</span>
-                    </div>
+                    <span id="salesSummaryTotalSales"
+                          class="block text-slate-800 font-black text-lg font-mono whitespace-nowrap mt-0.5"
+                          x-text="formatSummaryCurrency(salesSummary.totalSales)">₹0.00</span>
+                    <span id="salesSummaryBookingsCount"
+                          class="block font-bold font-mono text-emerald-700 whitespace-nowrap mt-0.5"
+                          style="font-size: 11px;"
+                          x-text="'(' + salesSummary.bookingsCount + (salesSummary.bookingsCount === 1 ? ' Booking' : ' Bookings') + ')'">(0 Bookings)</span>
                 </div>
             </div>
 
             <!-- Collections -->
-            <div class="flex items-center gap-3 pl-2 border-l border-slate-200"
+            <div class="flex items-center gap-3 pl-4 border-l border-slate-200 shrink-0"
                  :title="'Gross Realized: ' + formatSummaryCurrency(salesSummary.grossRealized) + ' - Refund Paid: ' + formatSummaryCurrency(salesSummary.totalRefundsPaid)">
                 <span class="w-5 h-5 rounded-lg shadow-sm shrink-0" style="background-color: #a38c29;"></span>
                 <div class="min-w-0">
                     <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Collections</span>
-                    <div class="flex flex-wrap items-baseline gap-2 mt-1">
-                        <span id="salesSummaryTotalCollections"
-                              class="text-slate-800 font-black text-xl font-mono"
-                              x-text="formatSummaryCurrency(salesSummary.totalCollections)">₹0.00</span>
-                        <span class="font-bold font-mono text-slate-500" style="font-size: 11px;">
-                            (Realized Collections<span id="salesSummaryRefundNote" x-show="salesSummary.totalRefundsPaid > 0" x-cloak class="text-rose-600" x-text="' · After ' + formatSummaryCurrency(salesSummary.totalRefundsPaid) + ' Refund'"></span>)
-                        </span>
-                    </div>
+                    <span id="salesSummaryTotalCollections"
+                          class="block text-slate-800 font-black text-lg font-mono whitespace-nowrap mt-0.5"
+                          x-text="formatSummaryCurrency(salesSummary.totalCollections)">₹0.00</span>
+                    <span class="block font-bold font-mono text-slate-500 mt-0.5" style="font-size: 11px;">
+                        (Realized Collections<span id="salesSummaryRefundNote" x-show="salesSummary.totalRefundsPaid > 0" x-cloak class="text-rose-600" x-text="' · After ' + formatSummaryCurrency(salesSummary.totalRefundsPaid) + ' Refund'"></span>)
+                    </span>
                 </div>
             </div>
 
             <!-- Total Sale Per Sq Ft -->
-            <div class="flex items-center gap-3 pl-2 border-l border-slate-200"
+            <div class="flex items-center gap-3 pl-4 border-l border-slate-200 shrink-0"
                  :title="'Sum of Sale Rate / Sq Ft across ' + salesSummary.bookingsCount + (salesSummary.bookingsCount === 1 ? ' booking' : ' bookings') + ' | Built Up Area (In Sq Ft): ' + salesSummary.totalSoldSqFt.toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' Sq Ft'">
                 <span class="w-5 h-5 rounded-lg bg-indigo-500 shadow-sm shrink-0"></span>
                 <div class="min-w-0">
                     <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Total Sale / Sq Ft</span>
-                    <div class="flex flex-wrap items-baseline gap-2 mt-1">
-                        <span id="salesSummaryPerSqFt"
-                              class="text-slate-800 font-black text-xl font-mono"
-                              x-text="formatSummaryCurrency(salesSummary.totalSalePerSqFt)">₹0.00</span>
-                        <span id="salesSummarySqFtMeta"
-                              class="font-bold font-mono text-indigo-700"
-                              style="font-size: 11px;">(Built Up Area (In Sq Ft): <span id="salesSummarySqFtNum" class="text-rose-600" x-text="(Math.round(salesSummary.totalSoldSqFt * 100) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })">0</span> Sq Ft)</span>
-                    </div>
+                    <span id="salesSummaryPerSqFt"
+                          class="block text-slate-800 font-black text-lg font-mono whitespace-nowrap mt-0.5"
+                          x-text="formatSummaryCurrency(salesSummary.totalSalePerSqFt)">₹0.00</span>
+                    <span id="salesSummarySqFtMeta"
+                          class="block font-bold font-mono text-indigo-700 mt-0.5"
+                          style="font-size: 11px;">(Built Up Area (In Sq Ft): <span id="salesSummarySqFtNum" class="text-rose-600" x-text="(Math.round(salesSummary.totalSoldSqFt * 100) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })">0</span> Sq Ft)</span>
                 </div>
             </div>
         </div>
