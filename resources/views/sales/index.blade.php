@@ -252,7 +252,7 @@
     </div>
 
     {{-- Filter-Reactive Summary Bar (Matching Unit Master Summary Style) --}}
-    <div class="bg-gradient-to-r from-[#FAF8F2] to-white border border-[#EFECE1] shadow-sm rounded-3xl py-6 px-8">
+    <div class="bg-gradient-to-r from-[#FAF8F2] to-white border border-[#EFECE1] shadow-sm rounded-3xl py-6 px-8 space-y-5">
         <div class="flex flex-wrap items-center justify-between gap-6">
             <!-- Summary Icon Column -->
             <div class="flex items-center gap-3 shrink-0">
@@ -308,19 +308,29 @@
                     </span>
                 </div>
             </div>
+        </div>
 
-            <!-- Total Sale Per Sq Ft -->
-            <div class="flex items-center gap-3 pl-4 border-l border-slate-200 shrink-0"
-                 :title="'Sum of Sale Rate / Sq Ft across ' + salesSummary.bookingsCount + (salesSummary.bookingsCount === 1 ? ' booking' : ' bookings') + ' | Built Up Area (In Sq Ft): ' + salesSummary.totalSoldSqFt.toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' Sq Ft'">
+        <!-- Area Summary Row (Built Up Area & Carpet Area) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-5 border-t border-[#EFECE1] items-center">
+            <!-- Built Up Area (In Sq Ft) -->
+            <div class="flex items-center gap-3 pl-4 border-l border-slate-200">
                 <span class="w-5 h-5 rounded-lg bg-indigo-500 shadow-sm shrink-0"></span>
                 <div class="min-w-0">
-                    <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Total Sale / Sq Ft</span>
-                    <span id="salesSummaryPerSqFt"
+                    <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Built Up Area (In Sq Ft)</span>
+                    <span id="salesSummaryBuiltUp"
                           class="block text-slate-800 font-black text-lg font-mono whitespace-nowrap mt-0.5"
-                          x-text="formatSummaryCurrency(salesSummary.totalSalePerSqFt)">₹0.00</span>
-                    <span id="salesSummarySqFtMeta"
-                          class="block font-bold font-mono text-indigo-700 mt-0.5"
-                          style="font-size: 11px;">(Built Up Area (In Sq Ft): <span id="salesSummarySqFtNum" class="text-rose-600" x-text="(Math.round(salesSummary.totalSoldSqFt * 100) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })">0</span> Sq Ft)</span>
+                          x-text="(Math.round(salesSummary.totalBuiltUpSqFt * 100) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' Sq Ft'">0 Sq Ft</span>
+                </div>
+            </div>
+
+            <!-- Carpet Area (In Sq Ft) -->
+            <div class="flex items-center gap-3 pl-4 border-l border-slate-200">
+                <span class="w-5 h-5 rounded-lg bg-emerald-500 shadow-sm shrink-0"></span>
+                <div class="min-w-0">
+                    <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Carpet Area (In Sq Ft)</span>
+                    <span id="salesSummaryCarpet"
+                          class="block text-slate-800 font-black text-lg font-mono whitespace-nowrap mt-0.5"
+                          x-text="(Math.round(salesSummary.totalCarpetSqFt * 100) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' Sq Ft'">0 Sq Ft</span>
                 </div>
             </div>
         </div>
@@ -2773,8 +2783,8 @@ function salesApp() {
             let totalSaleUnits = 0;
             let soldNonParkingUnits = 0;
             let soldParkingUnits = 0;
-            let totalSoldSqFt = 0;
-            let totalSalePerSqFt = 0;
+            let totalBuiltUpSqFt = 0;
+            let totalCarpetSqFt = 0;
             let bookingsCount = 0;
             let grossRealized = 0;
             let totalRefundsPaid = 0;
@@ -2793,8 +2803,8 @@ function salesApp() {
                     totalSales += Number(s.total_amount || 0);
                     bookingsCount++;
 
-                    let saleSqFt = 0;
-                    let saleRateSum = 0;
+                    let saleBuiltUp = 0;
+                    let saleCarpet = 0;
                     let saleUnitsCount = 0;
                     let saleNonParking = 0;
                     let saleParking = 0;
@@ -2806,14 +2816,8 @@ function salesApp() {
                                 saleParking++;
                             } else {
                                 saleNonParking++;
-                                const area = Number((su.unit ? su.unit.built_up_area : 0) || su.area_sqft || 0);
-                                saleSqFt += area;
-                                let rate = Number(su.rate_per_sqft || (su.unit ? su.unit.sale_rate_per_sqft : 0) || 0);
-                                if (rate <= 0 && area > 0) {
-                                    const amt = Number(su.base_amount || su.line_total || 0);
-                                    if (amt > 0) rate = amt / area;
-                                }
-                                saleRateSum += rate;
+                                saleBuiltUp += Number((su.unit ? su.unit.built_up_area : 0) || su.area_sqft || 0);
+                                saleCarpet += Number(su.unit ? su.unit.carpet_area : 0);
                             }
                         });
                     } else if (s.unit) {
@@ -2822,15 +2826,15 @@ function salesApp() {
                             saleParking = 1;
                         } else {
                             saleNonParking = 1;
-                            saleSqFt = Number(s.unit.built_up_area || 0);
-                            saleRateSum = Number(s.unit.sale_rate_per_sqft || (saleSqFt > 0 && s.sale_amount ? Number(s.sale_amount) / saleSqFt : 0));
+                            saleBuiltUp = Number(s.unit.built_up_area || 0);
+                            saleCarpet = Number(s.unit.carpet_area || 0);
                         }
                     }
                     totalSaleUnits += saleUnitsCount;
                     soldNonParkingUnits += saleNonParking;
                     soldParkingUnits += saleParking;
-                    totalSoldSqFt += saleSqFt;
-                    totalSalePerSqFt += saleRateSum;
+                    totalBuiltUpSqFt += saleBuiltUp;
+                    totalCarpetSqFt += saleCarpet;
                 }
                 if (Array.isArray(s.receipts)) {
                     s.receipts.forEach(r => {
@@ -2848,8 +2852,8 @@ function salesApp() {
                 totalSaleUnits,
                 soldNonParkingUnits,
                 soldParkingUnits,
-                totalSoldSqFt,
-                totalSalePerSqFt,
+                totalBuiltUpSqFt,
+                totalCarpetSqFt,
                 bookingsCount,
                 grossRealized,
                 totalRefundsPaid,
