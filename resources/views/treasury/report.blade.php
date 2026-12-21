@@ -283,7 +283,7 @@
     }
     .trp-filter-grid {
         display: grid !important;
-        grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+        grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
         gap: 10px !important;
         width: 100% !important;
         min-width: 0 !important;
@@ -625,7 +625,7 @@
         {{-- ── 4. Standard ERP Filter Bar Directly Above Table ── --}}
         <div class="erp-filter-card print:hidden">
             <div class="erp-filter-container trp-filter-bar">
-                <div class="trp-filter-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 items-center gap-2.5 w-full min-w-0">
+                <div class="trp-filter-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 items-center gap-2.5 w-full min-w-0">
                     
                     {{-- 1. Live Instant Search Input --}}
                     <div class="relative group min-w-0">
@@ -634,7 +634,7 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
                             </svg>
                         </div>
-                        <input type="text" x-model.debounce.250ms="filters.search" placeholder="Search ref, counterparty, voucher..." autocomplete="off"
+                        <input type="text" x-model.debounce.250ms="filters.search" placeholder="Search ref, vendor, contractor, voucher..." autocomplete="off"
                                class="w-full erp-search-input pl-8 pr-7 text-xs">
                         <div class="absolute inset-y-0 right-0 pr-2 flex items-center" x-show="filters.search && filters.search.length > 0" style="display: none;">
                             <button type="button" @click="filters.search = ''" class="p-1 rounded-md bg-slate-200/70 hover:bg-rose-500 hover:text-white text-slate-600 transition cursor-pointer" title="Clear Search">
@@ -646,7 +646,7 @@
                     {{-- 2. Project Filter (Custom Searchable Gold Popover) --}}
                     <div class="relative w-full min-w-0" @click.outside="projectDropdownOpen = false">
                         <button type="button"
-                                @click="projectDropdownOpen = !projectDropdownOpen; if (projectDropdownOpen) { fyFilterOpen = false; $nextTick(() => $refs.projectSearchInput?.focus()); }"
+                                @click="projectDropdownOpen = !projectDropdownOpen; if (projectDropdownOpen) { contractorDropdownOpen = false; vendorDropdownOpen = false; fyFilterOpen = false; $nextTick(() => $refs.projectSearchInput?.focus()); }"
                                 class="erp-dropdown-trigger"
                                 :class="projectDropdownOpen ? 'active' : ''">
                             <div class="flex items-center gap-1.5 overflow-hidden min-w-0 flex-1">
@@ -815,7 +815,151 @@
                         </div>
                     </div>
 
-                    {{-- 3. Flow Direction Filter (Custom Popover) --}}
+                    {{-- 4. Contractor Filter (Custom Searchable Gold Popover) --}}
+                    <div class="relative w-full min-w-0" @click.outside="contractorDropdownOpen = false">
+                        <button type="button"
+                                @click="contractorDropdownOpen = !contractorDropdownOpen; if (contractorDropdownOpen) { projectDropdownOpen = false; vendorDropdownOpen = false; fyFilterOpen = false; $nextTick(() => $refs.contractorSearchInput?.focus()); }"
+                                class="erp-dropdown-trigger"
+                                :class="contractorDropdownOpen ? 'active' : ''">
+                            <div class="flex items-center gap-1.5 overflow-hidden min-w-0 flex-1">
+                                <svg class="w-3.5 h-3.5 text-[#a38c29] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                </svg>
+                                <span class="truncate text-xs font-bold"
+                                      :class="filters.contractor_id ? 'text-slate-900 font-extrabold' : 'text-slate-500 font-medium'"
+                                      x-text="getSelectedContractorName()">— All Contractors —</span>
+                            </div>
+
+                            <div class="flex items-center gap-1 shrink-0 ml-1">
+                                <template x-if="filters.contractor_id">
+                                    <span @click.stop="selectContractor('');" class="p-0.5 text-slate-400 hover:text-rose-600 rounded-full hover:bg-slate-100 transition cursor-pointer" title="Clear contractor selection">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                                    </span>
+                                </template>
+                                <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200" :class="contractorDropdownOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                            </div>
+                        </button>
+
+                        <div x-show="contractorDropdownOpen" x-cloak
+                             x-transition:enter="transition ease-out duration-150"
+                             x-transition:enter-start="opacity-0 translate-y-1"
+                             x-transition:enter-end="opacity-100 translate-y-0"
+                             x-transition:leave="transition ease-in duration-100"
+                             x-transition:leave-start="opacity-100 translate-y-0"
+                             x-transition:leave-end="opacity-0 translate-y-1"
+                             class="erp-dropdown-popover"
+                             style="display: none;">
+
+                            <div class="p-2 bg-slate-50 border-b border-slate-100 sticky top-0 z-10">
+                                <div class="relative">
+                                    <svg class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                                    </svg>
+                                    <input type="text" x-model="contractorSearch" x-ref="contractorSearchInput" placeholder="Search contractor..."
+                                           class="w-full pl-8 pr-7 py-1.5 bg-white border border-slate-200 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/10 rounded-xl text-xs focus:outline-none transition-all placeholder:text-slate-400 font-medium"
+                                           @keydown.escape="contractorDropdownOpen = false">
+                                    <template x-if="contractorSearch">
+                                        <button type="button" @click="contractorSearch = ''; $refs.contractorSearchInput?.focus()" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">✕</button>
+                                    </template>
+                                </div>
+                            </div>
+
+                            <button type="button" @click="selectContractor('');"
+                                    class="w-full px-3.5 py-2 text-left text-xs font-bold text-slate-500 hover:bg-amber-50/50 hover:text-[#8a7522] border-b border-slate-100 flex items-center justify-between transition cursor-pointer"
+                                    :class="!filters.contractor_id ? 'bg-[#a38c29]/10 text-[#8a7522] font-black' : ''">
+                                <span>— All Contractors —</span>
+                                <span class="text-[10px] text-slate-400 font-normal" x-text="'(' + (contractorsList ? contractorsList.length : 0) + ')'"></span>
+                            </button>
+
+                            <div class="overflow-y-auto flex-1 p-1 space-y-0.5 max-h-52">
+                                <template x-for="c in getFilteredContractorsList(contractorSearch)" :key="c.id">
+                                    <button type="button" @click="selectContractor(c.id);"
+                                            class="w-full px-2.5 py-1.5 text-left text-xs rounded-xl transition-all duration-150 flex items-center justify-between gap-2 group cursor-pointer font-medium"
+                                            :class="String(filters.contractor_id) === String(c.id) ? 'bg-[#a38c29]/15 text-[#8a7522] font-black' : 'hover:bg-slate-50 text-slate-700'">
+                                        <span class="truncate text-xs" :class="String(filters.contractor_id) === String(c.id) ? 'text-[#8a7522] font-bold' : 'text-slate-800'" x-text="c.name"></span>
+                                    </button>
+                                </template>
+
+                                <div x-show="getFilteredContractorsList(contractorSearch).length === 0" class="py-4 text-center text-slate-400 text-xs">
+                                    No contractors found
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- 5. Vendor Filter (Custom Searchable Gold Popover) --}}
+                    <div class="relative w-full min-w-0" @click.outside="vendorDropdownOpen = false">
+                        <button type="button"
+                                @click="vendorDropdownOpen = !vendorDropdownOpen; if (vendorDropdownOpen) { projectDropdownOpen = false; contractorDropdownOpen = false; fyFilterOpen = false; $nextTick(() => $refs.vendorSearchInput?.focus()); }"
+                                class="erp-dropdown-trigger"
+                                :class="vendorDropdownOpen ? 'active' : ''">
+                            <div class="flex items-center gap-1.5 overflow-hidden min-w-0 flex-1">
+                                <svg class="w-3.5 h-3.5 text-[#a38c29] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                                </svg>
+                                <span class="truncate text-xs font-bold"
+                                      :class="filters.vendor_id ? 'text-slate-900 font-extrabold' : 'text-slate-500 font-medium'"
+                                      x-text="getSelectedVendorName()">— All Vendors —</span>
+                            </div>
+
+                            <div class="flex items-center gap-1 shrink-0 ml-1">
+                                <template x-if="filters.vendor_id">
+                                    <span @click.stop="selectVendor('');" class="p-0.5 text-slate-400 hover:text-rose-600 rounded-full hover:bg-slate-100 transition cursor-pointer" title="Clear vendor selection">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                                    </span>
+                                </template>
+                                <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200" :class="vendorDropdownOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                            </div>
+                        </button>
+
+                        <div x-show="vendorDropdownOpen" x-cloak
+                             x-transition:enter="transition ease-out duration-150"
+                             x-transition:enter-start="opacity-0 translate-y-1"
+                             x-transition:enter-end="opacity-100 translate-y-0"
+                             x-transition:leave="transition ease-in duration-100"
+                             x-transition:leave-start="opacity-100 translate-y-0"
+                             x-transition:leave-end="opacity-0 translate-y-1"
+                             class="erp-dropdown-popover"
+                             style="display: none;">
+
+                            <div class="p-2 bg-slate-50 border-b border-slate-100 sticky top-0 z-10">
+                                <div class="relative">
+                                    <svg class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                                    </svg>
+                                    <input type="text" x-model="vendorSearch" x-ref="vendorSearchInput" placeholder="Search vendor..."
+                                           class="w-full pl-8 pr-7 py-1.5 bg-white border border-slate-200 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/10 rounded-xl text-xs focus:outline-none transition-all placeholder:text-slate-400 font-medium"
+                                           @keydown.escape="vendorDropdownOpen = false">
+                                    <template x-if="vendorSearch">
+                                        <button type="button" @click="vendorSearch = ''; $refs.vendorSearchInput?.focus()" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">✕</button>
+                                    </template>
+                                </div>
+                            </div>
+
+                            <button type="button" @click="selectVendor('');"
+                                    class="w-full px-3.5 py-2 text-left text-xs font-bold text-slate-500 hover:bg-amber-50/50 hover:text-[#8a7522] border-b border-slate-100 flex items-center justify-between transition cursor-pointer"
+                                    :class="!filters.vendor_id ? 'bg-[#a38c29]/10 text-[#8a7522] font-black' : ''">
+                                <span>— All Vendors —</span>
+                                <span class="text-[10px] text-slate-400 font-normal" x-text="'(' + (vendorsList ? vendorsList.length : 0) + ')'"></span>
+                            </button>
+
+                            <div class="overflow-y-auto flex-1 p-1 space-y-0.5 max-h-52">
+                                <template x-for="v in getFilteredVendorsList(vendorSearch)" :key="v.id">
+                                    <button type="button" @click="selectVendor(v.id);"
+                                            class="w-full px-2.5 py-1.5 text-left text-xs rounded-xl transition-all duration-150 flex items-center justify-between gap-2 group cursor-pointer font-medium"
+                                            :class="String(filters.vendor_id) === String(v.id) ? 'bg-[#a38c29]/15 text-[#8a7522] font-black' : 'hover:bg-slate-50 text-slate-700'">
+                                        <span class="truncate text-xs" :class="String(filters.vendor_id) === String(v.id) ? 'text-[#8a7522] font-bold' : 'text-slate-800'" x-text="v.name"></span>
+                                    </button>
+                                </template>
+
+                                <div x-show="getFilteredVendorsList(vendorSearch).length === 0" class="py-4 text-center text-slate-400 text-xs">
+                                    No vendors found
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- 6. Flow Direction Filter (Custom Popover) --}}
                     <div class="relative w-full min-w-0" 
                          x-data="{ 
                             open: false, 
@@ -968,6 +1112,12 @@
                         </template>
                         <template x-if="filters.project_id">
                             <span>· Project: <strong class="text-[#8a7522] font-bold" x-text="getSelectedProjectName()"></strong></span>
+                        </template>
+                        <template x-if="filters.contractor_id">
+                            <span>· Contractor: <strong class="text-[#8a7522] font-bold" x-text="getSelectedContractorName()"></strong></span>
+                        </template>
+                        <template x-if="filters.vendor_id">
+                            <span>· Vendor: <strong class="text-[#8a7522] font-bold" x-text="getSelectedVendorName()"></strong></span>
                         </template>
                         <template x-if="filters.date_from || filters.date_to">
                             <span>
@@ -1390,12 +1540,20 @@ function treasuryReportApp() {
         allTransactions: @js($allTransactions),
         bankAccounts: @js($bankAccounts),
         projectsList: @js(collect($projects ?? [])->map(fn($p) => ['id' => (string) $p->id, 'name' => $p->name, 'is_active' => (bool) $p->is_active])->values()),
+        contractorsList: @js(collect($contractors ?? [])->map(fn($c) => ['id' => (string) $c->id, 'name' => $c->name])->values()),
+        vendorsList: @js(collect($vendors ?? [])->map(fn($v) => ['id' => (string) $v->id, 'name' => $v->name])->values()),
         defaultProjectId: @js((string) ($defaultProjectId ?? '')),
         projectDropdownOpen: false,
+        contractorDropdownOpen: false,
+        vendorDropdownOpen: false,
         projectSearch: '',
+        contractorSearch: '',
+        vendorSearch: '',
         fyFilterOpen: false,
         filters: {
             project_id: @js((string) ($selectedProjectId ?? '')),
+            contractor_id: @js((string) ($selectedContractorId ?? '')),
+            vendor_id: @js((string) ($selectedVendorId ?? '')),
             bank_account_id: @js((string)$selectedBankId),
             flow_type: @js($flowType),
             financial_year: @js($financialYear ?? 'All'),
@@ -1503,8 +1661,14 @@ function treasuryReportApp() {
 
         resetFilters() {
             this.filters.project_id = this.defaultProjectId;
+            this.filters.contractor_id = '';
+            this.filters.vendor_id = '';
             this.projectDropdownOpen = false;
+            this.contractorDropdownOpen = false;
+            this.vendorDropdownOpen = false;
             this.projectSearch = '';
+            this.contractorSearch = '';
+            this.vendorSearch = '';
             this.filters.bank_account_id = 'all';
             this.filters.flow_type = 'all';
             this.filters.financial_year = 'All';
@@ -1534,10 +1698,52 @@ function treasuryReportApp() {
             return list.filter(p => (p.name || '').toLowerCase().includes(q));
         },
 
+        selectContractor(contractorId) {
+            this.filters.contractor_id = (contractorId !== '' && contractorId !== null && contractorId !== undefined) ? String(contractorId) : '';
+            this.contractorDropdownOpen = false;
+            this.contractorSearch = '';
+            this.currentPage = 1;
+        },
+
+        getSelectedContractorName() {
+            if (!this.filters.contractor_id) return '— All Contractors —';
+            const c = (this.contractorsList || []).find(x => String(x.id) === String(this.filters.contractor_id));
+            return c ? c.name : '— All Contractors —';
+        },
+
+        getFilteredContractorsList(search = '') {
+            const list = this.contractorsList || [];
+            if (!search) return list;
+            const q = search.toLowerCase().trim();
+            return list.filter(c => (c.name || '').toLowerCase().includes(q));
+        },
+
+        selectVendor(vendorId) {
+            this.filters.vendor_id = (vendorId !== '' && vendorId !== null && vendorId !== undefined) ? String(vendorId) : '';
+            this.vendorDropdownOpen = false;
+            this.vendorSearch = '';
+            this.currentPage = 1;
+        },
+
+        getSelectedVendorName() {
+            if (!this.filters.vendor_id) return '— All Vendors —';
+            const v = (this.vendorsList || []).find(x => String(x.id) === String(this.filters.vendor_id));
+            return v ? v.name : '— All Vendors —';
+        },
+
+        getFilteredVendorsList(search = '') {
+            const list = this.vendorsList || [];
+            if (!search) return list;
+            const q = search.toLowerCase().trim();
+            return list.filter(v => (v.name || '').toLowerCase().includes(q));
+        },
+
         get filteredTransactions() {
             const pId = this.filters.project_id;
             const pObj = (pId && pId !== 'all') ? (this.projectsList || []).find(x => String(x.id) === String(pId)) : null;
             const targetProjectName = pObj ? (pObj.name || '').trim().toLowerCase() : '';
+            const cId = this.filters.contractor_id;
+            const vId = this.filters.vendor_id;
             const bId = this.filters.bank_account_id;
             const flow = this.filters.flow_type;
             const from = this.filters.date_from;
@@ -1549,6 +1755,13 @@ function treasuryReportApp() {
                     if (t.project_id !== undefined && t.project_id !== null && String(t.project_id) !== '') {
                         if (String(t.project_id) !== String(pId)) return false;
                     } else if (!targetProjectName || (t.project_name || '').trim().toLowerCase() !== targetProjectName) {
+                        return false;
+                    }
+                }
+                if (cId || vId) {
+                    const cMatch = cId && t.contractor_id !== undefined && t.contractor_id !== null && String(t.contractor_id) === String(cId);
+                    const vMatch = vId && t.vendor_id !== undefined && t.vendor_id !== null && String(t.vendor_id) === String(vId);
+                    if (!cMatch && !vMatch) {
                         return false;
                     }
                 }
@@ -1566,13 +1779,17 @@ function treasuryReportApp() {
                 }
                 if (q) {
                     const haystack = (
-                        (t.voucher_no || '') + ' ' + 
-                        (t.counterparty || '') + ' ' + 
-                        (t.narration || '') + ' ' + 
-                        (t.reference_no || '') + ' ' + 
-                        (t.category || '') + ' ' + 
+                        (t.voucher_no || '') + ' ' +
+                        (t.counterparty || '') + ' ' +
+                        (t.contractor_name || '') + ' ' +
+                        (t.vendor_name || '') + ' ' +
+                        (t.project_name || '') + ' ' +
+                        (t.narration || '') + ' ' +
+                        (t.reference_no || '') + ' ' +
+                        (t.category || '') + ' ' +
                         (t.bank_name || '') + ' ' +
-                        (t.payment_mode || '')
+                        (t.payment_mode || '') + ' ' +
+                        (t.date_formatted || '')
                     ).toLowerCase();
                     if (!haystack.includes(q)) {
                         return false;
@@ -1793,9 +2010,11 @@ function treasuryReportApp() {
                 worksheet.mergeCells('A2:M2');
                 const subCell = worksheet.getCell('A2');
                 const projectLabel = (this.filters.project_id && this.filters.project_id !== 'all') ? this.getSelectedProjectName() : 'All Projects';
+                const contractorLabel = this.filters.contractor_id ? this.getSelectedContractorName() : 'All Contractors';
+                const vendorLabel = this.filters.vendor_id ? this.getSelectedVendorName() : 'All Vendors';
                 const bankLabel = this.filters.bank_account_id === 'all' ? 'All Company Accounts' : this.activeBankName;
                 const rangeLabel = (this.filters.date_from || this.filters.date_to) ? `${this.filters.date_from || 'Beginning'} to ${this.filters.date_to || 'Today'}` : 'All Dates';
-                subCell.value = `Project: ${projectLabel} | Bank Account: ${bankLabel} | Period: ${rangeLabel} | Generated: ${new Date().toLocaleDateString('en-GB')}`;
+                subCell.value = `Project: ${projectLabel} | Contractor: ${contractorLabel} | Vendor: ${vendorLabel} | Bank Account: ${bankLabel} | Period: ${rangeLabel} | Generated: ${new Date().toLocaleDateString('en-GB')}`;
                 subCell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
                 subCell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
                 for (let c = 1; c <= totalCols; c++) {

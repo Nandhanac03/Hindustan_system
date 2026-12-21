@@ -850,6 +850,11 @@ class TreasuryController extends Controller
     {
         $projects = \App\Models\Project::orderBy('name')
             ->get(['id', 'name', 'is_active']);
+        $contractors = \App\Models\Payee::where('type', 'Contractor')->orderBy('name')->get(['id', 'name', 'linked_account_id']);
+        $vendors = \App\Models\Vendor::orderBy('name')->get(['id', 'name', 'linked_account_id']);
+        $contractorByLinkedAcc = $contractors->whereNotNull('linked_account_id')->keyBy('linked_account_id');
+        $vendorByLinkedAcc = $vendors->whereNotNull('linked_account_id')->keyBy('linked_account_id');
+
         $defaultProject = $projects->firstWhere('is_active', true) ?? $projects->first();
         $defaultProjectId = $defaultProject ? (string) $defaultProject->id : '';
 
@@ -857,6 +862,9 @@ class TreasuryController extends Controller
             ? (string) $request->query('project_id', '')
             : $defaultProjectId;
         $selectedProjectId = ($rawProjectId === 'all') ? '' : $rawProjectId;
+
+        $selectedContractorId = trim((string) $request->query('contractor_id', ''));
+        $selectedVendorId = trim((string) $request->query('vendor_id', ''));
 
         $bankAccounts = CompanyBankAccount::orderByDesc('is_default')
             ->orderBy('bank_name')
@@ -923,6 +931,10 @@ class TreasuryController extends Controller
                 'narration'          => 'Customer realization: ' . ($receipt->customer?->name ?? 'Customer') . ' (' . ($receipt->payment_mode ?? 'Instrument') . ')',
                 'inflow_amount'      => (float) $receipt->amount,
                 'outflow_amount'     => 0.00,
+                'contractor_id'      => null,
+                'contractor_name'    => '',
+                'vendor_id'          => null,
+                'vendor_name'        => '',
             ];
         }
 
@@ -961,6 +973,10 @@ class TreasuryController extends Controller
                 'narration'          => $pc->remarks ?: ('Partner Contribution from ' . $partnerName . ($pc->project?->name ? (' (' . $pc->project->name . ')') : '')),
                 'inflow_amount'      => (float) $pc->amount,
                 'outflow_amount'     => 0.00,
+                'contractor_id'      => null,
+                'contractor_name'    => '',
+                'vendor_id'          => null,
+                'vendor_name'        => '',
             ];
         }
 
@@ -975,7 +991,7 @@ class TreasuryController extends Controller
         foreach ($raPayments as $raPay) {
             $acc = $raPay->companyBankAccount;
             $payDate = $raPay->payment_date ? Carbon::parse($raPay->payment_date) : Carbon::parse($raPay->created_at);
-            $contractorName = $raPay->raBill?->contractor?->name ?? 'Contractor';
+            $contractorName = $raPay->raBill?->contractor?->name ?? ($raPay->raBill?->contractor_name ?: 'Contractor');
             $vNo = $raPay->voucher?->voucher_number ?? ('PAY/' . str_pad((string)$raPay->id, 5, '0', STR_PAD_LEFT));
             $billNum = $raPay->raBill?->ra_bill_number ?: $raPay->ra_bill_id;
 
@@ -1000,6 +1016,10 @@ class TreasuryController extends Controller
                 'narration'          => $raPay->voucher?->narration ?: ('Payment to ' . $contractorName . ' (RA Bill #' . $billNum . ')'),
                 'inflow_amount'      => 0.00,
                 'outflow_amount'     => (float) $raPay->paid_amount,
+                'contractor_id'      => $raPay->raBill?->contractor_id,
+                'contractor_name'    => $contractorName,
+                'vendor_id'          => null,
+                'vendor_name'        => '',
             ];
         }
 
@@ -1038,12 +1058,16 @@ class TreasuryController extends Controller
                 'narration'          => $sep->remarks ?: ($sep->siteExpense?->narration ?: 'Site Expense Payment'),
                 'inflow_amount'      => 0.00,
                 'outflow_amount'     => (float) $sep->paid_amount,
+                'contractor_id'      => $sep->siteExpense?->payee_id,
+                'contractor_name'    => $sep->siteExpense?->payee?->name ?? '',
+                'vendor_id'          => $sep->siteExpense?->vendor_id,
+                'vendor_name'        => $sep->siteExpense?->vendor?->name ?? '',
             ];
         }
 
         // 4. OUTFLOW: Direct Site Expenses with payment_source_type = 'bank' (exclude ones already accounted for in SiteExpensePayment)
         $paidSiteExpenseIds = $sepPayments->pluck('site_expense_id')->filter()->all();
-        $directSiteExpenses = \App\Models\SiteExpense::with(['project', 'vendor'])
+        $directSiteExpenses = \App\Models\SiteExpense::with(['project', 'vendor', 'payee'])
             ->where('payment_source_type', 'bank')
             ->whereNotNull('company_bank_account_id')
             ->where('paid_amount', '>', 0)
@@ -1055,7 +1079,7 @@ class TreasuryController extends Controller
         foreach ($directSiteExpenses as $dse) {
             $acc = $bankAccounts->firstWhere('id', $dse->company_bank_account_id);
             $payDate = $dse->voucher_date ? Carbon::parse($dse->voucher_date) : Carbon::parse($dse->created_at);
-            $payeeName = $dse->casual_payee_name ?: ($dse->vendor?->name ?? 'Site Vendor');
+            $payeeName = $dse->casual_payee_name ?: ($dse->vendor?->name ?: ($dse->payee?->name ?? 'Site Vendor'));
 
             $allTransactions[] = [
                 'id'                 => 'dse_' . $dse->id,
@@ -1078,6 +1102,10 @@ class TreasuryController extends Controller
                 'narration'          => ($dse->expense_category_name ?? 'Site Expense') . ($dse->narration ? ' — ' . $dse->narration : ''),
                 'inflow_amount'      => 0.00,
                 'outflow_amount'     => (float) $dse->paid_amount,
+                'contractor_id'      => $dse->payee_id,
+                'contractor_name'    => $dse->payee?->name ?? '',
+                'vendor_id'          => $dse->vendor_id,
+                'vendor_name'        => $dse->vendor?->name ?? '',
             ];
         }
 
@@ -1176,6 +1204,10 @@ class TreasuryController extends Controller
                         'narration'          => $v->narration ?: ($destBank ? 'Transfer to ' . $destBank->bank_name : 'Cash Withdrawal'),
                         'inflow_amount'      => 0.00,
                         'outflow_amount'     => $amount,
+                        'contractor_id'      => null,
+                        'contractor_name'    => '',
+                        'vendor_id'          => null,
+                        'vendor_name'        => '',
                     ];
                 }
 
@@ -1202,6 +1234,10 @@ class TreasuryController extends Controller
                         'narration'          => $v->narration ?: ($sourceBank ? 'Transfer received from ' . $sourceBank->bank_name : 'Contra Inflow'),
                         'inflow_amount'      => $amount,
                         'outflow_amount'     => 0.00,
+                        'contractor_id'      => null,
+                        'contractor_name'    => '',
+                        'vendor_id'          => null,
+                        'vendor_name'        => '',
                     ];
                 }
                 continue;
@@ -1277,6 +1313,9 @@ class TreasuryController extends Controller
                 $cleanRef = '—';
             }
 
+            $vContractor = $debitLine ? $contractorByLinkedAcc->get($debitLine->account_id) : null;
+            $vVendor = $debitLine ? $vendorByLinkedAcc->get($debitLine->account_id) : null;
+
             $allTransactions[] = [
                 'id'                 => 'vch_' . $v->id,
                 'voucher_id'         => $v->id,
@@ -1298,6 +1337,10 @@ class TreasuryController extends Controller
                 'narration'          => $v->narration ?: $category,
                 'inflow_amount'      => 0.00,
                 'outflow_amount'     => $amount,
+                'contractor_id'      => $vContractor?->id,
+                'contractor_name'    => $vContractor?->name ?? '',
+                'vendor_id'          => $vVendor?->id,
+                'vendor_name'        => $vVendor?->name ?? '',
             ];
         }
 
@@ -1328,7 +1371,7 @@ class TreasuryController extends Controller
         $selectedProjectObj = $selectedProjectId ? $projects->firstWhere('id', (int) $selectedProjectId) : null;
         $selectedProjectName = $selectedProjectObj ? strtolower(trim((string) $selectedProjectObj->name)) : '';
 
-        $filteredTransactions = array_filter($allTransactions, function ($txn) use ($selectedProjectId, $selectedProjectName, $selectedBankId, $flowType, $dateFrom, $dateTo, $search) {
+        $filteredTransactions = array_filter($allTransactions, function ($txn) use ($selectedProjectId, $selectedProjectName, $selectedContractorId, $selectedVendorId, $selectedBankId, $flowType, $dateFrom, $dateTo, $search) {
             if ($selectedProjectId && $selectedProjectId !== 'all') {
                 $tProjId = $txn['project_id'] ?? null;
                 if ($tProjId !== null && $tProjId !== '') {
@@ -1336,6 +1379,13 @@ class TreasuryController extends Controller
                         return false;
                     }
                 } elseif ($selectedProjectName === '' || strtolower(trim((string) ($txn['project_name'] ?? ''))) !== $selectedProjectName) {
+                    return false;
+                }
+            }
+            if ($selectedContractorId !== '' || $selectedVendorId !== '') {
+                $cMatch = ($selectedContractorId !== '' && (string) ($txn['contractor_id'] ?? '') === $selectedContractorId);
+                $vMatch = ($selectedVendorId !== '' && (string) ($txn['vendor_id'] ?? '') === $selectedVendorId);
+                if (!$cMatch && !$vMatch) {
                     return false;
                 }
             }
@@ -1352,7 +1402,18 @@ class TreasuryController extends Controller
                 return false;
             }
             if ($search !== '') {
-                $haystack = strtolower($txn['voucher_no'] . ' ' . $txn['counterparty'] . ' ' . $txn['narration'] . ' ' . $txn['reference_no'] . ' ' . $txn['category'] . ' ' . $txn['bank_name']);
+                $haystack = strtolower(
+                    ($txn['voucher_no'] ?? '') . ' ' .
+                    ($txn['counterparty'] ?? '') . ' ' .
+                    ($txn['contractor_name'] ?? '') . ' ' .
+                    ($txn['vendor_name'] ?? '') . ' ' .
+                    ($txn['project_name'] ?? '') . ' ' .
+                    ($txn['narration'] ?? '') . ' ' .
+                    ($txn['reference_no'] ?? '') . ' ' .
+                    ($txn['category'] ?? '') . ' ' .
+                    ($txn['bank_name'] ?? '') . ' ' .
+                    ($txn['payment_mode'] ?? '')
+                );
                 if (!str_contains($haystack, strtolower($search))) {
                     return false;
                 }
@@ -1412,8 +1473,12 @@ class TreasuryController extends Controller
 
         return view('treasury.report', compact(
             'projects',
+            'contractors',
+            'vendors',
             'defaultProjectId',
             'selectedProjectId',
+            'selectedContractorId',
+            'selectedVendorId',
             'bankAccounts',
             'allTransactions',
             'selectedBankId',
