@@ -239,7 +239,7 @@
     @endphp
     <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm transition-all">
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 w-full">
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 flex-1">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 flex-1">
 
                 {{-- 1. Contractor Filter (Searchable) --}}
                 @php
@@ -497,6 +497,46 @@
                     </div>
                 </div>
 
+                {{-- 5. Company Bank Account Filter --}}
+                <div class="relative w-full" x-data="{ open: false }" @click.outside="open = false">
+                    <button type="button"
+                            @click="open = !open"
+                            class="erp-dropdown-trigger"
+                            :class="open ? 'active' : ''">
+                        <div class="flex items-center gap-2 overflow-hidden min-w-0 flex-1">
+                            <svg class="w-4 h-4 text-[#a38c29] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M5 10v8m4-8v8m6-8v8m4-8v8M3 18h18M12 3l9 5H3l9-5z"/></svg>
+                            <span class="truncate text-xs font-bold"
+                                  :class="filterBankAccountId ? 'text-slate-900 font-extrabold' : 'text-slate-500 font-medium'"
+                                  x-text="getBankFilterLabel()">All Bank Accounts</span>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0 ml-2">
+                            <template x-if="filterBankAccountId">
+                                <span @click.stop="filterBankAccountId = ''; applyFilter(); open = false" class="p-0.5 text-slate-400 hover:text-rose-600 rounded-full hover:bg-slate-100 transition cursor-pointer" title="Clear Bank Account">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                                </span>
+                            </template>
+                            <svg class="w-3.5 h-3.5 transition-transform duration-200 text-[#a38c29]" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                        </div>
+                    </button>
+                    <div x-show="open" x-cloak class="erp-dropdown-popover min-w-[230px]" style="display: none;">
+                        <div class="overflow-y-auto divide-y divide-slate-100 max-h-56">
+                            <div @click="filterBankAccountId = ''; applyFilter(); open = false"
+                                 class="erp-dropdown-option"
+                                 :class="!filterBankAccountId ? 'selected-all' : ''">
+                                <span>All Bank Accounts</span>
+                            </div>
+                            <template x-for="acc in companyBankAccounts" :key="acc.id">
+                                <div @click="filterBankAccountId = String(acc.id); applyFilter(); open = false"
+                                     class="erp-dropdown-option flex flex-col items-start gap-0.5"
+                                     :class="String(filterBankAccountId) === String(acc.id) ? 'selected' : ''">
+                                    <span class="font-bold truncate w-full" x-text="acc.bank_name"></span>
+                                    <span class="text-[10px] text-slate-500 font-mono" x-text="'A/C: ' + (acc.account_number || '—')"></span>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+
             </div>
 
             {{-- Reset Filters Button --}}
@@ -544,8 +584,13 @@
                 </button>
                 <button type="button" @click.stop.prevent="exportToPdf()" 
                         class="h-[36px] px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold rounded-xl transition-all shadow hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer active:scale-[0.98]"
-                        title="Export / Print Contractor Payment Release Register to PDF">
-                    <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                        title="Export Contractor Payment Release Register to PDF">
+                    <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                        <polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                        <rect x="3" y="11.5" width="18" height="7.5" rx="1.5" fill="currentColor"/>
+                        <text x="12" y="17" text-anchor="middle" font-size="5.8" font-weight="900" font-family="Arial, Helvetica, sans-serif" fill="#e11d48">PDF</text>
+                    </svg>
                     <span>EXPORT PDF</span>
                 </button>
             </div>
@@ -561,6 +606,8 @@
                         <th class="px-3 py-3 text-left w-[130px] erp-table-header">NET APPROVED (₹)</th>
                         <th class="px-3 py-3 text-left text-emerald-100 w-[130px] erp-table-header">AMOUNT (₹)</th>
                         <th class="px-3 py-3 text-left text-rose-100 w-[130px] erp-table-header">BALANCE DUE (₹)</th>
+                        <th class="px-3 py-3 text-left w-[120px] erp-table-header">CHEQUE NO.</th>
+                        <th class="px-3 py-3 text-left w-[115px] erp-table-header">CHEQUE DATE</th>
                         <th class="px-3 py-3 text-left w-[110px] erp-table-header">STATUS</th>
                         <th class="px-3 py-3 text-right w-[120px] erp-table-header">ACTION</th>
                     </tr>
@@ -575,9 +622,10 @@
                             $billDateYmd = $bill->verified_date
                                 ? $bill->verified_date->format('Y-m-d')
                                 : ($bill->submit_date ? $bill->submit_date->format('Y-m-d') : ($bill->created_at ? $bill->created_at->format('Y-m-d') : ''));
+                            $billBankIds = $bill->payments->pluck('company_bank_account_id')->filter()->map(fn($id) => (string)$id)->unique()->values()->all();
                         @endphp
                         <tbody x-data="{ showHistory: false }"
-                               x-show="matchesFilter('{{ $bill->contractor_id }}', '{{ $bill->project_id }}', '{{ $statusVal }}', '{{ $billDateYmd }}')"
+                               x-show="matchesFilter('{{ $bill->contractor_id }}', '{{ $bill->project_id }}', '{{ $statusVal }}', '{{ $billDateYmd }}', {{ json_encode($billBankIds) }})"
                                class="border-b border-slate-100 divide-y divide-slate-100 text-xs font-semibold text-slate-700">
                             <tr class="hover:bg-slate-50 transition-colors">
                                 <td class="px-3 py-3.5 text-left align-middle border-r border-slate-200/50 bg-slate-50/50">
@@ -622,6 +670,34 @@
 
                                 <td class="px-3 py-3.5 text-left font-mono font-black text-xs align-middle {{ $isCleared ? 'text-slate-400' : 'text-rose-700' }}">
                                     ₹{{ number_format((float) $bill->balance_amount, 2) }}
+                                </td>
+
+                                <td class="px-3 py-3.5 text-left font-mono text-xs align-middle">
+                                    @if($paymentCount > 0)
+                                        <div class="flex flex-col gap-1 items-start">
+                                            @foreach($bill->payments as $pay)
+                                                <span class="inline-block px-2 py-0.5 rounded bg-slate-100 text-slate-800 border border-slate-200 font-bold text-[11px] whitespace-nowrap">
+                                                    {{ $pay->reference_no ?: '—' }}
+                                                </span>
+                                            @endforeach
+                                        </div>
+                                    @else
+                                        <span class="text-slate-400 font-normal">—</span>
+                                    @endif
+                                </td>
+
+                                <td class="px-3 py-3.5 text-left font-mono text-xs align-middle whitespace-nowrap">
+                                    @if($paymentCount > 0)
+                                        <div class="flex flex-col gap-1 items-start">
+                                            @foreach($bill->payments as $pay)
+                                                <span class="inline-block py-0.5 border border-transparent text-slate-700 font-bold text-[11px] whitespace-nowrap">
+                                                    {{ $pay->payment_date ? $pay->payment_date->format('d/m/Y') : '—' }}
+                                                </span>
+                                            @endforeach
+                                        </div>
+                                    @else
+                                        <span class="text-slate-400 font-normal">—</span>
+                                    @endif
                                 </td>
 
                                 <td class="px-3 py-3.5 text-left whitespace-nowrap align-middle">
@@ -699,7 +775,7 @@
                             <!-- Part-by-Part Payment History Expandable Accordion -->
                             @if($paymentCount > 0)
                                 <tr x-show="showHistory" x-cloak class="bg-amber-50/20 border-b border-[#a38c29]/30" x-transition.opacity>
-                                    <td colspan="8" class="p-4">
+                                    <td colspan="10" class="p-4">
                                         <div class="bg-white rounded-xl p-4 border border-[#a38c29]/30 shadow-sm space-y-3">
                                             <div class="flex items-center justify-between border-b border-slate-100 pb-2">
                                                 <span class="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
@@ -710,9 +786,9 @@
                                             </div>
 
                                             <div class="overflow-x-auto rounded-lg border border-[#c8ddf2]">
-                                                <table class="w-full text-left border-collapse text-[10.5px]">
+                                                <table class="w-full text-left border-collapse text-xs">
                                                     <thead class="bg-[#e9f2fb]" style="background-color: #e9f2fb;">
-                                                        <tr class="bg-[#e9f2fb] text-slate-800 text-[9px] font-black uppercase tracking-wider border-b border-[#c8ddf2]" style="background-color: #e9f2fb;">
+                                                        <tr class="bg-[#e9f2fb] text-slate-800 text-[10px] font-black uppercase tracking-wider border-b border-[#c8ddf2]" style="background-color: #e9f2fb;">
                                                             <th class="px-3 py-2 text-slate-800 font-black">INSTALLMENT #</th>
                                                             <th class="px-3 py-2 text-slate-800 font-black">DISBURSEMENT DATE</th>
                                                             <th class="px-3 py-2 text-slate-800 font-black">CORPORATE BANK ACCOUNT</th>
@@ -724,24 +800,24 @@
                                                     <tbody class="divide-y divide-slate-100 font-semibold text-slate-800">
                                                         @foreach($bill->payments as $index => $pay)
                                                             <tr class="hover:bg-amber-50/30">
-                                                                <td class="px-3 py-2 font-black text-slate-800">
-                                                                    <span class="px-2 py-0.5 bg-[#a38c29]/15 text-[#a38c29] rounded font-mono text-[9.5px] font-bold">Part {{ $index + 1 }}</span>
+                                                                <td class="px-3 py-2.5 font-black text-slate-800">
+                                                                    <span class="px-2 py-0.5 bg-[#a38c29]/15 text-[#a38c29] rounded font-mono text-[11px] font-bold">Part {{ $index + 1 }}</span>
                                                                 </td>
-                                                                <td class="px-3 py-2 font-mono text-slate-900 font-bold">
+                                                                <td class="px-3 py-2.5 font-mono text-slate-900 font-bold">
                                                                     {{ $pay->payment_date ? $pay->payment_date->format('d/m/Y') : '—' }}
                                                                 </td>
-                                                                <td class="px-3 py-2">
+                                                                <td class="px-3 py-2.5">
                                                                     <div class="font-bold text-slate-900">{{ $pay->companyBankAccount->bank_name ?? 'Corporate Bank Account' }}</div>
-                                                                    <div class="text-[9px] text-slate-500 font-mono">A/C: {{ $pay->companyBankAccount->account_number ?? '—' }}</div>
+                                                                    <div class="text-[11px] text-slate-500 font-mono">A/C: {{ $pay->companyBankAccount->account_number ?? '—' }}</div>
                                                                 </td>
-                                                                <td class="px-3 py-2">
-                                                                    <span class="px-1.5 py-0.2 rounded bg-blue-100 text-blue-900 text-[8.5px] font-black uppercase">{{ $pay->payment_mode }}</span>
+                                                                <td class="px-3 py-2.5">
+                                                                    <span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-900 text-[10px] font-black uppercase">{{ $pay->payment_mode }}</span>
                                                                     <span class="font-mono text-slate-700 font-bold ml-1">{{ $pay->reference_no ?: '—' }}</span>
                                                                 </td>
-                                                                <td class="px-3 py-2 text-right font-mono font-black text-emerald-800 bg-emerald-50/30">
+                                                                <td class="px-3 py-2.5 text-right font-mono font-black text-emerald-800 bg-emerald-50/30">
                                                                     ₹{{ number_format((float)$pay->paid_amount, 2) }}
                                                                 </td>
-                                                                <td class="px-3 py-2 text-right">
+                                                                <td class="px-3 py-2.5 text-right">
                                                                     @if($pay->voucher_id)
                                                                        <a href="{{ url('/vouchers/' . $pay->voucher_id . '/payment-voucher-print') }}" target="_blank"
                                                                            class="p-1.5 rounded-lg bg-[#09876B]/10 hover:bg-[#09876B]/20 text-[#09876B] hover:text-[#076852] transition inline-flex items-center justify-center shadow-2xs cursor-pointer"
@@ -763,7 +839,7 @@
                     @empty
                         <tbody class="border-b border-slate-100">
                             <tr>
-                                <td colspan="8" class="px-4 py-8 text-center text-slate-400 italic font-medium">
+                                <td colspan="10" class="px-4 py-8 text-center text-slate-400 italic font-medium">
                                     No Contractor RA Progress Bills pending for payment release.
                                 </td>
                             </tr>
@@ -773,7 +849,7 @@
                     @if($raBills->isNotEmpty())
                         <tbody x-show="getVisibleCount() === 0" x-cloak class="border-b border-slate-100">
                             <tr>
-                                <td colspan="8" class="px-4 py-12 text-center text-slate-400">
+                                <td colspan="10" class="px-4 py-12 text-center text-slate-400">
                                     <div class="flex flex-col items-center justify-center gap-2">
                                         <svg class="w-8 h-8 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
                                         <div class="font-bold text-xs text-slate-600">No RA bills found matching the selected filters.</div>
@@ -1164,16 +1240,6 @@
 </div>
 
 <script>
-let _globalRaPaymentPrintLock = false;
-window.exportRaBillPaymentReleasePdf = function() {
-    if (_globalRaPaymentPrintLock) return;
-    _globalRaPaymentPrintLock = true;
-    window.print();
-    setTimeout(() => {
-        _globalRaPaymentPrintLock = false;
-    }, 1200);
-};
-
 function raBillPaymentRelease() {
     const defaultProjectId = '{{ $defaultProjectId }}';
     return {
@@ -1181,6 +1247,7 @@ function raBillPaymentRelease() {
         filterProjectId: defaultProjectId,
         filterFinancialYear: 'All',
         filterStatus: '',
+        filterBankAccountId: '',
         isLoading: false,
         _loadingTimer: null,
         financialYearsList: [
@@ -1212,6 +1279,15 @@ function raBillPaymentRelease() {
                 $paidDates = $bill->payments->map(function($p) {
                     return $p->payment_date ? $p->payment_date->format('d/m/Y') : null;
                 })->filter()->unique()->values()->join(', ');
+
+                $todayStart = \Carbon\Carbon::now('Asia/Kolkata')->startOfDay();
+                $dueDateStart = $bill->due_date
+                    ? \Carbon\Carbon::createFromFormat('Y-m-d', $bill->due_date->format('Y-m-d'), 'Asia/Kolkata')->startOfDay()
+                    : null;
+                $billOverdueDays = ($dueDateStart !== null && !$isCleared && $todayStart->gt($dueDateStart))
+                    ? (int) $dueDateStart->diffInDays($todayStart)
+                    : 0;
+                $billBankIdsJs = $bill->payments->pluck('company_bank_account_id')->filter()->map(fn($id) => (string)$id)->unique()->values()->all();
             @endphp
             {
                 id: {{ $bill->id }},
@@ -1219,6 +1295,7 @@ function raBillPaymentRelease() {
                 contractor_name: '{{ addslashes($bill->contractor_name ?: ($bill->contractor->name ?? "General Contractor")) }}',
                 project_id: '{{ $bill->project_id }}',
                 project_name: '{{ addslashes($bill->project->name ?? "Site Project") }}',
+                bank_account_ids: @json($billBankIdsJs),
                 ra_bill_number: '{{ addslashes($bill->ra_bill_number) }}',
                 submit_date: '{{ $bill->submit_date ? $bill->submit_date->format("d/m/Y") : "—" }}',
                 gross_amount: {{ (float)$bill->gross_amount }},
@@ -1232,10 +1309,12 @@ function raBillPaymentRelease() {
                 balance_amount: {{ (float)$bill->balance_amount }},
                 status: '{{ $statusVal }}',
                 status_text: '{{ $statusText }}',
+                overdue_days: {{ $billOverdueDays }},
                 payments_list: [
                     @foreach($bill->payments as $p)
                     {
                         paid_date: '{{ $p->payment_date ? $p->payment_date->format("d/m/Y") : "—" }}',
+                        reference_no: '{{ addslashes($p->reference_no ?: "—") }}',
                         paid_amount: {{ (float)$p->paid_amount }}
                     },
                     @endforeach
@@ -1269,10 +1348,11 @@ function raBillPaymentRelease() {
             this.filterProjectId = defaultProjectId;
             this.filterFinancialYear = 'All';
             this.filterStatus = '';
+            this.filterBankAccountId = '';
             this.applyFilter();
         },
 
-        matchesFilter(contractorId, projectId, status, billDateYmd = '') {
+        matchesFilter(contractorId, projectId, status, billDateYmd = '', bankIds = []) {
             if (this.filterContractorId && String(contractorId) !== String(this.filterContractorId)) {
                 return false;
             }
@@ -1290,11 +1370,24 @@ function raBillPaymentRelease() {
             if (this.filterStatus && status !== this.filterStatus) {
                 return false;
             }
+            if (this.filterBankAccountId) {
+                const ids = Array.isArray(bankIds) ? bankIds.map(String) : [];
+                if (!ids.includes(String(this.filterBankAccountId))) {
+                    return false;
+                }
+            }
             return true;
         },
 
         getFilteredBills() {
-            return this.allBills.filter(b => this.matchesFilter(b.contractor_id, b.project_id, b.status, b.filter_date_ymd));
+            return this.allBills.filter(b => this.matchesFilter(b.contractor_id, b.project_id, b.status, b.filter_date_ymd, b.bank_account_ids));
+        },
+
+        getBankFilterLabel() {
+            if (!this.filterBankAccountId) return 'All Bank Accounts';
+            const acc = (this.companyBankAccounts || []).find(x => String(x.id) === String(this.filterBankAccountId));
+            if (!acc) return 'All Bank Accounts';
+            return acc.bank_name + (acc.account_number ? (' (' + acc.account_number + ')') : '');
         },
 
         getVisibleCount() {
@@ -1316,8 +1409,472 @@ function raBillPaymentRelease() {
             return 'All Contractors';
         },
 
+        buildReportExportData() {
+            const list = this.getFilteredBills();
+            if (!list || list.length === 0) {
+                alert('No records available to export for the current filters.');
+                return null;
+            }
+
+            const selectedContractor = this.getContractorFilterLabel();
+            const isContractorFiltered = Boolean(this.filterContractorId && selectedContractor && selectedContractor !== 'All Contractors');
+
+            const selectedProject = this.getProjectFilterLabel();
+            const isProjectFiltered = Boolean(this.filterProjectId && selectedProject && selectedProject !== 'All Projects');
+            const uniqueProjects = [...new Set(list.map(b => (b.project_name || '').trim()).filter(Boolean))];
+            const headerProjectName = isProjectFiltered
+                ? selectedProject
+                : (uniqueProjects.length === 1 ? uniqueProjects[0] : 'All Projects');
+
+            // Title Banner (Row 2) — Fetched Project Name directly in header
+            let reportTitleText = headerProjectName.toUpperCase();
+            if (isContractorFiltered) {
+                const cleanCont = selectedContractor.toUpperCase();
+                if (!cleanCont.includes(headerProjectName.toUpperCase())) {
+                    reportTitleText += ' - ' + cleanCont;
+                }
+                reportTitleText += ' - CONTRACTOR PAYMENT RELEASE STATEMENT';
+            } else {
+                reportTitleText += ' - CONTRACTOR PAYMENT RELEASE REGISTER';
+            }
+
+            // Subtitle (Row 3)
+            const nowStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) + ', ' + new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+            const bankFilterSuffix = this.filterBankAccountId ? ` | Bank: ${this.getBankFilterLabel()}` : '';
+            const subtitleText = isContractorFiltered
+                ? `Contractor: ${selectedContractor} | Project: ${headerProjectName}${bankFilterSuffix} | Generated On: ${nowStr}`
+                : `Project: ${headerProjectName}${bankFilterSuffix} | Contractor Treasury Payment Release & Disbursement Register | Generated On: ${nowStr}`;
+
+            const headerTitles = [
+                'SL NO',
+                'RA BILL NO.',
+                'CONTRACTOR',
+                'RA BILL SUBMIT DATE',
+                'RA BILL AMOUNT (₹)',
+                'RA BILL VERIFIED DATE',
+                'CORRECTION OF BILL (₹)',
+                'RA BILL AFTER CORRECTION (₹)',
+                'RA BILL DUE DATE',
+                'CHEQUE DATE',
+                'CHEQUE NO.',
+                'PAID AMOUNT (₹)',
+                'BALANCE DUE (₹)',
+                'STATUS',
+                'OVERDUE (DAYS)'
+            ];
+
+            let totalGross = 0;
+            let totalCorrection = 0;
+            let totalNet = 0;
+            let totalPaid = 0;
+            let totalBal = 0;
+            let overdueCount = 0;
+            const rows = [];
+
+            list.forEach((bill, idx) => {
+                const isEven = idx % 2 === 0;
+                const rowBg = isEven ? 'FFFFFFFF' : 'FFF0F8FF';
+
+                const gross = parseFloat(bill.gross_amount) || 0;
+                const correction = parseFloat(bill.correction_amount) || 0;
+                const net = parseFloat(bill.net_approved_amount) || 0;
+                const paid = parseFloat(bill.paid_amount) || 0;
+                const bal = parseFloat(bill.balance_amount) || 0;
+                const overdueDays = parseInt(bill.overdue_days, 10) || 0;
+
+                totalGross += gross;
+                totalCorrection += correction;
+                totalNet += net;
+                totalPaid += paid;
+                totalBal += bal;
+                if (overdueDays > 0) overdueCount++;
+
+                const payments = (Array.isArray(bill.payments_list) && bill.payments_list.length > 0)
+                    ? bill.payments_list
+                    : null;
+
+                let runningPaid = 0;
+                let firstPaymentDate = '—';
+                let firstChequeNo = '—';
+                let firstPaymentAmount = 0;
+                let firstBal = bal;
+                let firstStatus = bill.status_text || '';
+
+                if (payments) {
+                    firstPaymentDate = payments[0].paid_date || '—';
+                    firstChequeNo = payments[0].reference_no || '—';
+                    firstPaymentAmount = parseFloat(payments[0].paid_amount) || 0;
+                    runningPaid += firstPaymentAmount;
+
+                    firstBal = Math.max(0, Math.round((net - runningPaid) * 100) / 100);
+                    if (payments.length === 1 && Math.abs(firstBal - bal) < 0.05) {
+                        firstBal = bal;
+                    }
+                    firstStatus = (firstBal <= 0.001) ? 'Cleared' : (runningPaid > 0 ? 'Partially Paid' : (bill.status_text || 'Pending Release'));
+                }
+
+                rows.push({
+                    isSubRow: false,
+                    rowBg,
+                    overdueDays,
+                    values: [
+                        idx + 1,
+                        bill.ra_bill_number || '',
+                        bill.contractor_name || '',
+                        bill.submit_date || '—',
+                        gross,
+                        bill.verified_date || '—',
+                        correction,
+                        net,
+                        bill.due_date || '—',
+                        firstPaymentDate,
+                        firstChequeNo,
+                        firstPaymentAmount,
+                        firstBal,
+                        firstStatus,
+                        overdueDays
+                    ]
+                });
+
+                if (payments && payments.length > 1) {
+                    for (let p = 1; p < payments.length; p++) {
+                        const subPayAmount = parseFloat(payments[p].paid_amount) || 0;
+                        runningPaid += subPayAmount;
+
+                        let subBal = Math.max(0, Math.round((net - runningPaid) * 100) / 100);
+                        if (p === payments.length - 1 && Math.abs(subBal - bal) < 0.05) {
+                            subBal = bal;
+                        }
+                        const subStatus = (subBal <= 0.001) ? 'Cleared' : (runningPaid > 0 ? 'Partially Paid' : 'Pending Release');
+
+                        rows.push({
+                            isSubRow: true,
+                            rowBg,
+                            overdueDays: null,
+                            values: [
+                                '',
+                                '',
+                                '',
+                                '',
+                                '',
+                                '',
+                                '',
+                                '',
+                                '',
+                                payments[p].paid_date || '—',
+                                payments[p].reference_no || '—',
+                                subPayAmount,
+                                subBal,
+                                subStatus,
+                                ''
+                            ]
+                        });
+                    }
+                }
+            });
+
+            let baseFilename = 'Contractor_Payment_Release_Register';
+            if (isContractorFiltered) {
+                const safeContractor = selectedContractor.replace(/[/\\?%*:|"<>]/g, '').trim().replace(/\s+/g, '_');
+                baseFilename = `${safeContractor}_Payment_Release_Register`;
+            } else if (headerProjectName && headerProjectName !== 'All Projects') {
+                const safeProject = headerProjectName.replace(/[/\\?%*:|"<>]/g, '').trim().replace(/\s+/g, '_');
+                baseFilename = `${safeProject}_Payment_Release_Register`;
+            }
+
+            let sheetName = 'Payment Release';
+            if (isContractorFiltered) {
+                sheetName = selectedContractor.replace(/[\\/?*[\]:]/g, '').trim().substring(0, 31) || 'Payment Release';
+            }
+
+            return {
+                selectedContractor,
+                isContractorFiltered,
+                headerProjectName,
+                sheetName,
+                reportTitleText,
+                subtitleText,
+                headerTitles,
+                rows,
+                totals: {
+                    totalGross,
+                    totalCorrection,
+                    totalNet,
+                    totalPaid,
+                    totalBal,
+                    overdueCount
+                },
+                baseFilename
+            };
+        },
+
         exportToPdf() {
-            window.exportRaBillPaymentReleasePdf();
+            try {
+                const data = this.buildReportExportData();
+                if (!data) return;
+
+                const esc = (val) => String(val ?? '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+
+                const fmtNum = (n) => {
+                    const num = parseFloat(n);
+                    if (isNaN(num)) return '';
+                    return num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                };
+
+                const colWidths = ['4%', '6.5%', '10%', '6.5%', '7%', '6.5%', '7%', '7.5%', '6.5%', '6.5%', '6%', '7%', '7%', '6.5%', '5.5%'];
+                const colGroupHtml = '<colgroup>' + colWidths.map(w => `<col style="width:${w};">`).join('') + '</colgroup>';
+
+                const bannerRowsHtml = `
+                    <tr>
+                        <td colspan="15" class="excel-banner-cell" style="background:#2C3E50;color:#FFFFFF;font-size:10.5pt;font-weight:700;text-align:center;border:0.5pt solid #475569;">${esc(data.reportTitleText)}</td>
+                    </tr>
+                    <tr>
+                        <td colspan="15" class="excel-banner-cell" style="background:#007398;color:#FFFFFF;font-size:8.2pt;font-weight:700;text-align:center;border:0.5pt solid #475569;">${esc(data.subtitleText)}</td>
+                    </tr>
+                    <tr>
+                        <td colspan="15" class="excel-spacer-cell"></td>
+                    </tr>
+                `;
+
+                const colHeaderHtml = '<tr>' + data.headerTitles.map((t, cIdx) => {
+                    const cls = cIdx === 0 ? 'excel-col-th excel-sl-cell' : 'excel-col-th';
+                    return `<th class="${cls}" style="background:#34495E;color:#FFFFFF;font-weight:700;border:0.5pt solid #475569;text-align:center;">${esc(t)}</th>`;
+                }).join('') + '</tr>';
+
+                const dataRowsHtml = data.rows.map((r) => {
+                    const bgHex = '#' + r.rowBg.slice(2);
+                    const tds = r.values.map((val, idx) => {
+                        const c = idx + 1;
+                        let displayVal = val;
+                        let color = '#000000';
+                        let bold = false;
+                        let cls = '';
+
+                        if (!r.isSubRow) {
+                            bold = (c === 1 || c === 2 || c === 5 || c === 7 || c === 8 || c === 12 || c === 13 || c === 14 || c === 15);
+                            if (c === 5) color = '#0F172A';
+                            else if (c === 7) color = '#B91C1C';
+                            else if (c === 8) color = '#1E40AF';
+                            else if (c === 12) color = '#047857';
+                            else if (c === 13) color = '#B91C1C';
+                            else if (c === 15) color = (Number(val) > 0) ? '#BE123C' : '#047857';
+
+                            if (c === 5 || c === 7 || c === 8 || c === 12 || c === 13) {
+                                displayVal = fmtNum(val);
+                                cls = 'excel-num-cell';
+                            } else if (c === 1 || c === 15) {
+                                cls = 'excel-sl-cell';
+                            }
+                        } else {
+                            bold = (c === 12 || c === 13 || c === 14);
+                            if (c === 12) color = '#047857';
+                            else if (c === 13) color = '#B91C1C';
+
+                            if ((c === 12 || c === 13) && val !== '') {
+                                displayVal = fmtNum(val);
+                                cls = 'excel-num-cell';
+                            }
+                        }
+
+                        return `<td class="${cls}" style="background:${bgHex};color:${color};font-weight:${bold ? '700' : '500'};border:0.5pt solid #CBD5E1;text-align:center;">${esc(displayVal)}</td>`;
+                    }).join('');
+
+                    return `<tr style="background:${bgHex};">${tds}</tr>`;
+                }).join('');
+
+                const totalRowHtml = `
+                    <tr class="excel-total-row">
+                        <td colspan="4" class="excel-total-cell" style="background:#2C3E50;color:#FFFFFF;font-weight:700;border:0.5pt solid #475569;text-align:center;">TOTAL SUMMARY</td>
+                        <td class="excel-num-cell excel-total-cell" style="background:#2C3E50;color:#FFFFFF;font-weight:700;border:0.5pt solid #475569;text-align:center;">${esc(fmtNum(data.totals.totalGross))}</td>
+                        <td class="excel-total-cell" style="background:#2C3E50;color:#FFFFFF;font-weight:700;border:0.5pt solid #475569;text-align:center;"></td>
+                        <td class="excel-num-cell excel-total-cell" style="background:#2C3E50;color:#FFFFFF;font-weight:700;border:0.5pt solid #475569;text-align:center;">${esc(fmtNum(data.totals.totalCorrection))}</td>
+                        <td class="excel-num-cell excel-total-cell" style="background:#2C3E50;color:#FFFFFF;font-weight:700;border:0.5pt solid #475569;text-align:center;">${esc(fmtNum(data.totals.totalNet))}</td>
+                        <td class="excel-total-cell" style="background:#2C3E50;color:#FFFFFF;font-weight:700;border:0.5pt solid #475569;text-align:center;"></td>
+                        <td class="excel-total-cell" style="background:#2C3E50;color:#FFFFFF;font-weight:700;border:0.5pt solid #475569;text-align:center;"></td>
+                        <td class="excel-total-cell" style="background:#2C3E50;color:#FFFFFF;font-weight:700;border:0.5pt solid #475569;text-align:center;"></td>
+                        <td class="excel-num-cell excel-total-cell" style="background:#2C3E50;color:#FFFFFF;font-weight:700;border:0.5pt solid #475569;text-align:center;">${esc(fmtNum(data.totals.totalPaid))}</td>
+                        <td class="excel-num-cell excel-total-cell" style="background:#2C3E50;color:#FFFFFF;font-weight:700;border:0.5pt solid #475569;text-align:center;">${esc(fmtNum(data.totals.totalBal))}</td>
+                        <td class="excel-total-cell" style="background:#2C3E50;color:#FFFFFF;font-weight:700;border:0.5pt solid #475569;text-align:center;"></td>
+                        <td class="excel-total-cell" style="background:#2C3E50;color:#FFFFFF;font-weight:700;border:0.5pt solid #475569;text-align:center;">${esc(data.totals.overdueCount + ' Overdue')}</td>
+                    </tr>
+                `;
+
+                const excelContentHtml = `
+                    <div class="no-print print-toolbar">
+                        <button type="button" class="pt-btn" onclick="window.close()">Close</button>
+                        <button type="button" id="downloadPdfBtn" class="pt-btn pt-btn-dark" onclick="downloadExcelPdfDirect()">Download PDF</button>
+                    </div>
+                    <div class="excel-sheet">
+                        <table class="excel-top-table">
+                            ${colGroupHtml}
+                            <tbody>
+                                ${bannerRowsHtml}
+                            </tbody>
+                        </table>
+                        <table class="excel-data-table">
+                            ${colGroupHtml}
+                            <thead>
+                                ${colHeaderHtml}
+                            </thead>
+                            <tbody>
+                                ${dataRowsHtml}
+                                ${totalRowHtml}
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+
+                const printCss = `
+                    @page { size: A4 landscape; margin: 6mm; }
+                    * { box-sizing: border-box; }
+                    html, body {
+                        margin: 0;
+                        padding: 0;
+                        background: #ffffff;
+                        font-family: Calibri, 'Segoe UI', Arial, sans-serif;
+                        color: #000000;
+                        -webkit-print-color-adjust: exact !important;
+                        print-color-adjust: exact !important;
+                    }
+                    .print-toolbar {
+                        display: flex;
+                        justify-content: flex-end;
+                        gap: 8px;
+                        padding: 10px 14px;
+                        border-bottom: 1px solid #e2e8f0;
+                        background: #f8fafc;
+                    }
+                    .pt-btn {
+                        padding: 6px 14px;
+                        font-size: 12px;
+                        font-weight: 700;
+                        border-radius: 6px;
+                        border: 1px solid #cbd5e1;
+                        background: #ffffff;
+                        color: #0f172a;
+                        cursor: pointer;
+                    }
+                    .pt-btn-dark {
+                        background: #0B3B2E;
+                        border-color: #047857;
+                        color: #ffffff;
+                    }
+                    .excel-sheet {
+                        width: 100%;
+                        max-width: 1080px;
+                        margin: 0 auto;
+                        padding: 10px 10px;
+                    }
+                    .excel-top-table,
+                    .excel-data-table {
+                        width: 100%;
+                        table-layout: fixed;
+                        border-collapse: collapse;
+                        border-left: 1.5pt solid #1e293b;
+                        border-right: 1.5pt solid #1e293b;
+                    }
+                    .excel-top-table {
+                        border-top: 1.5pt solid #1e293b;
+                        border-bottom: none;
+                    }
+                    .excel-data-table {
+                        border-top: none;
+                        border-bottom: 1.5pt solid #1e293b;
+                    }
+                    tr {
+                        page-break-inside: avoid;
+                        break-inside: avoid;
+                    }
+                    th, td {
+                        vertical-align: middle;
+                        word-break: break-word;
+                        overflow-wrap: break-word;
+                        line-height: 1.25;
+                    }
+                    .excel-banner-cell {
+                        padding: 6px 6px;
+                    }
+                    .excel-spacer-cell {
+                        height: 8px;
+                        padding: 0 !important;
+                        background: #ffffff !important;
+                        border-left: none !important;
+                        border-right: none !important;
+                        border-top: 0.5pt solid #cbd5e1 !important;
+                        border-bottom: 0.5pt solid #cbd5e1 !important;
+                    }
+                    .excel-col-th {
+                        font-size: 6.4pt;
+                        padding: 5px 3px;
+                        text-transform: uppercase;
+                    }
+                    .excel-data-table tbody td {
+                        font-size: 6.7pt;
+                        padding: 4px 3px;
+                    }
+                    .excel-num-cell {
+                        white-space: nowrap !important;
+                        word-break: normal !important;
+                        font-variant-numeric: tabular-nums;
+                        font-size: 6.6pt !important;
+                    }
+                    .excel-sl-cell {
+                        white-space: nowrap !important;
+                        word-break: normal !important;
+                    }
+                    .excel-total-cell {
+                        font-size: 7.1pt !important;
+                        padding: 6px 3px !important;
+                    }
+                    @media print {
+                        .no-print { display: none !important; }
+                        .excel-sheet { max-width: 100%; padding: 0; }
+                    }
+                `;
+
+                const fullDocHtml = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${esc(data.baseFilename)}</title><style>${printCss}</style><scr` + `ipt src="https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js"></scr` + `ipt></head><body>${excelContentHtml}<scr` + `ipt>function downloadExcelPdfDirect(){var el=document.querySelector('.excel-sheet');var btn=document.getElementById('downloadPdfBtn');if(!el||typeof html2pdf==='undefined'){if(btn)btn.textContent='Download PDF';return;}if(btn){btn.disabled=true;btn.textContent='Downloading...';}html2pdf().set({margin:[6,6,6,6],filename:${JSON.stringify(data.baseFilename + '.pdf')},image:{type:'jpeg',quality:0.98},html2canvas:{scale:2,useCORS:true,logging:false,backgroundColor:'#ffffff'},jsPDF:{unit:'mm',format:'a4',orientation:'landscape'},pagebreak:{mode:['avoid-all','css','legacy']}}).from(el).save().then(function(){if(btn){btn.textContent='✓ Downloaded';setTimeout(function(){btn.textContent='Download PDF';btn.disabled=false;},2000);}}).catch(function(err){console.error('PDF Download Error:',err);if(btn){btn.textContent='Download PDF';btn.disabled=false;}});}window.addEventListener('load',function(){setTimeout(downloadExcelPdfDirect,250);});</scr` + `ipt></body></html>`;
+
+                const pdfWin = window.open('', '_blank');
+                if (pdfWin) {
+                    pdfWin.document.open();
+                    pdfWin.document.write(fullDocHtml);
+                    pdfWin.document.close();
+                    pdfWin.document.title = data.baseFilename;
+                    pdfWin.focus();
+                    return;
+                }
+
+                // Fallback if browser blocks popups
+                const oldFrame = document.getElementById('raBillPaymentReleasePdfIframe');
+                if (oldFrame) oldFrame.remove();
+
+                const iframe = document.createElement('iframe');
+                iframe.id = 'raBillPaymentReleasePdfIframe';
+                iframe.style.position = 'fixed';
+                iframe.style.left = '-10000px';
+                iframe.style.top = '0';
+                iframe.style.width = '1120px';
+                iframe.style.height = '780px';
+                iframe.style.border = '0';
+                document.body.appendChild(iframe);
+
+                const iDoc = iframe.contentDocument || iframe.contentWindow.document;
+                iDoc.open();
+                iDoc.write(fullDocHtml);
+                iDoc.close();
+
+                setTimeout(() => {
+                    if (iframe && iframe.parentNode) iframe.parentNode.removeChild(iframe);
+                }, 10000);
+            } catch (err) {
+                console.error('Export PDF Error:', err);
+                alert('An error occurred during PDF export: ' + err.message);
+            }
         },
 
         async exportToExcel() {
@@ -1327,60 +1884,19 @@ function raBillPaymentRelease() {
                     return;
                 }
 
-                const list = this.getFilteredBills();
-                if (!list || list.length === 0) {
-                    alert('No records available to export for the current filters.');
-                    return;
-                }
-
-                const selectedContractor = this.getContractorFilterLabel();
-                const isContractorFiltered = Boolean(this.filterContractorId && selectedContractor && selectedContractor !== 'All Contractors');
-
-                const selectedProject = this.getProjectFilterLabel();
-                const isProjectFiltered = Boolean(this.filterProjectId && selectedProject && selectedProject !== 'All Projects');
+                const data = this.buildReportExportData();
+                if (!data) return;
 
                 // 1. Initialize Workbook & Worksheet
                 const workbook = new ExcelJS.Workbook();
                 workbook.creator = 'TABASCO ERP';
                 workbook.created = new Date();
 
-                // Worksheet Name: Particular Contractor Name if filtered, otherwise 'Payment Release'
-                let sheetName = 'Payment Release';
-                if (isContractorFiltered) {
-                    sheetName = selectedContractor.replace(/[\\/?*[\]:]/g, '').trim().substring(0, 31) || 'Payment Release';
-                }
-                const worksheet = workbook.addWorksheet(sheetName, {
+                const worksheet = workbook.addWorksheet(data.sheetName, {
                     views: [{ showGridLines: true }]
                 });
 
-                // 2. Active Project / Contractor Name for Header (Row 2 & Row 3)
-                let reportTitleText = 'TABASCO HINDUSTAN INFRA DEVELOPERS PVT. LTD';
-                if (isProjectFiltered) {
-                    const cleanProj = selectedProject.toUpperCase();
-                    if (!cleanProj.includes('TABASCO HINDUSTAN INFRA DEVELOPERS')) {
-                        reportTitleText += ' - ' + cleanProj;
-                    }
-                }
-                if (isContractorFiltered) {
-                    const cleanCont = selectedContractor.toUpperCase();
-                    if (!cleanCont.includes('TABASCO HINDUSTAN INFRA DEVELOPERS')) {
-                        reportTitleText += ' - ' + cleanCont;
-                    }
-                    reportTitleText += ' - CONTRACTOR PAYMENT RELEASE STATEMENT';
-                } else {
-                    reportTitleText += ' - CONTRACTOR PAYMENT RELEASE REGISTER';
-                }
-
-                // Subtitle (Row 3)
-                const nowStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) + ', ' + new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
-                let subtitleText = '';
-                if (isContractorFiltered) {
-                    subtitleText = `Contractor: ${selectedContractor} | Project: ${selectedProject} | Generated On: ${nowStr}`;
-                } else {
-                    subtitleText = `Contractor Treasury Payment Release & Disbursement Register | Generated On: ${nowStr}`;
-                }
-
-                // 3. Column Definitions (13 Columns: SL, RA Bill, Contractor, Submit Date, Amount, Verified Date, Correction, Net After Correction, Due Date, Paid Date, Paid Amount, Balance Due, Status)
+                // 2. Column Definitions (15 Columns A..O)
                 worksheet.columns = [
                     { key: 'sl', width: 9 },                 // A: SL NO
                     { key: 'bill_no', width: 18 },            // B: RA BILL NO
@@ -1391,10 +1907,12 @@ function raBillPaymentRelease() {
                     { key: 'correction_amount', width: 22 },  // G: CORRECTION OF BILL (₹)
                     { key: 'after_correction', width: 24 },   // H: RA BILL AFTER CORRECTION (₹)
                     { key: 'due_date', width: 18 },           // I: RA BILL DUE DATE
-                    { key: 'paid_date', width: 20 },          // J: RA BILL PAID DATE
-                    { key: 'paid_amount', width: 20 },        // K: PAID AMOUNT (₹)
-                    { key: 'balance_amount', width: 20 },     // L: BALANCE DUE (₹)
-                    { key: 'status', width: 18 }              // M: STATUS
+                    { key: 'paid_date', width: 20 },          // J: CHEQUE DATE
+                    { key: 'cheque_no', width: 20 },          // K: CHEQUE NO.
+                    { key: 'paid_amount', width: 20 },        // L: PAID AMOUNT (₹)
+                    { key: 'balance_amount', width: 20 },     // M: BALANCE DUE (₹)
+                    { key: 'status', width: 18 },             // N: STATUS
+                    { key: 'overdue_days', width: 18 }        // O: OVERDUE (DAYS)
                 ];
 
                 const thinBorder = {
@@ -1416,27 +1934,27 @@ function raBillPaymentRelease() {
                 worksheet.getRow(1).height = 14;
 
                 // Row 2: Top Title Banner (Navy Slate #2C3E50)
-                worksheet.mergeCells('A2:M2');
+                worksheet.mergeCells('A2:O2');
                 const row2 = worksheet.getRow(2);
                 row2.height = 36;
                 const cellA2 = worksheet.getCell('A2');
-                cellA2.value = reportTitleText;
+                cellA2.value = data.reportTitleText;
                 cellA2.font = { name: 'Calibri', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
                 cellA2.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-                for (let c = 1; c <= 13; c++) {
+                for (let c = 1; c <= 15; c++) {
                     worksheet.getCell(2, c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2C3E50' } };
                     worksheet.getCell(2, c).border = headerBorder;
                 }
 
                 // Row 3: Subtitle Banner (Cyan/Ocean Blue #007398)
-                worksheet.mergeCells('A3:M3');
+                worksheet.mergeCells('A3:O3');
                 const row3 = worksheet.getRow(3);
                 row3.height = 25;
                 const cellA3 = worksheet.getCell('A3');
-                cellA3.value = subtitleText;
+                cellA3.value = data.subtitleText;
                 cellA3.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
                 cellA3.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-                for (let c = 1; c <= 13; c++) {
+                for (let c = 1; c <= 15; c++) {
                     worksheet.getCell(3, c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF007398' } };
                     worksheet.getCell(3, c).border = headerBorder;
                 }
@@ -1446,24 +1964,9 @@ function raBillPaymentRelease() {
                 worksheet.getRow(4).height = 10;
 
                 // Row 5: Table Header Row (Slate #34495E)
-                const headerTitles = [
-                    'SL NO',
-                    'RA BILL NO.',
-                    'CONTRACTOR',
-                    'RA BILL SUBMIT DATE',
-                    'RA BILL AMOUNT (₹)',
-                    'RA BILL VERIFIED DATE',
-                    'CORRECTION OF BILL (₹)',
-                    'RA BILL AFTER CORRECTION (₹)',
-                    'RA BILL DUE DATE',
-                    'RA BILL PAID DATE',
-                    'PAID AMOUNT (₹)',
-                    'BALANCE DUE (₹)',
-                    'STATUS'
-                ];
-                const row5 = worksheet.addRow(headerTitles);
+                const row5 = worksheet.addRow(data.headerTitles);
                 row5.height = 30;
-                for (let c = 1; c <= 13; c++) {
+                for (let c = 1; c <= 15; c++) {
                     const hCell = worksheet.getCell(5, c);
                     hCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF34495E' } };
                     hCell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
@@ -1476,143 +1979,46 @@ function raBillPaymentRelease() {
                 }
 
                 // Data Rows (Row 6+)
-                let totalGross = 0;
-                let totalCorrection = 0;
-                let totalNet = 0;
-                let totalPaid = 0;
-                let totalBal = 0;
                 let currentRowNum = 6;
+                data.rows.forEach((r) => {
+                    const rowNum = currentRowNum++;
+                    worksheet.addRow(r.values);
+                    worksheet.getRow(rowNum).height = 25;
 
-                list.forEach((bill, idx) => {
-                    const isEven = idx % 2 === 0;
-                    const rowBg = isEven ? 'FFFFFFFF' : 'FFF0F8FF';
-
-                    const gross = parseFloat(bill.gross_amount) || 0;
-                    const correction = parseFloat(bill.correction_amount) || 0;
-                    const net = parseFloat(bill.net_approved_amount) || 0;
-                    const paid = parseFloat(bill.paid_amount) || 0;
-                    const bal = parseFloat(bill.balance_amount) || 0;
-
-                    totalGross += gross;
-                    totalCorrection += correction;
-                    totalNet += net;
-                    totalPaid += paid;
-                    totalBal += bal;
-
-                    const payments = (Array.isArray(bill.payments_list) && bill.payments_list.length > 0)
-                        ? bill.payments_list
-                        : null;
-
-                    let runningPaid = 0;
-                    let firstPaymentDate = '—';
-                    let firstPaymentAmount = 0;
-                    let firstBal = bal;
-                    let firstStatus = bill.status_text || '';
-
-                    if (payments) {
-                        firstPaymentDate = payments[0].paid_date || '—';
-                        firstPaymentAmount = parseFloat(payments[0].paid_amount) || 0;
-                        runningPaid += firstPaymentAmount;
-
-                        firstBal = Math.max(0, Math.round((net - runningPaid) * 100) / 100);
-                        if (payments.length === 1 && Math.abs(firstBal - bal) < 0.05) {
-                            firstBal = bal;
-                        }
-                        firstStatus = (firstBal <= 0.001) ? 'Cleared' : (runningPaid > 0 ? 'Partially Paid' : (bill.status_text || 'Pending Release'));
-                    }
-
-                    // Main Bill Row
-                    const mainRowNum = currentRowNum++;
-                    worksheet.addRow([
-                        idx + 1,
-                        bill.ra_bill_number || '',
-                        bill.contractor_name || '',
-                        bill.submit_date || '—',
-                        gross,
-                        bill.verified_date || '—',
-                        correction,
-                        net,
-                        bill.due_date || '—',
-                        firstPaymentDate,
-                        firstPaymentAmount,
-                        firstBal,
-                        firstStatus
-                    ]);
-                    worksheet.getRow(mainRowNum).height = 25;
-
-                    for (let c = 1; c <= 13; c++) {
-                        const cell = worksheet.getCell(mainRowNum, c);
-                        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: rowBg } };
+                    for (let c = 1; c <= 15; c++) {
+                        const cell = worksheet.getCell(rowNum, c);
+                        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: r.rowBg } };
                         cell.border = thinBorder;
-                        cell.font = {
-                            name: 'Calibri',
-                            size: 10,
-                            bold: (c === 1 || c === 2 || c === 5 || c === 7 || c === 8 || c === 11 || c === 12 || c === 13),
-                            color: {
-                                argb: (c === 5 ? 'FF0F172A' : (c === 7 ? 'FFB91C1C' : (c === 8 ? 'FF1E40AF' : (c === 11 ? 'FF047857' : (c === 12 ? 'FFB91C1C' : 'FF000000')))))
-                            }
-                        };
+
+                        if (!r.isSubRow) {
+                            cell.font = {
+                                name: 'Calibri',
+                                size: 10,
+                                bold: (c === 1 || c === 2 || c === 5 || c === 7 || c === 8 || c === 12 || c === 13 || c === 14 || c === 15),
+                                color: {
+                                    argb: (c === 5 ? 'FF0F172A' : (c === 7 ? 'FFB91C1C' : (c === 8 ? 'FF1E40AF' : (c === 12 ? 'FF047857' : (c === 13 ? 'FFB91C1C' : (c === 15 ? (r.overdueDays > 0 ? 'FFBE123C' : 'FF047857') : 'FF000000'))))))
+                                }
+                            };
+                        } else {
+                            cell.font = {
+                                name: 'Calibri',
+                                size: 10,
+                                bold: (c === 12 || c === 13 || c === 14),
+                                color: {
+                                    argb: (c === 12 ? 'FF047857' : (c === 13 ? 'FFB91C1C' : 'FF000000'))
+                                }
+                            };
+                        }
+
                         cell.alignment = {
                             horizontal: 'center',
                             vertical: 'middle',
                             wrapText: true
                         };
-                        if (c === 5 || c === 7 || c === 8 || c === 11 || c === 12) {
+
+                        if ((!r.isSubRow && (c === 5 || c === 7 || c === 8 || c === 12 || c === 13)) ||
+                            (r.isSubRow && (c === 12 || c === 13))) {
                             cell.numFormat = '#,##0.00;[Red]-#,##0.00;0.00';
-                        }
-                    }
-
-                    // Subsequent Payment Rows (if multiple payments exist)
-                    if (payments && payments.length > 1) {
-                        for (let p = 1; p < payments.length; p++) {
-                            const subRowNum = currentRowNum++;
-                            const subPayAmount = parseFloat(payments[p].paid_amount) || 0;
-                            runningPaid += subPayAmount;
-
-                            let subBal = Math.max(0, Math.round((net - runningPaid) * 100) / 100);
-                            if (p === payments.length - 1 && Math.abs(subBal - bal) < 0.05) {
-                                subBal = bal;
-                            }
-                            const subStatus = (subBal <= 0.001) ? 'Cleared' : (runningPaid > 0 ? 'Partially Paid' : 'Pending Release');
-
-                            worksheet.addRow([
-                                '', // 1: SL NO
-                                '', // 2: RA Bill No
-                                '', // 3: Contractor
-                                '', // 4: Submit Date
-                                '', // 5: RA Bill Amount
-                                '', // 6: Verified Date
-                                '', // 7: Correction
-                                '', // 8: After Correction
-                                '', // 9: Due Date
-                                payments[p].paid_date || '—', // 10: Paid Date
-                                subPayAmount,                 // 11: Paid Amount
-                                subBal,                       // 12: Balance Due
-                                subStatus                     // 13: Status
-                            ]);
-                            worksheet.getRow(subRowNum).height = 25;
-
-                            for (let c = 1; c <= 13; c++) {
-                                const subCell = worksheet.getCell(subRowNum, c);
-                                subCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: rowBg } };
-                                subCell.border = thinBorder;
-                                subCell.font = {
-                                    name: 'Calibri',
-                                    size: 10,
-                                    bold: (c === 11 || c === 12 || c === 13),
-                                    color: {
-                                        argb: (c === 11 ? 'FF047857' : (c === 12 ? 'FFB91C1C' : 'FF000000'))
-                                    }
-                                };
-                                subCell.alignment = {
-                                    horizontal: 'center',
-                                    vertical: 'middle',
-                                    wrapText: true
-                                };
-                                if (c === 11 || c === 12) {
-                                    subCell.numFormat = '#,##0.00;[Red]-#,##0.00;0.00';
-                                }
-                            }
                         }
                     }
                 });
@@ -1628,79 +2034,29 @@ function raBillPaymentRelease() {
                 labelCell.font = { name: 'Calibri', size: 13, bold: true, color: { argb: 'FFFFFFFF' } };
                 labelCell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
 
-                for (let c = 1; c <= 4; c++) {
+                for (let c = 1; c <= 15; c++) {
                     worksheet.getCell(totalRowNum, c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2C3E50' } };
                     worksheet.getCell(totalRowNum, c).border = headerBorder;
                 }
 
-                // Col E (5): Gross Amount Total
-                const grossCell = worksheet.getCell(totalRowNum, 5);
-                grossCell.value = totalGross;
-                grossCell.numFormat = '#,##0.00;[Red]-#,##0.00;0.00';
-                grossCell.font = { name: 'Calibri', size: 13, bold: true, color: { argb: 'FFFFFFFF' } };
-                grossCell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-                grossCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2C3E50' } };
-                grossCell.border = headerBorder;
+                const totalCols = [
+                    { col: 5, val: data.totals.totalGross, isNum: true },
+                    { col: 7, val: data.totals.totalCorrection, isNum: true },
+                    { col: 8, val: data.totals.totalNet, isNum: true },
+                    { col: 12, val: data.totals.totalPaid, isNum: true },
+                    { col: 13, val: data.totals.totalBal, isNum: true },
+                    { col: 15, val: `${data.totals.overdueCount} Overdue`, isNum: false }
+                ];
 
-                // Col F (6): Verified Date blank fill
-                const vDateCell = worksheet.getCell(totalRowNum, 6);
-                vDateCell.value = '';
-                vDateCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2C3E50' } };
-                vDateCell.border = headerBorder;
-
-                // Col G (7): Correction Amount Total
-                const corrCell = worksheet.getCell(totalRowNum, 7);
-                corrCell.value = totalCorrection;
-                corrCell.numFormat = '#,##0.00;[Red]-#,##0.00;0.00';
-                corrCell.font = { name: 'Calibri', size: 13, bold: true, color: { argb: 'FFFFFFFF' } };
-                corrCell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-                corrCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2C3E50' } };
-                corrCell.border = headerBorder;
-
-                // Col H (8): Net Approved Total (After Correction)
-                const netCell = worksheet.getCell(totalRowNum, 8);
-                netCell.value = totalNet;
-                netCell.numFormat = '#,##0.00;[Red]-#,##0.00;0.00';
-                netCell.font = { name: 'Calibri', size: 13, bold: true, color: { argb: 'FFFFFFFF' } };
-                netCell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-                netCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2C3E50' } };
-                netCell.border = headerBorder;
-
-                // Col I (9): Due Date blank fill
-                const dDateCell = worksheet.getCell(totalRowNum, 9);
-                dDateCell.value = '';
-                dDateCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2C3E50' } };
-                dDateCell.border = headerBorder;
-
-                // Col J (10): Paid Date blank fill
-                const pDateCell = worksheet.getCell(totalRowNum, 10);
-                pDateCell.value = '';
-                pDateCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2C3E50' } };
-                pDateCell.border = headerBorder;
-
-                // Col K (11): Total Paid
-                const paidCell = worksheet.getCell(totalRowNum, 11);
-                paidCell.value = totalPaid;
-                paidCell.numFormat = '#,##0.00;[Red]-#,##0.00;0.00';
-                paidCell.font = { name: 'Calibri', size: 13, bold: true, color: { argb: 'FFFFFFFF' } };
-                paidCell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-                paidCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2C3E50' } };
-                paidCell.border = headerBorder;
-
-                // Col L (12): Total Balance Due
-                const balCell = worksheet.getCell(totalRowNum, 12);
-                balCell.value = totalBal;
-                balCell.numFormat = '#,##0.00;[Red]-#,##0.00;0.00';
-                balCell.font = { name: 'Calibri', size: 13, bold: true, color: { argb: 'FFFFFFFF' } };
-                balCell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-                balCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2C3E50' } };
-                balCell.border = headerBorder;
-
-                // Col M (13): Blank fill for aesthetic consistency
-                const statusCell = worksheet.getCell(totalRowNum, 13);
-                statusCell.value = '';
-                statusCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2C3E50' } };
-                statusCell.border = headerBorder;
+                totalCols.forEach(({ col, val, isNum }) => {
+                    const cell = worksheet.getCell(totalRowNum, col);
+                    cell.value = val;
+                    if (isNum) {
+                        cell.numFormat = '#,##0.00;[Red]-#,##0.00;0.00';
+                    }
+                    cell.font = { name: 'Calibri', size: 13, bold: true, color: { argb: 'FFFFFFFF' } };
+                    cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+                });
 
                 // Download XLSX
                 const buffer = await workbook.xlsx.writeBuffer();
@@ -1708,12 +2064,7 @@ function raBillPaymentRelease() {
                 const url = window.URL.createObjectURL(blob);
                 const anchor = document.createElement('a');
                 anchor.href = url;
-                let fileName = 'contractor-payment-release-register.xlsx';
-                if (isContractorFiltered) {
-                    const safeContractor = selectedContractor.replace(/[/\\?%*:|"<>]/g, '').trim().replace(/\s+/g, '_');
-                    fileName = `${safeContractor}_Payment_Release_Register.xlsx`;
-                }
-                anchor.download = fileName;
+                anchor.download = `${data.baseFilename}.xlsx`;
                 anchor.click();
                 window.URL.revokeObjectURL(url);
             } catch (err) {

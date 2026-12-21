@@ -33,6 +33,18 @@
                 <span>Export Excel</span>
             </button>
 
+            <!-- Export PDF Button -->
+            <button type="button" @click="exportPdf('classic')"
+                    class="inline-flex items-center gap-2 px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all shadow-sm hover:shadow-md cursor-pointer border border-rose-500/40">
+                <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                    <polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                    <rect x="3" y="11.5" width="18" height="7.5" rx="1.5" fill="currentColor"/>
+                    <text x="12" y="17" text-anchor="middle" font-size="5.8" font-weight="900" font-family="Arial, Helvetica, sans-serif" fill="#e11d48">PDF</text>
+                </svg>
+                <span>Export PDF</span>
+            </button>
+
             <!-- New RA Progress Bill Button -->
             <button type="button" @click="openAddModal()"
                     class="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-[#a38c29] via-[#947e24] to-[#8a7522] hover:from-[#8a7522] hover:to-[#73611c] text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all shadow-sm hover:shadow-md cursor-pointer border border-[#a38c29]/40">
@@ -368,14 +380,14 @@
                         <th class="px-3 py-3 text-left w-[95px] erp-table-header">RA BILL NO</th>
                         <th class="px-3 py-3 text-left min-w-[190px] erp-table-header">CONTRACTOR / PROJECT</th>
                         <th class="px-3 py-3 text-left w-[130px] erp-table-header">SUBMIT / VERIFIED</th>
-                        <th class="px-3 py-3 text-right w-[120px] erp-table-header">RA BILL AMOUNT</th>
-                        <th class="px-3 py-3 text-right w-[110px] erp-table-header">CORRECTION</th>
-                        <th class="px-3 py-3 text-right w-[120px] erp-table-header">AFTER CORRECTION</th>
-                        <th class="px-3 py-3 text-right w-[110px] erp-table-header">ADDITIONAL %</th>
-                        <th class="px-3 py-3 text-right bg-slate-800/40 w-[130px] erp-table-header">NET RA PAYABLE</th>
+                        <th class="px-3 py-3 text-center w-[120px] erp-table-header">RA BILL AMOUNT</th>
+                        <th class="px-3 py-3 text-center w-[110px] erp-table-header">CORRECTION</th>
+                        <th class="px-3 py-3 text-center w-[120px] erp-table-header">AFTER CORRECTION</th>
+                        <th class="px-3 py-3 text-center w-[110px] erp-table-header">ADDITIONAL %</th>
+                        <th class="px-3 py-3 text-center bg-slate-800/40 w-[130px] erp-table-header">NET RA PAYABLE</th>
                         <th class="px-3 py-3 text-center w-[105px] erp-table-header">DUE DATE</th>
                         <th class="px-3 py-3 text-center w-[95px] erp-table-header">STATUS</th>
-                        <th class="px-3 py-3 text-right w-[110px] erp-table-header">ACTIONS</th>
+                        <th class="px-3 py-3 text-center w-[110px] erp-table-header">ACTIONS</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 text-xs font-semibold text-slate-700">
@@ -410,19 +422,19 @@
                                 @endif
                             </td>
 
-                            <td class="px-3 py-3.5 text-right font-mono font-bold text-slate-900 text-xs align-middle">
+                            <td class="px-3 py-3.5 text-center font-mono font-bold text-slate-900 text-xs align-middle">
                                 ₹{{ number_format((float) $bill->gross_amount, 2) }}
                             </td>
 
-                            <td class="px-3 py-3.5 text-right font-mono text-amber-700 font-bold text-xs align-middle">
+                            <td class="px-3 py-3.5 text-center font-mono text-amber-700 font-bold text-xs align-middle">
                                 {{ (float)$bill->correction_amount > 0 ? '-₹' . number_format((float)$bill->correction_amount, 2) : '₹0.00' }}
                             </td>
 
-                            <td class="px-3 py-3.5 text-right font-mono font-bold text-slate-800 text-xs bg-slate-50/50 align-middle">
+                            <td class="px-3 py-3.5 text-center font-mono font-bold text-slate-800 text-xs bg-slate-50/50 align-middle">
                                 ₹{{ number_format(max(0, (float)$bill->gross_amount - (float)$bill->correction_amount), 2) }}
                             </td>
 
-                            <td class="px-3 py-3.5 text-right font-mono align-middle">
+                            <td class="px-3 py-3.5 text-center font-mono align-middle">
                                 @php
                                     $afterCorr = max(0, (float)$bill->gross_amount - (float)$bill->correction_amount);
                                     $addAmt = (float)$bill->additional_amount;
@@ -441,7 +453,7 @@
                                 @endif
                             </td>
 
-                            <td class="px-3 py-3.5 text-right font-mono font-black text-blue-900 text-xs bg-blue-50/30 align-middle">
+                            <td class="px-3 py-3.5 text-center font-mono font-black text-blue-900 text-xs bg-blue-50/30 align-middle">
                                 ₹{{ number_format((float) $bill->net_approved_amount, 2) }}
                             </td>
 
@@ -464,8 +476,8 @@
                                 @endif
                             </td>
 
-                            <td class="px-3 py-3.5 text-right whitespace-nowrap align-middle">
-                                <div class="flex items-center justify-end gap-1.5">
+                            <td class="px-3 py-3.5 text-center whitespace-nowrap align-middle">
+                                <div class="flex items-center justify-center gap-1.5">
                                     @php
                                         $billLocked = \App\Models\LockInPeriod::isDateLocked($bill->verified_date ?? $bill->submit_date, 'financial');
                                     @endphp
@@ -1484,15 +1496,7 @@ function raBillVerification() {
             });
         },
 
-        exportExcel(theme = 'gold') {
-            const tableId = theme === 'classic' ? '#raBillsExcelTable' : '#raBillsExcelTableGold';
-            const table = document.querySelector(tableId);
-            if (!table) {
-                alert("No data available to export.");
-                return;
-            }
-
-            // Determine active selected project name for header title
+        resolveExportProjectAndTitle() {
             let activeProjName = '';
             if (this.filterProjectId) {
                 const projObj = (this.allProjects || []).find(p => String(p.id) === String(this.filterProjectId));
@@ -1516,8 +1520,221 @@ function raBillVerification() {
                 activeProjName = 'SITE PROJECT';
             }
 
-            const headerTitleText = activeProjName + ' - CONTRACTOR RA PROGRESS BILLS & VERIFICATION REGISTER';
-            const filename = 'ra-bills-verification-report.xlsx';
+            const safeProj = activeProjName.replace(/[/\\?%*:|"<>]/g, '').trim().replace(/\s+/g, '_');
+            const baseFilename = safeProj ? `${safeProj}_RA_Bills_Verification_Report` : 'ra-bills-verification-report';
+            return {
+                activeProjName,
+                headerTitleText: activeProjName + ' - CONTRACTOR RA PROGRESS BILLS & VERIFICATION REGISTER',
+                baseFilename
+            };
+        },
+
+        exportPdf(theme = 'classic') {
+            try {
+                const tableId = theme === 'classic' ? '#raBillsExcelTable' : '#raBillsExcelTableGold';
+                const table = document.querySelector(tableId);
+                if (!table) {
+                    alert("No data available to export.");
+                    return;
+                }
+
+                const { headerTitleText, baseFilename } = this.resolveExportProjectAndTitle();
+                const esc = (val) => String(val ?? '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+
+                const formatCellText = (cell) => {
+                    const rawVal = (cell.textContent || '').trim();
+                    const dataFmt = cell.getAttribute('data-format') || '';
+                    if (dataFmt === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(rawVal)) {
+                        const [yyyy, mm, dd] = rawVal.split('-');
+                        const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+                        return `${dd}-${months[parseInt(mm, 10) - 1] || mm}-${yyyy}`;
+                    }
+                    if (dataFmt === 'currency' && rawVal && /^[\-₹\s\d\,\.]+\.?\d*$/.test(rawVal)) {
+                        const num = parseFloat(rawVal.replace(/[^\d\.\-]/g, ''));
+                        if (!isNaN(num)) {
+                            return num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                        }
+                    }
+                    return rawVal;
+                };
+
+                const theadRows = Array.from(table.querySelectorAll('thead tr'));
+                const bodyRows = Array.from(table.querySelectorAll('tbody tr'));
+                const colWidths = ['3%', '5%', '10%', '8.5%', '5.5%', '6.5%', '6.5%', '6.5%', '6%', '7%', '5.5%', '5.5%', '7.5%', '7.5%', '5%', '5%'];
+                const colGroupHtml = '<colgroup>' + colWidths.map(w => `<col style="width:${w};">`).join('') + '</colgroup>';
+
+                const renderRow = (tr, isHeaderRow, isLastTotalRow) => {
+                    return Array.from(tr.cells).map((cell, cIdx) => {
+                        const tag = cell.tagName.toLowerCase();
+                        const colspan = parseInt(cell.getAttribute('colspan')) || 1;
+                        const rowspan = parseInt(cell.getAttribute('rowspan')) || 1;
+                        let rawVal = formatCellText(cell);
+                        const isTitleHeader = rawVal.includes('CONTRACTOR RA PROGRESS BILLS & VERIFICATION REGISTER');
+                        if (isTitleHeader) rawVal = headerTitleText;
+
+                        const bg = isTitleHeader ? '#17365D' : (cell.getAttribute('bgcolor') || cell.style.backgroundColor || '');
+                        const color = isTitleHeader ? '#FFFFFF' : (cell.style.color || (tag === 'th' ? '#FFFFFF' : '#000000'));
+                        const bold = isTitleHeader || isHeaderRow || isLastTotalRow || cell.style.fontWeight === 'bold' || cIdx === 0 || cIdx === 1 || cIdx === 15;
+                        const dataFmt = cell.getAttribute('data-format') || '';
+
+                        let cls = '';
+                        if (isTitleHeader) cls = 'excel-banner-cell';
+                        else if (isLastTotalRow) cls = dataFmt === 'currency' ? 'excel-num-cell excel-total-cell' : 'excel-total-cell';
+                        else if (isHeaderRow) cls = 'excel-col-th';
+                        else if (dataFmt === 'currency') cls = 'excel-num-cell';
+                        else if (cIdx === 0 || cIdx === 15) cls = 'excel-sl-cell';
+
+                        const extraStyle = isTitleHeader ? 'font-size:10.5pt;' : '';
+                        return `<${tag} colspan="${colspan}" rowspan="${rowspan}" class="${cls}" style="background:${esc(bg)};color:${esc(color)};font-weight:${bold ? '700' : '500'};border:0.5pt solid #CBD5E1;text-align:center;${extraStyle}">${esc(rawVal)}</${tag}>`;
+                    }).join('');
+                };
+
+                const theadHtml = theadRows.map((tr) => `<tr>${renderRow(tr, true, false)}</tr>`).join('');
+                const tbodyHtml = bodyRows.map((tr, rIdx) => {
+                    const isTotal = rIdx === bodyRows.length - 1;
+                    const bgFallback = (!isTotal && rIdx % 2 === 1) ? '#f8fafc' : '#ffffff';
+                    return `<tr style="background:${bgFallback};">${renderRow(tr, false, isTotal)}</tr>`;
+                }).join('');
+
+                const excelContentHtml = `
+                    <div class="no-print print-toolbar">
+                        <button type="button" class="pt-btn" onclick="window.close()">Close</button>
+                        <button type="button" id="downloadPdfBtn" class="pt-btn pt-btn-dark" onclick="downloadExcelPdfDirect()">Download PDF</button>
+                    </div>
+                    <div class="excel-sheet">
+                        <table class="excel-data-table">
+                            ${colGroupHtml}
+                            <thead>${theadHtml}</thead>
+                            <tbody>${tbodyHtml}</tbody>
+                        </table>
+                    </div>
+                `;
+
+                const printCss = `
+                    @page { size: A4 landscape; margin: 6mm; }
+                    * { box-sizing: border-box; }
+                    html, body {
+                        margin: 0;
+                        padding: 0;
+                        background: #ffffff;
+                        font-family: Calibri, 'Segoe UI', Arial, sans-serif;
+                        color: #000000;
+                        -webkit-print-color-adjust: exact !important;
+                        print-color-adjust: exact !important;
+                    }
+                    .print-toolbar {
+                        display: flex;
+                        justify-content: flex-end;
+                        gap: 8px;
+                        padding: 10px 14px;
+                        border-bottom: 1px solid #e2e8f0;
+                        background: #f8fafc;
+                    }
+                    .pt-btn {
+                        padding: 6px 14px;
+                        font-size: 12px;
+                        font-weight: 700;
+                        border-radius: 6px;
+                        border: 1px solid #cbd5e1;
+                        background: #ffffff;
+                        color: #0f172a;
+                        cursor: pointer;
+                    }
+                    .pt-btn-dark {
+                        background: #0B3B2E;
+                        border-color: #047857;
+                        color: #ffffff;
+                    }
+                    .excel-sheet {
+                        width: 100%;
+                        max-width: 1080px;
+                        margin: 0 auto;
+                        padding: 10px 10px;
+                    }
+                    .excel-data-table {
+                        width: 100%;
+                        table-layout: fixed;
+                        border-collapse: collapse;
+                        border: 1.5pt solid #1e293b;
+                    }
+                    tr { page-break-inside: avoid; break-inside: avoid; }
+                    th, td {
+                        vertical-align: middle;
+                        word-break: break-word;
+                        overflow-wrap: break-word;
+                        line-height: 1.25;
+                    }
+                    .excel-banner-cell { padding: 7px 6px; }
+                    .excel-col-th { font-size: 6.3pt; padding: 5px 3px; text-transform: uppercase; }
+                    .excel-data-table tbody td { font-size: 6.6pt; padding: 4px 3px; }
+                    .excel-num-cell {
+                        white-space: nowrap !important;
+                        word-break: normal !important;
+                        font-variant-numeric: tabular-nums;
+                        font-size: 6.5pt !important;
+                    }
+                    .excel-sl-cell { white-space: nowrap !important; word-break: normal !important; }
+                    .excel-total-cell { font-size: 7pt !important; padding: 6px 3px !important; }
+                    @media print {
+                        .no-print { display: none !important; }
+                        .excel-sheet { max-width: 100%; padding: 0; }
+                    }
+                `;
+
+                const fullDocHtml = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${esc(baseFilename)}</title><style>${printCss}</style><scr` + `ipt src="https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js"></scr` + `ipt></head><body>${excelContentHtml}<scr` + `ipt>function downloadExcelPdfDirect(){var el=document.querySelector('.excel-sheet');var btn=document.getElementById('downloadPdfBtn');if(!el||typeof html2pdf==='undefined'){if(btn)btn.textContent='Download PDF';return;}if(btn){btn.disabled=true;btn.textContent='Downloading...';}html2pdf().set({margin:[6,6,6,6],filename:${JSON.stringify(baseFilename + '.pdf')},image:{type:'jpeg',quality:0.98},html2canvas:{scale:2,useCORS:true,logging:false,backgroundColor:'#ffffff'},jsPDF:{unit:'mm',format:'a4',orientation:'landscape'},pagebreak:{mode:['avoid-all','css','legacy']}}).from(el).save().then(function(){if(btn){btn.textContent='✓ Downloaded';setTimeout(function(){btn.textContent='Download PDF';btn.disabled=false;},2000);}}).catch(function(err){console.error('PDF Download Error:',err);if(btn){btn.textContent='Download PDF';btn.disabled=false;}});}window.addEventListener('load',function(){setTimeout(downloadExcelPdfDirect,250);});</scr` + `ipt></body></html>`;
+
+                const pdfWin = window.open('', '_blank');
+                if (pdfWin) {
+                    pdfWin.document.open();
+                    pdfWin.document.write(fullDocHtml);
+                    pdfWin.document.close();
+                    pdfWin.document.title = baseFilename;
+                    pdfWin.focus();
+                    return;
+                }
+
+                const oldFrame = document.getElementById('raBillVerificationPdfIframe');
+                if (oldFrame) oldFrame.remove();
+
+                const iframe = document.createElement('iframe');
+                iframe.id = 'raBillVerificationPdfIframe';
+                iframe.style.position = 'fixed';
+                iframe.style.left = '-10000px';
+                iframe.style.top = '0';
+                iframe.style.width = '1120px';
+                iframe.style.height = '780px';
+                iframe.style.border = '0';
+                document.body.appendChild(iframe);
+
+                const iDoc = iframe.contentDocument || iframe.contentWindow.document;
+                iDoc.open();
+                iDoc.write(fullDocHtml);
+                iDoc.close();
+
+                setTimeout(() => {
+                    if (iframe && iframe.parentNode) iframe.parentNode.removeChild(iframe);
+                }, 10000);
+            } catch (err) {
+                console.error('Export PDF Error:', err);
+                alert('An error occurred during PDF export: ' + err.message);
+            }
+        },
+
+        exportExcel(theme = 'gold') {
+            const tableId = theme === 'classic' ? '#raBillsExcelTable' : '#raBillsExcelTableGold';
+            const table = document.querySelector(tableId);
+            if (!table) {
+                alert("No data available to export.");
+                return;
+            }
+
+            const { headerTitleText, baseFilename } = this.resolveExportProjectAndTitle();
+            const filename = `${baseFilename}.xlsx`;
 
             if (typeof ExcelJS === 'undefined') {
                 alert('ExcelJS library is loading. Please try again in a moment.');
@@ -1553,7 +1770,9 @@ function raBillVerification() {
                 { width: 16 }, // DUE DATE
                 { width: 16 }, // VERIFIED DATE
                 { width: 32 }, // VERIFYING ENGINEER
-                { width: 18 }  // STATUS
+                { width: 24 }, // BANK
+                { width: 18 }, // STATUS
+                { width: 16 }  // OVERDUE (DAYS)
             ];
 
             function cssColorToHex(cssColor) {
@@ -1657,6 +1876,7 @@ function raBillVerification() {
 
                     let vertAlign = cell.style.verticalAlign || 'middle';
                     const isCurrency = cell.getAttribute("data-format") === "currency" || (cell.style.msoNumberFormat && cell.style.msoNumberFormat.includes('#,##0'));
+                    const isInteger = cell.getAttribute("data-format") === "integer";
                     const isDate = cell.getAttribute("data-format") === "date" || (cell.style.msoNumberFormat && cell.style.msoNumberFormat.includes('dd-mmm-yyyy'));
                     
                     // Parse values and apply clean formatting
@@ -1668,6 +1888,9 @@ function raBillVerification() {
                             excelCell.value = rawVal;
                         }
                         excelCell.numFormat = 'DD-MMM-YYYY';
+                    } else if (isInteger) {
+                        excelCell.value = parseInt(rawVal, 10) || 0;
+                        excelCell.numFormat = '0';
                     } else if (isCurrency || (rawVal && /^[\-₹\s\d\,\.]+\.?\d*$/.test(rawVal) && cell.tagName !== 'TH')) {
                         const cleanVal = rawVal.replace(/[^\d\.\-]/g, '');
                         const parsedNum = parseFloat(cleanVal);
@@ -1747,11 +1970,13 @@ function raBillVerification() {
             <col width="125" style="width: 95pt;" />
             <col width="125" style="width: 95pt;" />
             <col width="190" style="width: 145pt;" />
+            <col width="160" style="width: 120pt;" />
+            <col width="115" style="width: 85pt;" />
             <col width="115" style="width: 85pt;" />
         </colgroup>
         <thead>
             <tr height="24" style="height: 24pt;">
-                <th colspan="13" bgcolor="#1e293b" style="background-color: #1e293b; color: #f59e0b; font-weight: bold; font-size: 10pt; text-align: left; padding-left: 12px; vertical-align: middle; border: 1px solid #334155; font-family: 'Calibri', 'Aptos', sans-serif;">
+                <th colspan="16" bgcolor="#1e293b" style="background-color: #1e293b; color: #f59e0b; font-weight: bold; font-size: 10pt; text-align: left; padding-left: 12px; vertical-align: middle; border: 1px solid #334155; font-family: 'Calibri', 'Aptos', sans-serif;">
                     EXECUTIVE SUMMARY KPI METRICS & AUDIT SIGN-OFF DESK
                 </th>
             </tr>
@@ -1762,18 +1987,18 @@ function raBillVerification() {
                 <td colspan="3" bgcolor="#fef2f2" style="background-color: #fef2f2; color: #991b1b; font-weight: bold; font-size: 10pt; text-align: center; vertical-align: middle; border: 1.5pt solid #fca5a5; font-family: 'Calibri', 'Aptos', sans-serif;">
                     ENGINEER DEDUCTIONS: -₹{{ number_format((float)$totalCorrections, 2) }}
                 </td>
-                <td colspan="3" bgcolor="#eff6ff" style="background-color: #eff6ff; color: #1e3a8a; font-weight: bold; font-size: 10pt; text-align: center; vertical-align: middle; border: 1.5pt solid #93c5fd; font-family: 'Calibri', 'Aptos', sans-serif;">
+                <td colspan="4" bgcolor="#eff6ff" style="background-color: #eff6ff; color: #1e3a8a; font-weight: bold; font-size: 10pt; text-align: center; vertical-align: middle; border: 1.5pt solid #93c5fd; font-family: 'Calibri', 'Aptos', sans-serif;">
                     NET APPROVED LIABILITIES: ₹{{ number_format((float)$totalNetApproved, 2) }}
                 </td>
-                <td colspan="4" bgcolor="#f0fdf4" style="background-color: #f0fdf4; color: #166534; font-weight: bold; font-size: 10pt; text-align: center; vertical-align: middle; border: 1.5pt solid #86efac; font-family: 'Calibri', 'Aptos', sans-serif;">
+                <td colspan="6" bgcolor="#f0fdf4" style="background-color: #f0fdf4; color: #166534; font-weight: bold; font-size: 10pt; text-align: center; vertical-align: middle; border: 1.5pt solid #86efac; font-family: 'Calibri', 'Aptos', sans-serif;">
                     VERIFICATION SIGN-OFFS: {{ $raBills->whereNotNull('verified_date')->count() }} / {{ $raBills->count() }} Completed
                 </td>
             </tr>
             <tr height="14" style="height: 14pt;">
-                <td colspan="14" style="border: none;"></td>
+                <td colspan="16" style="border: none;"></td>
             </tr>
             <tr height="46" style="height: 46pt;">
-                <th colspan="14" bgcolor="#17365D" style="background-color: #17365D; color: #ffffff; font-weight: bold; font-size: 14pt; text-align: center; vertical-align: middle; border: 1px solid #0f2942; padding: 12px 0; font-family: 'Calibri', 'Aptos', sans-serif;">
+                <th colspan="16" bgcolor="#17365D" style="background-color: #17365D; color: #ffffff; font-weight: bold; font-size: 14pt; text-align: center; vertical-align: middle; border: 1px solid #0f2942; padding: 12px 0; font-family: 'Calibri', 'Aptos', sans-serif;">
                     @php
                         $projTitle = 'SITE PROJECT';
                         if (request('project_id')) {
@@ -1789,7 +2014,7 @@ function raBillVerification() {
             <tr height="30" style="height: 30pt;">
                 <th colspan="5" bgcolor="#17365D" style="background-color: #17365D; color: #ffffff; font-weight: bold; font-size: 10pt; text-align: center; vertical-align: middle; border: 1px solid #0f2942; padding: 6px 0; font-family: 'Calibri', 'Aptos', sans-serif;">1. CONTRACTOR & RA BILL IDENTIFICATION</th>
                 <th colspan="5" bgcolor="#8A7522" style="background-color: #8A7522; color: #ffffff; font-weight: bold; font-size: 10pt; text-align: center; vertical-align: middle; border: 1px solid #6b5a19; padding: 6px 0; font-family: 'Calibri', 'Aptos', sans-serif;">2. INWARD FINANCIAL CLAIMS & ENGINEER DEDUCTIONS</th>
-                <th colspan="4" bgcolor="#0B3B2E" style="background-color: #0B3B2E; color: #ffffff; font-weight: bold; font-size: 10pt; text-align: center; vertical-align: middle; border: 1px solid #047857; padding: 6px 0; font-family: 'Calibri', 'Aptos', sans-serif;">3. SITE ENGINEER VERIFICATION & AUDIT SIGN-OFF</th>
+                <th colspan="6" bgcolor="#0B3B2E" style="background-color: #0B3B2E; color: #ffffff; font-weight: bold; font-size: 10pt; text-align: center; vertical-align: middle; border: 1px solid #047857; padding: 6px 0; font-family: 'Calibri', 'Aptos', sans-serif;">3. SITE ENGINEER VERIFICATION & AUDIT SIGN-OFF</th>
             </tr>
             <tr height="40" style="height: 40pt;">
                 <th width="55" bgcolor="#17365D" style="background-color: #17365D; color: #ffffff; font-weight: bold; font-size: 8.5pt; text-align: center; vertical-align: middle; border: 1px solid #0f2942; padding: 8px 4px; font-family: 'Calibri', 'Aptos', sans-serif; width: 40pt;">SL NO</th>
@@ -1805,12 +2030,16 @@ function raBillVerification() {
                 <th width="125" bgcolor="#0B3B2E" style="background-color: #0B3B2E; color: #ffffff; font-weight: bold; font-size: 8.5pt; text-align: center; vertical-align: middle; border: 1px solid #047857; padding: 8px 4px; font-family: 'Calibri', 'Aptos', sans-serif; width: 95pt;">DUE DATE</th>
                 <th width="125" bgcolor="#0B3B2E" style="background-color: #0B3B2E; color: #ffffff; font-weight: bold; font-size: 8.5pt; text-align: center; vertical-align: middle; border: 1px solid #047857; padding: 8px 4px; font-family: 'Calibri', 'Aptos', sans-serif; width: 95pt;">VERIFIED DATE</th>
                 <th width="190" bgcolor="#0B3B2E" style="background-color: #0B3B2E; color: #ffffff; font-weight: bold; font-size: 8.5pt; text-align: center; vertical-align: middle; border: 1px solid #047857; padding: 8px 4px; font-family: 'Calibri', 'Aptos', sans-serif; width: 145pt;">VERIFYING ENGINEER</th>
+                <th width="160" bgcolor="#0B3B2E" style="background-color: #0B3B2E; color: #ffffff; font-weight: bold; font-size: 8.5pt; text-align: center; vertical-align: middle; border: 1px solid #047857; padding: 8px 4px; font-family: 'Calibri', 'Aptos', sans-serif; width: 120pt;">BANK</th>
                 <th width="115" bgcolor="#0B3B2E" style="background-color: #0B3B2E; color: #ffffff; font-weight: bold; font-size: 8.5pt; text-align: center; vertical-align: middle; border: 1px solid #047857; padding: 8px 4px; font-family: 'Calibri', 'Aptos', sans-serif; width: 85pt;">SIGN-OFF STATUS</th>
+                <th width="115" bgcolor="#0B3B2E" style="background-color: #0B3B2E; color: #ffffff; font-weight: bold; font-size: 8.5pt; text-align: center; vertical-align: middle; border: 1px solid #047857; padding: 8px 4px; font-family: 'Calibri', 'Aptos', sans-serif; width: 85pt;">OVERDUE (DAYS)</th>
             </tr>
         </thead>
         <tbody>
             @php
                 $goldAdditionalSum = 0;
+                $goldOverdueCount = 0;
+                $todayStart = \Carbon\Carbon::now('Asia/Kolkata')->startOfDay();
             @endphp
             @foreach($raBills as $bill)
                 @php
@@ -1824,6 +2053,15 @@ function raBillVerification() {
                     $subDate = $bill->submit_date ? $bill->submit_date->format('Y-m-d') : '';
                     $dueDate = $bill->due_date ? $bill->due_date->format('Y-m-d') : '';
                     $verDate = $bill->verified_date ? $bill->verified_date->format('Y-m-d') : '';
+                    $isBillCleared = ((float)$bill->balance_amount <= 0.001);
+                    $dueDateStart = $bill->due_date
+                        ? \Carbon\Carbon::createFromFormat('Y-m-d', $bill->due_date->format('Y-m-d'), 'Asia/Kolkata')->startOfDay()
+                        : null;
+                    $billOverdueDays = ($dueDateStart !== null && !$isBillCleared && $todayStart->gt($dueDateStart))
+                        ? (int) $dueDateStart->diffInDays($todayStart)
+                        : 0;
+                    if ($billOverdueDays > 0) $goldOverdueCount++;
+                    $overdueColor = $billOverdueDays > 0 ? 'color: #be123c;' : 'color: #047857;';
                     
                     $corrStyle = $corrAmt > 0 ? 'background-color: #fee2e2; color: #991b1b; font-weight: bold;' : '';
                     $statusStyle = $bill->verified_date ? 'background-color: #dcfce7; color: #166534; font-weight: bold;' : 'background-color: #fef9c3; color: #854d0e; font-weight: bold;';
@@ -1842,7 +2080,12 @@ function raBillVerification() {
                     <td data-format="date" style="border: 0.5pt solid #cbd5e1; text-align: center; font-family: 'Calibri', 'Aptos', sans-serif; mso-number-format: 'dd-mmm-yyyy';">{{ $dueDate }}</td>
                     <td data-format="date" style="border: 0.5pt solid #cbd5e1; text-align: center; font-family: 'Calibri', 'Aptos', sans-serif; mso-number-format: 'dd-mmm-yyyy';">{{ $verDate }}</td>
                     <td style="border: 0.5pt solid #cbd5e1; text-align: left; padding-left: 8px; font-family: 'Calibri', 'Aptos', sans-serif; mso-number-format: '\@';">{{ $bill->engineer_name ?: ($bill->verified_date ? 'Site Engineer' : '—') }}</td>
+                    @php
+                        $bankDisplay = $bill->payments->map(fn($p) => $p->companyBankAccount?->bank_name)->filter()->unique()->values()->implode(', ') ?: '—';
+                    @endphp
+                    <td style="border: 0.5pt solid #cbd5e1; text-align: center; font-family: 'Calibri', 'Aptos', sans-serif; mso-number-format: '\@';">{{ $bankDisplay }}</td>
                     <td style="border: 0.5pt solid #cbd5e1; text-align: center; {{ $statusStyle }} font-family: 'Calibri', 'Aptos', sans-serif; mso-number-format: '\@';">{{ $bill->verified_date ? 'VERIFIED' : 'SUBMITTED' }}</td>
+                    <td data-format="integer" style="border: 0.5pt solid #cbd5e1; text-align: center; font-weight: bold; {{ $overdueColor }} font-family: 'Calibri', 'Aptos', sans-serif;">{{ $billOverdueDays }}</td>
                 </tr>
             @endforeach
             <tr height="34" style="height: 34pt; font-weight: bold; color: #ffffff;">
@@ -1852,7 +2095,8 @@ function raBillVerification() {
                 <td data-format="currency" bgcolor="#0B3B2E" style="background-color: #0B3B2E; color: #ffffff; text-align: center; border: 0.5pt solid #047857; font-size: 12pt; font-weight: bold; font-family: 'Calibri', 'Aptos', sans-serif; mso-number-format: '\#\,\#\#0\.00';">{{ (float)($totalGross - $totalCorrections) }}</td>
                 <td data-format="currency" bgcolor="#0B3B2E" style="background-color: #0B3B2E; color: #ffffff; text-align: center; border: 0.5pt solid #047857; font-size: 12pt; font-weight: bold; font-family: 'Calibri', 'Aptos', sans-serif; mso-number-format: '\#\,\#\#0\.00';">{{ (float)$goldAdditionalSum }}</td>
                 <td data-format="currency" bgcolor="#0B3B2E" style="background-color: #0B3B2E; color: #ffffff; text-align: center; border: 0.5pt solid #047857; font-size: 12pt; font-weight: bold; font-family: 'Calibri', 'Aptos', sans-serif; mso-number-format: '\#\,\#\#0\.00';">{{ (float)$totalNetApproved }}</td>
-                <td colspan="4" bgcolor="#0B3B2E" style="background-color: #0B3B2E; color: #ffffff; border: 0.5pt solid #047857; font-size: 12pt; font-family: 'Calibri', 'Aptos', sans-serif;"></td>
+                <td colspan="5" bgcolor="#0B3B2E" style="background-color: #0B3B2E; color: #ffffff; border: 0.5pt solid #047857; font-size: 12pt; font-family: 'Calibri', 'Aptos', sans-serif;"></td>
+                <td bgcolor="#0B3B2E" style="background-color: #0B3B2E; color: #ffffff; text-align: center; border: 0.5pt solid #047857; font-size: 12pt; font-weight: bold; font-family: 'Calibri', 'Aptos', sans-serif;">{{ $goldOverdueCount }} Overdue</td>
             </tr>
         </tbody>
     </table>
@@ -1873,18 +2117,20 @@ function raBillVerification() {
             <col width="125" style="width: 95pt;" />
             <col width="125" style="width: 95pt;" />
             <col width="190" style="width: 145pt;" />
+            <col width="160" style="width: 120pt;" />
+            <col width="115" style="width: 85pt;" />
             <col width="115" style="width: 85pt;" />
         </colgroup>
         <thead>
             <tr height="45" style="height: 45pt;">
-                <th colspan="14" bgcolor="#17365D" style="background-color: #17365D; color: #ffffff; font-weight: bold; font-size: 14pt; text-align: center; vertical-align: middle; border: 1px solid #0f2942; padding: 12px 0; font-family: 'Calibri', 'Aptos', sans-serif;">
+                <th colspan="16" bgcolor="#17365D" style="background-color: #17365D; color: #ffffff; font-weight: bold; font-size: 14pt; text-align: center; vertical-align: middle; border: 1px solid #0f2942; padding: 12px 0; font-family: 'Calibri', 'Aptos', sans-serif;">
                     {{ $projTitle }} - CONTRACTOR RA PROGRESS BILLS & VERIFICATION REGISTER
                 </th>
             </tr>
             <tr height="30" style="height: 30pt;">
                 <th colspan="5" bgcolor="#17365D" style="background-color: #17365D; color: #ffffff; font-weight: bold; font-size: 10pt; text-align: center; vertical-align: middle; border: 1px solid #0f2942; padding: 6px 0; font-family: 'Calibri', 'Aptos', sans-serif;">1. CONTRACTOR & BILL INFORMATION</th>
                 <th colspan="5" bgcolor="#8A7522" style="background-color: #8A7522; color: #ffffff; font-weight: bold; font-size: 10pt; text-align: center; vertical-align: middle; border: 1px solid #6b5a19; padding: 6px 0; font-family: 'Calibri', 'Aptos', sans-serif;">2. FINANCIAL CLAIMS & ENGINEER DEDUCTIONS</th>
-                <th colspan="4" bgcolor="#0B3B2E" style="background-color: #0B3B2E; color: #ffffff; font-weight: bold; font-size: 10pt; text-align: center; vertical-align: middle; border: 1px solid #047857; padding: 6px 0; font-family: 'Calibri', 'Aptos', sans-serif;">3. ENGINEER VERIFICATION & AUDIT SIGN-OFF</th>
+                <th colspan="6" bgcolor="#0B3B2E" style="background-color: #0B3B2E; color: #ffffff; font-weight: bold; font-size: 10pt; text-align: center; vertical-align: middle; border: 1px solid #047857; padding: 6px 0; font-family: 'Calibri', 'Aptos', sans-serif;">3. ENGINEER VERIFICATION & AUDIT SIGN-OFF</th>
             </tr>
             <tr height="40" style="height: 40pt;">
                 <th width="55" bgcolor="#17365D" style="background-color: #17365D; color: #ffffff; font-weight: bold; font-size: 8.5pt; text-align: center; vertical-align: middle; border: 1px solid #0f2942; padding: 8px 4px; font-family: 'Calibri', 'Aptos', sans-serif; width: 40pt;">SL NO</th>
@@ -1900,12 +2146,15 @@ function raBillVerification() {
                 <th width="125" bgcolor="#0B3B2E" style="background-color: #0B3B2E; color: #ffffff; font-weight: bold; font-size: 8.5pt; text-align: center; vertical-align: middle; border: 1px solid #047857; padding: 8px 4px; font-family: 'Calibri', 'Aptos', sans-serif; width: 95pt;">DUE DATE</th>
                 <th width="125" bgcolor="#0B3B2E" style="background-color: #0B3B2E; color: #ffffff; font-weight: bold; font-size: 8.5pt; text-align: center; vertical-align: middle; border: 1px solid #047857; padding: 8px 4px; font-family: 'Calibri', 'Aptos', sans-serif; width: 95pt;">VERIFIED DATE</th>
                 <th width="190" bgcolor="#0B3B2E" style="background-color: #0B3B2E; color: #ffffff; font-weight: bold; font-size: 8.5pt; text-align: center; vertical-align: middle; border: 1px solid #047857; padding: 8px 4px; font-family: 'Calibri', 'Aptos', sans-serif; width: 145pt;">VERIFYING ENGINEER</th>
+                <th width="160" bgcolor="#0B3B2E" style="background-color: #0B3B2E; color: #ffffff; font-weight: bold; font-size: 8.5pt; text-align: center; vertical-align: middle; border: 1px solid #047857; padding: 8px 4px; font-family: 'Calibri', 'Aptos', sans-serif; width: 120pt;">BANK</th>
                 <th width="115" bgcolor="#0B3B2E" style="background-color: #0B3B2E; color: #ffffff; font-weight: bold; font-size: 8.5pt; text-align: center; vertical-align: middle; border: 1px solid #047857; padding: 8px 4px; font-family: 'Calibri', 'Aptos', sans-serif; width: 85pt;">SIGN-OFF STATUS</th>
+                <th width="115" bgcolor="#0B3B2E" style="background-color: #0B3B2E; color: #ffffff; font-weight: bold; font-size: 8.5pt; text-align: center; vertical-align: middle; border: 1px solid #047857; padding: 8px 4px; font-family: 'Calibri', 'Aptos', sans-serif; width: 85pt;">OVERDUE (DAYS)</th>
             </tr>
         </thead>
         <tbody>
             @php
                 $totalAdditionalSum = 0;
+                $classicOverdueCount = 0;
             @endphp
             @foreach($raBills as $bill)
                 @php
@@ -1919,6 +2168,15 @@ function raBillVerification() {
                     $subDate = $bill->submit_date ? $bill->submit_date->format('Y-m-d') : '';
                     $dueDate = $bill->due_date ? $bill->due_date->format('Y-m-d') : '';
                     $verDate = $bill->verified_date ? $bill->verified_date->format('Y-m-d') : '';
+                    $isBillCleared = ((float)$bill->balance_amount <= 0.001);
+                    $dueDateStart = $bill->due_date
+                        ? \Carbon\Carbon::createFromFormat('Y-m-d', $bill->due_date->format('Y-m-d'), 'Asia/Kolkata')->startOfDay()
+                        : null;
+                    $billOverdueDays = ($dueDateStart !== null && !$isBillCleared && $todayStart->gt($dueDateStart))
+                        ? (int) $dueDateStart->diffInDays($todayStart)
+                        : 0;
+                    if ($billOverdueDays > 0) $classicOverdueCount++;
+                    $overdueColor = $billOverdueDays > 0 ? 'color: #be123c;' : 'color: #047857;';
                     
                     $corrStyle = $corrAmt > 0 ? 'background-color: #fee2e2; color: #991b1b; font-weight: bold;' : '';
                     $statusStyle = $bill->verified_date ? 'background-color: #dcfce7; color: #166534; font-weight: bold;' : 'background-color: #fef9c3; color: #854d0e; font-weight: bold;';
@@ -1937,7 +2195,12 @@ function raBillVerification() {
                     <td data-format="date" style="border: 0.5pt solid #cbd5e1; text-align: center; font-family: 'Calibri', 'Aptos', sans-serif; mso-number-format: 'dd-mmm-yyyy';">{{ $dueDate }}</td>
                     <td data-format="date" style="border: 0.5pt solid #cbd5e1; text-align: center; font-family: 'Calibri', 'Aptos', sans-serif; mso-number-format: 'dd-mmm-yyyy';">{{ $verDate }}</td>
                     <td style="border: 0.5pt solid #cbd5e1; text-align: left; padding-left: 8px; font-family: 'Calibri', 'Aptos', sans-serif; mso-number-format: '\@';">{{ $bill->engineer_name ?: ($bill->verified_date ? 'Site Engineer' : '—') }}</td>
+                    @php
+                        $bankDisplay = $bill->payments->map(fn($p) => $p->companyBankAccount?->bank_name)->filter()->unique()->values()->implode(', ') ?: '—';
+                    @endphp
+                    <td style="border: 0.5pt solid #cbd5e1; text-align: center; font-family: 'Calibri', 'Aptos', sans-serif; mso-number-format: '\@';">{{ $bankDisplay }}</td>
                     <td style="border: 0.5pt solid #cbd5e1; text-align: center; {{ $statusStyle }} font-family: 'Calibri', 'Aptos', sans-serif; mso-number-format: '\@';">{{ $bill->verified_date ? 'VERIFIED' : 'SUBMITTED' }}</td>
+                    <td data-format="integer" style="border: 0.5pt solid #cbd5e1; text-align: center; font-weight: bold; {{ $overdueColor }} font-family: 'Calibri', 'Aptos', sans-serif;">{{ $billOverdueDays }}</td>
                 </tr>
             @endforeach
             <tr height="34" style="height: 34pt; font-weight: bold; color: #ffffff;">
@@ -1947,7 +2210,8 @@ function raBillVerification() {
                 <td data-format="currency" bgcolor="#0B3B2E" style="background-color: #0B3B2E; color: #ffffff; text-align: center; border: 0.5pt solid #047857; font-size: 12pt; font-weight: bold; font-family: 'Calibri', 'Aptos', sans-serif; mso-number-format: '\#\,\#\#0\.00';">{{ (float)($totalGross - $totalCorrections) }}</td>
                 <td data-format="currency" bgcolor="#0B3B2E" style="background-color: #0B3B2E; color: #ffffff; text-align: center; border: 0.5pt solid #047857; font-size: 12pt; font-weight: bold; font-family: 'Calibri', 'Aptos', sans-serif; mso-number-format: '\#\,\#\#0\.00';">{{ (float)$totalAdditionalSum }}</td>
                 <td data-format="currency" bgcolor="#0B3B2E" style="background-color: #0B3B2E; color: #ffffff; text-align: center; border: 0.5pt solid #047857; font-size: 12pt; font-weight: bold; font-family: 'Calibri', 'Aptos', sans-serif; mso-number-format: '\#\,\#\#0\.00';">{{ (float)$totalNetApproved }}</td>
-                <td colspan="4" bgcolor="#0B3B2E" style="background-color: #0B3B2E; color: #ffffff; border: 0.5pt solid #047857; font-size: 12pt; font-family: 'Calibri', 'Aptos', sans-serif;"></td>
+                <td colspan="5" bgcolor="#0B3B2E" style="background-color: #0B3B2E; color: #ffffff; border: 0.5pt solid #047857; font-size: 12pt; font-family: 'Calibri', 'Aptos', sans-serif;"></td>
+                <td bgcolor="#0B3B2E" style="background-color: #0B3B2E; color: #ffffff; text-align: center; border: 0.5pt solid #047857; font-size: 12pt; font-weight: bold; font-family: 'Calibri', 'Aptos', sans-serif;">{{ $classicOverdueCount }} Overdue</td>
             </tr>
         </tbody>
     </table>
