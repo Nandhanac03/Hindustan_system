@@ -160,6 +160,19 @@ Route::match(['get', 'post'], '/clear-data.php', function () {
     return response(ob_get_clean());
 })->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class]);
 
+// Helper route to clear data for ONE selected project (preserving master, users, roles & other projects)
+Route::match(['get', 'post'], '/clear-project-data', function () {
+    ob_start();
+    require public_path('clear-project-data.php');
+    return response(ob_get_clean());
+})->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class]);
+
+Route::match(['get', 'post'], '/clear-project-data.php', function () {
+    ob_start();
+    require public_path('clear-project-data.php');
+    return response(ob_get_clean());
+})->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class]);
+
 // Fallback route to serve storage files directly if public/storage symlink is bypassed or inaccessible
 Route::get('/storage/{path}', function ($path) {
     $file = storage_path('app/public/' . $path);
