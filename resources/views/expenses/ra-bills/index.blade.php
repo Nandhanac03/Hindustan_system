@@ -3,6 +3,10 @@
 @section('title', 'Contractor RA Progress Bills Directory & Ledger')
 
 @section('content')
+@php
+    $filterProjects = collect($projects ?? []);
+    $defaultProjectId = (string) ($defaultProjectId ?? (($filterProjects->firstWhere('is_active', true) ?? $filterProjects->first())?->id ?? ''));
+@endphp
 <div x-data="raBillManagement()" 
      @open-new-ra-bill.window="addModalOpen = true; window.dispatchEvent(new CustomEvent('ra-bill-modal-state', { detail: { isOpen: true } }))"
      @close-new-ra-bill.window="addModalOpen = false; window.dispatchEvent(new CustomEvent('ra-bill-modal-state', { detail: { isOpen: false } }))"
@@ -743,7 +747,7 @@
                                 class="w-full px-3 py-1.5 rounded-lg text-xs font-bold focus:outline-none transition-all {{ $errors->has('project_id') ? 'bg-rose-50 border-2 border-rose-500 text-rose-900 focus:ring-2 focus:ring-rose-500 ring-2 ring-rose-200' : 'bg-slate-50 border border-slate-200 text-slate-900 focus:ring-2 focus:ring-[#a38c29] focus:border-[#a38c29]' }}">
                             <option value="">Select Project</option>
                             @foreach($projects as $proj)
-                                <option value="{{ $proj->id }}" {{ (old('project_id') == $proj->id || (empty(old('project_id')) && count($projects) === 1)) ? 'selected' : '' }}>
+                                <option value="{{ $proj->id }}" {{ (string) old('project_id', $defaultProjectId) === (string) $proj->id ? 'selected' : '' }}>
                                     {{ $proj->name }}
                                 </option>
                             @endforeach
@@ -1451,7 +1455,7 @@ function raBillManagement() {
         allContractors: @json($contractors),
         allProjects: @json($projects),
         selectedContractorId: '{{ old('contractor_id') }}',
-        selectedProjectId: '{{ old('project_id') }}',
+        selectedProjectId: '{{ old('project_id', $defaultProjectId) }}',
         selectedUnitId: '{{ old('unit_id') }}',
         allUnits: @json($units),
         availableUnits: [],
@@ -1497,8 +1501,9 @@ function raBillManagement() {
             if (!this.selectedContractorId && this.allContractors && this.allContractors.length === 1) {
                 this.selectedContractorId = String(this.allContractors[0].id);
             }
-            if (!this.selectedProjectId && this.allProjects && this.allProjects.length === 1) {
-                this.selectedProjectId = String(this.allProjects[0].id);
+            if (!this.selectedProjectId && this.allProjects && this.allProjects.length > 0) {
+                const activeProj = this.allProjects.find(p => Boolean(p.is_active)) || this.allProjects[0];
+                if (activeProj) this.selectedProjectId = String(activeProj.id);
             }
             this.filterUnits();
         },

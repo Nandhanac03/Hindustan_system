@@ -497,7 +497,65 @@
                                         </button>
                                     @endif
 
-                                    <button type="button" @click="openViewModal({{ json_encode($bill) }})" class="p-2 rounded-lg bg-[#a38c29]/10 hover:bg-[#a38c29]/20 text-[#a38c29] hover:text-[#8a741f] transition inline-flex items-center justify-center shadow-2xs cursor-pointer" title="View Bill Details">
+                                    @php
+                                        $vGross = (float)$bill->gross_amount;
+                                        $vCorr = (float)$bill->correction_amount;
+                                        $vAfterCorr = max(0, $vGross - $vCorr);
+                                        $vAddl = (float)$bill->additional_amount;
+                                        $vAddlPctRaw = (float)($bill->additional_percentage > 0 ? $bill->additional_percentage : ($vAfterCorr > 0 && $vAddl > 0 ? round(($vAddl / $vAfterCorr) * 100, 2) : 0));
+                                        $vAddlPct = ($vAddlPctRaw == (int)$vAddlPctRaw) ? (int)$vAddlPctRaw : $vAddlPctRaw;
+                                        $vPaid = (float)$bill->paid_amount;
+                                        $vBalance = (float)$bill->balance_amount;
+                                        $vIsCleared = ($vBalance <= 0.001 && (float)$bill->net_approved_amount > 0) || ((float)$bill->net_approved_amount <= 0 && $bill->verified_date && $vBalance <= 0.001);
+                                        $vIsPartiallyPaid = !$vIsCleared && $vPaid > 0.001;
+                                        $vTodayStart = \Carbon\Carbon::now('Asia/Kolkata')->startOfDay();
+                                        $vDueStart = $bill->due_date
+                                            ? \Carbon\Carbon::createFromFormat('Y-m-d', $bill->due_date->format('Y-m-d'), 'Asia/Kolkata')->startOfDay()
+                                            : null;
+                                        $vOverdueDays = ($vDueStart !== null && !$vIsCleared && $vTodayStart->gt($vDueStart))
+                                            ? (int) $vDueStart->diffInDays($vTodayStart)
+                                            : 0;
+                                        $vBankDisplay = $bill->payments->map(fn($p) => $p->companyBankAccount?->bank_name)->filter()->unique()->values()->implode(', ') ?: '—';
+                                        $viewPayload = [
+                                            'ra_bill_number'    => $bill->ra_bill_number,
+                                            'contractor_name'   => $bill->contractor_name ?: ($bill->contractor->name ?? 'General Contractor'),
+                                            'contractor_gstin'  => $bill->contractor->gstin ?? '',
+                                            'project_name'      => $bill->project->name ?? 'Site Project',
+                                            'unit_name'         => $bill->unit->door_no ?? ($bill->unit_name ?: '—'),
+                                            'submit_date'       => $bill->submit_date ? $bill->submit_date->format('d/m/Y') : '—',
+                                            'verified_date'     => $bill->verified_date ? $bill->verified_date->format('d/m/Y') : '',
+                                            'engineer_name'     => $bill->engineer_name ?: ($bill->verified_date ? 'Site Engineer' : '—'),
+                                            'due_date'          => $bill->due_date ? $bill->due_date->format('d/m/Y') : '—',
+                                            'overdue_days'      => $vOverdueDays,
+                                            'bank_display'      => $vBankDisplay,
+                                            'gross_amount'      => $vGross,
+                                            'correction_amount' => $vCorr,
+                                            'after_correction'  => $vAfterCorr,
+                                            'additional_amount' => $vAddl,
+                                            'additional_pct'    => $vAddlPct,
+                                            'net_approved'      => (float)$bill->net_approved_amount,
+                                            'paid_amount'       => $vPaid,
+                                            'balance_amount'    => $vBalance,
+                                            'payment_count'     => $bill->payments->count(),
+                                            'remarks'           => $bill->remarks ?: '',
+                                            'status'            => $bill->verified_date ? 'Verified' : 'Submitted',
+                                            'payout_status'     => $vIsCleared ? 'Cleared' : ($vIsPartiallyPaid ? 'Partially Paid' : ($bill->verified_date ? 'Pending Release' : 'Awaiting Verification')),
+                                            'payments'          => $bill->payments->values()->map(function ($p, $idx) {
+                                                return [
+                                                    'part'         => 'Part ' . ($idx + 1),
+                                                    'date'         => $p->payment_date ? $p->payment_date->format('d/m/Y') : '—',
+                                                    'bank_name'    => $p->companyBankAccount->bank_name ?? 'Corporate Bank Account',
+                                                    'account_no'   => $p->companyBankAccount->account_number ?? '—',
+                                                    'mode'         => $p->payment_mode ?: '—',
+                                                    'reference_no' => $p->reference_no ?: '—',
+                                                    'voucher_no'   => $p->voucher->voucher_number ?? '—',
+                                                    'voucher_url'  => $p->voucher_id ? url('/vouchers/' . $p->voucher_id . '/payment-voucher-print') : '',
+                                                    'amount'       => (float)$p->paid_amount,
+                                                ];
+                                            })->all(),
+                                        ];
+                                    @endphp
+                                    <button type="button" @click="openViewModal(@js($viewPayload))" class="p-2 rounded-lg bg-[#a38c29]/10 hover:bg-[#a38c29]/20 text-[#a38c29] hover:text-[#8a741f] transition inline-flex items-center justify-center shadow-2xs cursor-pointer" title="View Bill Details">
                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                                     </button>
                                 </div>
@@ -531,103 +589,234 @@
     </div>
 
     <!-- ── MODAL 0: VIEW CONTRACTOR / BILL DETAILS (READ-ONLY) ── -->
-    <div x-show="viewModalOpen" x-cloak class="fixed inset-0 !m-0 top-0 left-0 right-0 bottom-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
-        <div class="relative w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden transform transition-all border-0 ring-0 outline-none flex flex-col max-h-[90vh] my-auto bg-white" @click.away="viewModalOpen = false">
-            {{-- Header (Matching All Other Modals) --}}
-            <div class="relative overflow-hidden rounded-t-2xl bg-gradient-to-br from-slate-900 to-slate-800 px-5 sm:px-6 py-3.5 sm:py-4 flex-shrink-0 border-b border-amber-500/20">
+    <div x-show="viewModalOpen" x-cloak class="fixed inset-0 !m-0 top-0 left-0 right-0 bottom-0 z-50 overflow-y-auto bg-slate-900/60 flex items-center justify-center p-3 sm:p-5">
+        <div class="relative w-full max-w-3xl rounded-2xl shadow-2xl overflow-hidden transform transition-all border-0 ring-0 outline-none flex flex-col max-h-[90vh] my-auto bg-white" @click.away="viewModalOpen = false">
+            {{-- Header --}}
+            <div class="relative overflow-hidden rounded-t-2xl bg-gradient-to-br from-slate-900 to-slate-800 px-5 sm:px-6 py-4 flex-shrink-0 border-b border-amber-500/20">
                 <div class="absolute -top-10 -right-10 w-40 h-40 bg-[#a38c29]/20 rounded-full blur-3xl pointer-events-none"></div>
-                <div class="relative z-10 flex items-center justify-between">
+                <div class="relative z-10 flex items-center justify-between gap-3">
                     <div>
                         <p class="text-[#a38c29] text-[10px] font-bold uppercase tracking-widest mb-0.5">
                             RA Bill Details
                         </p>
                         <h2 class="text-base sm:text-lg font-extrabold text-white tracking-tight" x-text="'RA Bill #' + (viewBillDetails?.ra_bill_number || '')"></h2>
                     </div>
-                    <button type="button" @click="viewModalOpen = false" class="text-slate-400 hover:text-white transition cursor-pointer p-1 rounded-lg hover:bg-white/10">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                    </button>
+                    <div class="flex items-center gap-2.5">
+                        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border"
+                              :class="{
+                                  'bg-[#ECFDF3] text-[#065F46] border-[#A7F3D0]': viewBillDetails?.status === 'Verified',
+                                  'bg-amber-50 text-amber-900 border-amber-300': viewBillDetails?.status !== 'Verified'
+                              }"
+                              x-text="viewBillDetails?.status || 'Submitted'"></span>
+                        <button type="button" @click="viewModalOpen = false" class="text-slate-400 hover:text-white transition cursor-pointer p-1.5 rounded-lg hover:bg-white/10">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </button>
+                    </div>
                 </div>
             </div>
 
-            <div class="p-4 sm:p-5 flex flex-col gap-3 overflow-y-auto">
-                <!-- General Information Card -->
-                <div class="border border-slate-200/90 rounded-xl overflow-hidden shadow-2xs">
-                    <div class="bg-slate-50 px-3.5 py-2.5 border-b border-slate-200/80">
-                        <span class="text-[10px] font-extrabold text-slate-600 uppercase tracking-wider flex items-center gap-1.5">
-                            <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                            General Information
+            {{-- Scrollable Body --}}
+            <div class="p-4 sm:p-5 flex flex-col gap-4 overflow-y-auto flex-1 bg-slate-50/40">
+                <!-- General & Verification Information Card -->
+                <div class="border border-slate-200 rounded-xl overflow-hidden shadow-2xs shrink-0 bg-white">
+                    <div class="bg-slate-50 px-4 py-2.5 border-b border-slate-200/80 flex items-center justify-between">
+                        <span class="text-[10px] font-extrabold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                            <svg class="w-3.5 h-3.5 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                            General &amp; Verification Information
                         </span>
+                        <span class="inline-flex items-center px-2 py-0.5 rounded text-[9.5px] font-bold uppercase tracking-wider border"
+                              :class="{
+                                  'bg-emerald-50 text-emerald-700 border-emerald-200': viewBillDetails?.payout_status === 'Cleared',
+                                  'bg-blue-50 text-blue-700 border-blue-200': viewBillDetails?.payout_status === 'Partially Paid',
+                                  'bg-amber-50 text-amber-800 border-amber-200': viewBillDetails?.payout_status === 'Pending Release',
+                                  'bg-slate-100 text-slate-600 border-slate-200': viewBillDetails?.payout_status === 'Awaiting Verification'
+                              }"
+                              x-text="'Payout: ' + (viewBillDetails?.payout_status || '—')"></span>
                     </div>
-                    <div class="p-3.5 bg-white grid grid-cols-2 gap-y-4 gap-x-4">
-                        <div>
-                            <span class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-0.5">Contractor Name</span>
-                            <span class="text-xs sm:text-sm font-black text-slate-900 block" x-text="viewBillDetails?.contractor_name || viewBillDetails?.contractor?.name"></span>
+                    <div class="p-3.5 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div class="rounded-xl bg-slate-50/80 border border-slate-200/70 px-3 py-2.5">
+                            <span class="block text-[9.5px] font-bold text-slate-500 uppercase tracking-wider mb-1">Contractor Name</span>
+                            <span class="text-xs font-black text-slate-900 block leading-snug" x-text="viewBillDetails?.contractor_name"></span>
                         </div>
-                        <div>
-                            <span class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-0.5">Project Name</span>
-                            <span class="text-xs font-bold text-slate-700 block" x-text="viewBillDetails?.project_name || viewBillDetails?.project?.name"></span>
+                        <div class="rounded-xl bg-slate-50/80 border border-slate-200/70 px-3 py-2.5">
+                            <span class="block text-[9.5px] font-bold text-slate-500 uppercase tracking-wider mb-1">Project Name</span>
+                            <span class="text-xs font-bold text-slate-800 block leading-snug" x-text="viewBillDetails?.project_name"></span>
+                            <span x-show="viewBillDetails?.contractor_gstin" class="text-[10px] text-slate-500 font-mono block mt-1" x-text="'GSTIN: ' + (viewBillDetails?.contractor_gstin || '')"></span>
                         </div>
-                        <div>
-                            <span class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-0.5">Verified Date</span>
-                            <span class="text-xs font-mono font-bold" :class="viewBillDetails?.verified_date ? 'text-emerald-700' : 'text-amber-600 italic'" x-text="viewBillDetails?.verified_date ? (new Date(viewBillDetails.verified_date).toLocaleDateString('en-GB')) : 'Verification Pending'"></span>
+                        <div class="rounded-xl bg-slate-50/80 border border-slate-200/70 px-3 py-2.5">
+                            <span class="block text-[9.5px] font-bold text-slate-500 uppercase tracking-wider mb-1">Unit / Block</span>
+                            <span class="text-xs font-bold text-slate-800 block leading-snug" x-text="viewBillDetails?.unit_name || '—'"></span>
                         </div>
-                        <div>
-                            <span class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-0.5">Status</span>
-                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-wider border"
-                                  :class="{
-                                      'bg-emerald-50 text-emerald-700 border-emerald-200': viewBillDetails?.verified_date,
-                                      'bg-amber-50 text-amber-800 border-amber-200': !viewBillDetails?.verified_date
-                                  }"
-                                  x-text="viewBillDetails?.verified_date ? 'Verified' : 'Submitted'"></span>
+
+                        <div class="rounded-xl bg-slate-50/80 border border-slate-200/70 px-3 py-2.5">
+                            <span class="block text-[9.5px] font-bold text-slate-500 uppercase tracking-wider mb-1">Submit Date</span>
+                            <span class="text-xs font-mono font-bold text-slate-800 block" x-text="viewBillDetails?.submit_date || '—'"></span>
                         </div>
+                        <div class="rounded-xl bg-slate-50/80 border border-slate-200/70 px-3 py-2.5">
+                            <span class="block text-[9.5px] font-bold text-slate-500 uppercase tracking-wider mb-1">Verified Date</span>
+                            <span class="text-xs font-mono font-bold block" :class="viewBillDetails?.verified_date ? 'text-emerald-700' : 'text-amber-600 italic'" x-text="viewBillDetails?.verified_date || 'Verification Pending'"></span>
+                        </div>
+                        <div class="rounded-xl bg-slate-50/80 border border-slate-200/70 px-3 py-2.5">
+                            <span class="block text-[9.5px] font-bold text-slate-500 uppercase tracking-wider mb-1">Verifying Engineer</span>
+                            <span class="text-xs font-bold text-slate-800 block leading-snug" x-text="viewBillDetails?.engineer_name || '—'"></span>
+                        </div>
+
+                        <div class="rounded-xl bg-slate-50/80 border border-slate-200/70 px-3 py-2.5">
+                            <span class="block text-[9.5px] font-bold text-slate-500 uppercase tracking-wider mb-1">Due Date</span>
+                            <span class="text-xs font-mono font-bold text-slate-800 block" x-text="viewBillDetails?.due_date || '—'"></span>
+                        </div>
+                        <div class="rounded-xl bg-slate-50/80 border border-slate-200/70 px-3 py-2.5">
+                            <span class="block text-[9.5px] font-bold text-slate-500 uppercase tracking-wider mb-1">Overdue (Days)</span>
+                            <span class="text-xs font-mono font-black block"
+                                  :class="(viewBillDetails?.overdue_days || 0) > 0 ? 'text-rose-700' : 'text-emerald-700'"
+                                  x-text="(viewBillDetails?.overdue_days || 0) + ' Days'"></span>
+                        </div>
+                        <div class="rounded-xl bg-slate-50/80 border border-slate-200/70 px-3 py-2.5">
+                            <span class="block text-[9.5px] font-bold text-slate-500 uppercase tracking-wider mb-1">Bank &amp; Installments</span>
+                            <span class="text-xs font-bold text-[#7a681d] block leading-snug" x-text="((viewBillDetails?.bank_display && viewBillDetails.bank_display !== '—') ? viewBillDetails.bank_display + ' · ' : '') + (viewBillDetails?.payment_count || 0) + ' Installment(s)'"></span>
+                        </div>
+
+                        <template x-if="viewBillDetails?.remarks">
+                            <div class="sm:col-span-3 rounded-xl bg-amber-50/50 border border-[#a38c29]/20 px-3.5 py-2.5">
+                                <span class="block text-[9.5px] font-bold text-[#8a7522] uppercase tracking-wider mb-0.5">Remarks / Notes</span>
+                                <span class="text-xs text-slate-700 font-semibold block leading-relaxed" x-text="viewBillDetails?.remarks"></span>
+                            </div>
+                        </template>
                     </div>
                 </div>
 
                 <!-- Financial Breakdown Card -->
-                <div class="border border-[#a38c29]/30 rounded-xl overflow-hidden shadow-2xs">
-                    <div class="bg-amber-50/50 px-3.5 py-2.5 flex items-center justify-between border-b border-[#a38c29]/20">
+                <div class="border border-[#a38c29]/30 rounded-xl overflow-hidden shadow-2xs shrink-0 bg-white">
+                    <div class="bg-amber-50/60 px-4 py-2.5 flex items-center justify-between border-b border-[#a38c29]/20">
                         <span class="text-[10px] font-extrabold text-[#8a7522] uppercase tracking-wider flex items-center gap-1.5">
                             <svg class="w-3.5 h-3.5 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
                             Financial Breakdown
                         </span>
                     </div>
-                    <div class="p-3 bg-white grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        
-                        <!-- Box 1: Approvals -->
-                        <div class="border border-slate-200/90 rounded-lg p-2.5 bg-slate-50/30">
-                            <h4 class="text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-2 border-b border-slate-100 pb-1.5">Claim Details</h4>
-                            <div class="flex justify-between items-center mb-1.5">
-                                <span class="text-[10px] font-semibold text-slate-500">Gross Claimed:</span>
-                                <span class="text-xs font-mono font-black text-slate-800" x-text="'₹ ' + numberFormat(viewBillDetails?.gross_amount || 0)"></span>
+                    <div class="p-3.5 bg-slate-50/30 grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-stretch">
+                        <!-- Box 1: Claim & Verification -->
+                        <div class="border border-slate-200 rounded-xl p-3.5 bg-white shadow-2xs flex flex-col justify-between">
+                            <div>
+                                <h4 class="text-[10px] font-extrabold text-slate-600 uppercase tracking-wider mb-2.5 border-b border-slate-100 pb-1.5">Claim &amp; Approval Details</h4>
+                                <div class="space-y-2">
+                                    <div class="flex justify-between items-center">
+                                        <span class="text-[11px] font-semibold text-slate-500">Gross Claimed:</span>
+                                        <span class="text-xs font-mono font-bold text-slate-800" x-text="'₹ ' + numberFormat(viewBillDetails?.gross_amount || 0)"></span>
+                                    </div>
+                                    <div class="flex justify-between items-center">
+                                        <span class="text-[11px] font-semibold text-slate-500">Correction / Deduction:</span>
+                                        <span class="text-xs font-mono font-bold text-rose-600" x-text="(viewBillDetails?.correction_amount || 0) > 0 ? ('-₹ ' + numberFormat(viewBillDetails.correction_amount)) : '₹ 0.00'"></span>
+                                    </div>
+                                    <div class="flex justify-between items-center">
+                                        <span class="text-[11px] font-semibold text-slate-500">After Correction:</span>
+                                        <span class="text-xs font-mono font-bold text-slate-800" x-text="'₹ ' + numberFormat(viewBillDetails?.after_correction || 0)"></span>
+                                    </div>
+                                    <div class="flex justify-between items-center">
+                                        <span class="text-[11px] font-semibold text-slate-500" x-text="'Additional Work' + ((viewBillDetails?.additional_pct || 0) > 0 ? ' (' + viewBillDetails.additional_pct + '%)' : '') + ':'"></span>
+                                        <span class="text-xs font-mono font-bold text-amber-700" x-text="(viewBillDetails?.additional_amount || 0) > 0 ? ('+₹ ' + numberFormat(viewBillDetails.additional_amount)) : '₹ 0.00'"></span>
+                                    </div>
+                                </div>
                             </div>
-                            <div class="flex justify-between items-center">
-                                <span class="text-[10px] font-semibold text-slate-500">Corrections:</span>
-                                <span class="text-xs font-mono font-black text-rose-700" x-text="'-₹ ' + numberFormat(viewBillDetails?.correction_amount || 0)"></span>
+                            <div class="flex justify-between items-center mt-3 px-2.5 py-2 rounded-lg bg-blue-50/70 border border-blue-100">
+                                <span class="text-[11px] font-extrabold text-slate-700">Net Approved Payable:</span>
+                                <span class="text-xs font-mono font-black text-blue-800" x-text="'₹ ' + numberFormat(viewBillDetails?.net_approved || 0)"></span>
                             </div>
                         </div>
 
-                        <!-- Box 2: Payment -->
-                        <div class="border border-[#a38c29]/20 rounded-lg p-2.5 bg-[#faf8f0]">
-                            <h4 class="text-[10px] font-bold text-[#8a7522] uppercase tracking-wider mb-2 border-b border-[#a38c29]/10 pb-1.5">Final Payable</h4>
-                            <div class="flex justify-between items-center mb-1.5">
-                                <span class="text-[10px] font-semibold text-slate-600">Additional Work:</span>
-                                <span class="text-xs font-mono font-black text-slate-700" x-text="'+₹ ' + numberFormat(viewBillDetails?.additional_amount || 0)"></span>
+                        <!-- Box 2: Payment & Settlement Status -->
+                        <div class="border border-[#a38c29]/25 rounded-xl p-3.5 bg-[#faf8f0] shadow-2xs flex flex-col justify-between">
+                            <div>
+                                <h4 class="text-[10px] font-extrabold text-[#8a7522] uppercase tracking-wider mb-2.5 border-b border-[#a38c29]/15 pb-1.5">Payment Status</h4>
+                                <div class="space-y-2.5">
+                                    <div class="flex justify-between items-center">
+                                        <span class="text-[11px] font-semibold text-slate-600">Total Paid Amount:</span>
+                                        <span class="text-xs font-mono font-black text-emerald-700" x-text="'₹ ' + numberFormat(viewBillDetails?.paid_amount || 0)"></span>
+                                    </div>
+                                    <div class="flex justify-between items-center">
+                                        <span class="text-[11px] font-semibold text-slate-600">Balance Due:</span>
+                                        <span class="text-xs font-mono font-black" :class="(viewBillDetails?.balance_amount || 0) <= 0.001 ? 'text-slate-500' : 'text-rose-700'" x-text="'₹ ' + numberFormat(viewBillDetails?.balance_amount || 0)"></span>
+                                    </div>
+                                </div>
                             </div>
-                            <div class="flex justify-between items-center">
-                                <span class="text-[10px] font-semibold text-slate-600">Net Payable:</span>
-                                <span class="text-xs font-mono font-black text-blue-800" x-text="'₹ ' + numberFormat(viewBillDetails?.net_approved_amount || 0)"></span>
+                            <div class="mt-3 p-2.5 rounded-lg bg-white border border-[#a38c29]/15">
+                                <div class="flex justify-between items-center text-[10px] font-bold text-slate-600 mb-1.5">
+                                    <span>Settlement Progress</span>
+                                    <span class="font-mono font-black text-emerald-700" x-text="(viewBillDetails?.net_approved > 0 ? Math.min(100, Math.round((viewBillDetails.paid_amount / viewBillDetails.net_approved) * 100)) : 0) + '%'"></span>
+                                </div>
+                                <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                                    <div class="h-full bg-emerald-600 rounded-full transition-all duration-300"
+                                         :style="'width: ' + (viewBillDetails?.net_approved > 0 ? Math.min(100, (viewBillDetails.paid_amount / viewBillDetails.net_approved) * 100) : 0) + '%'"></div>
+                                </div>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <div class="flex justify-between items-center pt-1 border-t border-slate-100">
-                    <p class="text-[10px] text-slate-400">Clicking 'Go To Payment Desk' will redirect you.</p>
-                    <a :href="'{{ route('expenses.ra-bills.payment-release') }}'" class="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 bg-[#a38c29] hover:bg-[#8a7522] text-white text-[10px] font-extrabold uppercase tracking-wider rounded-lg transition cursor-pointer shadow-md shadow-[#a38c29]/20">
-                        <span>Go To Payment Desk</span>
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
-                    </a>
+                <!-- Disbursement & Cheque History Card -->
+                <div class="border border-slate-200 rounded-xl overflow-hidden shadow-2xs shrink-0 bg-white">
+                    <div class="bg-slate-50 px-4 py-2.5 border-b border-slate-200/80 flex items-center justify-between">
+                        <span class="text-[10px] font-extrabold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                            <svg class="w-3.5 h-3.5 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+                            Disbursement &amp; Cheque History
+                        </span>
+                        <span class="px-2 py-0.5 rounded-full bg-slate-200/80 text-[10px] font-bold text-slate-700" x-text="(viewBillDetails?.payments?.length || 0) + ' Record(s)'"></span>
+                    </div>
+                    <template x-if="viewBillDetails?.payments && viewBillDetails.payments.length > 0">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse text-[11px]">
+                                <thead class="bg-slate-100/80 text-slate-600 text-[9.5px] font-extrabold uppercase tracking-wider border-b border-slate-200">
+                                    <tr>
+                                        <th class="px-3.5 py-2.5">Part</th>
+                                        <th class="px-3.5 py-2.5">Cheque Date</th>
+                                        <th class="px-3.5 py-2.5">Bank Account</th>
+                                        <th class="px-3.5 py-2.5">Mode &amp; Cheque No.</th>
+                                        <th class="px-3.5 py-2.5">Voucher</th>
+                                        <th class="px-3.5 py-2.5 text-right">Amount (₹)</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100 bg-white">
+                                    <template x-for="(pay, idx) in viewBillDetails.payments" :key="idx">
+                                        <tr class="hover:bg-amber-50/20">
+                                            <td class="px-3.5 py-2.5 font-mono font-bold text-[#8a7522]" x-text="pay.part"></td>
+                                            <td class="px-3.5 py-2.5 font-mono font-bold text-slate-800" x-text="pay.date"></td>
+                                            <td class="px-3.5 py-2.5">
+                                                <div class="font-bold text-slate-800" x-text="pay.bank_name"></div>
+                                                <div class="text-[10px] text-slate-400 font-mono" x-text="'A/C: ' + pay.account_no"></div>
+                                            </td>
+                                            <td class="px-3.5 py-2.5">
+                                                <span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-800 text-[9px] font-black uppercase" x-text="pay.mode"></span>
+                                                <span class="font-mono font-bold text-slate-800 ml-1" x-text="pay.reference_no"></span>
+                                            </td>
+                                            <td class="px-3.5 py-2.5">
+                                                <template x-if="pay.voucher_url">
+                                                    <a :href="pay.voucher_url" target="_blank" class="inline-flex items-center gap-1 text-[10.5px] font-mono font-bold text-[#09876B] hover:underline" x-text="pay.voucher_no"></a>
+                                                </template>
+                                                <template x-if="!pay.voucher_url">
+                                                    <span class="text-slate-400 font-mono text-[10.5px]" x-text="pay.voucher_no"></span>
+                                                </template>
+                                            </td>
+                                            <td class="px-3.5 py-2.5 text-right font-mono font-black text-emerald-700" x-text="'₹ ' + numberFormat(pay.amount)"></td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
+                    </template>
+                    <template x-if="!viewBillDetails?.payments || viewBillDetails.payments.length === 0">
+                        <div class="p-4 text-center text-xs text-slate-400 italic bg-white">
+                            No disbursements or cheques recorded yet for this RA Bill.
+                        </div>
+                    </template>
                 </div>
+            </div>
+
+            {{-- Sticky Footer --}}
+            <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2.5 shrink-0 rounded-b-2xl">
+                <p class="text-[11px] text-slate-500">Clicking 'Go To Payment Desk' will redirect you.</p>
+                <a :href="'{{ route('expenses.ra-bills.payment-release') }}'" class="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 bg-[#a38c29] hover:bg-[#8a7522] text-white text-[10px] font-extrabold uppercase tracking-wider rounded-lg transition cursor-pointer shadow-md shadow-[#a38c29]/20">
+                    <span>Go To Payment Desk</span>
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+                </a>
             </div>
         </div>
     </div>
@@ -722,7 +911,7 @@
                                     :class="(hasAttemptedAddSubmit && !selectedProjectId) || {{ $errors->has('project_id') ? 'true' : 'false' }} ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/30' : 'bg-slate-50 hover:bg-white focus:bg-white border-slate-200 focus:ring-2 focus:ring-[#a38c29]/20 focus:border-[#a38c29]'">
                                 <option value="">Select Project</option>
                                 @foreach($projects as $proj)
-                                    <option value="{{ $proj->id }}" {{ (old('project_id') == $proj->id || (empty(old('project_id')) && count($projects) === 1)) ? 'selected' : '' }}>
+                                    <option value="{{ $proj->id }}" {{ (string) old('project_id', $defaultProjectId) === (string) $proj->id ? 'selected' : '' }}>
                                         {{ $proj->name }}
                                     </option>
                                 @endforeach
@@ -1017,11 +1206,45 @@ function raBillVerification() {
         filterProjectId: defaultProjectId,
         filterStatus: '',
         allBills: [
+            @php
+                $todayStartJs = \Carbon\Carbon::now('Asia/Kolkata')->startOfDay();
+            @endphp
             @foreach($raBills as $bill)
+            @php
+                $gJs = (float)$bill->gross_amount;
+                $cJs = (float)$bill->correction_amount;
+                $acJs = max(0, $gJs - $cJs);
+                $aJs = (float)$bill->additional_amount;
+                $nJs = (float)$bill->net_approved_amount;
+                $isClearedJs = ((float)$bill->balance_amount <= 0.001);
+                $dueStartJs = $bill->due_date
+                    ? \Carbon\Carbon::createFromFormat('Y-m-d', $bill->due_date->format('Y-m-d'), 'Asia/Kolkata')->startOfDay()
+                    : null;
+                $odJs = ($dueStartJs !== null && !$isClearedJs && $todayStartJs->gt($dueStartJs))
+                    ? (int) $dueStartJs->diffInDays($todayStartJs)
+                    : 0;
+                $bankJs = $bill->payments->map(fn($p) => $p->companyBankAccount?->bank_name)->filter()->unique()->values()->implode(', ') ?: '—';
+            @endphp
             {
+                id: {{ $bill->id }},
+                ra_bill_number: @js((string)$bill->ra_bill_number),
                 contractor_id: '{{ $bill->contractor_id }}',
+                contractor_name: @js(strtoupper($bill->contractor_name ?: ($bill->contractor->name ?? 'General Contractor'))),
                 project_id: '{{ $bill->project_id }}',
+                project_name: @js(strtoupper($bill->project->name ?? '')),
+                submit_date: @js($bill->submit_date ? $bill->submit_date->format('d-M-Y') : '—'),
+                gross_amount: {{ $gJs }},
+                correction_amount: {{ $cJs }},
+                after_correction: {{ $acJs }},
+                additional_amount: {{ $aJs }},
+                net_approved_amount: {{ $nJs }},
+                due_date: @js($bill->due_date ? $bill->due_date->format('d-M-Y') : '—'),
+                verified_date: @js($bill->verified_date ? $bill->verified_date->format('d-M-Y') : '—'),
+                engineer_name: @js($bill->engineer_name ?: ($bill->verified_date ? 'Site Engineer' : '—')),
+                bank_name: @js($bankJs),
                 status: '{{ $bill->verified_date ? "verified" : "submitted" }}',
+                status_label: '{{ $bill->verified_date ? "VERIFIED" : "SUBMITTED" }}',
+                overdue_days: {{ $odJs }}
             },
             @endforeach
         ],
@@ -1045,19 +1268,12 @@ function raBillVerification() {
             return true;
         },
 
+        getFilteredBills() {
+            return (this.allBills || []).filter(b => this.matchesFilter(b.contractor_id, b.project_id, b.status));
+        },
+
         getVisibleCount() {
-            return this.allBills.filter(b => {
-                if (this.filterContractorId && String(b.contractor_id) !== String(this.filterContractorId)) {
-                    return false;
-                }
-                if (this.filterProjectId && String(b.project_id) !== String(this.filterProjectId)) {
-                    return false;
-                }
-                if (this.filterStatus && b.status !== this.filterStatus) {
-                    return false;
-                }
-                return true;
-            }).length;
+            return this.getFilteredBills().length;
         },
 
         searchQuery: '',
@@ -1079,7 +1295,7 @@ function raBillVerification() {
         allContractors: @json($contractors),
         allProjects: @json($projects),
         selectedContractorId: '{{ old('contractor_id') }}',
-        selectedProjectId: '{{ old('project_id') }}',
+        selectedProjectId: '{{ old('project_id', $defaultProjectId) }}',
         selectedUnitId: '{{ old('unit_id') }}',
         allUnits: @json($units),
         availableUnits: [],
@@ -1285,6 +1501,9 @@ function raBillVerification() {
             this.addSubmitDate = '{{ date("Y-m-d") }}';
             this.addDueDate = '';
             this.addGrossAmount = '';
+            const activeProj = (this.allProjects || []).find(p => Boolean(p.is_active)) || (this.allProjects || [])[0] || null;
+            this.selectedProjectId = defaultProjectId || (activeProj ? String(activeProj.id) : '');
+            this.filterUnits();
             this.hasAttemptedAddSubmit = false;
             const form = document.getElementById('addRaBillForm');
             if (form) {
@@ -1353,8 +1572,9 @@ function raBillVerification() {
             if (!this.selectedContractorId && this.allContractors && this.allContractors.length === 1) {
                 this.selectedContractorId = String(this.allContractors[0].id);
             }
-            if (!this.selectedProjectId && this.allProjects && this.allProjects.length === 1) {
-                this.selectedProjectId = String(this.allProjects[0].id);
+            if (!this.selectedProjectId) {
+                const activeProj = (this.allProjects || []).find(p => Boolean(p.is_active)) || (this.allProjects || [])[0] || null;
+                this.selectedProjectId = defaultProjectId || (activeProj ? String(activeProj.id) : '');
             }
             this.filterUnits();
         },
@@ -1496,12 +1716,14 @@ function raBillVerification() {
             });
         },
 
-        resolveExportProjectAndTitle() {
+        resolveExportProjectAndTitle(filteredList = null) {
+            const bills = Array.isArray(filteredList) ? filteredList : this.getFilteredBills();
             let activeProjName = '';
+
             if (this.filterProjectId) {
                 const projObj = (this.allProjects || []).find(p => String(p.id) === String(this.filterProjectId));
                 if (projObj && projObj.name) {
-                    activeProjName = projObj.name.toUpperCase();
+                    activeProjName = projObj.name.trim();
                 }
             }
             if (!activeProjName) {
@@ -1509,216 +1731,150 @@ function raBillVerification() {
                 if (projSelect && projSelect.selectedIndex >= 0) {
                     const opt = projSelect.options[projSelect.selectedIndex];
                     if (opt && opt.value && opt.text && opt.text.trim().toLowerCase() !== 'all projects') {
-                        activeProjName = opt.text.trim().toUpperCase();
+                        activeProjName = opt.text.trim();
                     }
                 }
             }
-            if (!activeProjName && this.allProjects && this.allProjects.length > 0) {
-                activeProjName = (this.allProjects[0].name || '').toUpperCase();
+            if (!activeProjName && bills.length > 0) {
+                const uniqueProjects = [...new Set(bills.map(b => (b.project_name || '').trim()).filter(Boolean))];
+                if (uniqueProjects.length === 1) {
+                    // Preserve original case from allProjects if matched
+                    const matchObj = (this.allProjects || []).find(p => (p.name || '').trim().toUpperCase() === uniqueProjects[0].toUpperCase());
+                    activeProjName = matchObj ? matchObj.name.trim() : uniqueProjects[0];
+                }
             }
             if (!activeProjName) {
-                activeProjName = 'SITE PROJECT';
+                activeProjName = 'All Projects';
             }
 
             const safeProj = activeProjName.replace(/[/\\?%*:|"<>]/g, '').trim().replace(/\s+/g, '_');
-            const baseFilename = safeProj ? `${safeProj}_RA_Bills_Verification_Report` : 'ra-bills-verification-report';
+            const baseFilename = safeProj ? `${safeProj}_RA_Bills_Verification_Report` : 'RA_Bills_Verification_Report';
             return {
                 activeProjName,
-                headerTitleText: activeProjName + ' - CONTRACTOR RA PROGRESS BILLS & VERIFICATION REGISTER',
+                activeProjUpper: activeProjName.toUpperCase(),
+                headerTitleText: activeProjName.toUpperCase() + ' - CONTRACTOR RA PROGRESS BILLS & VERIFICATION REGISTER',
                 baseFilename
             };
         },
 
-        exportPdf(theme = 'classic') {
+        async exportPdf(theme = 'classic') {
             try {
-                const tableId = theme === 'classic' ? '#raBillsExcelTable' : '#raBillsExcelTableGold';
-                const table = document.querySelector(tableId);
-                if (!table) {
-                    alert("No data available to export.");
+                const list = this.getFilteredBills();
+                if (!list || list.length === 0) {
+                    alert('No records available to export for the current filters.');
+                    return;
+                }
+                if (!window.ErpPdfReport || typeof window.ErpPdfReport.generate !== 'function') {
+                    alert('PDF generator is still loading. Please try again in a moment.');
                     return;
                 }
 
-                const { headerTitleText, baseFilename } = this.resolveExportProjectAndTitle();
-                const esc = (val) => String(val ?? '')
-                    .replace(/&/g, '&amp;')
-                    .replace(/</g, '&lt;')
-                    .replace(/>/g, '&gt;')
-                    .replace(/"/g, '&quot;')
-                    .replace(/'/g, '&#39;');
+                const { activeProjName, baseFilename } = this.resolveExportProjectAndTitle(list);
 
-                const formatCellText = (cell) => {
-                    const rawVal = (cell.textContent || '').trim();
-                    const dataFmt = cell.getAttribute('data-format') || '';
-                    if (dataFmt === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(rawVal)) {
-                        const [yyyy, mm, dd] = rawVal.split('-');
-                        const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-                        return `${dd}-${months[parseInt(mm, 10) - 1] || mm}-${yyyy}`;
-                    }
-                    if (dataFmt === 'currency' && rawVal && /^[\-₹\s\d\,\.]+\.?\d*$/.test(rawVal)) {
-                        const num = parseFloat(rawVal.replace(/[^\d\.\-]/g, ''));
-                        if (!isNaN(num)) {
-                            return num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                const fmtNum = (n) => (parseFloat(n) || 0).toLocaleString('en-IN', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                });
+
+                let totalGross = 0;
+                let totalCorr = 0;
+                let totalAfterCorr = 0;
+                let totalAddl = 0;
+                let totalNet = 0;
+                let overdueCount = 0;
+
+                const rows = list.map((b, idx) => {
+                    const g = parseFloat(b.gross_amount) || 0;
+                    const c = parseFloat(b.correction_amount) || 0;
+                    const ac = parseFloat(b.after_correction) || 0;
+                    const addl = parseFloat(b.additional_amount) || 0;
+                    const net = parseFloat(b.net_approved_amount) || 0;
+                    const od = parseInt(b.overdue_days, 10) || 0;
+
+                    totalGross += g;
+                    totalCorr += c;
+                    totalAfterCorr += ac;
+                    totalAddl += addl;
+                    totalNet += net;
+                    if (od > 0) overdueCount++;
+
+                    return {
+                        sl: String(idx + 1),
+                        bill_no: b.ra_bill_number || '—',
+                        contractor: b.contractor_name || '—',
+                        project: b.project_name || '—',
+                        submit_date: b.submit_date || '—',
+                        gross: fmtNum(g),
+                        deduct: c > 0 ? ('-' + fmtNum(c)) : '0.00',
+                        after_corr: fmtNum(ac),
+                        addl: addl > 0 ? fmtNum(addl) : '0.00',
+                        net: fmtNum(net),
+                        due_date: b.due_date || '—',
+                        verified_date: b.verified_date || '—',
+                        engineer: b.engineer_name || '—',
+                        bank: b.bank_name || '—',
+                        status: b.status_label || 'SUBMITTED',
+                        overdue: String(od)
+                    };
+                });
+
+                await window.ErpPdfReport.generate({
+                    orientation: 'landscape',
+                    organizationName: @js(config('app.name')),
+                    showHeaderEyebrow: false,
+                    title: 'CONTRACTOR RA PROGRESS BILLS & VERIFICATION REGISTER',
+                    projectName: activeProjName,
+                    filename: baseFilename,
+                    columns: [
+                        { header: 'SL NO',                     dataKey: 'sl',            align: 'center', width: 8 },
+                        { header: 'RA BILL NO',                dataKey: 'bill_no',       align: 'center', width: 11 },
+                        { header: 'CONTRACTOR NAME',           dataKey: 'contractor',    align: 'left',   width: 24 },
+                        { header: 'SITE PROJECT',              dataKey: 'project',       align: 'left',   width: 18.5 },
+                        { header: 'SUBMIT DATE',               dataKey: 'submit_date',   align: 'center', width: 17.5 },
+                        { header: 'RA BILL AMOUNT (Rs.)',      dataKey: 'gross',         align: 'center', width: 20 },
+                        { header: 'CORRECTION / DEDUCT. (Rs.)', dataKey: 'deduct',       align: 'center', width: 20 },
+                        { header: 'AFTER CORRECTION (Rs.)',    dataKey: 'after_corr',    align: 'center', width: 20 },
+                        { header: 'ADDITIONAL AMOUNT (Rs.)',   dataKey: 'addl',          align: 'center', width: 19 },
+                        { header: 'NET RA PAYABLE (Rs.)',      dataKey: 'net',           align: 'center', width: 20.5 },
+                        { header: 'DUE DATE',                  dataKey: 'due_date',      align: 'center', width: 17.5 },
+                        { header: 'VERIFIED DATE',             dataKey: 'verified_date', align: 'center', width: 17.5 },
+                        { header: 'VERIFYING ENGINEER',        dataKey: 'engineer',      align: 'center', width: 20.5 },
+                        { header: 'BANK',                      dataKey: 'bank',          align: 'center', width: 18 },
+                        { header: 'SIGN-OFF STATUS',           dataKey: 'status',        align: 'center', width: 15 },
+                        { header: 'OVERDUE (DAYS)',            dataKey: 'overdue',       align: 'center', width: 14 }
+                    ],
+                    rows,
+                    summaryRow: [
+                        { content: 'TOTAL SUMMARY', colSpan: 5, styles: { halign: 'center', fontStyle: 'bold' } },
+                        { content: fmtNum(totalGross), styles: { halign: 'center', fontStyle: 'bold' } },
+                        { content: totalCorr > 0 ? ('-' + fmtNum(totalCorr)) : '0.00', styles: { halign: 'center', fontStyle: 'bold', textColor: [254, 226, 226] } },
+                        { content: fmtNum(totalAfterCorr), styles: { halign: 'center', fontStyle: 'bold' } },
+                        { content: fmtNum(totalAddl), styles: { halign: 'center', fontStyle: 'bold' } },
+                        { content: fmtNum(totalNet), styles: { halign: 'center', fontStyle: 'bold' } },
+                        { content: '', colSpan: 5 },
+                        { content: `${overdueCount} Overdue`, styles: { halign: 'center', fontStyle: 'bold' } }
+                    ],
+                    didParseCell(data) {
+                        if (data.section !== 'body') return;
+                        const key = data.column.dataKey;
+                        if (key === 'gross' || key === 'after_corr') {
+                            data.cell.styles.fontStyle = 'bold';
+                        } else if (key === 'deduct' && String(data.cell.raw).startsWith('-')) {
+                            data.cell.styles.textColor = [185, 28, 28];
+                            data.cell.styles.fontStyle = 'bold';
+                        } else if (key === 'net') {
+                            data.cell.styles.textColor = [30, 58, 138];
+                            data.cell.styles.fontStyle = 'bold';
+                        } else if (key === 'status') {
+                            data.cell.styles.fontStyle = 'bold';
+                            data.cell.styles.textColor = data.cell.raw === 'VERIFIED' ? [4, 120, 87] : [180, 83, 9];
+                        } else if (key === 'overdue') {
+                            const odVal = parseInt(data.cell.raw, 10) || 0;
+                            data.cell.styles.fontStyle = 'bold';
+                            data.cell.styles.textColor = odVal > 0 ? [190, 18, 60] : [4, 120, 87];
                         }
                     }
-                    return rawVal;
-                };
-
-                const theadRows = Array.from(table.querySelectorAll('thead tr'));
-                const bodyRows = Array.from(table.querySelectorAll('tbody tr'));
-                const colWidths = ['3%', '5%', '10%', '8.5%', '5.5%', '6.5%', '6.5%', '6.5%', '6%', '7%', '5.5%', '5.5%', '7.5%', '7.5%', '5%', '5%'];
-                const colGroupHtml = '<colgroup>' + colWidths.map(w => `<col style="width:${w};">`).join('') + '</colgroup>';
-
-                const renderRow = (tr, isHeaderRow, isLastTotalRow) => {
-                    return Array.from(tr.cells).map((cell, cIdx) => {
-                        const tag = cell.tagName.toLowerCase();
-                        const colspan = parseInt(cell.getAttribute('colspan')) || 1;
-                        const rowspan = parseInt(cell.getAttribute('rowspan')) || 1;
-                        let rawVal = formatCellText(cell);
-                        const isTitleHeader = rawVal.includes('CONTRACTOR RA PROGRESS BILLS & VERIFICATION REGISTER');
-                        if (isTitleHeader) rawVal = headerTitleText;
-
-                        const bg = isTitleHeader ? '#17365D' : (cell.getAttribute('bgcolor') || cell.style.backgroundColor || '');
-                        const color = isTitleHeader ? '#FFFFFF' : (cell.style.color || (tag === 'th' ? '#FFFFFF' : '#000000'));
-                        const bold = isTitleHeader || isHeaderRow || isLastTotalRow || cell.style.fontWeight === 'bold' || cIdx === 0 || cIdx === 1 || cIdx === 15;
-                        const dataFmt = cell.getAttribute('data-format') || '';
-
-                        let cls = '';
-                        if (isTitleHeader) cls = 'excel-banner-cell';
-                        else if (isLastTotalRow) cls = dataFmt === 'currency' ? 'excel-num-cell excel-total-cell' : 'excel-total-cell';
-                        else if (isHeaderRow) cls = 'excel-col-th';
-                        else if (dataFmt === 'currency') cls = 'excel-num-cell';
-                        else if (cIdx === 0 || cIdx === 15) cls = 'excel-sl-cell';
-
-                        const extraStyle = isTitleHeader ? 'font-size:10.5pt;' : '';
-                        return `<${tag} colspan="${colspan}" rowspan="${rowspan}" class="${cls}" style="background:${esc(bg)};color:${esc(color)};font-weight:${bold ? '700' : '500'};border:0.5pt solid #CBD5E1;text-align:center;${extraStyle}">${esc(rawVal)}</${tag}>`;
-                    }).join('');
-                };
-
-                const theadHtml = theadRows.map((tr) => `<tr>${renderRow(tr, true, false)}</tr>`).join('');
-                const tbodyHtml = bodyRows.map((tr, rIdx) => {
-                    const isTotal = rIdx === bodyRows.length - 1;
-                    const bgFallback = (!isTotal && rIdx % 2 === 1) ? '#f8fafc' : '#ffffff';
-                    return `<tr style="background:${bgFallback};">${renderRow(tr, false, isTotal)}</tr>`;
-                }).join('');
-
-                const excelContentHtml = `
-                    <div class="no-print print-toolbar">
-                        <button type="button" class="pt-btn" onclick="window.close()">Close</button>
-                        <button type="button" id="downloadPdfBtn" class="pt-btn pt-btn-dark" onclick="downloadExcelPdfDirect()">Download PDF</button>
-                    </div>
-                    <div class="excel-sheet">
-                        <table class="excel-data-table">
-                            ${colGroupHtml}
-                            <thead>${theadHtml}</thead>
-                            <tbody>${tbodyHtml}</tbody>
-                        </table>
-                    </div>
-                `;
-
-                const printCss = `
-                    @page { size: A4 landscape; margin: 6mm; }
-                    * { box-sizing: border-box; }
-                    html, body {
-                        margin: 0;
-                        padding: 0;
-                        background: #ffffff;
-                        font-family: Calibri, 'Segoe UI', Arial, sans-serif;
-                        color: #000000;
-                        -webkit-print-color-adjust: exact !important;
-                        print-color-adjust: exact !important;
-                    }
-                    .print-toolbar {
-                        display: flex;
-                        justify-content: flex-end;
-                        gap: 8px;
-                        padding: 10px 14px;
-                        border-bottom: 1px solid #e2e8f0;
-                        background: #f8fafc;
-                    }
-                    .pt-btn {
-                        padding: 6px 14px;
-                        font-size: 12px;
-                        font-weight: 700;
-                        border-radius: 6px;
-                        border: 1px solid #cbd5e1;
-                        background: #ffffff;
-                        color: #0f172a;
-                        cursor: pointer;
-                    }
-                    .pt-btn-dark {
-                        background: #0B3B2E;
-                        border-color: #047857;
-                        color: #ffffff;
-                    }
-                    .excel-sheet {
-                        width: 100%;
-                        max-width: 1080px;
-                        margin: 0 auto;
-                        padding: 10px 10px;
-                    }
-                    .excel-data-table {
-                        width: 100%;
-                        table-layout: fixed;
-                        border-collapse: collapse;
-                        border: 1.5pt solid #1e293b;
-                    }
-                    tr { page-break-inside: avoid; break-inside: avoid; }
-                    th, td {
-                        vertical-align: middle;
-                        word-break: break-word;
-                        overflow-wrap: break-word;
-                        line-height: 1.25;
-                    }
-                    .excel-banner-cell { padding: 7px 6px; }
-                    .excel-col-th { font-size: 6.3pt; padding: 5px 3px; text-transform: uppercase; }
-                    .excel-data-table tbody td { font-size: 6.6pt; padding: 4px 3px; }
-                    .excel-num-cell {
-                        white-space: nowrap !important;
-                        word-break: normal !important;
-                        font-variant-numeric: tabular-nums;
-                        font-size: 6.5pt !important;
-                    }
-                    .excel-sl-cell { white-space: nowrap !important; word-break: normal !important; }
-                    .excel-total-cell { font-size: 7pt !important; padding: 6px 3px !important; }
-                    @media print {
-                        .no-print { display: none !important; }
-                        .excel-sheet { max-width: 100%; padding: 0; }
-                    }
-                `;
-
-                const fullDocHtml = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${esc(baseFilename)}</title><style>${printCss}</style><scr` + `ipt src="https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js"></scr` + `ipt></head><body>${excelContentHtml}<scr` + `ipt>function downloadExcelPdfDirect(){var el=document.querySelector('.excel-sheet');var btn=document.getElementById('downloadPdfBtn');if(!el||typeof html2pdf==='undefined'){if(btn)btn.textContent='Download PDF';return;}if(btn){btn.disabled=true;btn.textContent='Downloading...';}html2pdf().set({margin:[6,6,6,6],filename:${JSON.stringify(baseFilename + '.pdf')},image:{type:'jpeg',quality:0.98},html2canvas:{scale:2,useCORS:true,logging:false,backgroundColor:'#ffffff'},jsPDF:{unit:'mm',format:'a4',orientation:'landscape'},pagebreak:{mode:['avoid-all','css','legacy']}}).from(el).save().then(function(){if(btn){btn.textContent='✓ Downloaded';setTimeout(function(){btn.textContent='Download PDF';btn.disabled=false;},2000);}}).catch(function(err){console.error('PDF Download Error:',err);if(btn){btn.textContent='Download PDF';btn.disabled=false;}});}window.addEventListener('load',function(){setTimeout(downloadExcelPdfDirect,250);});</scr` + `ipt></body></html>`;
-
-                const pdfWin = window.open('', '_blank');
-                if (pdfWin) {
-                    pdfWin.document.open();
-                    pdfWin.document.write(fullDocHtml);
-                    pdfWin.document.close();
-                    pdfWin.document.title = baseFilename;
-                    pdfWin.focus();
-                    return;
-                }
-
-                const oldFrame = document.getElementById('raBillVerificationPdfIframe');
-                if (oldFrame) oldFrame.remove();
-
-                const iframe = document.createElement('iframe');
-                iframe.id = 'raBillVerificationPdfIframe';
-                iframe.style.position = 'fixed';
-                iframe.style.left = '-10000px';
-                iframe.style.top = '0';
-                iframe.style.width = '1120px';
-                iframe.style.height = '780px';
-                iframe.style.border = '0';
-                document.body.appendChild(iframe);
-
-                const iDoc = iframe.contentDocument || iframe.contentWindow.document;
-                iDoc.open();
-                iDoc.write(fullDocHtml);
-                iDoc.close();
-
-                setTimeout(() => {
-                    if (iframe && iframe.parentNode) iframe.parentNode.removeChild(iframe);
-                }, 10000);
+                });
             } catch (err) {
                 console.error('Export PDF Error:', err);
                 alert('An error occurred during PDF export: ' + err.message);
@@ -2217,5 +2373,6 @@ function raBillVerification() {
     </table>
 </div>
 
+@include('partials.common-pdf-report')
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 @endsection

@@ -88,8 +88,14 @@ class RaBillController extends Controller
             ->orderBy('name')
             ->get();
 
-        $projects = Project::orderBy('name')
+        $projects = Project::where('system_id', $systemId)
+            ->orderBy('name')
             ->get(['id', 'name', 'is_active']);
+        if ($projects->isEmpty()) {
+            $projects = Project::orderBy('name')->get(['id', 'name', 'is_active']);
+        }
+        $activeProject = $projects->firstWhere('is_active', true) ?? $projects->first();
+        $defaultProjectId = (string) ($activeProject?->id ?? '');
 
         $units = Unit::orderBy('door_no')->get(['id', 'door_no', 'project_id']);
 
@@ -298,6 +304,7 @@ class RaBillController extends Controller
             'raBills',
             'contractors',
             'projects',
+            'defaultProjectId',
             'units',
             'engineers',
             'companyBankAccounts',
