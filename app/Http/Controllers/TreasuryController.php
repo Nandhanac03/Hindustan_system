@@ -31,9 +31,10 @@ class TreasuryController extends Controller
             : $defaultProjectId;
         $selectedProjectId = ($rawProjectId === 'all') ? '' : $rawProjectId;
 
-        $selectedContractorId = trim((string) $request->query('contractor_id', ''));
-        $selectedVendorId     = trim((string) $request->query('vendor_id', ''));
-        $hasPartyFilter       = ($selectedContractorId !== '' || $selectedVendorId !== '');
+        $selectedContractorId  = trim((string) $request->query('contractor_id', ''));
+        $selectedVendorId      = trim((string) $request->query('vendor_id', ''));
+        $selectedBankAccountId = trim((string) $request->query('bank_account_id', ''));
+        $hasPartyFilter        = ($selectedContractorId !== '' || $selectedVendorId !== '');
 
         $matchesProject = function (?int $pid) use ($selectedProjectId): bool {
             if ($selectedProjectId === '') {
@@ -69,8 +70,16 @@ class TreasuryController extends Controller
             ? $allScopedReceiptsRaw->filter(fn (Receipt $r) => $matchesProject($resolveReceiptProjectId($r)))->values()
             : $allScopedReceiptsRaw;
 
-        $totalRefundsPaid = $this->getTotalCustomerRefunds($selectedProjectId);
+        if ($selectedBankAccountId !== '') {
+            $scopedReceipts = $scopedReceipts
+                ->filter(fn (Receipt $r) => (string) $r->company_bank_account_id === (string) $selectedBankAccountId)
+                ->values();
+        }
+
         $refundsByBank    = $this->getCustomerRefundsByBankAccount($selectedProjectId);
+        $totalRefundsPaid = $selectedBankAccountId !== ''
+            ? (float) ($refundsByBank[$selectedBankAccountId] ?? $refundsByBank[(int) $selectedBankAccountId] ?? 0.0)
+            : $this->getTotalCustomerRefunds($selectedProjectId);
 
         $allPartnerContributionsQuery = \App\Models\PartnerContribution::with(['partner', 'project', 'companyBankAccount', 'paymentMode'])
             ->whereNotNull('company_bank_account_id')
@@ -79,6 +88,9 @@ class TreasuryController extends Controller
             })
             ->when($selectedProjectId !== '', function ($q) use ($selectedProjectId) {
                 $q->where('project_id', $selectedProjectId);
+            })
+            ->when($selectedBankAccountId !== '', function ($q) use ($selectedBankAccountId) {
+                $q->where('company_bank_account_id', $selectedBankAccountId);
             })
             ->orderByDesc('contribution_date')
             ->orderByDesc('id')
@@ -686,15 +698,28 @@ class TreasuryController extends Controller
                 : (float) $account->current_balance;
         }
 
+        $scopedBanks = ($selectedBankAccountId !== '')
+            ? $bankAccounts->filter(fn ($a) => (string) $a->id === (string) $selectedBankAccountId)
+            : $bankAccounts;
+
         if ($selectedProjectId !== '') {
-            $totalBalance = (float) $bankAccounts->sum('display_balance');
+            $totalBalance = (float) $scopedBanks->sum('display_balance');
             $availableBalance = $totalBalance;
-            $displayAccountsCount = $bankAccounts->filter(fn ($a) => count($recentTransactions[$a->id] ?? []) > 0 || ($a->pending_count ?? 0) > 0)->count();
+            $displayAccountsCount = $scopedBanks->filter(fn ($a) => count($recentTransactions[$a->id] ?? []) > 0 || ($a->pending_count ?? 0) > 0)->count();
         } else {
-            $displayAccountsCount = $bankAccounts->count();
+            $totalBalance = (float) $scopedBanks->sum('display_balance');
+            $availableBalance = $totalBalance;
+            $displayAccountsCount = $scopedBanks->count();
         }
 
-        $projectNetBalance = (float) $bankAccounts->sum('project_balance');
+        $projectNetBalance = (float) $scopedBanks->sum('project_balance');
+
+        if ($selectedBankAccountId !== '') {
+            $allRecentTxns = array_values(array_filter(
+                $allRecentTxns,
+                fn (array $txn) => (string) ($txn['bank_account_id'] ?? '') === (string) $selectedBankAccountId
+            ));
+        }
 
         // Now apply Contractor / Vendor party filter ONLY to transactions & debit/realized activity
         if ($hasPartyFilter) {
@@ -783,9 +808,10 @@ class TreasuryController extends Controller
         }
 
         $dashboardPayload = [
-            'selectedProjectId'    => $selectedProjectId,
-            'selectedContractorId' => $selectedContractorId,
-            'selectedVendorId'     => $selectedVendorId,
+            'selectedProjectId'     => $selectedProjectId,
+            'selectedContractorId'  => $selectedContractorId,
+            'selectedVendorId'      => $selectedVendorId,
+            'selectedBankAccountId' => $selectedBankAccountId,
             'hasPartyFilter'       => $hasPartyFilter,
             'displayAccountsCount' => $displayAccountsCount,
             'totalBalance'         => $totalBalance,
@@ -817,6 +843,7 @@ class TreasuryController extends Controller
             'selectedProjectId',
             'selectedContractorId',
             'selectedVendorId',
+            'selectedBankAccountId',
             'hasPartyFilter',
             'displayAccountsCount',
             'projectNetBalance',
@@ -1479,6 +1506,7 @@ class TreasuryController extends Controller
             'selectedProjectId',
             'selectedContractorId',
             'selectedVendorId',
+            'selectedBankAccountId',
             'bankAccounts',
             'allTransactions',
             'selectedBankId',

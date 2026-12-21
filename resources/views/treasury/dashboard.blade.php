@@ -1,5 +1,7 @@
 <x-erp-layout title="Bank & Treasury Management" headerTitle="Bank & Treasury Management">
 
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+
 <div class="max-w-[1800px] mx-auto space-y-6" 
      x-data="{ 
          stats: @js($dashboardPayload),
@@ -13,16 +15,20 @@
          projectsList: @js(($projects ?? collect())->map(fn($p) => ['id' => (string)$p->id, 'name' => $p->name, 'is_active' => (bool)$p->is_active])->values()),
          contractorsList: @js(($contractors ?? collect())->map(fn($c) => ['id' => (string)$c->id, 'name' => $c->name])->values()),
          vendorsList: @js(($vendors ?? collect())->map(fn($v) => ['id' => (string)$v->id, 'name' => $v->name])->values()),
+         bankAccountsList: @js(($bankAccounts ?? collect())->map(fn($b) => ['id' => (string)$b->id, 'bank_name' => $b->bank_name, 'account_name' => $b->account_name ?: 'Company Account', 'account_type' => $b->account_type ?? 'Current', 'account_number' => $b->account_number ?: '—', 'ifsc_code' => $b->ifsc_code ?: '—', 'branch_name' => $b->branch_name ?: 'Main Branch', 'status' => $b->status ?? 'active', 'is_default' => (bool)$b->is_default])->values()),
          selectedProjectId: @js((string)($selectedProjectId ?? '')),
          defaultProjectId: @js((string)($defaultProjectId ?? '')),
          selectedContractorId: @js((string)($selectedContractorId ?? '')),
          selectedVendorId: @js((string)($selectedVendorId ?? '')),
+         selectedBankAccountId: @js((string)($selectedBankAccountId ?? '')),
          projectDropdownOpen: false,
          contractorDropdownOpen: false,
          vendorDropdownOpen: false,
+         bankDropdownOpen: false,
          projectSearch: '',
          contractorSearch: '',
          vendorSearch: '',
+         bankSearch: '',
 
          formatMoney(val, showPlus = false) {
              const num = Number(val || 0);
@@ -84,12 +90,29 @@
              return list.filter(v => (v.name || '').toLowerCase().includes(q));
          },
 
+         getSelectedBankName() {
+             if (!this.selectedBankAccountId) return '— All Bank Accounts —';
+             const b = (this.bankAccountsList || []).find(x => String(x.id) === String(this.selectedBankAccountId));
+             return b ? b.bank_name : '— All Bank Accounts —';
+         },
+
+         getFilteredBankAccountsList() {
+             const list = this.bankAccountsList || [];
+             const q = (this.bankSearch || '').trim().toLowerCase();
+             if (!q) return list;
+             return list.filter(b =>
+                 (b.bank_name || '').toLowerCase().includes(q) ||
+                 (b.account_number || '').toLowerCase().includes(q)
+             );
+         },
+
          fetchDashboardData() {
              this.isLoading = true;
              const params = new URLSearchParams();
              params.set('project_id', this.selectedProjectId ? String(this.selectedProjectId) : 'all');
              if (this.selectedContractorId) params.set('contractor_id', String(this.selectedContractorId));
              if (this.selectedVendorId) params.set('vendor_id', String(this.selectedVendorId));
+             if (this.selectedBankAccountId) params.set('bank_account_id', String(this.selectedBankAccountId));
 
              fetch('{{ route('treasury.dashboard') }}?' + params.toString(), {
                  headers: {
@@ -132,16 +155,26 @@
              this.fetchDashboardData();
          },
 
+         selectBankAccount(bankId) {
+             this.selectedBankAccountId = (bankId !== '' && bankId !== null && bankId !== undefined) ? String(bankId) : '';
+             this.bankDropdownOpen = false;
+             this.bankSearch = '';
+             this.fetchDashboardData();
+         },
+
          resetFilters() {
              this.selectedProjectId = this.defaultProjectId || '';
              this.selectedContractorId = '';
              this.selectedVendorId = '';
+             this.selectedBankAccountId = '';
              this.projectDropdownOpen = false;
              this.contractorDropdownOpen = false;
              this.vendorDropdownOpen = false;
+             this.bankDropdownOpen = false;
              this.projectSearch = '';
              this.contractorSearch = '';
              this.vendorSearch = '';
+             this.bankSearch = '';
              this.fetchDashboardData();
          },
 
@@ -177,6 +210,557 @@
                  );
              }
              return list;
+         },
+
+         buildTreasuryExportData() {
+             const allBanks = this.bankAccountsList || [];
+             const visibleBanks = this.selectedBankAccountId
+                 ? allBanks.filter(b => String(b.id) === String(this.selectedBankAccountId))
+                 : allBanks;
+
+             if (!visibleBanks || visibleBanks.length === 0) {
+                 alert('No bank account records available to export for the current filters.');
+                 return null;
+             }
+
+             const selectedProj = this.selectedProjectId
+                 ? ((this.projectsList || []).find(p => String(p.id) === String(this.selectedProjectId))?.name || 'Selected Project')
+                 : 'All Projects';
+             const selectedBankObj = this.selectedBankAccountId
+                 ? allBanks.find(b => String(b.id) === String(this.selectedBankAccountId))
+                 : null;
+             const selectedBankLabel = selectedBankObj ? selectedBankObj.bank_name : 'All Bank Accounts';
+             const selectedContractor = this.selectedContractorId
+                 ? ((this.contractorsList || []).find(c => String(c.id) === String(this.selectedContractorId))?.name || 'All Contractors')
+                 : 'All Contractors';
+             const selectedVendor = this.selectedVendorId
+                 ? ((this.vendorsList || []).find(v => String(v.id) === String(this.selectedVendorId))?.name || 'All Vendors')
+                 : 'All Vendors';
+
+             let totalRealizedAmt = 0;
+             let totalPendingAmt = 0;
+             let totalDebitAmt = 0;
+             let totalBalAmt = 0;
+
+             const directoryRows = visibleBanks.map((b, idx) => {
+                 const m = this.getAcctMetric(b.id);
+                 const realizedAmt = parseFloat(m.realized_sum) || 0;
+                 const pendingAmt = parseFloat(m.pending_sum) || 0;
+                 const debitAmt = parseFloat(m.debit_sum) || 0;
+                 const balAmt = parseFloat(m.display_balance) || 0;
+
+                 totalRealizedAmt += realizedAmt;
+                 totalPendingAmt += pendingAmt;
+                 totalDebitAmt += debitAmt;
+                 totalBalAmt += balAmt;
+
+                 return {
+                     sl: idx + 1,
+                     bank_name: b.bank_name + (b.is_default ? ' (Primary)' : ''),
+                     account_meta: `${b.account_name} (${b.account_type})`,
+                     account_no: b.account_number || '—',
+                     ifsc_branch: `${b.ifsc_code || '—'} / ${b.branch_name || 'Main Branch'}`,
+                     realized_count: parseInt(m.realized_count, 10) || 0,
+                     realized_amt: realizedAmt,
+                     pending_count: parseInt(m.pending_count, 10) || 0,
+                     pending_amt: pendingAmt,
+                     debit_amt: debitAmt,
+                     balance_amt: balAmt,
+                     status: String(b.status || 'active').toUpperCase()
+                 };
+             });
+
+             let txnCreditTotal = 0;
+             let txnDebitTotal = 0;
+             const txnRows = [];
+             let txnSl = 1;
+
+             visibleBanks.forEach((b) => {
+                 const txns = this.getBankTransactions(b.id);
+                 txns.forEach((t) => {
+                     const amt = parseFloat(t.amount) || 0;
+                     const isDebit = t.type === 'Debit';
+                     const creditAmt = isDebit ? 0 : amt;
+                     const debitAmt = isDebit ? amt : 0;
+                     txnCreditTotal += creditAmt;
+                     txnDebitTotal += debitAmt;
+
+                     const modeParts = [t.payment_mode || ''];
+                     if (t.cheque_no && t.cheque_no !== '—') modeParts.push('#' + t.cheque_no);
+                     if (t.drawee_bank && t.drawee_bank !== '—') modeParts.push('(' + t.drawee_bank + ')');
+
+                     txnRows.push({
+                         sl: txnSl++,
+                         bank_name: b.bank_name,
+                         date: t.date || '—',
+                         voucher_ref: (t.voucher_no || '—') + (t.bank_ref_no && t.bank_ref_no !== '—' ? ` / Ref: ${t.bank_ref_no}` : ''),
+                         particulars: (t.customer_name || '—') + (t.remarks ? ` — ${t.remarks}` : ''),
+                         instrument: modeParts.filter(Boolean).join(' ') || '—',
+                         type: isDebit ? 'Debit' : 'Credit',
+                         credit_amt: creditAmt,
+                         debit_amt: debitAmt,
+                         balance_amt: parseFloat(t.balance) || 0
+                     });
+                 });
+             });
+
+             const safeProj = selectedProj.replace(/[/\\?%*:|\x22<>]/g, '').trim().replace(/\s+/g, '_');
+             const safeBank = selectedBankObj ? selectedBankObj.bank_name.replace(/[/\\?%*:|\x22<>]/g, '').trim().replace(/\s+/g, '_') : '';
+             const baseFilename = safeBank
+                 ? `${safeProj}_${safeBank}_Treasury_Statement`
+                 : (selectedProj !== 'All Projects' ? `${safeProj}_Treasury_Bank_Statement` : 'Company_Treasury_Bank_Statement');
+
+             return {
+                 selectedProj,
+                 selectedBankLabel,
+                 selectedContractor,
+                 selectedVendor,
+                 directoryRows,
+                 directoryTotals: {
+                     realizedAmt: totalRealizedAmt,
+                     pendingAmt: totalPendingAmt,
+                     debitAmt: totalDebitAmt,
+                     balanceAmt: totalBalAmt
+                 },
+                 txnRows,
+                 txnTotals: {
+                     creditAmt: txnCreditTotal,
+                     debitAmt: txnDebitTotal
+                 },
+                 baseFilename
+             };
+         },
+
+         async exportToPdf() {
+             try {
+                 const data = this.buildTreasuryExportData();
+                 if (!data) return;
+
+                 if (!window.ErpPdfReport || typeof window.ErpPdfReport.generate !== 'function') {
+                     alert('PDF generator is still loading. Please try again in a moment.');
+                     return;
+                 }
+
+                 const fmtNum = (n) => {
+                     const num = parseFloat(n);
+                     if (isNaN(num)) return '0.00';
+                     return num.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                 };
+
+                 const dirPdfRows = data.directoryRows.map((r) => ({
+                     sl: String(r.sl),
+                     bank: `${r.bank_name}\n${r.account_meta}`,
+                     account_no: r.account_no,
+                     ifsc_branch: r.ifsc_branch,
+                     realized: `${r.realized_count} (${fmtNum(r.realized_amt)})`,
+                     pending: `${r.pending_count} (${fmtNum(r.pending_amt)})`,
+                     debits: fmtNum(r.debit_amt),
+                     balance: fmtNum(r.balance_amt)
+                 }));
+
+                 const extraTables = [];
+                 if (data.txnRows.length > 0) {
+                     extraTables.push({
+                         heading: 'BANK TRANSACTION STATEMENT ENTRIES',
+                         fontSize: 6.2,
+                         headFontSize: 5.8,
+                         columns: [
+                             { header: 'SL NO',                  dataKey: 'sl',          align: 'center', width: 9 },
+                             { header: 'BANK ACCOUNT',           dataKey: 'bank_name',   align: 'left',   width: 24 },
+                             { header: 'DATE',                   dataKey: 'date',        align: 'center', width: 17 },
+                             { header: 'VOUCHER / REF NO.',      dataKey: 'voucher_ref', align: 'left',   width: 30 },
+                             { header: 'PARTICULARS / CUSTOMER', dataKey: 'particulars', align: 'left',   width: 44 },
+                             { header: 'INSTRUMENT',             dataKey: 'instrument',  align: 'center', width: 25 },
+                             { header: 'TYPE',                   dataKey: 'type',        align: 'center', width: 13 },
+                             { header: 'CREDIT (Rs.)',           dataKey: 'credit',      align: 'center', width: 22 },
+                             { header: 'DEBIT (Rs.)',            dataKey: 'debit',       align: 'center', width: 22 },
+                             { header: 'BALANCE (Rs.)',          dataKey: 'balance',     align: 'center', width: 24 }
+                         ],
+                         rows: data.txnRows.map((t) => ({
+                             sl: String(t.sl),
+                             bank_name: t.bank_name,
+                             date: t.date,
+                             voucher_ref: t.voucher_ref,
+                             particulars: t.particulars,
+                             instrument: t.instrument,
+                             type: t.type.toUpperCase(),
+                             credit: t.credit_amt > 0 ? fmtNum(t.credit_amt) : '—',
+                             debit: t.debit_amt > 0 ? fmtNum(t.debit_amt) : '—',
+                             balance: fmtNum(t.balance_amt)
+                         })),
+                         summaryRow: [
+                             { content: 'TOTAL STATEMENT SUMMARY', colSpan: 7, styles: { halign: 'center', fontStyle: 'bold' } },
+                             { content: fmtNum(data.txnTotals.creditAmt), styles: { halign: 'center', fontStyle: 'bold' } },
+                             { content: fmtNum(data.txnTotals.debitAmt), styles: { halign: 'center', fontStyle: 'bold' } },
+                             { content: `${data.txnRows.length} Entries`, styles: { halign: 'center', fontStyle: 'bold' } }
+                         ],
+                         didParseCell(cellData) {
+                             if (cellData.section !== 'body') return;
+                             const key = cellData.column.dataKey;
+                             const raw = String(cellData.cell.raw ?? '').trim();
+                             if (key === 'type') {
+                                 cellData.cell.styles.fontStyle = 'bold';
+                                 cellData.cell.styles.textColor = raw === 'DEBIT' ? [185, 28, 28] : [4, 120, 87];
+                             } else if (key === 'credit' && raw !== '—') {
+                                 cellData.cell.styles.fontStyle = 'bold';
+                                 cellData.cell.styles.textColor = [4, 120, 87];
+                             } else if (key === 'debit' && raw !== '—') {
+                                 cellData.cell.styles.fontStyle = 'bold';
+                                 cellData.cell.styles.textColor = [185, 28, 28];
+                             } else if (key === 'balance') {
+                                 cellData.cell.styles.fontStyle = 'bold';
+                             }
+                         }
+                     });
+                 }
+
+                 const pdfTitle = data.selectedBankLabel !== 'All Bank Accounts'
+                     ? `${data.selectedBankLabel.toUpperCase()} — TREASURY & BANK STATEMENT`
+                     : 'COMPANY BANK ACCOUNTS & TREASURY DIRECTORY';
+
+                 await window.ErpPdfReport.generate({
+                     orientation: 'landscape',
+                     title: pdfTitle,
+                     projectName: data.selectedProj,
+                     filename: data.baseFilename,
+                     fontSize: 6.8,
+                     headFontSize: 6.2,
+                     columns: [
+                         { header: 'SL NO',                    dataKey: 'sl',          align: 'center', width: 10 },
+                         { header: 'BANK / ACCOUNT DETAILS',   dataKey: 'bank',        align: 'left',   width: 42 },
+                         { header: 'ACCOUNT NUMBER',           dataKey: 'account_no',  align: 'center', width: 26 },
+                         { header: 'IFSC & BRANCH',            dataKey: 'ifsc_branch', align: 'center', width: 32 },
+                         { header: 'REALIZED INSTRUMENTS (Rs.)',dataKey: 'realized',   align: 'center', width: 30 },
+                         { header: 'PENDING CHEQUES (Rs.)',    dataKey: 'pending',     align: 'center', width: 28 },
+                         { header: 'BANK DEBITS (Rs.)',        dataKey: 'debits',      align: 'center', width: 26 },
+                         { header: 'CURRENT BALANCE (Rs.)',    dataKey: 'balance',     align: 'center', width: 28 }
+                     ],
+                     rows: dirPdfRows,
+                     summaryRow: [
+                         { content: 'TOTAL BANK ACCOUNTS SUMMARY', colSpan: 4, styles: { halign: 'center', fontStyle: 'bold' } },
+                         { content: fmtNum(data.directoryTotals.realizedAmt), styles: { halign: 'center', fontStyle: 'bold' } },
+                         { content: fmtNum(data.directoryTotals.pendingAmt), styles: { halign: 'center', fontStyle: 'bold' } },
+                         { content: fmtNum(data.directoryTotals.debitAmt), styles: { halign: 'center', fontStyle: 'bold' } },
+                         { content: fmtNum(data.directoryTotals.balanceAmt), styles: { halign: 'center', fontStyle: 'bold' } }
+                     ],
+                     didParseCell(cellData) {
+                         if (cellData.section !== 'body') return;
+                         const key = cellData.column.dataKey;
+                         if (key === 'bank' || key === 'sl') {
+                             cellData.cell.styles.fontStyle = 'bold';
+                         } else if (key === 'realized') {
+                             cellData.cell.styles.fontStyle = 'bold';
+                             cellData.cell.styles.textColor = [4, 120, 87];
+                         } else if (key === 'pending') {
+                             cellData.cell.styles.fontStyle = 'bold';
+                             cellData.cell.styles.textColor = [180, 83, 9];
+                         } else if (key === 'debits') {
+                             cellData.cell.styles.fontStyle = 'bold';
+                             cellData.cell.styles.textColor = [185, 28, 28];
+                         } else if (key === 'balance') {
+                             cellData.cell.styles.fontStyle = 'bold';
+                             cellData.cell.styles.textColor = [138, 117, 34];
+                         }
+                     },
+                     extraTables
+                 });
+             } catch (err) {
+                 console.error('Export PDF Error:', err);
+                 alert('An error occurred during PDF export: ' + err.message);
+             }
+         },
+
+         async exportToExcel() {
+             try {
+                 if (typeof ExcelJS === 'undefined') {
+                     alert('ExcelJS library is loading. Please wait a moment and try again.');
+                     return;
+                 }
+
+                 const data = this.buildTreasuryExportData();
+                 if (!data) return;
+
+                 const workbook = new ExcelJS.Workbook();
+                 workbook.creator = 'Hindustan ERP';
+                 workbook.created = new Date();
+
+                 const worksheet = workbook.addWorksheet('Treasury & Bank Statement', {
+                     views: [{ showGridLines: true }]
+                 });
+                 worksheet.pageSetup = {
+                     paperSize: 9,
+                     orientation: 'landscape',
+                     fitToPage: true,
+                     fitToWidth: 1,
+                     fitToHeight: 0
+                 };
+
+                 // 10 Columns A..J shared cleanly across Directory & Statement tables
+                 const colWidths = [9, 26, 18, 30, 44, 28, 18, 20, 20, 22];
+                 worksheet.columns = colWidths.map(w => ({ width: w }));
+
+                 const calcRowHeight = (vals, minHeight = 28) => {
+                     let maxLines = 1;
+                     vals.forEach((v, i) => {
+                         if (typeof v === 'number') return;
+                         const text = String(v ?? '').trim();
+                         if (!text) return;
+                         const charsPerLine = Math.max(8, (colWidths[i] || 20) - 3);
+                         let lines = 0;
+                         text.split(/\r?\n/).forEach((part) => {
+                             const words = part.split(/\s+/);
+                             let curLen = 0;
+                             let partLines = 1;
+                             words.forEach((w) => {
+                                 if (!w) return;
+                                 if (curLen === 0) {
+                                     if (w.length > charsPerLine) {
+                                         partLines += Math.ceil(w.length / charsPerLine) - 1;
+                                         curLen = w.length % charsPerLine || charsPerLine;
+                                     } else {
+                                         curLen = w.length;
+                                     }
+                                 } else if (curLen + 1 + w.length <= charsPerLine) {
+                                     curLen += 1 + w.length;
+                                 } else {
+                                     partLines++;
+                                     if (w.length > charsPerLine) {
+                                         partLines += Math.ceil(w.length / charsPerLine) - 1;
+                                         curLen = w.length % charsPerLine || charsPerLine;
+                                     } else {
+                                         curLen = w.length;
+                                     }
+                                 }
+                             });
+                             lines += partLines;
+                         });
+                         if (lines > maxLines) maxLines = lines;
+                     });
+                     return Math.max(minHeight, maxLines * 15 + 10);
+                 };
+
+                 const goldBorder = {
+                     top: { style: 'thin', color: { argb: 'FF8A7522' } },
+                     left: { style: 'thin', color: { argb: 'FF8A7522' } },
+                     bottom: { style: 'thin', color: { argb: 'FF8A7522' } },
+                     right: { style: 'thin', color: { argb: 'FF8A7522' } }
+                 };
+                 const emeraldBorder = {
+                     top: { style: 'thin', color: { argb: 'FF047857' } },
+                     left: { style: 'thin', color: { argb: 'FF047857' } },
+                     bottom: { style: 'thin', color: { argb: 'FF047857' } },
+                     right: { style: 'thin', color: { argb: 'FF047857' } }
+                 };
+                 const thinBorder = {
+                     top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+                     left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+                     bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+                     right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
+                 };
+
+                 const styleBannerRow = (rowNum, text, fgHex, fontSize, borderObj) => {
+                     worksheet.mergeCells(`A${rowNum}:J${rowNum}`);
+                     const row = worksheet.getRow(rowNum);
+                     row.height = fontSize >= 13 ? 36 : 26;
+                     const cell = worksheet.getCell(`A${rowNum}`);
+                     cell.value = text;
+                     cell.font = { name: 'Calibri', size: fontSize, bold: true, color: { argb: 'FFFFFFFF' } };
+                     cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+                     for (let c = 1; c <= 10; c++) {
+                         worksheet.getCell(rowNum, c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fgHex } };
+                         worksheet.getCell(rowNum, c).border = borderObj;
+                     }
+                 };
+
+                 // Row 1: Spacer
+                 worksheet.getRow(1).height = 14;
+
+                 // Row 2: Gold Title Banner (#A38C29)
+                 const headerProj = data.selectedProj.toUpperCase();
+                 styleBannerRow(2, `${headerProj} - COMPANY BANK ACCOUNTS & TREASURY STATEMENT`, 'FFA38C29', 14, goldBorder);
+
+                 // Row 3: Deep Forest Emerald Subtitle (#0B3B2E)
+                 const nowStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) + ', ' + new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+                 styleBannerRow(3, `Project: ${data.selectedProj} | Bank Account: ${data.selectedBankLabel} | Contractor: ${data.selectedContractor} | Vendor: ${data.selectedVendor} | Generated On: ${nowStr}`, 'FF0B3B2E', 10.5, emeraldBorder);
+
+                 // Row 4: Bronze Section Banner (#8A7522)
+                 styleBannerRow(4, 'EXECUTIVE TREASURY SUMMARY & BANK STATEMENT', 'FF8A7522', 11, goldBorder);
+
+                 // Row 5: Spacer
+                 worksheet.getRow(5).height = 10;
+
+                 // Rows 6-7: Theme KPI Summary Cards matching Customer Ledger Theme Excel
+                 const kpiPairs = [
+                     { row: 6, leftLabel: 'TOTAL REALIZED:', leftVal: Number(this.stats?.totalRealizedAmount || 0), leftBg: 'FFECFDF5', leftLblClr: 'FF047857', leftValClr: 'FF047857', rightLabel: 'TOTAL BANK DEBITS:', rightVal: Number(this.stats?.totalDebitAmount || 0), rightBg: 'FFFFF1F2', rightLblClr: 'FFBE123C', rightValClr: 'FFBE123C' },
+                     { row: 7, leftLabel: 'PENDING CHEQUES:', leftVal: Number(this.stats?.totalPendingAmount || 0), leftBg: 'FFFEF3C7', leftLblClr: 'FFB45309', leftValClr: 'FFB45309', rightLabel: 'TOTAL BANK BALANCE:', rightVal: Number(this.stats?.totalBalance || 0), rightBg: 'FFFEF9C3', rightLblClr: 'FF8A7522', rightValClr: 'FF0F172A' }
+                 ];
+                 kpiPairs.forEach((k) => {
+                     worksheet.getRow(k.row).height = 28;
+                     worksheet.mergeCells(`A${k.row}:B${k.row}`);
+                     worksheet.mergeCells(`C${k.row}:E${k.row}`);
+                     worksheet.mergeCells(`F${k.row}:G${k.row}`);
+                     worksheet.mergeCells(`H${k.row}:J${k.row}`);
+
+                     worksheet.getCell(`A${k.row}`).value = k.leftLabel;
+                     worksheet.getCell(`C${k.row}`).value = k.leftVal;
+                     worksheet.getCell(`C${k.row}`).numFmt = '₹#,##0.00;[Red]-₹#,##0.00;₹0.00';
+
+                     worksheet.getCell(`F${k.row}`).value = k.rightLabel;
+                     worksheet.getCell(`H${k.row}`).value = k.rightVal;
+                     worksheet.getCell(`H${k.row}`).numFmt = '₹#,##0.00;[Red]-₹#,##0.00;₹0.00';
+
+                     for (let c = 1; c <= 10; c++) {
+                         const cell = worksheet.getCell(k.row, c);
+                         const isLeft = c <= 5;
+                         const isLabel = (c <= 2) || (c >= 6 && c <= 7);
+                         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isLeft ? k.leftBg : k.rightBg } };
+                         cell.font = {
+                             name: 'Calibri',
+                             size: isLabel ? 10 : 11,
+                             bold: true,
+                             color: { argb: isLeft ? (isLabel ? k.leftLblClr : k.leftValClr) : (isLabel ? k.rightLblClr : k.rightValClr) }
+                         };
+                         cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+                         cell.border = thinBorder;
+                     }
+                 });
+
+                 // Row 8: Spacer
+                 worksheet.getRow(8).height = 12;
+
+                 // Row 9: Directory Section Heading (#0B3B2E)
+                 styleBannerRow(9, 'COMPANY BANK ACCOUNTS DIRECTORY', 'FF0B3B2E', 11, emeraldBorder);
+
+                 // Row 10: Directory Headers (#A38C29 Gold)
+                 const dirHeaders = ['SL NO', 'BANK NAME', 'ACCOUNT TYPE', 'ACCOUNT NUMBER', 'IFSC & BRANCH', 'REALIZED (₹)', 'PENDING CHEQUES (₹)', 'BANK DEBITS (₹)', 'CURRENT BALANCE (₹)', 'STATUS'];
+                 const row10 = worksheet.getRow(10);
+                 row10.height = 30;
+                 dirHeaders.forEach((h, i) => {
+                     const cCell = row10.getCell(i + 1);
+                     cCell.value = h;
+                     cCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFA38C29' } };
+                     cCell.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: 'FFFFFFFF' } };
+                     cCell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+                     cCell.border = goldBorder;
+                 });
+
+                 let curRow = 11;
+                 data.directoryRows.forEach((r, idx) => {
+                     const bgHex = idx % 2 === 0 ? 'FFF8FAF5' : 'FFFFFFFF';
+                     const row = worksheet.getRow(curRow);
+                     const vals = [r.sl, r.bank_name, r.account_meta, r.account_no, r.ifsc_branch, r.realized_amt, r.pending_amt, r.debit_amt, r.balance_amt, r.status];
+                     row.height = calcRowHeight(vals, 28);
+                     vals.forEach((v, i) => {
+                         const c = i + 1;
+                         const cell = row.getCell(c);
+                         cell.value = v;
+                         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bgHex } };
+                         cell.border = thinBorder;
+                         cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+                         let clr = 'FF000000';
+                         if (c === 6) clr = 'FF047857';
+                         else if (c === 7) clr = 'FFB45309';
+                         else if (c === 8) clr = 'FFBE123C';
+                         else if (c === 9) clr = 'FF8A7522';
+                         cell.font = { name: 'Calibri', size: 10, bold: (c === 1 || c === 2 || (c >= 6 && c <= 9)), color: { argb: clr } };
+                         if (c >= 6 && c <= 9) cell.numFmt = '#,##0.00;[Red]-#,##0.00;0.00';
+                     });
+                     curRow++;
+                 });
+
+                 // Directory Total Summary Row (#0B3B2E)
+                 worksheet.mergeCells(`A${curRow}:E${curRow}`);
+                 const dirTotalRow = worksheet.getRow(curRow);
+                 dirTotalRow.height = 36;
+                 dirTotalRow.getCell(1).value = 'TOTAL BANK ACCOUNTS SUMMARY';
+                 dirTotalRow.getCell(6).value = data.directoryTotals.realizedAmt;
+                 dirTotalRow.getCell(7).value = data.directoryTotals.pendingAmt;
+                 dirTotalRow.getCell(8).value = data.directoryTotals.debitAmt;
+                 dirTotalRow.getCell(9).value = data.directoryTotals.balanceAmt;
+                 dirTotalRow.getCell(10).value = `${data.directoryRows.length} Account(s)`;
+                 for (let c = 1; c <= 10; c++) {
+                     const cell = dirTotalRow.getCell(c);
+                     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B3B2E' } };
+                     cell.font = { name: 'Calibri', size: 13, bold: true, color: { argb: 'FFFFFFFF' } };
+                     cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+                     cell.border = emeraldBorder;
+                     if (c >= 6 && c <= 9) cell.numFmt = '#,##0.00;[Red]-#,##0.00;0.00';
+                 }
+                 curRow++;
+
+                 // Transaction Statement Section
+                 if (data.txnRows.length > 0) {
+                     worksheet.getRow(curRow).height = 14;
+                     curRow++;
+
+                     styleBannerRow(curRow, 'BANK TRANSACTION STATEMENT ENTRIES', 'FF0B3B2E', 11, emeraldBorder);
+                     curRow++;
+
+                     const txnHeaders = ['SL NO', 'BANK ACCOUNT', 'DATE', 'VOUCHER / REF NO.', 'PARTICULARS / CUSTOMER', 'INSTRUMENT', 'TYPE', 'CREDIT (₹)', 'DEBIT (₹)', 'BALANCE (₹)'];
+                     const hdrRow = worksheet.getRow(curRow);
+                     hdrRow.height = 30;
+                     txnHeaders.forEach((h, i) => {
+                         const cell = hdrRow.getCell(i + 1);
+                         cell.value = h;
+                         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFA38C29' } };
+                         cell.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: 'FFFFFFFF' } };
+                         cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+                         cell.border = goldBorder;
+                     });
+                     curRow++;
+
+                     data.txnRows.forEach((t, idx) => {
+                         const bgHex = idx % 2 === 0 ? 'FFF8FAF5' : 'FFFFFFFF';
+                         const row = worksheet.getRow(curRow);
+                         const vals = [t.sl, t.bank_name, t.date, t.voucher_ref, t.particulars, t.instrument, t.type, t.credit_amt, t.debit_amt, t.balance_amt];
+                         row.height = calcRowHeight(vals, 30);
+                         vals.forEach((v, i) => {
+                             const c = i + 1;
+                             const cell = row.getCell(c);
+                             cell.value = v;
+                             cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bgHex } };
+                             cell.border = thinBorder;
+                             cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+                             let clr = 'FF000000';
+                             if (c === 7) clr = t.type === 'Debit' ? 'FFBE123C' : 'FF047857';
+                             else if (c === 8 && t.credit_amt > 0) clr = 'FF047857';
+                             else if (c === 9 && t.debit_amt > 0) clr = 'FFBE123C';
+                             else if (c === 10) clr = 'FF0F172A';
+                             cell.font = { name: 'Calibri', size: 10, bold: (c === 1 || c === 7 || c >= 8), color: { argb: clr } };
+                             if (c >= 8 && c <= 10) cell.numFmt = '#,##0.00;[Red]-#,##0.00;0.00';
+                         });
+                         curRow++;
+                     });
+
+                     worksheet.mergeCells(`A${curRow}:G${curRow}`);
+                     const txnTotalRow = worksheet.getRow(curRow);
+                     txnTotalRow.height = 36;
+                     txnTotalRow.getCell(1).value = 'TOTAL STATEMENT SUMMARY';
+                     txnTotalRow.getCell(8).value = data.txnTotals.creditAmt;
+                     txnTotalRow.getCell(9).value = data.txnTotals.debitAmt;
+                     txnTotalRow.getCell(10).value = `${data.txnRows.length} Entries`;
+                     for (let c = 1; c <= 10; c++) {
+                         const cell = txnTotalRow.getCell(c);
+                         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B3B2E' } };
+                         cell.font = { name: 'Calibri', size: 13, bold: true, color: { argb: 'FFFFFFFF' } };
+                         cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+                         cell.border = emeraldBorder;
+                         if (c === 8 || c === 9) cell.numFmt = '#,##0.00;[Red]-#,##0.00;0.00';
+                     }
+                 }
+
+                 const buffer = await workbook.xlsx.writeBuffer();
+                 const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+                 const url = window.URL.createObjectURL(blob);
+                 const anchor = document.createElement('a');
+                 anchor.href = url;
+                 anchor.download = `${data.baseFilename}.xlsx`;
+                 anchor.click();
+                 window.URL.revokeObjectURL(url);
+             } catch (err) {
+                 console.error('Export Excel Error:', err);
+                 alert('An error occurred during Excel export: ' + err.message);
+             }
          }
      }">
 
@@ -208,11 +792,11 @@
 
     {{-- Unit Master-Style Horizontal Filter Bar (No Page Reload / No URL Change) --}}
     <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 flex-1">
             {{-- Project Dropdown --}}
             <div class="relative min-w-0" @click.outside="projectDropdownOpen = false">
                 <button type="button"
-                        @click="projectDropdownOpen = !projectDropdownOpen; contractorDropdownOpen = false; vendorDropdownOpen = false; if (projectDropdownOpen) { $nextTick(() => $refs.treasuryProjSearchInput?.focus()); }"
+                        @click="projectDropdownOpen = !projectDropdownOpen; contractorDropdownOpen = false; vendorDropdownOpen = false; bankDropdownOpen = false; if (projectDropdownOpen) { $nextTick(() => $refs.treasuryProjSearchInput?.focus()); }"
                         class="erp-dropdown-trigger"
                         :class="projectDropdownOpen ? 'active' : ''">
                     <div class="flex items-center gap-2 truncate flex-1 min-w-0">
@@ -282,7 +866,7 @@
             {{-- Contractor Dropdown --}}
             <div class="relative min-w-0" @click.outside="contractorDropdownOpen = false">
                 <button type="button"
-                        @click="contractorDropdownOpen = !contractorDropdownOpen; projectDropdownOpen = false; vendorDropdownOpen = false; if (contractorDropdownOpen) { $nextTick(() => $refs.treasuryContractorSearchInput?.focus()); }"
+                        @click="contractorDropdownOpen = !contractorDropdownOpen; projectDropdownOpen = false; vendorDropdownOpen = false; bankDropdownOpen = false; if (contractorDropdownOpen) { $nextTick(() => $refs.treasuryContractorSearchInput?.focus()); }"
                         class="erp-dropdown-trigger"
                         :class="contractorDropdownOpen ? 'active' : ''">
                     <div class="flex items-center gap-2 truncate flex-1 min-w-0">
@@ -351,7 +935,7 @@
             {{-- Vendor Dropdown --}}
             <div class="relative min-w-0" @click.outside="vendorDropdownOpen = false">
                 <button type="button"
-                        @click="vendorDropdownOpen = !vendorDropdownOpen; projectDropdownOpen = false; contractorDropdownOpen = false; if (vendorDropdownOpen) { $nextTick(() => $refs.treasuryVendorSearchInput?.focus()); }"
+                        @click="vendorDropdownOpen = !vendorDropdownOpen; projectDropdownOpen = false; contractorDropdownOpen = false; bankDropdownOpen = false; if (vendorDropdownOpen) { $nextTick(() => $refs.treasuryVendorSearchInput?.focus()); }"
                         class="erp-dropdown-trigger"
                         :class="vendorDropdownOpen ? 'active' : ''">
                     <div class="flex items-center gap-2 truncate flex-1 min-w-0">
@@ -412,6 +996,79 @@
 
                         <div x-show="getFilteredVendorsList().length === 0" class="py-4 text-center text-slate-400 text-xs">
                             No vendors found
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {{-- Company Bank Account Dropdown --}}
+            <div class="relative min-w-0" @click.outside="bankDropdownOpen = false">
+                <button type="button"
+                        @click="bankDropdownOpen = !bankDropdownOpen; projectDropdownOpen = false; contractorDropdownOpen = false; vendorDropdownOpen = false; if (bankDropdownOpen) { $nextTick(() => $refs.treasuryBankSearchInput?.focus()); }"
+                        class="erp-dropdown-trigger"
+                        :class="bankDropdownOpen ? 'active' : ''">
+                    <div class="flex items-center gap-2 truncate flex-1 min-w-0">
+                        <svg class="w-4 h-4 text-[#a38c29] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M5 10v8m4-8v8m6-8v8m4-8v8M3 18h18M12 3l9 5H3l9-5z"/>
+                        </svg>
+                        <span class="truncate text-xs font-extrabold text-slate-800"
+                              x-text="getSelectedBankName()">— All Bank Accounts —</span>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0 ml-1">
+                        <template x-if="selectedBankAccountId">
+                            <span @click.stop="selectBankAccount('')" class="p-0.5 text-slate-400 hover:text-rose-600 rounded-full hover:bg-slate-100 transition cursor-pointer" title="Clear Bank Account Filter">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                            </span>
+                        </template>
+                        <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200" :class="bankDropdownOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                    </div>
+                </button>
+
+                <div x-show="bankDropdownOpen" x-cloak
+                     x-transition:enter="transition ease-out duration-150"
+                     x-transition:enter-start="opacity-0 translate-y-1"
+                     x-transition:enter-end="opacity-100 translate-y-0"
+                     x-transition:leave="transition ease-in duration-100"
+                     x-transition:leave-start="opacity-100 translate-y-0"
+                     x-transition:leave-end="opacity-0 translate-y-1"
+                     class="erp-dropdown-popover"
+                     style="display: none;">
+                    <div class="p-2 bg-slate-50 border-b border-slate-100 sticky top-0 z-10">
+                        <div class="relative">
+                            <svg class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                            </svg>
+                            <input type="text" x-model="bankSearch" x-ref="treasuryBankSearchInput" placeholder="Search bank or A/C..."
+                                   class="w-full pl-8 pr-7 py-1.5 bg-white border border-slate-200 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/10 rounded-xl text-xs focus:outline-none transition-all placeholder:text-slate-400 font-medium"
+                                   @keydown.escape="bankDropdownOpen = false">
+                            <template x-if="bankSearch">
+                                <button type="button" @click="bankSearch = ''; $refs.treasuryBankSearchInput?.focus()" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">✕</button>
+                            </template>
+                        </div>
+                    </div>
+
+                    <button type="button" @click="selectBankAccount('')"
+                            class="w-full px-3.5 py-2 text-left text-xs font-bold text-slate-500 hover:bg-amber-50/50 hover:text-[#8a7522] border-b border-slate-100 flex items-center justify-between transition cursor-pointer"
+                            :class="!selectedBankAccountId ? 'bg-[#a38c29]/10 text-[#8a7522] font-black' : ''">
+                        <span>— All Bank Accounts —</span>
+                        <span class="text-[10px] text-slate-400 font-normal" x-text="'(' + (bankAccountsList ? bankAccountsList.length : 0) + ')'"></span>
+                    </button>
+
+                    <div class="overflow-y-auto flex-1 p-1 space-y-0.5 max-h-52">
+                        <template x-for="b in getFilteredBankAccountsList()" :key="b.id">
+                            <button type="button" @click="selectBankAccount(b.id)"
+                                    class="w-full px-2.5 py-1.5 text-left text-xs rounded-xl transition-all duration-150 flex items-center justify-between gap-2 group cursor-pointer font-medium"
+                                    :class="String(selectedBankAccountId) === String(b.id) ? 'bg-[#a38c29]/15 text-[#8a7522] font-black' : 'hover:bg-slate-50 text-slate-700'">
+                                <div class="min-w-0 flex-1">
+                                    <span class="truncate block text-xs" :class="String(selectedBankAccountId) === String(b.id) ? 'text-[#8a7522] font-bold' : 'text-slate-800'" x-text="b.bank_name"></span>
+                                    <span class="text-[10px] text-slate-400 font-mono block" x-text="'A/C: ' + b.account_number"></span>
+                                </div>
+                                <span x-show="b.is_default" class="text-[9px] px-1.5 py-0.5 rounded bg-[#a38c29]/15 text-[#8a7522] font-bold uppercase shrink-0">Primary</span>
+                            </button>
+                        </template>
+
+                        <div x-show="getFilteredBankAccountsList().length === 0" class="py-4 text-center text-slate-400 text-xs">
+                            No bank accounts found
                         </div>
                     </div>
                 </div>
@@ -573,6 +1230,27 @@
                     <p class="text-[11px] text-slate-500 font-medium">Click on the eye icon to expand and inspect transaction statements for each bank account.</p>
                 </div>
             </div>
+
+            {{-- Export Excel & Export PDF Buttons --}}
+            <div class="flex items-center gap-2.5">
+                <button type="button" @click.stop.prevent="exportToExcel()"
+                        class="h-[36px] px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold rounded-xl transition-all shadow hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer active:scale-[0.98]"
+                        title="Export Company Bank Accounts & Statements to Excel">
+                    <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                    <span>EXPORT EXCEL</span>
+                </button>
+                <button type="button" @click.stop.prevent="exportToPdf()"
+                        class="h-[36px] px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold rounded-xl transition-all shadow hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer active:scale-[0.98]"
+                        title="Export Company Bank Accounts & Statements to PDF">
+                    <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                        <polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                        <rect x="3" y="11.5" width="18" height="7.5" rx="1.5" fill="currentColor"/>
+                        <text x="12" y="17" text-anchor="middle" font-size="5.8" font-weight="900" font-family="Arial, Helvetica, sans-serif" fill="#e11d48">PDF</text>
+                    </svg>
+                    <span>EXPORT PDF</span>
+                </button>
+            </div>
         </div>
 
         <div class="overflow-x-auto custom-scrollbar">
@@ -590,10 +1268,11 @@
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                     @forelse($bankAccounts as $index => $account)
-                    <tr class="hover:bg-amber-50/40 transition-colors cursor-pointer"
+                    <tr x-show="!selectedBankAccountId || String(selectedBankAccountId) === '{{ $account->id }}'"
+                        class="hover:bg-amber-50/40 transition-colors cursor-pointer"
                         :class="isBankExpanded({{ $account->id }}) ? 'bg-amber-50/50 font-semibold ring-1 ring-inset ring-[#a38c29]/30' : ''"
                         @click="toggleBank({{ $account->id }})">
-                        <td class="px-5 py-4 text-center font-bold text-slate-400 text-xs" style="font-size: 13px;">{{ $index + 1 }}</td>
+                        <td class="px-5 py-4 text-center font-bold text-slate-400 text-xs" style="font-size: 13px;" x-text="selectedBankAccountId ? 1 : {{ $index + 1 }}">{{ $index + 1 }}</td>
                         <td class="px-5 py-4">
                             <div class="flex items-center gap-3">
                                 <div class="w-9 h-9 shrink-0 rounded-xl bg-[#a38c29] text-white flex items-center justify-center font-black text-xs shadow-sm" style="font-size: 13px;">
@@ -661,7 +1340,7 @@
                     </tr>
 
                     {{-- Expanded Bank Transaction Statement Accordion Row --}}
-                    <tr x-show="isBankExpanded({{ $account->id }})" x-cloak class="bg-slate-50/60" style="font-size: 11px;">
+                    <tr x-show="(!selectedBankAccountId || String(selectedBankAccountId) === '{{ $account->id }}') && isBankExpanded({{ $account->id }})" x-cloak class="bg-slate-50/60" style="font-size: 11px;">
                         <td colspan="7" class="p-0 border-b border-slate-200">
                             <div class="bg-slate-50/80 p-3.5 sm:p-4 shadow-[inset_0_4px_6px_-4px_rgba(0,0,0,0.05)] border-l-4 border-[#a38c29] rounded-r-xl">
                                 
@@ -960,4 +1639,5 @@
 
 </div>
 
+@include('partials.common-pdf-report')
 </x-erp-layout>

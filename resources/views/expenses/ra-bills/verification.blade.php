@@ -882,40 +882,182 @@
 
                     <!-- Row 2: Contractor & Project (2 cols) -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
-                        <div>
+                        <div x-data="{
+                                open: false,
+                                search: '',
+                                popStyle: '',
+                                toggle() {
+                                    this.open = !this.open;
+                                    if (this.open) {
+                                        this.updatePos();
+                                        this.$nextTick(() => this.$refs.addContractorSearch?.focus());
+                                    }
+                                },
+                                updatePos() {
+                                    const rect = this.$refs.contractorTrigger.getBoundingClientRect();
+                                    const spaceBelow = window.innerHeight - rect.bottom - 12;
+                                    const maxH = Math.max(140, Math.min(240, spaceBelow));
+                                    this.popStyle = `position: fixed; top: ${rect.bottom + 4}px; left: ${rect.left}px; width: ${rect.width}px; max-height: ${maxH}px; margin-top: 0; z-index: 9999;`;
+                                },
+                                getLabel() {
+                                    if (!selectedContractorId) return 'Select Contractor';
+                                    const c = (allContractors || []).find(x => String(x.id) === String(selectedContractorId));
+                                    return c ? c.name : 'Select Contractor';
+                                },
+                                getList() {
+                                    const q = (this.search || '').trim().toLowerCase();
+                                    if (!q) return allContractors || [];
+                                    return (allContractors || []).filter(c => (c.name || '').toLowerCase().includes(q));
+                                },
+                                choose(id) {
+                                    selectedContractorId = id ? String(id) : '';
+                                    this.open = false;
+                                    this.search = '';
+                                }
+                             }"
+                             @click.outside="open = false"
+                             @ra-bill-modal-state.window="open = false; search = ''"
+                             @keydown.escape.window="open = false">
                             <label class="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1 {{ $errors->has('contractor_id') ? 'text-rose-600' : '' }}">
                                 Contractor Name <span class="text-rose-500 font-bold">*</span>
                             </label>
-                            <select name="contractor_id" x-model="selectedContractorId" required
-                                    class="w-full h-[38px] px-3.5 rounded-xl text-xs font-bold focus:outline-none transition-all shadow-2xs cursor-pointer text-slate-900 border"
-                                    :class="(hasAttemptedAddSubmit && !selectedContractorId) || {{ $errors->has('contractor_id') ? 'true' : 'false' }} ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/30' : 'bg-slate-50 hover:bg-white focus:bg-white border-slate-200 focus:ring-2 focus:ring-[#a38c29]/20 focus:border-[#a38c29]'">
-                                <option value="">Select Contractor</option>
-                                @foreach($contractors as $contractor)
-                                    <option value="{{ $contractor->id }}" {{ (old('contractor_id') == $contractor->id || (empty(old('contractor_id')) && count($contractors) === 1)) ? 'selected' : '' }}>
-                                        {{ $contractor->name }}
-                                    </option>
-                                @endforeach
-                            </select>
+                            <input type="hidden" name="contractor_id" :value="selectedContractorId">
+                            <button type="button"
+                                    x-ref="contractorTrigger"
+                                    @click="toggle()"
+                                    class="erp-dropdown-trigger w-full"
+                                    :class="[
+                                        open ? 'active' : '',
+                                        (hasAttemptedAddSubmit && !selectedContractorId) || {{ $errors->has('contractor_id') ? 'true' : 'false' }} ? '!border-rose-500 !ring-2 !ring-rose-500/20 !bg-rose-50/30' : ''
+                                    ]">
+                                <span class="truncate text-xs font-bold"
+                                      :class="selectedContractorId ? 'text-slate-900' : 'text-slate-400 font-medium'"
+                                      x-text="getLabel()">Select Contractor</span>
+                                <svg class="w-3.5 h-3.5 transition-transform duration-200 text-[#a38c29] shrink-0 ml-2" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                            </button>
+
+                            <div x-show="open" x-cloak :style="popStyle" class="erp-dropdown-popover" style="display: none;">
+                                <div class="p-2 bg-slate-50 border-b border-slate-100 sticky top-0 z-10">
+                                    <div class="relative">
+                                        <svg class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                                        <input type="text" x-model="search" x-ref="addContractorSearch" placeholder="Search contractor..."
+                                               class="w-full pl-8 pr-7 py-1.5 bg-white border border-slate-200 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/10 rounded-xl text-xs focus:outline-none transition-all placeholder:text-slate-400 font-medium"
+                                               @keydown.escape="open = false">
+                                        <template x-if="search">
+                                            <button type="button" @click="search = ''; $refs.addContractorSearch?.focus()" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">✕</button>
+                                        </template>
+                                    </div>
+                                </div>
+                                <div class="overflow-y-auto flex-1 divide-y divide-slate-100">
+                                    <div @click="choose('')"
+                                         class="erp-dropdown-option text-slate-500"
+                                         :class="!selectedContractorId ? 'bg-[#a38c29]/10 text-[#8a7522] font-bold' : ''">
+                                        <span>Select Contractor</span>
+                                    </div>
+                                    <template x-for="c in getList()" :key="c.id">
+                                        <div @click="choose(c.id)"
+                                             class="erp-dropdown-option"
+                                             :class="String(selectedContractorId) === String(c.id) ? 'selected' : ''">
+                                            <span class="truncate" x-text="c.name"></span>
+                                        </div>
+                                    </template>
+                                    <div x-show="getList().length === 0" class="py-3 text-center text-xs text-slate-400">
+                                        No contractors found
+                                    </div>
+                                </div>
+                            </div>
                             <p x-show="hasAttemptedAddSubmit && !selectedContractorId" class="mt-1 text-[10px] font-bold text-rose-600">The contractor name field is required.</p>
                             @error('contractor_id')
                                 <p class="mt-1 text-[10px] font-bold text-rose-600">{{ $message }}</p>
                             @enderror
                         </div>
 
-                        <div>
+                        <div x-data="{
+                                open: false,
+                                search: '',
+                                popStyle: '',
+                                toggle() {
+                                    this.open = !this.open;
+                                    if (this.open) {
+                                        this.updatePos();
+                                        this.$nextTick(() => this.$refs.addProjectSearch?.focus());
+                                    }
+                                },
+                                updatePos() {
+                                    const rect = this.$refs.projectTrigger.getBoundingClientRect();
+                                    const spaceBelow = window.innerHeight - rect.bottom - 12;
+                                    const maxH = Math.max(140, Math.min(240, spaceBelow));
+                                    this.popStyle = `position: fixed; top: ${rect.bottom + 4}px; left: ${rect.left}px; width: ${rect.width}px; max-height: ${maxH}px; margin-top: 0; z-index: 9999;`;
+                                },
+                                getLabel() {
+                                    if (!selectedProjectId) return 'Select Project';
+                                    const p = (allProjects || []).find(x => String(x.id) === String(selectedProjectId));
+                                    return p ? p.name : 'Select Project';
+                                },
+                                getList() {
+                                    const q = (this.search || '').trim().toLowerCase();
+                                    if (!q) return allProjects || [];
+                                    return (allProjects || []).filter(p => (p.name || '').toLowerCase().includes(q));
+                                },
+                                choose(id) {
+                                    selectedProjectId = id ? String(id) : '';
+                                    filterUnits();
+                                    this.open = false;
+                                    this.search = '';
+                                }
+                             }"
+                             @click.outside="open = false"
+                             @ra-bill-modal-state.window="open = false; search = ''"
+                             @keydown.escape.window="open = false">
                             <label class="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1 {{ $errors->has('project_id') ? 'text-rose-600' : '' }}">
                                 Site Project <span class="text-rose-500 font-bold">*</span>
                             </label>
-                            <select name="project_id" x-model="selectedProjectId" @change="filterUnits()" required
-                                    class="w-full h-[38px] px-3.5 rounded-xl text-xs font-bold focus:outline-none transition-all shadow-2xs cursor-pointer text-slate-900 border"
-                                    :class="(hasAttemptedAddSubmit && !selectedProjectId) || {{ $errors->has('project_id') ? 'true' : 'false' }} ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/30' : 'bg-slate-50 hover:bg-white focus:bg-white border-slate-200 focus:ring-2 focus:ring-[#a38c29]/20 focus:border-[#a38c29]'">
-                                <option value="">Select Project</option>
-                                @foreach($projects as $proj)
-                                    <option value="{{ $proj->id }}" {{ (string) old('project_id', $defaultProjectId) === (string) $proj->id ? 'selected' : '' }}>
-                                        {{ $proj->name }}
-                                    </option>
-                                @endforeach
-                            </select>
+                            <input type="hidden" name="project_id" :value="selectedProjectId">
+                            <button type="button"
+                                    x-ref="projectTrigger"
+                                    @click="toggle()"
+                                    class="erp-dropdown-trigger w-full"
+                                    :class="[
+                                        open ? 'active' : '',
+                                        (hasAttemptedAddSubmit && !selectedProjectId) || {{ $errors->has('project_id') ? 'true' : 'false' }} ? '!border-rose-500 !ring-2 !ring-rose-500/20 !bg-rose-50/30' : ''
+                                    ]">
+                                <span class="truncate text-xs font-bold"
+                                      :class="selectedProjectId ? 'text-slate-900' : 'text-slate-400 font-medium'"
+                                      x-text="getLabel()">Select Project</span>
+                                <svg class="w-3.5 h-3.5 transition-transform duration-200 text-[#a38c29] shrink-0 ml-2" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                            </button>
+
+                            <div x-show="open" x-cloak :style="popStyle" class="erp-dropdown-popover" style="display: none;">
+                                <div class="p-2 bg-slate-50 border-b border-slate-100 sticky top-0 z-10">
+                                    <div class="relative">
+                                        <svg class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                                        <input type="text" x-model="search" x-ref="addProjectSearch" placeholder="Search project..."
+                                               class="w-full pl-8 pr-7 py-1.5 bg-white border border-slate-200 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/10 rounded-xl text-xs focus:outline-none transition-all placeholder:text-slate-400 font-medium"
+                                               @keydown.escape="open = false">
+                                        <template x-if="search">
+                                            <button type="button" @click="search = ''; $refs.addProjectSearch?.focus()" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">✕</button>
+                                        </template>
+                                    </div>
+                                </div>
+                                <div class="overflow-y-auto flex-1 divide-y divide-slate-100">
+                                    <div @click="choose('')"
+                                         class="erp-dropdown-option text-slate-500"
+                                         :class="!selectedProjectId ? 'bg-[#a38c29]/10 text-[#8a7522] font-bold' : ''">
+                                        <span>Select Project</span>
+                                    </div>
+                                    <template x-for="proj in getList()" :key="proj.id">
+                                        <div @click="choose(proj.id)"
+                                             class="erp-dropdown-option"
+                                             :class="String(selectedProjectId) === String(proj.id) ? 'selected' : ''">
+                                            <span class="truncate" x-text="proj.name"></span>
+                                            <span x-show="proj.is_active" class="text-[9px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold uppercase shrink-0 ml-2">Active</span>
+                                        </div>
+                                    </template>
+                                    <div x-show="getList().length === 0" class="py-3 text-center text-xs text-slate-400">
+                                        No projects found
+                                    </div>
+                                </div>
+                            </div>
                             <p x-show="hasAttemptedAddSubmit && !selectedProjectId" class="mt-1 text-[10px] font-bold text-rose-600">The site project field is required.</p>
                             @error('project_id')
                                 <p class="mt-1 text-[10px] font-bold text-rose-600">{{ $message }}</p>

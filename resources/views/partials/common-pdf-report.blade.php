@@ -266,6 +266,93 @@
                 }
             });
 
+            if (Array.isArray(config.extraTables) && config.extraTables.length > 0) {
+                for (const extra of config.extraTables) {
+                    const extraCols = Array.isArray(extra.columns) ? extra.columns : [];
+                    const extraRows = Array.isArray(extra.rows) ? extra.rows : [];
+                    if (extraCols.length === 0 || extraRows.length === 0) continue;
+
+                    const extraWidths = extraCols.map(c => (typeof c.width === 'number' && c.width > 0 ? c.width : 0));
+                    const extraTotalW = extraWidths.reduce((sum, w) => sum + w, 0);
+                    const extraColStyles = {};
+                    extraCols.forEach((col, idx) => {
+                        const scaledW = (extraTotalW > 0 && extraWidths[idx] > 0)
+                            ? (extraWidths[idx] / extraTotalW) * contentWidth
+                            : 'auto';
+                        const styleObj = { halign: col.align || 'center', cellWidth: scaledW, minCellWidth: 4 };
+                        if (col.dataKey) extraColStyles[col.dataKey] = styleObj;
+                        else extraColStyles[idx] = styleObj;
+                    });
+
+                    let nextY = (doc.lastAutoTable ? doc.lastAutoTable.finalY : headerBottomY) + 7;
+                    if (nextY > pageHeight - 36) {
+                        doc.addPage();
+                        drawPageHeader();
+                        nextY = headerBottomY;
+                    }
+
+                    if (extra.heading) {
+                        doc.setFont('helvetica', 'bold');
+                        doc.setFontSize(8.5);
+                        doc.setTextColor(...COMMON_PDF_THEME.accentPrimary);
+                        doc.text(String(extra.heading).toUpperCase(), marginX, nextY);
+                        nextY += 2.5;
+                    }
+
+                    doc.autoTable({
+                        startY: nextY,
+                        tableWidth: contentWidth,
+                        margin: { top: headerBottomY, right: marginX, bottom: 16, left: marginX },
+                        columns: extraCols.map(c => ({ header: c.header, dataKey: c.dataKey })),
+                        body: extraRows,
+                        foot: extra.summaryRow ? [extra.summaryRow] : undefined,
+                        showHead: 'everyPage',
+                        showFoot: 'lastPage',
+                        theme: 'grid',
+                        styles: {
+                            font: 'helvetica',
+                            fontSize: extra.fontSize || config.fontSize || 6.6,
+                            cellPadding: { top: 2.0, right: 1.0, bottom: 2.0, left: 1.0 },
+                            lineColor: [203, 213, 225],
+                            lineWidth: 0.2,
+                            textColor: [15, 23, 42],
+                            valign: 'middle',
+                            overflow: 'linebreak'
+                        },
+                        headStyles: {
+                            fillColor: COMMON_PDF_THEME.headFillColor,
+                            textColor: [255, 255, 255],
+                            fontStyle: 'bold',
+                            fontSize: extra.headFontSize || config.headFontSize || 6.0,
+                            halign: 'center',
+                            valign: 'middle',
+                            cellPadding: { top: 2.3, right: 1.0, bottom: 2.3, left: 1.0 },
+                            lineColor: COMMON_PDF_THEME.headLineColor,
+                            lineWidth: 0.25
+                        },
+                        footStyles: {
+                            fillColor: COMMON_PDF_THEME.footFillColor,
+                            textColor: [255, 255, 255],
+                            fontStyle: 'bold',
+                            fontSize: extra.footFontSize || config.footFontSize || 6.6,
+                            halign: 'center',
+                            valign: 'middle',
+                            cellPadding: { top: 2.4, right: 1.0, bottom: 2.4, left: 1.0 },
+                            lineColor: COMMON_PDF_THEME.footLineColor,
+                            lineWidth: 0.25
+                        },
+                        alternateRowStyles: {
+                            fillColor: COMMON_PDF_THEME.altRowFillColor
+                        },
+                        columnStyles: extraColStyles,
+                        didParseCell: typeof extra.didParseCell === 'function' ? extra.didParseCell : undefined,
+                        didDrawPage: () => {
+                            drawPageHeader();
+                        }
+                    });
+                }
+            }
+
             // Stamp Page Numbers & Standard Footer across all pages
             const totalPages = doc.internal.getNumberOfPages();
             for (let pageNo = 1; pageNo <= totalPages; pageNo++) {
@@ -285,10 +372,6 @@
                     `Generated: ${generatedAt}`
                 ].filter(Boolean).join('   |   ');
                 doc.text(leftFooter, marginX, footerTextY);
-
-                if (appLabel) {
-                    doc.text(appLabel, pageWidth / 2, footerTextY, { align: 'center' });
-                }
 
                 doc.setFont('helvetica', 'bold');
                 doc.setFontSize(8);
