@@ -1339,8 +1339,142 @@ function raBillLedger() {
             }, 1200);
         },
 
-        exportToPdf() {
-            this.printLedger();
+        async exportToPdf() {
+            try {
+                const groups = this.groupedLedger();
+                const totals = this.getLedgerTotals();
+
+                const rows = [];
+                let slNo = 1;
+                let dataTotalDebit = 0;
+                let dataTotalCredit = 0;
+                const entryProjects = [];
+
+                const fmtNum = (n) => {
+                    const num = parseFloat(n);
+                    if (isNaN(num)) return '0.00';
+                    return num.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                };
+
+                groups.forEach(group => {
+                    (group.entries || []).forEach(entry => {
+                        const debitAmt = parseFloat(entry.net_approved) || 0;
+                        const creditAmt = parseFloat(entry.paid_amount) || 0;
+                        const balanceAmt = parseFloat(entry.running_balance) || 0;
+                        dataTotalDebit += debitAmt;
+                        dataTotalCredit += creditAmt;
+
+                        if (entry.project_name) {
+                            entryProjects.push(String(entry.project_name).trim());
+                        }
+
+                        let engineerOnly = '';
+                        if (entry.engineer_name) {
+                            const match = entry.engineer_name.match(/^([^(]+)/);
+                            engineerOnly = match ? match[1].trim() : entry.engineer_name.trim();
+                        } else if (entry.type === 'CLAIM' && entry.status === 'Verified') {
+                            engineerOnly = 'Site Engineer';
+                        }
+
+                        rows.push({
+                            sl: String(slNo),
+                            date: String(entry.date_formatted || entry.date || '—'),
+                            contractor: String(entry.contractor_name || group.contractor_name || '—'),
+                            type: entry.type === 'CLAIM' ? 'Verified Claim' : 'Payment Released',
+                            ref: String(entry.ref_no || '—'),
+                            verified_engineer: engineerOnly || '—',
+                            debit: fmtNum(debitAmt),
+                            credit: fmtNum(creditAmt),
+                            balance: fmtNum(balanceAmt)
+                        });
+
+                        slNo++;
+                    });
+                });
+
+                if (rows.length === 0) {
+                    alert('No records available to export for the current filters.');
+                    return;
+                }
+
+                if (!window.ErpPdfReport || typeof window.ErpPdfReport.generate !== 'function') {
+                    alert('PDF generator is still loading. Please try again in a moment.');
+                    return;
+                }
+
+                const contractorTitle = (this.getSelectedContractorName() || '').trim();
+                const isContractorFiltered = Boolean(this.selectedLedgerContractorId && contractorTitle && contractorTitle !== 'All Contractors');
+                const projectTitle = (this.getSelectedProjectName() || '').trim();
+                const isProjectFiltered = Boolean(this.selectedProjectId && projectTitle && projectTitle !== 'All Projects');
+
+                const uniqueProjects = [...new Set(entryProjects.filter(Boolean))];
+                const headerProjectName = isProjectFiltered
+                    ? projectTitle
+                    : (uniqueProjects.length === 1 ? uniqueProjects[0] : 'All Projects');
+
+                const pdfTitle = isContractorFiltered
+                    ? `${contractorTitle.toUpperCase()} — CONTRACTOR STATEMENT LEDGER`
+                    : 'CONTRACTOR LEDGER REPORT';
+
+                let baseFilename = 'contractor-ledger-report';
+                if (isContractorFiltered) {
+                    const safeContractor = contractorTitle.replace(/[/\\?%*:|"<>]/g, '').trim().replace(/\s+/g, '_');
+                    baseFilename = `${safeContractor}_Ledger_Report`;
+                } else if (headerProjectName && headerProjectName !== 'All Projects') {
+                    const safeProj = headerProjectName.replace(/[/\\?%*:|"<>]/g, '').trim().replace(/\s+/g, '_');
+                    baseFilename = `${safeProj}_Contractor_Ledger_Report`;
+                }
+
+                const summaryDebit = totals.netClaimed > 0 ? totals.netClaimed : dataTotalDebit;
+                const summaryCredit = totals.paid > 0 ? totals.paid : dataTotalCredit;
+                const summaryBalance = (totals.netClaimed - totals.paid) || (dataTotalDebit - dataTotalCredit);
+
+                await window.ErpPdfReport.generate({
+                    orientation: 'landscape',
+                    title: pdfTitle,
+                    projectName: headerProjectName,
+                    filename: baseFilename,
+                    fontSize: 7.2,
+                    headFontSize: 6.6,
+                    columns: [
+                        { header: 'SL NO',                 dataKey: 'sl',                align: 'center', width: 9 },
+                        { header: 'DATE',                  dataKey: 'date',              align: 'center', width: 18 },
+                        { header: 'CONTRACTOR',            dataKey: 'contractor',        align: 'left',   width: 34 },
+                        { header: 'TRANSACTION TYPE',      dataKey: 'type',              align: 'center', width: 22 },
+                        { header: 'REF / VOUCHER NO.',     dataKey: 'ref',               align: 'center', width: 24 },
+                        { header: 'VERIFIED ENGINEER',     dataKey: 'verified_engineer', align: 'center', width: 28 },
+                        { header: 'DEBIT / CLAIM (Rs.)',   dataKey: 'debit',             align: 'center', width: 24 },
+                        { header: 'CREDIT / PAID (Rs.)',   dataKey: 'credit',            align: 'center', width: 24 },
+                        { header: 'RUNNING BALANCE (Rs.)', dataKey: 'balance',           align: 'center', width: 24 }
+                    ],
+                    rows,
+                    summaryRow: [
+                        { content: 'TOTAL SUMMARY', colSpan: 6, styles: { halign: 'center', fontStyle: 'bold' } },
+                        { content: fmtNum(summaryDebit), styles: { halign: 'center', fontStyle: 'bold' } },
+                        { content: fmtNum(summaryCredit), styles: { halign: 'center', fontStyle: 'bold' } },
+                        { content: fmtNum(summaryBalance), styles: { halign: 'center', fontStyle: 'bold' } }
+                    ],
+                    didParseCell(cellData) {
+                        if (cellData.section !== 'body') return;
+                        const key = cellData.column.dataKey;
+                        if (key === 'sl' || key === 'contractor' || key === 'type') {
+                            cellData.cell.styles.fontStyle = 'bold';
+                        } else if (key === 'debit') {
+                            cellData.cell.styles.fontStyle = 'bold';
+                            cellData.cell.styles.textColor = [30, 64, 175];
+                        } else if (key === 'credit') {
+                            cellData.cell.styles.fontStyle = 'bold';
+                            cellData.cell.styles.textColor = [4, 120, 87];
+                        } else if (key === 'balance') {
+                            cellData.cell.styles.fontStyle = 'bold';
+                            cellData.cell.styles.textColor = [185, 28, 28];
+                        }
+                    }
+                });
+            } catch (err) {
+                console.error('Export PDF Error:', err);
+                alert('An error occurred during PDF export: ' + err.message);
+            }
         },
 
         async exportToExcel() {
@@ -1781,14 +1915,12 @@ window.exportContractorLedgerExcel = function() {
     }
 };
 
-let _globalLedgerPrintLock = false;
 window.exportContractorLedgerPdf = function() {
-    if (_globalLedgerPrintLock) return;
-    _globalLedgerPrintLock = true;
-    window.print();
-    setTimeout(() => {
-        _globalLedgerPrintLock = false;
-    }, 1200);
+    const el = document.querySelector('[x-data]');
+    if (el && el._x_dataStack && el._x_dataStack[0] && typeof el._x_dataStack[0].exportToPdf === 'function') {
+        el._x_dataStack[0].exportToPdf();
+    }
 };
 </script>
+@include('partials.common-pdf-report')
 @endsection
