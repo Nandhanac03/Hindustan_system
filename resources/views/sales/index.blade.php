@@ -253,20 +253,11 @@
 
     {{-- Filter-Reactive Summary Bar (Matching Unit Master Summary Style) --}}
     <div class="bg-gradient-to-r from-[#FAF8F2] to-white border border-[#EFECE1] shadow-sm rounded-3xl py-6 px-8 space-y-5">
-        <div class="flex flex-wrap items-center justify-between gap-6">
-            <!-- Summary Icon Column -->
-            <div class="flex items-center gap-3 shrink-0">
-                <div class="w-10 h-10 rounded-full bg-[#FAF0D7] text-[#9C6D3B] flex items-center justify-center shadow-sm border border-[#EFECE1] shrink-0">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16m-7 6h7"/>
-                    </svg>
-                </div>
-                <span class="font-extrabold text-[#0B1E36] text-sm uppercase tracking-widest">Summary</span>
-            </div>
-
+        {{-- Row 1: Units, Sales & Collections (3 Aligned Columns, Summary Title Removed) --}}
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
             <!-- Total Sale Units -->
-            <div class="flex items-center gap-3 pl-4 border-l border-slate-200 shrink-0">
-                <span class="w-5 h-5 rounded-lg bg-rose-600 shadow-sm shrink-0"></span>
+            <div class="flex items-start gap-3">
+                <span class="w-5 h-5 rounded-lg bg-rose-600 shadow-sm shrink-0 mt-0.5"></span>
                 <div class="min-w-0">
                     <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Total Sale Units</span>
                     <span id="salesSummaryTotalUnits"
@@ -280,8 +271,8 @@
             </div>
 
             <!-- Total Sales -->
-            <div class="flex items-center gap-3 pl-4 border-l border-slate-200 shrink-0">
-                <span class="w-5 h-5 rounded-lg bg-emerald-500 shadow-sm shrink-0"></span>
+            <div class="flex items-start gap-3 md:pl-5 md:border-l md:border-slate-200">
+                <span class="w-5 h-5 rounded-lg bg-emerald-500 shadow-sm shrink-0 mt-0.5"></span>
                 <div class="min-w-0">
                     <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Total Sales</span>
                     <span id="salesSummaryTotalSales"
@@ -295,9 +286,9 @@
             </div>
 
             <!-- Collections -->
-            <div class="flex items-center gap-3 pl-4 border-l border-slate-200 shrink-0"
+            <div class="flex items-start gap-3 md:pl-5 md:border-l md:border-slate-200"
                  :title="'Gross Realized: ' + formatSummaryCurrency(salesSummary.grossRealized) + ' - Refund Paid: ' + formatSummaryCurrency(salesSummary.totalRefundsPaid)">
-                <span class="w-5 h-5 rounded-lg shadow-sm shrink-0" style="background-color: #a38c29;"></span>
+                <span class="w-5 h-5 rounded-lg shadow-sm shrink-0 mt-0.5" style="background-color: #a38c29;"></span>
                 <div class="min-w-0">
                     <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Collections</span>
                     <span id="salesSummaryTotalCollections"
@@ -310,10 +301,10 @@
             </div>
         </div>
 
-        <!-- Area Summary Row (Built Up Area & Carpet Area) -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-5 border-t border-[#EFECE1] items-center">
+        {{-- Row 2: Area Summary Row (Aligned to Columns 1 & 2) --}}
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 pt-5 border-t border-[#EFECE1] items-start">
             <!-- Built Up Area (In Sq Ft) -->
-            <div class="flex items-center gap-3 pl-4 border-l border-slate-200">
+            <div class="flex items-center gap-3">
                 <span class="w-5 h-5 rounded-lg bg-indigo-500 shadow-sm shrink-0"></span>
                 <div class="min-w-0">
                     <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Built Up Area (In Sq Ft)</span>
@@ -324,7 +315,7 @@
             </div>
 
             <!-- Carpet Area (In Sq Ft) -->
-            <div class="flex items-center gap-3 pl-4 border-l border-slate-200">
+            <div class="flex items-center gap-3 md:pl-5 md:border-l md:border-slate-200">
                 <span class="w-5 h-5 rounded-lg bg-emerald-500 shadow-sm shrink-0"></span>
                 <div class="min-w-0">
                     <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Carpet Area (In Sq Ft)</span>

@@ -22,7 +22,7 @@
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
                                 </svg>
                                 <span class="truncate text-xs font-extrabold uppercase tracking-wide text-slate-900">
-                                    {{ $project ? $project->name : 'Select Project' }}
+                                    {{ $project ? $project->name : (($isAllProjects ?? false) ? 'All Projects' : 'Select Project') }}
                                 </span>
                                 @if($project && $project->is_active)
                                     <span class="px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[9px] font-black uppercase tracking-wider shrink-0">Active</span>
@@ -65,10 +65,10 @@
                         </div>
                     </div>
                 @else
-                    <span class="text-primary-700 text-lg font-extrabold uppercase">{{ $project ? $project->name : 'No Project Selected' }}</span>
+                    <span class="text-primary-700 text-lg font-extrabold uppercase">{{ $project ? $project->name : (($isAllProjects ?? false) ? 'All Projects' : 'No Project Selected') }}</span>
                 @endif
             </div>
-            <p class="text-xs text-slate-500 mt-1">Manage single unit listings, pricing matrices, and floor allocations for <span class="font-bold text-slate-700">{{ $project->name ?? 'the system' }}</span>.</p>
+            <p class="text-xs text-slate-500 mt-1">Manage single unit listings, pricing matrices, and floor allocations for <span class="font-bold text-slate-700">{{ $project->name ?? (($isAllProjects ?? false) ? 'all projects' : 'the system') }}</span>.</p>
         </div>
 
         <div class="flex items-center gap-2.5">
@@ -178,7 +178,7 @@
                 </div>
             </div>
         </div>
-    @else
+    @elseif(!($isAllProjects ?? false))
         <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-12 text-center flex flex-col items-center justify-center">
             <div class="w-16 h-16 rounded-2xl bg-[#a38c29]/10 text-[#a38c29] flex items-center justify-center mb-4 shadow-sm">
                 <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -201,11 +201,8 @@
     {{-- Customer Selection Filter Bar --}}
     <div class="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-sm mb-4">
         <form id="unitsCustomerFilterForm" method="GET" action="{{ route('units.index') }}" class="flex flex-col sm:flex-row items-end gap-4">
-            @if(request('project_id'))
-                <input type="hidden" name="project_id" value="{{ request('project_id') }}">
-            @endif
-            @if(request('project'))
-                <input type="hidden" name="project" value="{{ request('project') }}">
+            @if(($isAllProjects ?? false) || $project)
+                <input type="hidden" name="project_id" value="{{ ($isAllProjects ?? false) ? 'all' : $project->id }}">
             @endif
             <template x-for="id in localSelectedIds">
                 <input type="hidden" name="customer_id[]" :value="id">
@@ -338,7 +335,7 @@
 
     {{-- Ultra-Clean Modern Light Search & Filter Panel --}}
     <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 transition-all">
-        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 flex-1">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 flex-1">
             {{-- Pro Light Search Input --}}
             <div class="relative group">
                 <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -359,9 +356,73 @@
                 </div>
             </div>
 
+            {{-- Project Filter (Custom Searchable Gold Popover, Default Active Project) --}}
+            <div class="relative" @click.outside="projectFilterDropdownOpen = false">
+                <div @click="projectFilterDropdownOpen = !projectFilterDropdownOpen; floorDropdownOpen = false; unitTypeDropdownOpen = false; statusDropdownOpen = false; if (projectFilterDropdownOpen) { $nextTick(() => $refs.filterProjectSearchInput?.focus()); }"
+                     class="erp-dropdown-trigger"
+                     :class="projectFilterDropdownOpen ? 'active' : ''">
+                    <div class="flex items-center gap-2 truncate min-w-0 flex-1">
+                        <svg class="w-4 h-4 shrink-0 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21h18M5 21V7l8-4v18m6 0V11l-6-3"/>
+                        </svg>
+                        <span class="truncate font-extrabold text-slate-800" x-text="selectedFilterProjectName"></span>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0 ml-1">
+                        <template x-if="filters.project_id && filters.project_id !== 'all'">
+                            <span @click.stop="selectFilterProject('all')" class="p-0.5 text-slate-400 hover:text-rose-600 rounded-full hover:bg-slate-100 transition cursor-pointer" title="Show all projects">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                            </span>
+                        </template>
+                        <svg class="w-3.5 h-3.5 transition-transform duration-200 shrink-0 text-[#a38c29]" :class="projectFilterDropdownOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                        </svg>
+                    </div>
+                </div>
+
+                {{-- Project Popover Menu (Golden theme) --}}
+                <div x-show="projectFilterDropdownOpen" x-transition
+                     class="erp-dropdown-popover"
+                     style="display: none;">
+                    <div class="p-2 bg-slate-50 border-b border-slate-100 sticky top-0 z-10">
+                        <div class="relative">
+                            <svg class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                            </svg>
+                            <input type="text" x-model="projectFilterSearch" x-ref="filterProjectSearchInput" placeholder="Search project..."
+                                   class="w-full pl-8 pr-7 py-1.5 bg-white border border-slate-200 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/10 rounded-xl text-xs focus:outline-none transition-all placeholder:text-slate-400 font-medium"
+                                   @keydown.escape="projectFilterDropdownOpen = false">
+                            <template x-if="projectFilterSearch">
+                                <button type="button" @click="projectFilterSearch = ''; $refs.filterProjectSearchInput?.focus()" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">✕</button>
+                            </template>
+                        </div>
+                    </div>
+                    <div class="overflow-y-auto divide-y divide-slate-100 max-h-52">
+                        <div @click="selectFilterProject('all')"
+                             x-show="!projectFilterSearch || 'all projects'.includes(projectFilterSearch.toLowerCase())"
+                             class="erp-dropdown-option flex items-center justify-between gap-2"
+                             :class="filters.project_id === 'all' ? 'selected-all' : ''">
+                            <span>All Projects</span>
+                            <span class="text-[10px] text-slate-400 font-normal" x-text="'(' + (projectsList ? projectsList.length : 0) + ')'"></span>
+                        </div>
+                        <template x-for="proj in getFilteredFilterProjects(projectFilterSearch)" :key="proj.id">
+                            <div @click="selectFilterProject(proj.id)"
+                                 class="erp-dropdown-option flex items-center justify-between gap-2"
+                                 :class="String(filters.project_id) === String(proj.id) ? 'selected' : ''">
+                                <span class="truncate" x-text="proj.name"></span>
+                                <span class="flex items-center gap-1.5 shrink-0">
+                                    <template x-if="proj.is_active">
+                                        <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[9px] font-black uppercase">Active</span>
+                                    </template>
+                                </span>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+            </div>
+
             {{-- Floor Filter (Custom Gold Popover) --}}
             <div class="relative" @click.outside="floorDropdownOpen = false">
-                <div @click="floorDropdownOpen = !floorDropdownOpen; unitTypeDropdownOpen = false; statusDropdownOpen = false;"
+                <div @click="floorDropdownOpen = !floorDropdownOpen; projectFilterDropdownOpen = false; unitTypeDropdownOpen = false; statusDropdownOpen = false;"
                      class="erp-dropdown-trigger"
                      :class="floorDropdownOpen ? 'active' : ''">
                     <div class="flex items-center gap-2 truncate">
@@ -389,7 +450,7 @@
                             <div @click="filters.floor_id = '{{ $floor->id }}'; floorDropdownOpen = false; fetchUnits()"
                                  class="erp-dropdown-option"
                                  :class="String(filters.floor_id) === '{{ $floor->id }}' ? 'selected' : ''">
-                                 <span>{{ $floor->name }}</span>
+                                 <span>{{ ($isAllProjects ?? false) ? ($floor->name . ($floor->project ? ' (' . $floor->project->name . ')' : '')) : $floor->name }}</span>
                             </div>
                         @endforeach
                     </div>
@@ -398,7 +459,7 @@
 
             {{-- Unit Type Filter (Custom Gold Popover) --}}
             <div class="relative" @click.outside="unitTypeDropdownOpen = false">
-                <div @click="unitTypeDropdownOpen = !unitTypeDropdownOpen; floorDropdownOpen = false; statusDropdownOpen = false;"
+                <div @click="unitTypeDropdownOpen = !unitTypeDropdownOpen; projectFilterDropdownOpen = false; floorDropdownOpen = false; statusDropdownOpen = false;"
                      class="erp-dropdown-trigger"
                      :class="unitTypeDropdownOpen ? 'active' : ''">
                     <div class="flex items-center gap-2 truncate">
@@ -435,7 +496,7 @@
 
             {{-- Status Filter (Custom Gold Popover) --}}
             <div class="relative" @click.outside="statusDropdownOpen = false">
-                <div @click="statusDropdownOpen = !statusDropdownOpen; floorDropdownOpen = false; unitTypeDropdownOpen = false;"
+                <div @click="statusDropdownOpen = !statusDropdownOpen; projectFilterDropdownOpen = false; floorDropdownOpen = false; unitTypeDropdownOpen = false;"
                      class="erp-dropdown-trigger"
                      :class="statusDropdownOpen ? 'active' : ''">
                     <div class="flex items-center gap-2 truncate">
@@ -513,27 +574,47 @@
         $availableCarpetArea = 0.0;
         $soldCarpetArea = 0.0;
         $totalCarpetArea = 0.0;
-        $totalSaleAmount = 0.0;
+        $totalBookedRevenue = 0.0;
+        $totalCashCollected = 0.0;
+        $unsoldInventoryValue = 0.0;
+        $seenActiveSaleIds = [];
 
-        $resolveUnitSaleAmount = function ($u, bool $isParking = false): float {
-            $activeSale = ($u->sale && strtolower((string) $u->sale->status) === 'active') ? $u->sale : null;
-            $activeSu = null;
+        $resolveActiveSale = function ($u) {
+            if ($u->sale && strtolower((string) $u->sale->status) === 'active') {
+                return $u->sale;
+            }
             if ($u->saleUnits && $u->saleUnits->isNotEmpty()) {
                 $activeSu = $u->saleUnits->first(fn($su) => $su->sale && strtolower((string) $su->sale->status) === 'active');
-                if (!$activeSale && $activeSu) {
-                    $activeSale = $activeSu->sale;
+                if ($activeSu && $activeSu->sale) {
+                    return $activeSu->sale;
                 }
             }
-            if ($isParking) {
-                if ($activeSu && (float) ($activeSu->line_total ?? 0) > 0) {
-                    return (float) $activeSu->line_total;
+            return null;
+        };
+
+        $resolveUnitExpectedValue = function ($u): float {
+            $exp = (float) ($u->expected_sale_amount ?? 0);
+            if ($exp > 0) {
+                return $exp;
+            }
+            return (float) (($u->built_up_area ?? 0) * ($u->expected_rate_per_sqft ?? 0));
+        };
+
+        $recordSoldSaleMetrics = function ($u) use ($resolveActiveSale, &$seenActiveSaleIds, &$totalBookedRevenue, &$totalCashCollected): void {
+            $activeSale = $resolveActiveSale($u);
+            if ($activeSale) {
+                if (!isset($seenActiveSaleIds[$activeSale->id])) {
+                    $seenActiveSaleIds[$activeSale->id] = true;
+                    $totalBookedRevenue += (float) ($activeSale->total_amount ?? 0);
+                    foreach (($activeSale->receipts ?? []) as $rcpt) {
+                        if ($rcpt->partner_id === null && strtolower((string) ($rcpt->realization_status ?? '')) === 'realized') {
+                            $totalCashCollected += (float) ($rcpt->amount ?? 0);
+                        }
+                    }
                 }
-                return (float) ($u->sale_amount ?? 0);
+            } else {
+                $totalBookedRevenue += (float) ($u->sale_amount ?? 0);
             }
-            if ($activeSale && (float) ($activeSale->total_amount ?? 0) > 0) {
-                return (float) $activeSale->total_amount;
-            }
-            return (float) ($u->sale_amount ?? 0);
         };
 
         $fmtSqFtNum = function (float $val): string {
@@ -548,17 +629,28 @@
 
         $fmtInrCurrency = function (float $val): string {
             $neg = $val < 0;
-            $num = round(abs($val));
-            $str = (string) (int) $num;
-            if (strlen($str) > 3) {
-                $last3 = substr($str, -3);
-                $rest = substr($str, 0, -3);
+            $rounded = round(abs($val), 2);
+            [$intStr, $decStr] = explode('.', number_format($rounded, 2, '.', ''));
+            if (strlen($intStr) > 3) {
+                $last3 = substr($intStr, -3);
+                $rest = substr($intStr, 0, -3);
                 $rest = preg_replace('/\B(?=(\d{2})+(?!\d))/', ',', $rest);
-                $formatted = $rest . ',' . $last3;
+                $formattedInt = $rest . ',' . $last3;
             } else {
-                $formatted = $str;
+                $formattedInt = $intStr;
             }
-            return ($neg ? '₹-' : '₹') . $formatted;
+            $decPart = ($decStr !== '00') ? '.' . $decStr : '';
+            return ($neg ? '₹-' : '₹') . $formattedInt . $decPart;
+        };
+
+        $fmtCompactInr = function (float $val) use ($fmtInrCurrency): string {
+            if ($val >= 10000000) {
+                return '₹' . rtrim(rtrim(number_format($val / 10000000, 2), '0'), '.') . 'Cr';
+            }
+            if ($val >= 100000) {
+                return '₹' . rtrim(rtrim(number_format($val / 100000, 0), '0'), '.') . 'L';
+            }
+            return $fmtInrCurrency($val);
         };
 
         foreach (($floorMatrix ?? []) as $row) {
@@ -574,13 +666,14 @@
                         $soldCount++;
                         $soldBuiltUpArea += $bArea;
                         $soldCarpetArea += $cArea;
-                        $totalSaleAmount += $resolveUnitSaleAmount($u, false);
+                        $recordSoldSaleMetrics($u);
                     } elseif ($st === 'blocked') {
                         $blockedCount++;
                     } elseif ($st === 'available') {
                         $availableCount++;
                         $availableBuiltUpArea += $bArea;
                         $availableCarpetArea += $cArea;
+                        $unsoldInventoryValue += $resolveUnitExpectedValue($u);
                     }
                 }
             }
@@ -595,40 +688,42 @@
                     if ($pst === 'sold') {
                         $soldCount++;
                         $parkingSoldCount++;
-                        $totalSaleAmount += $resolveUnitSaleAmount($pUnit, true);
+                        $recordSoldSaleMetrics($pUnit);
                     } elseif ($pst === 'blocked') {
                         $blockedCount++;
                         $parkingBlockedCount++;
                     } elseif ($pst === 'available') {
                         $availableCount++;
                         $parkingAvailableCount++;
+                        $unsoldInventoryValue += $resolveUnitExpectedValue($pUnit);
                     }
                 }
             }
         }
+
+        if (isset($initialRealizedCollections) && $initialRealizedCollections !== null) {
+            $totalCashCollected = (float) $initialRealizedCollections;
+        }
+
+        $soldBuiltUpPct = $totalBuiltUpArea > 0 ? round(($soldBuiltUpArea / $totalBuiltUpArea) * 100, 1) : 0.0;
+        $totalReceivables = max(0.0, $totalBookedRevenue - $totalCashCollected);
+        $collectedPct = $totalBookedRevenue > 0 ? round(($totalCashCollected / $totalBookedRevenue) * 100, 1) : 0.0;
+        $receivablesPct = $totalBookedRevenue > 0 ? round(($totalReceivables / $totalBookedRevenue) * 100, 1) : 0.0;
+        $avgPerSoldUnit = $soldCount > 0 ? ($totalBookedRevenue / $soldCount) : 0.0;
     @endphp
 
     {{-- Filter-Reactive Summary Card (Directly Under Filter Bar) --}}
     <div class="bg-gradient-to-r from-[#FAF8F2] to-white border border-[#EFECE1] shadow-sm rounded-3xl py-6 px-8 space-y-5">
-        <div class="grid grid-cols-2 sm:grid-cols-6 gap-6 items-center">
-            <!-- Summary Icon Column -->
-            <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-full bg-[#FAF0D7] text-[#9C6D3B] flex items-center justify-center shadow-sm border border-[#EFECE1]">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16m-7 6h7"/>
-                    </svg>
-                </div>
-                <span class="font-extrabold text-[#0B1E36] text-sm uppercase tracking-widest">Summary</span>
-            </div>
-
+        {{-- Row 1: Unit Counts (5 Aligned Columns, Summary Title Removed) --}}
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-6 items-center">
             <!-- Total Units -->
-            <div class="pl-2 border-l border-slate-200">
+            <div>
                 <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Total Units</span>
                 <span id="summaryTotalUnits" class="text-slate-800 font-black text-xl font-mono mt-0.5 block">{{ $totalUnitsCount }}</span>
             </div>
 
             <!-- Available -->
-            <div class="flex items-center gap-3 pl-2 border-l border-slate-200">
+            <div class="flex items-center gap-3 sm:pl-5 sm:border-l sm:border-slate-200">
                 <span class="w-5 h-5 rounded-lg bg-emerald-500 shadow-sm shrink-0"></span>
                 <div>
                     <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Available</span>
@@ -637,7 +732,7 @@
             </div>
 
             <!-- Pending / Blocked -->
-            <div class="flex items-center gap-3 pl-2 border-l border-slate-200">
+            <div class="flex items-center gap-3 sm:pl-5 sm:border-l sm:border-slate-200">
                 <span class="w-5 h-5 rounded-lg bg-amber-500 shadow-sm shrink-0"></span>
                 <div>
                     <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Blocked</span>
@@ -646,7 +741,7 @@
             </div>
 
             <!-- Sold -->
-            <div class="flex items-center gap-3 pl-2 border-l border-slate-200">
+            <div class="flex items-center gap-3 sm:pl-5 sm:border-l sm:border-slate-200">
                 <span class="w-5 h-5 rounded-lg bg-rose-600 shadow-sm shrink-0"></span>
                 <div>
                     <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Sold</span>
@@ -655,7 +750,7 @@
             </div>
 
             <!-- Parking -->
-            <div class="flex items-center gap-3 pl-2 border-l border-slate-200">
+            <div class="flex items-center gap-3 sm:pl-5 sm:border-l sm:border-slate-200">
                 <span class="w-5 h-5 rounded-lg bg-[#0B1E36] shadow-sm shrink-0"></span>
                 <div>
                     <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Parking</span>
@@ -667,40 +762,96 @@
             </div>
         </div>
 
-        <!-- Area & Sale Amount Summary Row -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-5 border-t border-[#EFECE1] items-center">
-            <!-- Total Built Up Area (Available & Sold in brackets) -->
-            <div class="flex items-center gap-3 pl-2 border-l border-slate-200">
-                <span class="w-5 h-5 rounded-lg bg-indigo-500 shadow-sm shrink-0"></span>
-                <div class="min-w-0">
-                    <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Built Up Area (In Sq Ft)</span>
-                    <div class="flex flex-wrap items-baseline gap-2 mt-1">
-                        <span id="summaryTotalBuiltUp" class="text-slate-800 font-black text-xl font-mono">{{ $fmtSqFt($totalBuiltUpArea) }}</span>
-                        <span class="font-bold font-mono text-slate-500" style="font-size: 11px;">(<span id="summaryAvailBuiltUp" class="text-emerald-700">{{ $fmtSqFtNum($availableBuiltUpArea) }} avail</span> · <span id="summarySoldBuiltUp" class="text-rose-600">{{ $fmtSqFtNum($soldBuiltUpArea) }} sold</span>)</span>
+        {{-- Row 2 (3 Columns): Inventory Area & Unsold Value --}}
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 pt-5 border-t border-[#EFECE1] items-start">
+            <!-- Built-Up Area -->
+            <div class="flex items-start gap-3">
+                <span class="w-5 h-5 rounded-lg bg-indigo-500 shadow-sm shrink-0 mt-0.5"></span>
+                <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Built-Up Area</span>
+                        <span id="summaryAvailBuiltUpBadge" class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-slate-100 text-slate-600 border border-slate-200 font-mono whitespace-nowrap">{{ $fmtSqFtNum($availableBuiltUpArea) }} Sq Ft Available</span>
+                    </div>
+                    <span id="summaryTotalBuiltUp" class="text-slate-800 font-black text-xl font-mono mt-0.5 block">{{ $fmtSqFt($totalBuiltUpArea) }}</span>
+                    <div class="font-bold font-mono text-rose-600 mt-0.5" style="font-size: 11px;">
+                        <span id="summarySoldBuiltUp">{{ $fmtSqFtNum($soldBuiltUpArea) }} Sq Ft Sold</span> (<span id="summarySoldBuiltUpPct">{{ number_format($soldBuiltUpPct, 1) }}%</span>)
                     </div>
                 </div>
             </div>
 
-            <!-- Total Carpet Area (Available & Sold in brackets) -->
-            <div class="flex items-center gap-3 pl-2 border-l border-slate-200">
-                <span class="w-5 h-5 rounded-lg bg-emerald-500 shadow-sm shrink-0"></span>
-                <div class="min-w-0">
-                    <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Carpet Area (In Sq Ft)</span>
-                    <div class="flex flex-wrap items-baseline gap-2 mt-1">
-                        <span id="summaryTotalCarpet" class="text-slate-800 font-black text-xl font-mono">{{ $fmtSqFt($totalCarpetArea) }}</span>
-                        <span class="font-bold font-mono text-slate-500" style="font-size: 11px;">(<span id="summaryAvailCarpet" class="text-emerald-700">{{ $fmtSqFtNum($availableCarpetArea) }} avail</span> · <span id="summarySoldCarpet" class="text-rose-600">{{ $fmtSqFtNum($soldCarpetArea) }} sold</span>)</span>
+            <!-- Carpet Area -->
+            <div class="flex items-start gap-3 md:pl-5 md:border-l md:border-slate-200">
+                <span class="w-5 h-5 rounded-lg bg-emerald-500 shadow-sm shrink-0 mt-0.5"></span>
+                <div class="min-w-0 flex-1">
+                    <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Carpet Area</span>
+                    <span id="summaryTotalCarpet" class="text-slate-800 font-black text-xl font-mono mt-0.5 block">{{ $fmtSqFt($totalCarpetArea) }}</span>
+                    <div class="font-bold font-mono text-slate-500 mt-0.5" style="font-size: 11px;">
+                        <span id="summarySoldCarpet" class="text-rose-600">{{ $fmtSqFtNum($soldCarpetArea) }} Sq Ft Sold</span>
+                        <span class="mx-1">•</span>
+                        <span id="summaryAvailCarpet" class="text-emerald-700">{{ $fmtSqFtNum($availableCarpetArea) }} Sq Ft Avail</span>
                     </div>
                 </div>
             </div>
 
-            <!-- Total Sale Amount -->
-            <div class="flex items-center gap-3 pl-2 border-l border-slate-200">
-                <span class="w-5 h-5 rounded-lg shadow-sm shrink-0" style="background-color: #a38c29;"></span>
-                <div class="min-w-0">
-                    <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Total Sale Amount</span>
-                    <div class="flex flex-wrap items-baseline gap-2 mt-1">
-                        <span id="summaryTotalSaleAmt" class="text-emerald-700 font-black text-xl font-mono">{{ $fmtInrCurrency($totalSaleAmount) }}</span>
-                        <span class="font-bold font-mono text-slate-500" style="font-size: 11px;">(<span id="summarySoldCountLabel">{{ $soldCount }} sold</span>)</span>
+            <!-- Unsold Inventory Value (Est.) -->
+            <div class="flex items-start gap-3 md:pl-5 md:border-l md:border-slate-200">
+                <span class="w-5 h-5 rounded-lg bg-[#0B1E36] shadow-sm shrink-0 mt-0.5"></span>
+                <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Unsold Inventory Value (Est.)</span>
+                        <span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 whitespace-nowrap">Future Revenue</span>
+                    </div>
+                    <span id="summaryUnsoldInventory" class="text-slate-900 font-black text-xl font-mono mt-0.5 block">{{ $fmtInrCurrency($unsoldInventoryValue) }}</span>
+                    <div id="summaryUnsoldSubtext" class="font-semibold text-slate-500 mt-0.5" style="font-size: 11px;">
+                        Est. value of {{ $availableCount }} available units
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {{-- Row 3 (3 Columns): Cash, Collection & Revenue --}}
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 pt-5 border-t border-[#EFECE1] items-start">
+            <!-- Total Booked Revenue -->
+            <div class="flex items-start gap-3">
+                <span class="w-5 h-5 rounded-lg shadow-sm shrink-0 mt-0.5" style="background-color: #a38c29;"></span>
+                <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Total Booked Revenue</span>
+                        <span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-sky-50 text-sky-700 border border-sky-200 whitespace-nowrap">Sales Pipeline</span>
+                    </div>
+                    <span id="summaryTotalBookedRevenue" class="text-slate-900 font-black text-xl font-mono mt-0.5 block">{{ $fmtInrCurrency($totalBookedRevenue) }}</span>
+                    <div id="summaryBookedSubtext" class="font-semibold text-slate-500 mt-0.5" style="font-size: 11px;">
+                        From {{ $soldCount }} sold units (Avg {{ $fmtCompactInr($avgPerSoldUnit) }} / unit)
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cash Collected (Bank/Cash) -->
+            <div class="flex items-start gap-3 md:pl-5 md:border-l md:border-slate-200">
+                <span class="w-5 h-5 rounded-lg bg-emerald-500 shadow-sm shrink-0 mt-0.5"></span>
+                <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Cash Collected (Bank/Cash)</span>
+                        <span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-600 text-white whitespace-nowrap">✓ Received In Books</span>
+                    </div>
+                    <span id="summaryCashCollected" class="text-emerald-700 font-black text-xl font-mono mt-0.5 block">{{ $fmtInrCurrency($totalCashCollected) }}</span>
+                    <div id="summaryCollectedPctText" class="font-semibold text-emerald-700 mt-0.5" style="font-size: 11px;">
+                        {{ number_format($collectedPct, 1) }}% of Booked Revenue Collected
+                    </div>
+                </div>
+            </div>
+
+            <!-- Receivables (Pending Collection) -->
+            <div class="flex items-start gap-3 md:pl-5 md:border-l md:border-slate-200">
+                <span class="w-5 h-5 rounded-lg bg-amber-500 shadow-sm shrink-0 mt-0.5"></span>
+                <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Receivables (Pending Collection)</span>
+                        <span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">⚠ Collection Pending</span>
+                    </div>
+                    <span id="summaryReceivables" class="text-amber-700 font-black text-xl font-mono mt-0.5 block">{{ $fmtInrCurrency($totalReceivables) }}</span>
+                    <div id="summaryReceivablesPctText" class="font-semibold text-amber-700 mt-0.5" style="font-size: 11px;">
+                        {{ number_format($receivablesPct, 1) }}% Outstanding from Buyers
                     </div>
                 </div>
             </div>
@@ -2656,6 +2807,10 @@ function unitsApp() {
     return {
         // App states
         projectId: {{ $project ? $project->id : 'null' }},
+        isAllProjects: {{ ($isAllProjects ?? false) ? 'true' : 'false' }},
+        defaultProjectId: @js((string) ($defaultProjectId ?? '')),
+        realizedCollectionsOverride: @js($initialRealizedCollections ?? null),
+        projectsList: {!! json_encode(collect($projects ?? [])->map(fn($p) => ['id' => (string) $p->id, 'name' => $p->name, 'is_active' => (bool) $p->is_active])->values()) !!},
         unitTypeMap: {!! json_encode($unitTypes->keyBy('id')->map(fn($t) => ['name' => $t->name, 'category' => $t->category])) !!},
         editProjectModal: false,
         imagePreview: null,
@@ -2668,16 +2823,45 @@ function unitsApp() {
         },
         customerList: {!! json_encode($customers->map(function($c) { return ['id' => $c->id, 'name' => $c->name, 'phone' => $c->phone, 'email' => $c->email]; })) !!},
         localSelectedIds: @js(is_array(request('customer_id')) ? request('customer_id') : (request('customer_id') ? [request('customer_id')] : [])),
-        floorsList: {!! json_encode($floors->map(fn($f) => ['id' => $f->id, 'name' => $f->name])) !!},
+        floorsList: {!! json_encode($floors->map(fn($f) => ['id' => $f->id, 'name' => ($isAllProjects ?? false) && $f->project ? ($f->name . ' (' . $f->project->name . ')') : $f->name])) !!},
         unitTypesList: {!! json_encode($unitTypes->map(fn($t) => ['id' => $t->id, 'name' => $t->name, 'category' => $t->category])) !!},
+        projectFilterDropdownOpen: false,
+        projectFilterSearch: '',
         floorDropdownOpen: false,
         unitTypeDropdownOpen: false,
         statusDropdownOpen: false,
         filters: {
+            project_id: @js(($isAllProjects ?? false) ? 'all' : (string) ($project?->id ?? '')),
             search: '',
             floor_id: '',
             unit_type_id: '',
             status: ''
+        },
+        get selectedFilterProjectName() {
+            if (!this.filters.project_id || this.filters.project_id === 'all') return 'All Projects';
+            const found = (this.projectsList || []).find(p => String(p.id) === String(this.filters.project_id));
+            return found ? found.name : 'All Projects';
+        },
+        getFilteredFilterProjects(search = '') {
+            const list = this.projectsList || [];
+            const q = (search || '').toLowerCase().trim();
+            if (!q) return list;
+            return list.filter(p => (p.name || '').toLowerCase().includes(q));
+        },
+        selectFilterProject(projId) {
+            const target = projId ? String(projId) : 'all';
+            this.projectFilterDropdownOpen = false;
+            this.projectFilterSearch = '';
+            if (target === String(this.filters.project_id)) return;
+            const params = new URLSearchParams();
+            params.append('project_id', target);
+            if (this.filters.search) params.append('search', this.filters.search);
+            if (this.filters.unit_type_id) params.append('unit_type_id', this.filters.unit_type_id);
+            if (this.filters.status) params.append('status', this.filters.status);
+            if (this.localSelectedIds && this.localSelectedIds.length > 0) {
+                this.localSelectedIds.forEach(id => params.append('customer_id[]', id));
+            }
+            window.location.href = '{{ route('units.index') }}?' + params.toString();
         },
         get selectedFloorName() {
             if (!this.filters.floor_id) return 'All Floors';
@@ -2813,7 +2997,11 @@ function unitsApp() {
         fetchUnits(page = 1) {
             let params = new URLSearchParams();
             params.append('page', page);
-            if (this.projectId) params.append('project_id', this.projectId);
+            if (this.filters.project_id) {
+                params.append('project_id', this.filters.project_id);
+            } else if (this.projectId) {
+                params.append('project_id', this.projectId);
+            }
             if (this.filters.search) params.append('search', this.filters.search);
             if (this.filters.floor_id) params.append('floor_id', this.filters.floor_id);
             if (this.filters.unit_type_id) params.append('unit_type_id', this.filters.unit_type_id);
@@ -2833,6 +3021,7 @@ function unitsApp() {
             .then(res => res.json())
             .then(data => {
                 this.units = data.units;
+                this.realizedCollectionsOverride = (data.realized_collections !== undefined) ? data.realized_collections : null;
                 if(data.pagination) {
                     this.pagination = data.pagination;
                 }
@@ -2849,7 +3038,9 @@ function unitsApp() {
             let parkingCount = 0, parkingSoldCount = 0;
             let totalBuiltUp = 0, availBuiltUp = 0, soldBuiltUp = 0;
             let totalCarpet = 0, availCarpet = 0, soldCarpet = 0;
-            let totalSale = 0;
+            let totalBookedRevenue = 0, cashCollected = 0, unsoldInventory = 0;
+            const seenSaleIds = new Set();
+
             (this.units || []).forEach(u => {
                 totalUnitsCount++;
                 const st = (u.status || '').toLowerCase();
@@ -2867,6 +3058,8 @@ function unitsApp() {
                         availBuiltUp += bArea;
                         availCarpet += cArea;
                     }
+                    const expVal = Number(u.expected_sale_amount || 0);
+                    unsoldInventory += expVal > 0 ? expVal : (bArea * Number(u.expected_rate_per_sqft || 0));
                 } else if (st === 'blocked') {
                     blockedCount++;
                 } else if (st === 'sold') {
@@ -2878,47 +3071,72 @@ function unitsApp() {
                         soldCarpet += cArea;
                     }
                     const activeSale = this.getUnitActiveSale(u);
-                    let saleVal = Number(u.sale_amount || 0);
-                    if (isPkg) {
-                        if (saleVal <= 0 && u.sale_units && u.sale_units.length > 0) {
-                            const su = u.sale_units.find(s => (activeSale && s.sale_id === activeSale.id) || (s.sale && s.sale.status === 'active'));
-                            if (su && su.line_total) saleVal = Number(su.line_total);
+                    if (activeSale && activeSale.status && String(activeSale.status).toLowerCase() === 'active') {
+                        if (!seenSaleIds.has(activeSale.id)) {
+                            seenSaleIds.add(activeSale.id);
+                            totalBookedRevenue += Number(activeSale.total_amount || 0);
+                            (activeSale.receipts || []).forEach(r => {
+                                if ((r.partner_id === null || r.partner_id === undefined) && String(r.realization_status || '').toLowerCase() === 'realized') {
+                                    cashCollected += Number(r.amount || 0);
+                                }
+                            });
                         }
-                    } else if (activeSale && activeSale.total_amount != null && Number(activeSale.total_amount) > 0) {
-                        saleVal = Number(activeSale.total_amount);
+                    } else {
+                        totalBookedRevenue += Number(u.sale_amount || 0);
                     }
-                    totalSale += saleVal;
                 }
             });
+
+            if (this.realizedCollectionsOverride !== null && this.realizedCollectionsOverride !== undefined) {
+                cashCollected = Number(this.realizedCollectionsOverride) || 0;
+            }
+
             const fmtNum = (v) => (Math.round(v * 100) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });
-            const elTU = document.getElementById('summaryTotalUnits');
-            const elAU = document.getElementById('summaryAvailableUnits');
-            const elBU = document.getElementById('summaryBlockedUnits');
-            const elSU = document.getElementById('summarySoldUnits');
-            const elPU = document.getElementById('summaryParkingUnits');
-            const elPS = document.getElementById('summaryParkingSoldLabel');
-            const elTB = document.getElementById('summaryTotalBuiltUp');
-            const elAB = document.getElementById('summaryAvailBuiltUp');
-            const elSB = document.getElementById('summarySoldBuiltUp');
-            const elTC = document.getElementById('summaryTotalCarpet');
-            const elAC = document.getElementById('summaryAvailCarpet');
-            const elSC = document.getElementById('summarySoldCarpet');
-            const elSA = document.getElementById('summaryTotalSaleAmt');
-            const elSL = document.getElementById('summarySoldCountLabel');
-            if (elTU) elTU.textContent = totalUnitsCount;
-            if (elAU) elAU.textContent = availableCount;
-            if (elBU) elBU.textContent = blockedCount;
-            if (elSU) elSU.textContent = soldUnitsCount;
-            if (elPU) elPU.textContent = parkingCount;
-            if (elPS) elPS.textContent = `(${parkingSoldCount} sold)`;
-            if (elTB) elTB.textContent = fmtNum(totalBuiltUp) + ' Sq Ft';
-            if (elAB) elAB.textContent = fmtNum(availBuiltUp) + ' avail';
-            if (elSB) elSB.textContent = fmtNum(soldBuiltUp) + ' sold';
-            if (elTC) elTC.textContent = fmtNum(totalCarpet) + ' Sq Ft';
-            if (elAC) elAC.textContent = fmtNum(availCarpet) + ' avail';
-            if (elSC) elSC.textContent = fmtNum(soldCarpet) + ' sold';
-            if (elSA) elSA.textContent = '₹' + Math.round(totalSale).toLocaleString('en-IN');
-            if (elSL) elSL.textContent = soldUnitsCount + ' sold';
+            const fmtCompact = (v) => {
+                if (v >= 10000000) return '₹' + Number((v / 10000000).toFixed(2)) + 'Cr';
+                if (v >= 100000) return '₹' + Math.round(v / 100000) + 'L';
+                return '₹' + Math.round(v).toLocaleString('en-IN');
+            };
+            const soldBuiltUpPct = totalBuiltUp > 0 ? ((soldBuiltUp / totalBuiltUp) * 100).toFixed(1) : '0.0';
+            const receivables = Math.max(0, totalBookedRevenue - cashCollected);
+            const collectedPct = totalBookedRevenue > 0 ? ((cashCollected / totalBookedRevenue) * 100).toFixed(1) : '0.0';
+            const receivablesPct = totalBookedRevenue > 0 ? ((receivables / totalBookedRevenue) * 100).toFixed(1) : '0.0';
+            const avgPerSold = soldUnitsCount > 0 ? (totalBookedRevenue / soldUnitsCount) : 0;
+
+            const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+            setText('summaryTotalUnits', totalUnitsCount);
+            setText('summaryAvailableUnits', availableCount);
+            setText('summaryBlockedUnits', blockedCount);
+            setText('summarySoldUnits', soldUnitsCount);
+            setText('summaryParkingUnits', parkingCount);
+            setText('summaryParkingSoldLabel', `(${parkingSoldCount} sold)`);
+
+            setText('summaryTotalBuiltUp', fmtNum(totalBuiltUp) + ' Sq Ft');
+            setText('summaryAvailBuiltUpBadge', fmtNum(availBuiltUp) + ' Sq Ft Available');
+            setText('summarySoldBuiltUp', fmtNum(soldBuiltUp) + ' Sq Ft Sold');
+            setText('summarySoldBuiltUpPct', soldBuiltUpPct + '%');
+
+            setText('summaryTotalCarpet', fmtNum(totalCarpet) + ' Sq Ft');
+            setText('summarySoldCarpet', fmtNum(soldCarpet) + ' Sq Ft Sold');
+            setText('summaryAvailCarpet', fmtNum(availCarpet) + ' Sq Ft Avail');
+
+            const fmtCurrency = (v) => {
+                const neg = v < 0;
+                const rounded = Math.round(Math.abs(Number(v || 0)) * 100) / 100;
+                const hasDecimals = Math.abs(rounded - Math.round(rounded)) >= 0.005;
+                const formatted = rounded.toLocaleString('en-IN', hasDecimals
+                    ? { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+                    : { maximumFractionDigits: 0 });
+                return (neg ? '₹-' : '₹') + formatted;
+            };
+            setText('summaryTotalBookedRevenue', fmtCurrency(totalBookedRevenue));
+            setText('summaryBookedSubtext', `From ${soldUnitsCount} sold units (Avg ${fmtCompact(avgPerSold)} / unit)`);
+            setText('summaryCashCollected', fmtCurrency(cashCollected));
+            setText('summaryCollectedPctText', `${collectedPct}% of Booked Revenue Collected`);
+            setText('summaryReceivables', fmtCurrency(receivables));
+            setText('summaryReceivablesPctText', `${receivablesPct}% Outstanding from Buyers`);
+            setText('summaryUnsoldInventory', fmtCurrency(unsoldInventory));
+            setText('summaryUnsoldSubtext', `Est. value of ${availableCount} available units`);
         },
 
         getPageNumbers() {
@@ -2970,6 +3188,10 @@ function unitsApp() {
             this.filters.floor_id = '';
             this.filters.unit_type_id = '';
             this.filters.status = '';
+            if (this.defaultProjectId && String(this.filters.project_id) !== String(this.defaultProjectId)) {
+                window.location.href = '{{ route('units.index') }}?project_id=' + encodeURIComponent(this.defaultProjectId);
+                return;
+            }
             this.fetchUnits();
         },
 
@@ -3000,7 +3222,7 @@ function unitsApp() {
             if (!tbody) return;
 
             if (this.units.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="13" class="px-6 py-10 text-center text-slate-400 italic">${!this.projectId ? 'No project found. Please create a project in Project Masters.' : 'No units match the query filters.'}</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="13" class="px-6 py-10 text-center text-slate-400 italic">${(!this.projectId && !this.isAllProjects) ? 'No project found. Please create a project in Project Masters.' : 'No units match the query filters.'}</td></tr>`;
                 return;
             }
 
@@ -3770,7 +3992,7 @@ function unitsApp() {
             {{-- Title Header Row (Exact A3 print layout friendly combined 1 row title) --}}
             <tr height="45" style="height: 45pt;">
                 <th colspan="23" bgcolor="#17365D" style="background-color: #17365D; color: #ffffff; font-weight: bold; font-size: 14pt; text-align: center; vertical-align: middle; border: 1px solid #475569; padding: 12px 0; font-family: 'Calibri', 'Aptos', sans-serif;">
-                    {{ strtoupper($project->name ?? 'PROJECT') }} - SALE REPORT
+                    {{ strtoupper($project->name ?? (($isAllProjects ?? false) ? 'ALL PROJECTS' : 'PROJECT')) }} - SALE REPORT
                 </th>
             </tr>
             {{-- Super Section Headers Row with correct requested colors --}}
@@ -4336,7 +4558,7 @@ function unitsApp() {
                 }
             }
 
-            const projectNameUpper = "{{ addslashes(strtoupper($project->name ?? 'PROJECT')) }}";
+            const projectNameUpper = "{{ addslashes(strtoupper($project->name ?? (($isAllProjects ?? false) ? 'ALL PROJECTS' : 'PROJECT'))) }}";
             const filename = customerFilenamePart ? `Unit_Report${customerFilenamePart}.xlsx` : `Unit_Report.xlsx`;
 
             // Create workbook

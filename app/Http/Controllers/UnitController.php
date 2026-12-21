@@ -6,8 +6,11 @@ namespace App\Http\Controllers;
 
 use App\Models\Floor;
 use App\Models\Project;
+use App\Models\Receipt;
+use App\Models\Sale;
 use App\Models\Unit;
 use App\Models\UnitType;
+use App\Services\RealizedCollectionService;
 use App\Services\UnitRateService;
 use App\Services\UnitStatusService;
 use Illuminate\Http\JsonResponse;
@@ -30,12 +33,15 @@ class UnitController extends Controller
 
     public function index(Request $request)
     {
-        $projects = Project::orderBy('name')->get();
-        $selectedProjectId = $request->input('project', $request->input('project_id', Project::where('is_active', true)->value('id') ?? ($projects->first()?->id)));
+        $projects = Project::orderByDesc('is_active')->orderBy('name')->get();
+        $defaultProjectId = Project::where('is_active', true)->value('id') ?? ($projects->first()?->id);
+        $rawProjectParam = $request->input('project', $request->input('project_id'));
+        $isAllProjects = ($rawProjectParam === 'all');
+        $selectedProjectId = $isAllProjects ? 'all' : ($rawProjectParam ?: $defaultProjectId);
 
-        $project = Project::find($selectedProjectId) ?? $projects->first();
+        $project = $isAllProjects ? null : (Project::find($selectedProjectId) ?? $projects->first());
 
-        if (!$project) {
+        if (!$isAllProjects && !$project) {
             if ($request->wantsJson() || $request->ajax()) {
                 return response()->json([
                     'units' => [],
@@ -55,22 +61,29 @@ class UnitController extends Controller
             $matrixColumns = [];
             $salesList = collect();
             $customers = \App\Models\Customer::orderBy('name')->get();
+            $initialRealizedCollections = null;
 
-            return view('units.index', compact('project', 'floors', 'unitTypes', 'projects', 'floorMatrix', 'parkingRows', 'matrixColumns', 'salesList', 'customers'));
+            return view('units.index', compact('project', 'floors', 'unitTypes', 'projects', 'defaultProjectId', 'isAllProjects', 'floorMatrix', 'parkingRows', 'matrixColumns', 'salesList', 'customers', 'initialRealizedCollections'));
         }
 
-        $floors = Floor::where('project_id', $project->id)->orderBy('floor_number')->get();
+        $floors = Floor::with('project')
+            ->when(!$isAllProjects && $project, fn($q) => $q->where('project_id', $project->id))
+            ->orderBy('project_id')
+            ->orderBy('floor_number')
+            ->get();
         $unitTypes = UnitType::where('is_active', true)
-            ->where(function ($q) use ($project) {
-                $q->whereNull('project_id')->orWhere('project_id', $project->id);
+            ->when(!$isAllProjects && $project, function ($q) use ($project) {
+                $q->where(function ($sq) use ($project) {
+                    $sq->whereNull('project_id')->orWhere('project_id', $project->id);
+                });
             })
             ->get();
 
         if ($request->wantsJson() || $request->ajax()) {
             $table = (new Unit)->getTable();
-            $query = Unit::with(['floor', 'unitType', 'rateLogs.user', 'booking', 'sale.customer', 'saleUnits.sale.customer'])
+            $query = Unit::with(['floor.project', 'project', 'unitType', 'rateLogs.user', 'booking', 'sale.customer', 'sale.receipts', 'saleUnits.sale.customer', 'saleUnits.sale.receipts'])
                 ->join('floors', "{$table}.floor_id", '=', 'floors.id')
-                ->where("{$table}.project_id", $project->id)
+                ->when(!$isAllProjects && $project, fn($q) => $q->where("{$table}.project_id", $project->id))
                 ->select("{$table}.*");
 
             if ($request->filled('search')) {
@@ -140,8 +153,14 @@ class UnitController extends Controller
                 return strnatcasecmp($a->door_no, $b->door_no);
             })->values();
 
+            $selectedCustomerId = $request->input('customer_id');
+            $selectedCustomerIds = is_array($selectedCustomerId) ? $selectedCustomerId : ($selectedCustomerId ? [$selectedCustomerId] : []);
+            $scopeProjectId = (!$isAllProjects && $project) ? (int) $project->id : null;
+            $realizedCollections = $this->resolveRealizedCollections($request, $scopeProjectId, $selectedCustomerIds);
+
             return response()->json([
                 'units' => $units,
+                'realized_collections' => $realizedCollections,
                 'pagination' => [
                     'current_page' => 1,
                     'last_page' => 1,
@@ -158,10 +177,11 @@ class UnitController extends Controller
         $selectedCustomerId = $request->input('customer_id');
         $selectedCustomerIds = is_array($selectedCustomerId) ? $selectedCustomerId : ($selectedCustomerId ? [$selectedCustomerId] : []);
 
-        $matrixFloors = \App\Models\Floor::where('project_id', $project->id)
+        $matrixFloors = \App\Models\Floor::with('project')
+            ->when(!$isAllProjects && $project, fn($q) => $q->where('project_id', $project->id))
             ->orderBy('floor_number', 'desc')
             ->with(['units' => function($q) use ($selectedCustomerIds) {
-                $q->with(['booking', 'unitType', 'sale.customer', 'saleUnits.sale.customer'])
+                $q->with(['booking', 'unitType', 'sale.customer', 'sale.receipts', 'saleUnits.sale.customer', 'saleUnits.sale.receipts'])
                   ->orderBy('door_no');
                 if (!empty($selectedCustomerIds)) {
                     $q->where(function($uq) use ($selectedCustomerIds) {
@@ -243,15 +263,64 @@ class UnitController extends Controller
             'receipts',
             'customerInstallments'
         ])
-        ->where('project_id', $project->id)
+        ->when(!$isAllProjects && $project, fn($q) => $q->where('project_id', $project->id))
         ->where('status', 'active')
         ->when(!empty($selectedCustomerIds), fn($q) => $q->whereIn('customer_id', $selectedCustomerIds))
         ->orderByDesc('sale_date')
         ->get();
 
         $customers = \App\Models\Customer::orderBy('name')->get();
+        $scopeProjectId = (!$isAllProjects && $project) ? (int) $project->id : null;
+        $initialRealizedCollections = $this->resolveRealizedCollections($request, $scopeProjectId, $selectedCustomerIds);
 
-        return view('units.index', compact('project', 'floors', 'unitTypes', 'projects', 'floorMatrix', 'parkingRows', 'matrixColumns', 'salesList', 'customers'));
+        return view('units.index', compact('project', 'floors', 'unitTypes', 'projects', 'defaultProjectId', 'isAllProjects', 'floorMatrix', 'parkingRows', 'matrixColumns', 'salesList', 'customers', 'initialRealizedCollections'));
+    }
+
+    /**
+     * Resolve Dashboard-aligned net realized collections (all realized customer
+     * receipts including cancelled/returned sales, less customer refunds paid)
+     * when no unit-level sub-filters are active.
+     */
+    private function resolveRealizedCollections(Request $request, ?int $scopeProjectId, array $selectedCustomerIds): ?float
+    {
+        $hasUnitFilters = $request->filled('search')
+            || $request->filled('floor_id')
+            || $request->filled('unit_type_id')
+            || ($request->filled('status') && $request->status !== 'recently_added');
+
+        if ($hasUnitFilters) {
+            return null;
+        }
+
+        if (empty($selectedCustomerIds)) {
+            return RealizedCollectionService::summarize($scopeProjectId)['net'];
+        }
+
+        $saleIds = Sale::query()
+            ->when($scopeProjectId !== null, fn ($q) => $q->where('project_id', $scopeProjectId))
+            ->whereIn('customer_id', $selectedCustomerIds)
+            ->pluck('id')
+            ->all();
+
+        $gross = (float) Receipt::query()
+            ->whereNull('partner_id')
+            ->where('realization_status', 'realized')
+            ->where(function ($sub) use ($selectedCustomerIds, $saleIds, $scopeProjectId) {
+                $sub->where(function ($q) use ($selectedCustomerIds, $scopeProjectId) {
+                    $q->whereIn('customer_id', $selectedCustomerIds);
+                    if ($scopeProjectId !== null) {
+                        $q->where('project_id', $scopeProjectId);
+                    }
+                });
+                if ($saleIds !== []) {
+                    $sub->orWhereIn('sale_id', $saleIds);
+                }
+            })
+            ->sum('amount');
+
+        $refunds = RealizedCollectionService::refunds($saleIds)['total'];
+
+        return max(0.0, $gross - $refunds);
     }
 
     public function store(Request $request): JsonResponse
