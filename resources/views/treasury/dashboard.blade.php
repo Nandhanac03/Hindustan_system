@@ -29,6 +29,70 @@
          contractorSearch: '',
          vendorSearch: '',
          bankSearch: '',
+         amtTip: {
+             visible: false,
+             x: 0,
+             y: 0,
+             flipBelow: false,
+             label: '',
+             formatted: '',
+             words: '',
+             note: ''
+         },
+
+         formatAmountWords(val) {
+             const num = parseFloat(val);
+             if (isNaN(num) || Math.abs(num) < 0.005) return 'Zero Rupees Only';
+             const absNum = Math.abs(num);
+             let words = (typeof window.convertNumberToWords === 'function')
+                 ? window.convertNumberToWords(absNum)
+                 : '';
+             if (!words) {
+                 words = absNum.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' Rupees Only';
+             }
+             const finalWords = num < 0 ? ('Minus ' + words) : words;
+             const lower = finalWords.toLowerCase();
+             return lower.charAt(0).toUpperCase() + lower.slice(1);
+         },
+
+         positionAmtTip(e) {
+             if (!e) return;
+             const tipW = 280;
+             const tipH = 56;
+             const vw = window.innerWidth || 1280;
+             const vh = window.innerHeight || 720;
+             const rect = e.currentTarget && typeof e.currentTarget.getBoundingClientRect === 'function'
+                 ? e.currentTarget.getBoundingClientRect()
+                 : null;
+             const anchorX = rect ? (rect.left + rect.width / 2) : (e.clientX || 0);
+             const belowY = rect ? (rect.bottom + 6) : ((e.clientY || 0) + 14);
+             const flipAbove = (belowY + tipH) > (vh - 10);
+             const left = Math.max(12, Math.min(vw - tipW - 12, anchorX - tipW / 2));
+             const top = flipAbove ? ((rect ? rect.top : (e.clientY || 0)) - 6) : belowY;
+             this.amtTip.x = left;
+             this.amtTip.y = top;
+             this.amtTip.flipBelow = !flipAbove;
+         },
+
+         showAmtTip(e, val, label = 'Amount In Words', note = '') {
+             const num = parseFloat(val);
+             const safeNum = isNaN(num) ? 0 : num;
+             const absStr = Math.abs(safeNum).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+             this.amtTip.label = label || 'Amount In Words';
+             this.amtTip.formatted = (safeNum < 0 ? '-₹' : '₹') + absStr;
+             this.amtTip.words = this.formatAmountWords(safeNum);
+             this.amtTip.note = note || '';
+             this.positionAmtTip(e);
+             this.amtTip.visible = true;
+         },
+
+         moveAmtTip(e) {
+             // Anchored cleanly beneath the hovered amount element
+         },
+
+         hideAmtTip() {
+             this.amtTip.visible = false;
+         },
 
          formatMoney(val, showPlus = false) {
              const num = Number(val || 0);
@@ -1121,15 +1185,26 @@
                     {{ $totalRealizedCount ?? 0 }} Cleared
                 </span>
             </div>
-            <div class="relative z-10 mt-1" :title="'Gross Realized: ' + formatMoney(stats.grossRealizedAmount) + ' - Refund Paid: ' + formatMoney(stats.totalRefundsPaid)">
+            <div class="relative z-10 mt-1">
                 <span id="treasuryTotalRealizedAmt"
-                      class="text-2xl font-black text-indigo-600 font-mono tracking-tight block group-hover:text-indigo-700 transition-colors duration-300"
+                      @mouseenter="showAmtTip($event, stats.totalRealizedAmount, 'Total Realized', Number(stats.totalRefundsPaid || 0) > 0 ? ('Gross: ' + formatMoney(stats.grossRealizedAmount) + ' · Refund: -' + formatMoney(stats.totalRefundsPaid)) : '')"
+                      @mousemove="moveAmtTip($event)"
+                      @mouseleave="hideAmtTip()"
+                      class="text-2xl font-black text-indigo-600 font-mono tracking-tight inline-block cursor-help decoration-indigo-300/60 hover:underline decoration-dotted underline-offset-4 group-hover:text-indigo-700 transition-colors duration-300"
                       x-text="formatMoney(stats.totalRealizedAmount)">
                     ₹{{ number_format($totalRealizedAmount ?? 0, 2) }}
                 </span>
                 <p class="text-[9px] text-slate-400 mt-1.5 font-medium">
-                    <span x-text="'Today: +' + formatMoney(stats.todayRealizedAmount) + ' (' + (stats.todayRealizedCount || 0) + ' receipts)'">Today: +₹{{ number_format($todayRealizedAmount ?? 0, 2) }} ({{ $todayRealizedCount }} receipts)</span>
-                    <span x-show="Number(stats.totalRefundsPaid || 0) > 0" x-cloak class="text-rose-600 font-semibold block sm:inline mt-0.5 sm:mt-0"
+                    <span @mouseenter.stop="showAmtTip($event, stats.todayRealizedAmount, 'Today Realized')"
+                          @mousemove.stop="moveAmtTip($event)"
+                          @mouseleave.stop="hideAmtTip()"
+                          class="cursor-help hover:text-slate-600 transition-colors"
+                          x-text="'Today: +' + formatMoney(stats.todayRealizedAmount) + ' (' + (stats.todayRealizedCount || 0) + ' receipts)'">Today: +₹{{ number_format($todayRealizedAmount ?? 0, 2) }} ({{ $todayRealizedCount }} receipts)</span>
+                    <span x-show="Number(stats.totalRefundsPaid || 0) > 0" x-cloak
+                          @mouseenter.stop="showAmtTip($event, stats.totalRefundsPaid, 'Refund Deducted')"
+                          @mousemove.stop="moveAmtTip($event)"
+                          @mouseleave.stop="hideAmtTip()"
+                          class="text-rose-600 font-semibold block sm:inline mt-0.5 sm:mt-0 cursor-help"
                           x-text="'(After ' + formatMoney(stats.totalRefundsPaid) + ' Refund Deducted)'"></span>
                 </p>
             </div>
@@ -1152,11 +1227,18 @@
             </div>
             <div class="relative z-10 mt-1">
                 <span id="treasuryTotalDebitsAmt"
-                      class="text-2xl font-black text-rose-600 font-mono tracking-tight block group-hover:text-rose-700 transition-colors duration-300"
+                      @mouseenter="showAmtTip($event, stats.totalDebitAmount, 'Total Bank Debits')"
+                      @mousemove="moveAmtTip($event)"
+                      @mouseleave="hideAmtTip()"
+                      class="text-2xl font-black text-rose-600 font-mono tracking-tight inline-block cursor-help decoration-rose-300/60 hover:underline decoration-dotted underline-offset-4 group-hover:text-rose-700 transition-colors duration-300"
                       x-text="formatMoney(stats.totalDebitAmount)">
                     ₹{{ number_format($totalDebitAmount ?? 0, 2) }}
                 </span>
                 <p class="text-[9px] text-slate-400 mt-1.5 font-medium"
+                   @mouseenter="if (Number(stats.todayDebitAmount || 0) > 0) showAmtTip($event, stats.todayDebitAmount, 'Today Bank Debits')"
+                   @mousemove="moveAmtTip($event)"
+                   @mouseleave="hideAmtTip()"
+                   :class="Number(stats.todayDebitAmount || 0) > 0 ? 'cursor-help hover:text-slate-600' : ''"
                    x-text="Number(stats.todayDebitAmount || 0) > 0 ? ('Today: -' + formatMoney(stats.todayDebitAmount) + ' (' + (stats.todayDebitCount || 0) + ' payments)') : 'Total payments & withdrawals across accounts'">
                     Total payments &amp; withdrawals across accounts
                 </p>
@@ -1180,7 +1262,10 @@
             </div>
             <div class="relative z-10 mt-1">
                 <span id="treasuryTotalPendingAmt"
-                      class="text-2xl font-black text-amber-600 font-mono tracking-tight block group-hover:text-amber-700 transition-colors duration-300"
+                      @mouseenter="showAmtTip($event, stats.totalPendingAmount, 'Pending Cheques')"
+                      @mousemove="moveAmtTip($event)"
+                      @mouseleave="hideAmtTip()"
+                      class="text-2xl font-black text-amber-600 font-mono tracking-tight inline-block cursor-help decoration-amber-300/70 hover:underline decoration-dotted underline-offset-4 group-hover:text-amber-700 transition-colors duration-300"
                       x-text="formatMoney(stats.totalPendingAmount)">
                     ₹{{ number_format($totalPendingAmount ?? 0, 2) }}
                 </span>
@@ -1204,7 +1289,10 @@
             </div>
             <div class="relative z-10 mt-1">
                 <span id="treasuryTotalBankBalanceAmt"
-                      class="text-2xl font-black text-slate-900 font-mono tracking-tight block group-hover:text-[#a38c29] transition-colors duration-300"
+                      @mouseenter="showAmtTip($event, stats.totalBalance, 'Total Bank Balance')"
+                      @mousemove="moveAmtTip($event)"
+                      @mouseleave="hideAmtTip()"
+                      class="text-2xl font-black text-slate-900 font-mono tracking-tight inline-block cursor-help decoration-[#a38c29]/60 hover:underline decoration-dotted underline-offset-4 group-hover:text-[#a38c29] transition-colors duration-300"
                       x-text="formatMoney(stats.totalBalance)">
                     {{ ($totalBalance < 0 ? '-' : '') }}₹{{ number_format(abs($totalBalance), 2) }}
                 </span>
@@ -1304,15 +1392,20 @@
                             <div class="text-xs text-slate-400" style="font-size: 12px;">{{ $account->branch_name ?: 'Main Branch' }}</div>
                         </td>
                         <td class="px-5 py-4 text-center align-middle">
-                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono font-bold text-xs"
+                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono font-bold text-xs cursor-help"
                                   style="font-size: 13px;"
-                                  :title="Number(getAcctMetric({{ $account->id }}).refund_sum || 0) > 0 ? ('Gross Realized: ' + formatMoney(getAcctMetric({{ $account->id }}).gross_realized_sum) + ' - Refund Paid: ' + formatMoney(getAcctMetric({{ $account->id }}).refund_sum)) : ''"
+                                  @mouseenter.stop="showAmtTip($event, getAcctMetric({{ $account->id }}).realized_sum, '{{ addslashes($account->bank_name) }} · Realized', Number(getAcctMetric({{ $account->id }}).refund_sum || 0) > 0 ? ('Gross: ' + formatMoney(getAcctMetric({{ $account->id }}).gross_realized_sum) + ' · Refund: -' + formatMoney(getAcctMetric({{ $account->id }}).refund_sum)) : '')"
+                                  @mousemove.stop="moveAmtTip($event)"
+                                  @mouseleave.stop="hideAmtTip()"
                                   x-text="getAcctMetric({{ $account->id }}).realized_count + ' (' + formatMoney(getAcctMetric({{ $account->id }}).realized_sum) + ')'">
                                 {{ $account->realized_count }} (₹{{ number_format($account->realized_sum, 2) }})
                             </span>
                             <div x-show="Number(getAcctMetric({{ $account->id }}).refund_sum || 0) > 0"
                                  x-cloak
-                                 class="text-[10px] text-rose-600 font-semibold mt-0.5 whitespace-nowrap"
+                                 @mouseenter.stop="showAmtTip($event, getAcctMetric({{ $account->id }}).refund_sum, '{{ addslashes($account->bank_name) }} · Refund Paid')"
+                                 @mousemove.stop="moveAmtTip($event)"
+                                 @mouseleave.stop="hideAmtTip()"
+                                 class="text-[10px] text-rose-600 font-semibold mt-0.5 whitespace-nowrap cursor-help"
                                  style="font-size: 11px;"
                                  x-text="'(-' + formatMoney(getAcctMetric({{ $account->id }}).refund_sum) + ' Refund)'">
                             </div>
@@ -1321,8 +1414,11 @@
                             <template x-if="Number(getAcctMetric({{ $account->id }}).pending_count || 0) > 0">
                                 <a :href="'{{ route('cheque-realization.queue', ['bank_account_id' => $account->id]) }}&project_id=' + encodeURIComponent(selectedProjectId ? selectedProjectId : 'all')" 
                                    @click.stop
+                                   @mouseenter.stop="showAmtTip($event, getAcctMetric({{ $account->id }}).pending_sum, '{{ addslashes($account->bank_name) }} · Pending Cheques')"
+                                   @mousemove.stop="moveAmtTip($event)"
+                                   @mouseleave.stop="hideAmtTip()"
                                    style="font-size: 13px;"
-                                   class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-mono font-bold text-xs hover:bg-amber-100 transition">
+                                   class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-mono font-bold text-xs hover:bg-amber-100 transition cursor-help">
                                     <span x-text="'⏳ ' + getAcctMetric({{ $account->id }}).pending_count"></span>
                                     <span class="text-amber-600 font-normal" x-text="'(' + Number(getAcctMetric({{ $account->id }}).pending_sum || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ')'"></span>
                                 </a>
@@ -1333,9 +1429,14 @@
                         </td>
                         @php $dispBal = (float) ($account->display_balance ?? $account->current_balance); @endphp
                         <td class="px-5 py-4 text-right font-mono font-black text-base text-[#8a7522] align-middle"
-                            style="font-size: 15px;"
-                            x-text="formatMoney(getAcctMetric({{ $account->id }}).display_balance)">
-                            {{ ($dispBal < 0 ? '-' : '') }}₹{{ number_format(abs($dispBal), 2) }}
+                            style="font-size: 15px;">
+                            <span class="inline-block cursor-help decoration-[#a38c29]/50 hover:underline decoration-dotted underline-offset-4"
+                                  @mouseenter.stop="showAmtTip($event, getAcctMetric({{ $account->id }}).display_balance, '{{ addslashes($account->bank_name) }} · Current Balance')"
+                                  @mousemove.stop="moveAmtTip($event)"
+                                  @mouseleave.stop="hideAmtTip()"
+                                  x-text="formatMoney(getAcctMetric({{ $account->id }}).display_balance)">
+                                {{ ($dispBal < 0 ? '-' : '') }}₹{{ number_format(abs($dispBal), 2) }}
+                            </span>
                         </td>
                     </tr>
 
@@ -1365,7 +1466,10 @@
                                         </div>
                                     </div>
                                     <div class="flex items-center gap-2.5">
-                                        <div class="bg-slate-50 px-3 py-1 rounded-lg border border-slate-200/80 text-right">
+                                        <div class="bg-slate-50 px-3 py-1 rounded-lg border border-slate-200/80 text-right cursor-help"
+                                             @mouseenter="showAmtTip($event, getAcctMetric({{ $account->id }}).display_balance, stats.selectedProjectId ? 'Project Balance' : 'Ledger Balance')"
+                                             @mousemove="moveAmtTip($event)"
+                                             @mouseleave="hideAmtTip()">
                                             <span class="text-[8px] text-slate-400 uppercase tracking-widest block font-extrabold"
                                                   style="font-size: 8px;"
                                                   x-text="stats.selectedProjectId ? 'Project Balance' : 'Ledger Balance'">{{ $selectedProjectId !== '' ? 'Project Balance' : 'Ledger Balance' }}</span>
@@ -1388,12 +1492,18 @@
                                         <span class="px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-slate-100 text-slate-600 border border-slate-200" x-text="getBankTransactions({{ $account->id }}).length + ' Entries'"></span>
                                         <span x-show="Number(getAcctMetric({{ $account->id }}).realized_count || 0) > 0"
                                               x-cloak
-                                              class="px-2 py-0.5 rounded text-[9px] bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold tracking-wider uppercase"
+                                              @mouseenter="showAmtTip($event, getAcctMetric({{ $account->id }}).realized_sum, '{{ addslashes($account->bank_name) }} · Statement Realized')"
+                                              @mousemove="moveAmtTip($event)"
+                                              @mouseleave="hideAmtTip()"
+                                              class="px-2 py-0.5 rounded text-[9px] bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold tracking-wider uppercase cursor-help"
                                               x-text="'Realized: ' + formatMoney(getAcctMetric({{ $account->id }}).realized_sum)">
                                         </span>
                                         <span x-show="Number(getAcctMetric({{ $account->id }}).debit_sum || 0) > 0"
                                               x-cloak
-                                              class="px-2 py-0.5 rounded text-[9px] bg-rose-50 text-rose-800 border border-rose-200 font-bold tracking-wider uppercase"
+                                              @mouseenter="showAmtTip($event, getAcctMetric({{ $account->id }}).debit_sum, '{{ addslashes($account->bank_name) }} · Statement Debits')"
+                                              @mousemove="moveAmtTip($event)"
+                                              @mouseleave="hideAmtTip()"
+                                              class="px-2 py-0.5 rounded text-[9px] bg-rose-50 text-rose-800 border border-rose-200 font-bold tracking-wider uppercase cursor-help"
                                               x-text="'Debits: ' + formatMoney(getAcctMetric({{ $account->id }}).debit_sum)">
                                         </span>
                                         <span x-show="customerSearch[{{ $account->id }}]" 
@@ -1470,16 +1580,30 @@
                                                         </span>
                                                     </td>
                                                     <td class="px-3 py-2 text-right font-mono font-bold text-emerald-700 text-[10px] whitespace-nowrap" style="font-size: 10.5px;">
-                                                        <span x-show="txn.type !== 'Debit'" x-text="'₹' + (Number(txn.amount) || 0).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})"></span>
+                                                        <span x-show="txn.type !== 'Debit'"
+                                                              @mouseenter.stop="showAmtTip($event, txn.amount, 'Credit Amount')"
+                                                              @mousemove.stop="moveAmtTip($event)"
+                                                              @mouseleave.stop="hideAmtTip()"
+                                                              class="cursor-help hover:underline decoration-dotted underline-offset-2"
+                                                              x-text="'₹' + (Number(txn.amount) || 0).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})"></span>
                                                         <span x-show="txn.type === 'Debit'" class="text-slate-300 font-normal">—</span>
                                                     </td>
                                                     <td class="px-3 py-2 text-right font-mono font-bold text-rose-600 text-[10px] whitespace-nowrap" style="font-size: 10.5px;">
-                                                        <span x-show="txn.type === 'Debit'" x-text="'₹' + (Number(txn.amount) || 0).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})"></span>
+                                                        <span x-show="txn.type === 'Debit'"
+                                                              @mouseenter.stop="showAmtTip($event, txn.amount, 'Debit Amount')"
+                                                              @mousemove.stop="moveAmtTip($event)"
+                                                              @mouseleave.stop="hideAmtTip()"
+                                                              class="cursor-help hover:underline decoration-dotted underline-offset-2"
+                                                              x-text="'₹' + (Number(txn.amount) || 0).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})"></span>
                                                         <span x-show="txn.type !== 'Debit'" class="text-slate-300 font-normal">—</span>
                                                     </td>
                                                     <td class="px-3 py-2 text-right font-mono font-black text-slate-900 text-[10px] whitespace-nowrap"
-                                                        style="font-size: 10.5px;"
-                                                        x-text="'₹' + (Number(txn.balance) || 0).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})">
+                                                        style="font-size: 10.5px;">
+                                                        <span @mouseenter.stop="showAmtTip($event, txn.balance, 'Account Balance')"
+                                                              @mousemove.stop="moveAmtTip($event)"
+                                                              @mouseleave.stop="hideAmtTip()"
+                                                              class="cursor-help hover:underline decoration-dotted underline-offset-2"
+                                                              x-text="'₹' + (Number(txn.balance) || 0).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})"></span>
                                                     </td>
                                                 </tr>
                                             </template>
@@ -1621,7 +1745,12 @@
                         <span class="text-[10px] font-black text-slate-600 uppercase tracking-widest shrink-0">Transaction Value</span>
                         <div class="flex items-center justify-end gap-2 shrink-0">
                             <span class="px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider border shrink-0 bg-white" :class="selectedTxn?.type === 'Credit' ? 'text-emerald-700 border-emerald-200' : 'text-rose-700 border-rose-200'" x-text="selectedTxn?.type"></span>
-                            <div class="text-sm sm:text-base font-mono font-black whitespace-nowrap" :class="selectedTxn?.type === 'Credit' ? 'text-emerald-700' : 'text-rose-700'" x-text="'₹ ' + Number(selectedTxn?.amount || 0).toLocaleString('en-IN', {minimumFractionDigits: 2})"></div>
+                            <div class="text-sm sm:text-base font-mono font-black whitespace-nowrap cursor-help hover:underline decoration-dotted underline-offset-4"
+                                 @mouseenter="showAmtTip($event, selectedTxn?.amount || 0, 'Transaction Value')"
+                                 @mousemove="moveAmtTip($event)"
+                                 @mouseleave="hideAmtTip()"
+                                 :class="selectedTxn?.type === 'Credit' ? 'text-emerald-700' : 'text-rose-700'"
+                                 x-text="'₹ ' + Number(selectedTxn?.amount || 0).toLocaleString('en-IN', {minimumFractionDigits: 2})"></div>
                         </div>
                     </div>
                 </div>
@@ -1634,6 +1763,17 @@
                     Close
                 </button>
             </div>
+        </div>
+    </div>
+
+    <!-- CLEAN LIGHT AMOUNT-IN-WORDS TOOLTIP -->
+    <div x-show="amtTip.visible"
+         x-cloak
+         class="fixed z-50 pointer-events-none !m-0"
+         :style="`position: fixed; z-index: 99999; max-width: 280px; left: ${amtTip.x}px; top: ${amtTip.y}px; transform: ${amtTip.flipBelow ? 'translateY(0)' : 'translateY(-100%)'};`"
+         style="display: none; position: fixed; z-index: 99999; max-width: 280px;">
+        <div class="rounded-lg bg-white border border-[#a38c29]/35 shadow-md px-3 py-1.5">
+            <p class="font-sans text-[11px] font-semibold leading-snug text-black" style="color: #000000; font-weight: 600;" x-text="amtTip.words"></p>
         </div>
     </div>
 
