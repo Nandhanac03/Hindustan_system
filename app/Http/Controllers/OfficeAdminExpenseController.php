@@ -218,14 +218,14 @@ class OfficeAdminExpenseController extends Controller
         $category = $request->input('office_expense_category_id')
             ? OfficeExpenseCategory::with('chartOfAccount')->find((int) $request->input('office_expense_category_id'))
             : null;
-        $isServiceCharge = $category && str_contains(strtolower((string) $category->category_name), 'service charge');
+        $isOfficeRent = $category && str_contains(strtolower((string) $category->category_name), 'office rent');
 
         $data = $request->validate([
             'office_expense_category_id' => 'required|exists:office_expense_categories,id',
             'office_location' => 'required|string|max:150',
-            'landlord_name' => ($isServiceCharge ? 'nullable' : 'required') . '|string|max:150',
-            'rent_month' => ($isServiceCharge ? 'nullable' : 'required') . '|integer|min:1|max:12',
-            'rent_year' => ($isServiceCharge ? 'nullable' : 'required') . '|integer|min:2000|max:2100',
+            'landlord_name' => ($isOfficeRent ? 'required' : 'nullable') . '|string|max:150',
+            'rent_month' => ($isOfficeRent ? 'required' : 'nullable') . '|integer|min:1|max:12',
+            'rent_year' => ($isOfficeRent ? 'required' : 'nullable') . '|integer|min:2000|max:2100',
             'gross_rent_amount' => 'required|numeric|min:0.01',
             'gst_rate' => 'nullable|numeric|min:0|max:100',
             'payment_status' => 'required|in:Paid,Unpaid',
@@ -236,15 +236,15 @@ class OfficeAdminExpenseController extends Controller
         ]);
 
         $gross = round((float) $data['gross_rent_amount'], 2);
-        $gstRate = $isServiceCharge ? round((float) ($data['gst_rate'] ?? 0), 2) : 0.00;
-        $gstAmount = ($isServiceCharge && $gstRate > 0) ? round($gross * ($gstRate / 100), 2) : 0.00;
+        $gstRate = !$isOfficeRent ? round((float) ($data['gst_rate'] ?? 0), 2) : 0.00;
+        $gstAmount = (!$isOfficeRent && $gstRate > 0) ? round($gross * ($gstRate / 100), 2) : 0.00;
         $tds = 0.00;
         $netPayable = round($gross + $gstAmount, 2);
 
-        $month = !$isServiceCharge && !empty($data['rent_month']) ? (int) $data['rent_month'] : null;
-        $year = !$isServiceCharge && !empty($data['rent_year']) ? (int) $data['rent_year'] : null;
+        $month = $isOfficeRent && !empty($data['rent_month']) ? (int) $data['rent_month'] : null;
+        $year = $isOfficeRent && !empty($data['rent_year']) ? (int) $data['rent_year'] : null;
         $periodLabel = ($month && $year) ? Carbon::createFromDate($year, $month, 1)->format('F Y') : null;
-        $landlordName = !$isServiceCharge && !empty($data['landlord_name']) ? trim((string) $data['landlord_name']) : null;
+        $landlordName = $isOfficeRent && !empty($data['landlord_name']) ? trim((string) $data['landlord_name']) : null;
         $voucherDate = Carbon::parse($data['voucher_date'])->format('Y-m-d');
         $isPaid = $data['payment_status'] === 'Paid';
         $refNo = !empty($data['payment_reference']) ? trim((string) $data['payment_reference']) : null;

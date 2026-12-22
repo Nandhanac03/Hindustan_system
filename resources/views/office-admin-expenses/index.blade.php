@@ -34,7 +34,7 @@
         $officeCategoriesMap[(string) $catItem->id] = [
             'id' => (string) $catItem->id,
             'name' => $catItem->category_name,
-            'is_service_charge' => str_contains(strtolower((string) $catItem->category_name), 'service charge'),
+            'is_office_rent' => str_contains(strtolower((string) $catItem->category_name), 'office rent'),
         ];
     }
 @endphp
@@ -88,13 +88,18 @@
                 voucher_date: '{{ now()->toDateString() }}',
                 remarks: ''
             },
-            get isServiceChargeSelected() {
+            get isOfficeRentSelected() {
                 const id = String(this.addForm.office_expense_category_id || '');
                 const cat = (this.officeCategoriesMap || {})[id];
-                return !!(cat && cat.is_service_charge);
+                return !!(cat && cat.is_office_rent);
+            },
+            get isNonRentCategorySelected() {
+                const id = String(this.addForm.office_expense_category_id || '');
+                const cat = (this.officeCategoriesMap || {})[id];
+                return !!(cat && !cat.is_office_rent);
             },
             get gstPreviewAmount() {
-                if (!this.isServiceChargeSelected) return 0;
+                if (!this.isNonRentCategorySelected) return 0;
                 const gross = parseFloat(this.addForm.gross_rent_amount || 0);
                 const rate = parseFloat(this.addForm.gst_rate || 0);
                 if (isNaN(gross) || isNaN(rate) || gross <= 0 || rate <= 0) return 0;
@@ -395,7 +400,7 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div class="sm:col-span-2">
                         <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">Expense Category *</label>
-                        <select name="office_expense_category_id" required x-model="addForm.office_expense_category_id" @change="if (!isServiceChargeSelected) addForm.gst_rate = ''" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 font-semibold text-slate-900">
+                        <select name="office_expense_category_id" required x-model="addForm.office_expense_category_id" @change="if (!isNonRentCategorySelected) addForm.gst_rate = ''" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 font-semibold text-slate-900">
                             <option value="">-- Select Category --</option>
                             @foreach($officeCategories as $cat)
                                 <option value="{{ $cat->id }}">{{ $cat->category_name }}{{ $cat->chartOfAccount ? ' (' . $cat->chartOfAccount->account_code . ' — ' . $cat->chartOfAccount->account_name . ')' : '' }}</option>
@@ -411,38 +416,38 @@
                             @endforeach
                         </select>
                     </div>
-                    <div x-show="!isServiceChargeSelected">
+                    <div x-show="!isNonRentCategorySelected">
                         <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">Payee / Landlord Name *</label>
-                        <input type="text" name="landlord_name" :required="!isServiceChargeSelected" :disabled="isServiceChargeSelected" x-model="addForm.landlord_name" placeholder="Enter payee or landlord name" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 font-semibold text-slate-900">
+                        <input type="text" name="landlord_name" :required="!isNonRentCategorySelected" :disabled="isNonRentCategorySelected" x-model="addForm.landlord_name" placeholder="Enter payee or landlord name" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 font-semibold text-slate-900">
                     </div>
 
-                    <div x-show="!isServiceChargeSelected">
+                    <div x-show="!isNonRentCategorySelected">
                         <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">Expense Period &mdash; Month *</label>
-                        <select name="rent_month" :required="!isServiceChargeSelected" :disabled="isServiceChargeSelected" x-model="addForm.rent_month" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 font-semibold text-slate-900">
+                        <select name="rent_month" :required="!isNonRentCategorySelected" :disabled="isNonRentCategorySelected" x-model="addForm.rent_month" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 font-semibold text-slate-900">
                             @for($m = 1; $m <= 12; $m++)
                                 <option value="{{ $m }}">{{ \Carbon\Carbon::create()->month($m)->format('F') }}</option>
                             @endfor
                         </select>
                     </div>
-                    <div x-show="!isServiceChargeSelected">
+                    <div x-show="!isNonRentCategorySelected">
                         <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">Expense Period &mdash; Year *</label>
-                        <input type="number" name="rent_year" :required="!isServiceChargeSelected" :disabled="isServiceChargeSelected" min="2000" max="2100" x-model="addForm.rent_year" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 font-bold font-mono text-slate-900">
+                        <input type="number" name="rent_year" :required="!isNonRentCategorySelected" :disabled="isNonRentCategorySelected" min="2000" max="2100" x-model="addForm.rent_year" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 font-bold font-mono text-slate-900">
                     </div>
 
                     <div>
                         <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">Expense Amount (₹) *</label>
                         <input type="number" step="0.01" min="0.01" name="gross_rent_amount" required x-model="addForm.gross_rent_amount" placeholder="0.00" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 font-bold font-mono text-slate-900">
                     </div>
-                    <div x-show="isServiceChargeSelected" style="display: none;">
+                    <div x-show="isNonRentCategorySelected" style="display: none;">
                         <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">GST (%) <span class="text-slate-400 font-semibold normal-case">(Optional)</span></label>
-                        <input type="text" inputmode="decimal" name="gst_rate" :disabled="!isServiceChargeSelected" x-model="addForm.gst_rate" @input="addForm.gst_rate = addForm.gst_rate.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1')" placeholder="e.g. 18 (Optional)" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 font-bold font-mono text-slate-900">
+                        <input type="text" inputmode="decimal" name="gst_rate" :disabled="!isNonRentCategorySelected" x-model="addForm.gst_rate" @input="addForm.gst_rate = addForm.gst_rate.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1')" placeholder="e.g. 18 (Optional)" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 font-bold font-mono text-slate-900">
                     </div>
                     <div>
                         <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">Voucher Date *</label>
                         <input type="date" name="voucher_date" required x-model="addForm.voucher_date" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 font-semibold text-slate-900">
                     </div>
 
-                    <div x-show="isServiceChargeSelected && parseFloat(addForm.gross_rent_amount || 0) > 0" style="display: none;" class="sm:col-span-2 rounded-xl bg-amber-50/70 border border-[#a38c29]/30 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <div x-show="isNonRentCategorySelected && parseFloat(addForm.gross_rent_amount || 0) > 0" style="display: none;" class="sm:col-span-2 rounded-xl bg-amber-50/70 border border-[#a38c29]/30 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
                         <div class="text-slate-600 font-semibold">
                             Base: <span class="font-mono font-bold text-slate-900" x-text="formatMoney(addForm.gross_rent_amount)"></span>
                             <template x-if="gstPreviewAmount > 0">
