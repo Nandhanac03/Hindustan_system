@@ -38,7 +38,8 @@
         {{-- Card 1: Total Liquid Balance (Gold) --}}
         <div class="bg-white rounded-lg border border-gray-200 border-l-4 border-l-[#a38c29] p-4 shadow-sm transition-all duration-300 hover:shadow-md hover:-translate-y-1 hover:border-[#a38c29]/50">
             <p class="text-[11px] font-bold text-[#a38c29] uppercase tracking-wider mb-1">Total Company Liquidity</p>
-            <h4 class="text-[22px] font-bold text-[#8a7522] m-0">₹ {{ number_format($totalBalance ?? 0, 2) }}</h4>
+            <h4 data-amt-words="{{ (float)($totalBalance ?? 0) }}"
+                class="text-[22px] font-bold text-[#8a7522] m-0 inline-block cursor-help">₹ {{ number_format($totalBalance ?? 0, 2) }}</h4>
             <p class="text-[10px] text-gray-500 mt-1">Combined balance across active accounts</p>
         </div>
 
@@ -68,7 +69,8 @@
         {{-- Card 4: Total Opening Balance / Initial Capital (Indigo/Gold) --}}
         <div class="bg-white rounded-lg border border-gray-200 border-l-4 border-l-[#a38c29] p-4 shadow-sm transition-all duration-300 hover:shadow-md hover:-translate-y-1 hover:border-[#a38c29]/30">
             <p class="text-[11px] font-bold text-[#a38c29] uppercase tracking-wider mb-1">Total Opening Capital</p>
-            <h4 class="text-[22px] font-bold text-[#8a7522] m-0">₹ {{ number_format($totalOpeningBalance ?? 0, 2) }}</h4>
+            <h4 data-amt-words="{{ (float)($totalOpeningBalance ?? 0) }}"
+                class="text-[22px] font-bold text-[#8a7522] m-0 inline-block cursor-help">₹ {{ number_format($totalOpeningBalance ?? 0, 2) }}</h4>
             <p class="text-[10px] text-gray-500 mt-1">Initial Registered Deposit</p>
         </div>
     </div>
@@ -157,10 +159,13 @@
                                 </div>
                             </td>
                             <td class="px-4 py-3.5 border text-right">
-                                <span class="font-bold text-slate-900 text-sm block">
+                                <span data-amt-words="{{ (float) ($account->current_balance ?? 0) }}"
+                                      class="font-bold text-slate-900 text-sm inline-block cursor-help">
                                     ₹{{ number_format((float) ($account->current_balance ?? 0), 2) }}
                                 </span>
-                                <span class="text-[9px] text-slate-400 font-medium block">
+                                <br>
+                                <span data-amt-words="{{ (float) ($account->opening_balance ?? 0) }}"
+                                      class="text-[9px] text-slate-400 font-medium inline-block cursor-help">
                                     Opening: ₹{{ number_format((float) ($account->opening_balance ?? 0), 2) }}
                                 </span>
                             </td>
@@ -192,7 +197,7 @@
 
     {{-- Company Bank Add Modal --}}
     <div x-show="addModalOpen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm" style="display: none;" x-transition.opacity>
-        <div class="w-full max-w-2xl bg-slate-900 rounded-2xl shadow-2xl overflow-hidden animate-fade-in-up flex flex-col" @click.away="addModalOpen = false">
+        <div class="w-full max-w-2xl bg-slate-900 rounded-2xl shadow-2xl overflow-hidden flex flex-col" @click.away="addModalOpen = false">
             {{-- Modal Header: Add Unit Style --}}
             <div class="relative overflow-hidden bg-gradient-to-br from-slate-900 to-slate-800 px-6 py-5 flex-shrink-0">
                 <div class="absolute -top-10 -right-10 w-40 h-40 bg-[#a38c29]/20 rounded-full blur-3xl pointer-events-none"></div>
@@ -235,16 +240,61 @@
                         </div>
 
                         {{-- Account Type --}}
-                        <div>
+                        <div x-data="{
+                                open: false,
+                                popStyle: '',
+                                options: [
+                                    { value: 'Current', label: 'Current Account' },
+                                    { value: 'Savings', label: 'Savings Account' },
+                                    { value: 'Overdraft', label: 'Overdraft / OD Account' },
+                                    { value: 'Escrow', label: 'Escrow Account' },
+                                    { value: 'CC', label: 'Cash Credit (CC)' }
+                                ],
+                                toggle() {
+                                    this.open = !this.open;
+                                    if (this.open) this.updatePos();
+                                },
+                                updatePos() {
+                                    const rect = this.$refs.addAcctTypeTrigger.getBoundingClientRect();
+                                    const spaceBelow = window.innerHeight - rect.bottom - 12;
+                                    const flipAbove = spaceBelow < 160;
+                                    this.popStyle = flipAbove
+                                        ? `position: fixed; top: ${rect.top - 4}px; left: ${rect.left}px; width: ${rect.width}px; transform: translateY(-100%); margin-top: 0; z-index: 9999;`
+                                        : `position: fixed; top: ${rect.bottom + 4}px; left: ${rect.left}px; width: ${rect.width}px; margin-top: 0; z-index: 9999;`;
+                                },
+                                getLabel() {
+                                    const found = this.options.find(o => o.value === addForm.account_type);
+                                    return found ? found.label : 'Current Account';
+                                },
+                                choose(val) {
+                                    addForm.account_type = val;
+                                    this.open = false;
+                                }
+                             }"
+                             @click.outside="open = false"
+                             @company-bank-modal-state.window="open = false"
+                             @keydown.escape.window="open = false">
                             <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Account Type <span class="text-rose-500">*</span></label>
-                            <select name="account_type" x-model="addForm.account_type" required
-                                    class="w-full px-3.5 py-2.5 border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-[#a38c29]/30 focus:border-[#a38c29] rounded-xl text-xs font-bold text-slate-800 focus:outline-none transition-all cursor-pointer">
-                                <option value="Current">Current Account</option>
-                                <option value="Savings">Savings Account</option>
-                                <option value="Overdraft">Overdraft / OD Account</option>
-                                <option value="Escrow">Escrow Account</option>
-                                <option value="CC">Cash Credit (CC)</option>
-                            </select>
+                            <input type="hidden" name="account_type" :value="addForm.account_type">
+                            <button type="button"
+                                    x-ref="addAcctTypeTrigger"
+                                    @click="toggle()"
+                                    class="erp-dropdown-trigger w-full"
+                                    :class="open ? 'active' : ''">
+                                <span class="truncate text-xs font-bold text-slate-800" x-text="getLabel()">Current Account</span>
+                                <svg class="w-3.5 h-3.5 transition-transform duration-200 text-[#a38c29] shrink-0 ml-2" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                            </button>
+                            <div x-show="open" x-cloak :style="popStyle" class="erp-dropdown-popover" style="display: none;">
+                                <div class="overflow-y-auto divide-y divide-slate-100">
+                                    <template x-for="opt in options" :key="opt.value">
+                                        <div @click="choose(opt.value)"
+                                             class="erp-dropdown-option"
+                                             :class="addForm.account_type === opt.value ? 'selected' : ''">
+                                            <span class="truncate" x-text="opt.label"></span>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
                         </div>
 
                         {{-- IFSC Code --}}
@@ -278,13 +328,58 @@
                         </div>
 
                         {{-- Status --}}
-                        <div>
+                        <div x-data="{
+                                open: false,
+                                popStyle: '',
+                                options: [
+                                    { value: 'active', label: 'Active' },
+                                    { value: 'inactive', label: 'Inactive' }
+                                ],
+                                toggle() {
+                                    this.open = !this.open;
+                                    if (this.open) this.updatePos();
+                                },
+                                updatePos() {
+                                    const rect = this.$refs.addBankStatusTrigger.getBoundingClientRect();
+                                    const spaceBelow = window.innerHeight - rect.bottom - 12;
+                                    const flipAbove = spaceBelow < 100;
+                                    this.popStyle = flipAbove
+                                        ? `position: fixed; top: ${rect.top - 4}px; left: ${rect.left}px; width: ${rect.width}px; transform: translateY(-100%); margin-top: 0; z-index: 9999;`
+                                        : `position: fixed; top: ${rect.bottom + 4}px; left: ${rect.left}px; width: ${rect.width}px; margin-top: 0; z-index: 9999;`;
+                                },
+                                getLabel() {
+                                    const found = this.options.find(o => o.value === addForm.status);
+                                    return found ? found.label : 'Active';
+                                },
+                                choose(val) {
+                                    addForm.status = val;
+                                    this.open = false;
+                                }
+                             }"
+                             @click.outside="open = false"
+                             @company-bank-modal-state.window="open = false"
+                             @keydown.escape.window="open = false">
                             <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Status <span class="text-rose-500">*</span></label>
-                            <select name="status" x-model="addForm.status" required
-                                    class="w-full px-3.5 py-2.5 border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-[#a38c29]/30 focus:border-[#a38c29] rounded-xl text-xs font-bold text-slate-800 focus:outline-none transition-all cursor-pointer">
-                                <option value="active">Active</option>
-                                <option value="inactive">Inactive</option>
-                            </select>
+                            <input type="hidden" name="status" :value="addForm.status">
+                            <button type="button"
+                                    x-ref="addBankStatusTrigger"
+                                    @click="toggle()"
+                                    class="erp-dropdown-trigger w-full"
+                                    :class="open ? 'active' : ''">
+                                <span class="truncate text-xs font-bold text-slate-800" x-text="getLabel()">Active</span>
+                                <svg class="w-3.5 h-3.5 transition-transform duration-200 text-[#a38c29] shrink-0 ml-2" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                            </button>
+                            <div x-show="open" x-cloak :style="popStyle" class="erp-dropdown-popover" style="display: none;">
+                                <div class="overflow-y-auto divide-y divide-slate-100">
+                                    <template x-for="opt in options" :key="opt.value">
+                                        <div @click="choose(opt.value)"
+                                             class="erp-dropdown-option"
+                                             :class="addForm.status === opt.value ? 'selected' : ''">
+                                            <span class="truncate" x-text="opt.label"></span>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
                         </div>
 
                         {{-- Is Default / Primary --}}
@@ -306,7 +401,7 @@
 
     {{-- Company Bank Edit Modal --}}
     <div x-show="editModalOpen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm" style="display: none;" x-transition.opacity>
-        <div class="w-full max-w-2xl bg-slate-900 rounded-2xl shadow-2xl overflow-hidden animate-fade-in-up flex flex-col" @click.away="editModalOpen = false">
+        <div class="w-full max-w-2xl bg-slate-900 rounded-2xl shadow-2xl overflow-hidden flex flex-col" @click.away="editModalOpen = false">
             {{-- Modal Header: Add Unit Style --}}
             <div class="relative overflow-hidden bg-gradient-to-br from-slate-900 to-slate-800 px-6 py-5 flex-shrink-0">
                 <div class="absolute -top-10 -right-10 w-40 h-40 bg-[#a38c29]/20 rounded-full blur-3xl pointer-events-none"></div>
@@ -350,16 +445,61 @@
                         </div>
 
                         {{-- Account Type --}}
-                        <div>
+                        <div x-data="{
+                                open: false,
+                                popStyle: '',
+                                options: [
+                                    { value: 'Current', label: 'Current Account' },
+                                    { value: 'Savings', label: 'Savings Account' },
+                                    { value: 'Overdraft', label: 'Overdraft / OD Account' },
+                                    { value: 'Escrow', label: 'Escrow Account' },
+                                    { value: 'CC', label: 'Cash Credit (CC)' }
+                                ],
+                                toggle() {
+                                    this.open = !this.open;
+                                    if (this.open) this.updatePos();
+                                },
+                                updatePos() {
+                                    const rect = this.$refs.editAcctTypeTrigger.getBoundingClientRect();
+                                    const spaceBelow = window.innerHeight - rect.bottom - 12;
+                                    const flipAbove = spaceBelow < 160;
+                                    this.popStyle = flipAbove
+                                        ? `position: fixed; top: ${rect.top - 4}px; left: ${rect.left}px; width: ${rect.width}px; transform: translateY(-100%); margin-top: 0; z-index: 9999;`
+                                        : `position: fixed; top: ${rect.bottom + 4}px; left: ${rect.left}px; width: ${rect.width}px; margin-top: 0; z-index: 9999;`;
+                                },
+                                getLabel() {
+                                    const found = this.options.find(o => o.value === editForm.account_type);
+                                    return found ? found.label : 'Current Account';
+                                },
+                                choose(val) {
+                                    editForm.account_type = val;
+                                    this.open = false;
+                                }
+                             }"
+                             @click.outside="open = false"
+                             @company-bank-modal-state.window="open = false"
+                             @keydown.escape.window="open = false">
                             <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Account Type <span class="text-rose-500">*</span></label>
-                            <select name="account_type" x-model="editForm.account_type" required
-                                    class="w-full px-3.5 py-2.5 border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-[#a38c29]/30 focus:border-[#a38c29] rounded-xl text-xs font-bold text-slate-800 focus:outline-none transition-all cursor-pointer">
-                                <option value="Current">Current Account</option>
-                                <option value="Savings">Savings Account</option>
-                                <option value="Overdraft">Overdraft / OD Account</option>
-                                <option value="Escrow">Escrow Account</option>
-                                <option value="CC">Cash Credit (CC)</option>
-                            </select>
+                            <input type="hidden" name="account_type" :value="editForm.account_type">
+                            <button type="button"
+                                    x-ref="editAcctTypeTrigger"
+                                    @click="toggle()"
+                                    class="erp-dropdown-trigger w-full"
+                                    :class="open ? 'active' : ''">
+                                <span class="truncate text-xs font-bold text-slate-800" x-text="getLabel()">Current Account</span>
+                                <svg class="w-3.5 h-3.5 transition-transform duration-200 text-[#a38c29] shrink-0 ml-2" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                            </button>
+                            <div x-show="open" x-cloak :style="popStyle" class="erp-dropdown-popover" style="display: none;">
+                                <div class="overflow-y-auto divide-y divide-slate-100">
+                                    <template x-for="opt in options" :key="opt.value">
+                                        <div @click="choose(opt.value)"
+                                             class="erp-dropdown-option"
+                                             :class="editForm.account_type === opt.value ? 'selected' : ''">
+                                            <span class="truncate" x-text="opt.label"></span>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
                         </div>
 
                         {{-- IFSC Code --}}
@@ -386,13 +526,58 @@
                         </div>
 
                         {{-- Status --}}
-                        <div>
+                        <div x-data="{
+                                open: false,
+                                popStyle: '',
+                                options: [
+                                    { value: 'active', label: 'Active' },
+                                    { value: 'inactive', label: 'Inactive' }
+                                ],
+                                toggle() {
+                                    this.open = !this.open;
+                                    if (this.open) this.updatePos();
+                                },
+                                updatePos() {
+                                    const rect = this.$refs.editBankStatusTrigger.getBoundingClientRect();
+                                    const spaceBelow = window.innerHeight - rect.bottom - 12;
+                                    const flipAbove = spaceBelow < 100;
+                                    this.popStyle = flipAbove
+                                        ? `position: fixed; top: ${rect.top - 4}px; left: ${rect.left}px; width: ${rect.width}px; transform: translateY(-100%); margin-top: 0; z-index: 9999;`
+                                        : `position: fixed; top: ${rect.bottom + 4}px; left: ${rect.left}px; width: ${rect.width}px; margin-top: 0; z-index: 9999;`;
+                                },
+                                getLabel() {
+                                    const found = this.options.find(o => o.value === editForm.status);
+                                    return found ? found.label : 'Active';
+                                },
+                                choose(val) {
+                                    editForm.status = val;
+                                    this.open = false;
+                                }
+                             }"
+                             @click.outside="open = false"
+                             @company-bank-modal-state.window="open = false"
+                             @keydown.escape.window="open = false">
                             <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Status <span class="text-rose-500">*</span></label>
-                            <select name="status" x-model="editForm.status" required
-                                    class="w-full px-3.5 py-2.5 border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-[#a38c29]/30 focus:border-[#a38c29] rounded-xl text-xs font-bold text-slate-800 focus:outline-none transition-all cursor-pointer">
-                                <option value="active">Active</option>
-                                <option value="inactive">Inactive</option>
-                            </select>
+                            <input type="hidden" name="status" :value="editForm.status">
+                            <button type="button"
+                                    x-ref="editBankStatusTrigger"
+                                    @click="toggle()"
+                                    class="erp-dropdown-trigger w-full"
+                                    :class="open ? 'active' : ''">
+                                <span class="truncate text-xs font-bold text-slate-800" x-text="getLabel()">Active</span>
+                                <svg class="w-3.5 h-3.5 transition-transform duration-200 text-[#a38c29] shrink-0 ml-2" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                            </button>
+                            <div x-show="open" x-cloak :style="popStyle" class="erp-dropdown-popover" style="display: none;">
+                                <div class="overflow-y-auto divide-y divide-slate-100">
+                                    <template x-for="opt in options" :key="opt.value">
+                                        <div @click="choose(opt.value)"
+                                             class="erp-dropdown-option"
+                                             :class="editForm.status === opt.value ? 'selected' : ''">
+                                            <span class="truncate" x-text="opt.label"></span>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -432,7 +617,9 @@
                 <div class="mb-5 p-4 rounded-2xl bg-gradient-to-br from-amber-50/90 via-amber-100/40 to-white border border-amber-200/90 shadow-xs flex items-center justify-between">
                     <div>
                         <span class="text-[10px] font-black text-[#a38c29] uppercase tracking-wider block">Current Account Liquidity</span>
-                        <span class="text-2xl font-black text-slate-900 block mt-0.5" x-text="'₹' + Number(viewForm.current_balance || 0).toLocaleString('en-IN', {minimumFractionDigits: 2})"></span>
+                        <span class="text-2xl font-black text-slate-900 inline-block mt-0.5 cursor-help"
+                              :data-amt-words="viewForm.current_balance || 0"
+                              x-text="'₹' + Number(viewForm.current_balance || 0).toLocaleString('en-IN', {minimumFractionDigits: 2})"></span>
                     </div>
                     <div class="text-right">
                         <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Account Type</span>
@@ -572,6 +759,7 @@ function companyBankApp() {
                 is_default: false
             };
             this.errors = {};
+            window.dispatchEvent(new CustomEvent('company-bank-modal-state'));
             this.addModalOpen = true;
         },
 
@@ -588,10 +776,11 @@ function companyBankApp() {
                 micr_code: account.micr_code || '',
                 current_balance: account.current_balance || '0.00',
                 upi_id: account.upi_id || '',
-                status: account.status || 'active',
+                status: String(account.status || 'active').toLowerCase(),
                 is_default: Boolean(account.is_default)
             };
             this.errors = {};
+            window.dispatchEvent(new CustomEvent('company-bank-modal-state'));
             this.editModalOpen = true;
         },
 
@@ -644,4 +833,5 @@ function companyBankApp() {
 }
 </script>
 
+@include('partials.amount-words-tooltip')
 </x-erp-layout>

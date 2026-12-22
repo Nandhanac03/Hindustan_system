@@ -442,7 +442,8 @@
                                   x-text="filters.bank_account_id === 'all' ? (bankAccounts.length + ' Active') : '1 Selected'">
                             </span>
                         </div>
-                        <div class="text-base font-black text-[#73611c] font-mono tracking-tight whitespace-nowrap mt-0.5"
+                        <div class="text-base font-black text-[#73611c] font-mono tracking-tight whitespace-nowrap mt-0.5 inline-block cursor-help"
+                             :data-amt-words="activeBankBalance"
                              x-text="'₹' + formatMoney(activeBankBalance)">
                         </div>
                     </div>
@@ -471,11 +472,16 @@
                         </template>
                     </button>
 
-                    {{-- Export PDF / Print Button (Exact Exchange Report Rose-600 Style) --}}
+                    {{-- Export PDF Button (mPDF) --}}
                     <button type="button" @click="exportPDF()" 
                             class="h-[42px] px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-black rounded-xl transition-all shadow-sm hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer active:scale-[0.98]"
                             title="Export Statement as PDF">
-                        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                        <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                            <polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                            <rect x="3" y="11.5" width="18" height="7.5" rx="1.5" fill="currentColor"/>
+                            <text x="12" y="17" text-anchor="middle" font-size="5.8" font-weight="900" font-family="Arial, Helvetica, sans-serif" fill="#e11d48">PDF</text>
+                        </svg>
                         <span>EXPORT PDF</span>
                     </button>
                 </div>
@@ -501,7 +507,8 @@
                     </span>
                 </div>
                 <div class="relative z-10 mt-1">
-                    <span class="text-2xl font-black text-emerald-600 font-mono tracking-tight block group-hover:text-emerald-700 transition-colors duration-300 whitespace-nowrap"
+                    <span class="text-2xl font-black text-emerald-600 font-mono tracking-tight inline-block group-hover:text-emerald-700 transition-colors duration-300 whitespace-nowrap cursor-help"
+                          :data-amt-words="totalInflow"
                           x-text="'₹' + formatMoney(totalInflow)">
                     </span>
                     <p class="text-[10px] text-slate-400 mt-1.5 font-medium truncate">Customer collections & bank credits</p>
@@ -522,7 +529,8 @@
                     </span>
                 </div>
                 <div class="relative z-10 mt-1">
-                    <span class="text-2xl font-black text-rose-600 font-mono tracking-tight block group-hover:text-rose-700 transition-colors duration-300 whitespace-nowrap"
+                    <span class="text-2xl font-black text-rose-600 font-mono tracking-tight inline-block group-hover:text-rose-700 transition-colors duration-300 whitespace-nowrap cursor-help"
+                          :data-amt-words="totalOutflow"
                           x-text="'₹' + formatMoney(totalOutflow)">
                     </span>
                     <p class="text-[10px] text-slate-400 mt-1.5 font-medium truncate">Contractor, site expense & contra payouts</p>
@@ -544,8 +552,9 @@
                     </span>
                 </div>
                 <div class="relative z-10 mt-1">
-                    <span class="text-2xl font-black font-mono tracking-tight block transition-colors duration-300 whitespace-nowrap"
+                    <span class="text-2xl font-black font-mono tracking-tight inline-block transition-colors duration-300 whitespace-nowrap cursor-help"
                           :class="netCashFlow >= 0 ? 'text-slate-900 group-hover:text-[#a38c29]' : 'text-rose-600 group-hover:text-rose-700'"
+                          :data-amt-words="netCashFlow"
                           x-text="'₹' + formatMoney(netCashFlow)">
                     </span>
                     <p class="text-[10px] text-slate-400 mt-1.5 font-medium truncate">Net inflow delta for selected period</p>
@@ -566,7 +575,8 @@
                     </span>
                 </div>
                 <div class="relative z-10 mt-1">
-                    <span class="text-2xl font-black text-indigo-700 font-mono tracking-tight block group-hover:text-indigo-800 transition-colors duration-300 whitespace-nowrap"
+                    <span class="text-2xl font-black text-indigo-700 font-mono tracking-tight inline-block group-hover:text-indigo-800 transition-colors duration-300 whitespace-nowrap cursor-help"
+                          :data-amt-words="activeBankBalance"
                           x-text="'₹' + formatMoney(activeBankBalance)">
                     </span>
                     <p class="text-[10px] text-slate-400 mt-1.5 font-medium truncate"
@@ -584,13 +594,13 @@
                 <div>
                     <div class="flex items-center justify-between mb-3 border-b border-slate-100 pb-2.5">
                         <h3 class="text-xs font-extrabold text-slate-800 uppercase tracking-wider">Inflow Sources Breakdown</h3>
-                        <span class="text-xs font-mono font-black text-emerald-700" x-text="'₹' + formatMoney(totalInflow)"></span>
+                        <span class="text-xs font-mono font-black text-emerald-700 cursor-help" :data-amt-words="totalInflow" x-text="'₹' + formatMoney(totalInflow)"></span>
                     </div>
                     <div class="space-y-2">
                         <template x-for="[catName, catAmt] in inflowCategories" :key="catName">
                             <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 hover:bg-[#F6F3E9] border border-slate-200/70 transition">
                                 <span class="text-xs font-bold text-slate-700" x-text="catName"></span>
-                                <span class="font-black text-[#8a7522] font-mono text-xs" x-text="'₹' + formatMoney(catAmt)"></span>
+                                <span class="font-black text-[#8a7522] font-mono text-xs cursor-help" :data-amt-words="catAmt" x-text="'₹' + formatMoney(catAmt)"></span>
                             </div>
                         </template>
                         <template x-if="inflowCategories.length === 0">
@@ -605,13 +615,13 @@
                 <div>
                     <div class="flex items-center justify-between mb-3 border-b border-slate-100 pb-2.5">
                         <h3 class="text-xs font-extrabold text-slate-800 uppercase tracking-wider">Outflow Uses Breakdown</h3>
-                        <span class="text-xs font-mono font-black text-rose-700" x-text="'₹' + formatMoney(totalOutflow)"></span>
+                        <span class="text-xs font-mono font-black text-rose-700 cursor-help" :data-amt-words="totalOutflow" x-text="'₹' + formatMoney(totalOutflow)"></span>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <template x-for="[catName, catAmt] in outflowCategories" :key="catName">
                             <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 hover:bg-[#F6F3E9] border border-slate-200/70 transition">
                                 <span class="text-xs font-bold text-slate-700 truncate pr-2" :title="catName" x-text="catName"></span>
-                                <span class="font-black text-rose-700 font-mono text-xs whitespace-nowrap" x-text="'₹' + formatMoney(catAmt)"></span>
+                                <span class="font-black text-rose-700 font-mono text-xs whitespace-nowrap cursor-help" :data-amt-words="catAmt" x-text="'₹' + formatMoney(catAmt)"></span>
                             </div>
                         </template>
                         <template x-if="outflowCategories.length === 0">
@@ -1195,21 +1205,25 @@
                             </td>
 
                             {{-- Inflow Amount --}}
-                            <td class="py-2.5 px-3 text-right whitespace-nowrap font-mono font-bold text-xs border-r border-slate-200/40 amount-cell"
-                                :class="t.inflow_amount > 0 ? 'text-emerald-700' : 'text-slate-300'"
-                                x-text="t.inflow_amount > 0 ? ('₹' + formatMoney(t.inflow_amount)) : ''">
+                            <td class="py-2.5 px-3 text-right whitespace-nowrap font-mono font-bold text-xs border-r border-slate-200/40 amount-cell">
+                                <span :class="t.inflow_amount > 0 ? 'text-emerald-700 inline-block cursor-help' : 'text-slate-300'"
+                                      :data-amt-words="t.inflow_amount > 0 ? t.inflow_amount : ''"
+                                      x-text="t.inflow_amount > 0 ? ('₹' + formatMoney(t.inflow_amount)) : ''"></span>
                             </td>
 
                             {{-- Outflow Amount --}}
-                            <td class="py-2.5 px-3 text-right whitespace-nowrap font-mono font-bold text-xs border-r border-slate-200/40 amount-cell"
-                                :class="t.outflow_amount > 0 ? 'text-rose-700' : 'text-slate-300'"
-                                x-text="t.outflow_amount > 0 ? ('₹' + formatMoney(t.outflow_amount)) : ''">
+                            <td class="py-2.5 px-3 text-right whitespace-nowrap font-mono font-bold text-xs border-r border-slate-200/40 amount-cell">
+                                <span :class="t.outflow_amount > 0 ? 'text-rose-700 inline-block cursor-help' : 'text-slate-300'"
+                                      :data-amt-words="t.outflow_amount > 0 ? t.outflow_amount : ''"
+                                      x-text="t.outflow_amount > 0 ? ('₹' + formatMoney(t.outflow_amount)) : ''"></span>
                             </td>
 
                             {{-- Running Balance --}}
-                            <td class="py-2.5 px-3 text-right whitespace-nowrap font-mono font-extrabold text-xs amount-cell border-r border-slate-200/40 print:border-none"
-                                :class="t.running_balance >= 0 ? 'text-slate-900' : 'text-rose-700'"
-                                x-text="'₹' + formatMoney(t.running_balance)">
+                            <td class="py-2.5 px-3 text-right whitespace-nowrap font-mono font-extrabold text-xs amount-cell border-r border-slate-200/40 print:border-none">
+                                <span class="inline-block cursor-help"
+                                      :class="t.running_balance >= 0 ? 'text-slate-900' : 'text-rose-700'"
+                                      :data-amt-words="t.running_balance"
+                                      x-text="'₹' + formatMoney(t.running_balance)"></span>
                             </td>
 
                             {{-- Action (View Modal) --}}
@@ -1248,14 +1262,14 @@
                 <tfoot x-show="filteredTransactions.length > 0">
                     <tr class="bg-slate-100/90 font-black text-slate-900 border-t-2 border-[#a38c29]">
                         <td colspan="4" class="py-3 px-3 text-right uppercase tracking-wider text-[10.5px] text-slate-700 font-bold border-r border-slate-200/40">Grand Totals:</td>
-                        <td class="py-3 px-3 text-right font-mono text-xs text-emerald-800 whitespace-nowrap font-black border-r border-slate-200/40 amount-cell"
-                            x-text="'₹' + formatMoney(totalInflow)">
+                        <td class="py-3 px-3 text-right font-mono text-xs text-emerald-800 whitespace-nowrap font-black border-r border-slate-200/40 amount-cell">
+                            <span class="inline-block cursor-help" :data-amt-words="totalInflow" x-text="'₹' + formatMoney(totalInflow)"></span>
                         </td>
-                        <td class="py-3 px-3 text-right font-mono text-xs text-rose-800 whitespace-nowrap font-black border-r border-slate-200/40 amount-cell"
-                            x-text="'₹' + formatMoney(totalOutflow)">
+                        <td class="py-3 px-3 text-right font-mono text-xs text-rose-800 whitespace-nowrap font-black border-r border-slate-200/40 amount-cell">
+                            <span class="inline-block cursor-help" :data-amt-words="totalOutflow" x-text="'₹' + formatMoney(totalOutflow)"></span>
                         </td>
-                        <td class="py-3 px-3 text-right font-mono text-xs text-slate-900 whitespace-nowrap font-black amount-cell border-r border-slate-200/40 print:border-none"
-                            x-text="'Net: ₹' + formatMoney(netCashFlow)">
+                        <td class="py-3 px-3 text-right font-mono text-xs text-slate-900 whitespace-nowrap font-black amount-cell border-r border-slate-200/40 print:border-none">
+                            <span class="inline-block cursor-help" :data-amt-words="netCashFlow" x-text="'Net: ₹' + formatMoney(netCashFlow)"></span>
                         </td>
                         <td class="py-3 px-2.5 print:hidden"></td>
                     </tr>
@@ -1368,8 +1382,9 @@
                         <div class="flex items-center justify-between">
                             <span class="text-[9.5px] font-black uppercase tracking-wider text-slate-500">Cash Inflow</span>
                         </div>
-                        <div class="text-base sm:text-lg font-black font-mono tracking-tight"
-                             :class="Number(viewTxn?.inflow_amount || 0) > 0 ? 'text-emerald-600' : 'text-slate-400'"
+                        <div class="text-base sm:text-lg font-black font-mono tracking-tight inline-block"
+                             :class="Number(viewTxn?.inflow_amount || 0) > 0 ? 'text-emerald-600 cursor-help' : 'text-slate-400'"
+                             :data-amt-words="Number(viewTxn?.inflow_amount || 0) > 0 ? viewTxn?.inflow_amount : ''"
                              x-text="Number(viewTxn?.inflow_amount || 0) > 0 ? ('₹' + formatMoney(viewTxn?.inflow_amount)) : '—'">
                         </div>
                         <p class="text-[9px] text-slate-400 font-medium">Customer credits &amp; collections</p>
@@ -1380,8 +1395,9 @@
                         <div class="flex items-center justify-between">
                             <span class="text-[9.5px] font-black uppercase tracking-wider text-slate-500">Cash Outflow</span>
                         </div>
-                        <div class="text-base sm:text-lg font-black font-mono tracking-tight"
-                             :class="Number(viewTxn?.outflow_amount || 0) > 0 ? 'text-rose-600' : 'text-slate-400'"
+                        <div class="text-base sm:text-lg font-black font-mono tracking-tight inline-block"
+                             :class="Number(viewTxn?.outflow_amount || 0) > 0 ? 'text-rose-600 cursor-help' : 'text-slate-400'"
+                             :data-amt-words="Number(viewTxn?.outflow_amount || 0) > 0 ? viewTxn?.outflow_amount : ''"
                              x-text="Number(viewTxn?.outflow_amount || 0) > 0 ? ('₹' + formatMoney(viewTxn?.outflow_amount)) : '—'">
                         </div>
                         <p class="text-[9px] text-slate-400 font-medium">Disbursements &amp; withdrawals</p>
@@ -1392,8 +1408,9 @@
                         <div class="flex items-center justify-between">
                             <span class="text-[9.5px] font-black uppercase tracking-wider text-slate-500">Running Balance</span>
                         </div>
-                        <div class="text-base sm:text-lg font-black font-mono tracking-tight"
+                        <div class="text-base sm:text-lg font-black font-mono tracking-tight inline-block cursor-help"
                              :class="(viewTxn?.running_balance || 0) >= 0 ? 'text-slate-900' : 'text-rose-600'"
+                             :data-amt-words="viewTxn?.running_balance ?? 0"
                              x-text="'₹' + formatMoney(viewTxn?.running_balance || 0)">
                         </div>
                         <p class="text-[9px] text-slate-400 font-medium">Account balance after transaction</p>
@@ -1637,26 +1654,81 @@ function treasuryReportApp() {
         },
 
         exportPDF() {
-            const prevPerPage = this.perPage;
-            const prevPage = this.currentPage;
-            const origTitle = document.title;
-            this.perPage = 999999;
-            this.currentPage = 1;
-            document.title = '';
+            try {
+                let periodLabel = 'All Dates';
+                if (this.filters.financial_year && this.filters.financial_year !== 'All' && this.filters.financial_year !== 'Custom') {
+                    periodLabel = 'FY ' + this.filters.financial_year;
+                } else if (this.filters.date_from || this.filters.date_to) {
+                    periodLabel = (this.filters.date_from || 'Start') + ' to ' + (this.filters.date_to || 'Present');
+                }
 
-            this.$nextTick(() => {
-                setTimeout(() => {
-                    const restore = () => {
-                        document.title = origTitle;
-                        this.perPage = prevPerPage;
-                        this.currentPage = prevPage;
-                        window.removeEventListener('afterprint', restore);
+                const rows = (this.filteredTransactions || []).map((t) => {
+                    const cleanRef = this.cleanReference(t.reference_no, t.voucher_no);
+                    const modeLabel = `${t.payment_mode || ''} ${cleanRef ? '(' + cleanRef + ')' : ''}`.trim() || '—';
+                    return {
+                        date_formatted: t.date_formatted || '—',
+                        voucher_no: t.voucher_no || '—',
+                        bank_name: t.bank_name || '—',
+                        account_last4: t.account_number ? String(t.account_number).slice(-4) : '',
+                        counterparty: t.counterparty || '—',
+                        category: t.category || '—',
+                        flow_type: t.flow_type || 'outflow',
+                        payment_mode_label: modeLabel,
+                        narration: t.narration || '—',
+                        inflow_amount: parseFloat(t.inflow_amount) || 0,
+                        outflow_amount: parseFloat(t.outflow_amount) || 0,
+                        running_balance: parseFloat(t.running_balance) || 0
                     };
-                    window.addEventListener('afterprint', restore, { once: true });
-                    window.print();
-                    setTimeout(restore, 2000);
-                }, 100);
-            });
+                });
+
+                const payload = {
+                    filters: {
+                        project_id: this.filters.project_id || '',
+                        project_name: this.getSelectedProjectName(),
+                        bank_name: this.activeBankName,
+                        contractor_name: this.getSelectedContractorName(),
+                        vendor_name: this.getSelectedVendorName(),
+                        flow_type: this.filters.flow_type || 'all',
+                        period_label: periodLabel
+                    },
+                    totals: {
+                        inflow: this.totalInflow,
+                        outflow: this.totalOutflow,
+                        net: this.netCashFlow,
+                        bankBalance: this.activeBankBalance,
+                        inflowCount: this.inflowCount,
+                        outflowCount: this.outflowCount
+                    },
+                    inflowCategories: this.inflowCategories || [],
+                    outflowCategories: this.outflowCategories || [],
+                    transactions: rows
+                };
+
+                const form = document.createElement('form');
+                form.method = 'POST';
+                form.action = '{{ route('treasury.report.export-pdf') }}';
+                form.target = '_blank';
+                form.style.display = 'none';
+
+                const tokenInput = document.createElement('input');
+                tokenInput.type = 'hidden';
+                tokenInput.name = '_token';
+                tokenInput.value = document.getElementsByName('csrf-token')[0]?.getAttribute('content') || '{{ csrf_token() }}';
+                form.appendChild(tokenInput);
+
+                const payloadInput = document.createElement('input');
+                payloadInput.type = 'hidden';
+                payloadInput.name = 'payload';
+                payloadInput.value = JSON.stringify(payload);
+                form.appendChild(payloadInput);
+
+                document.body.appendChild(form);
+                form.submit();
+                document.body.removeChild(form);
+            } catch (err) {
+                console.error('Export PDF Error:', err);
+                alert('An error occurred during PDF export: ' + err.message);
+            }
         },
 
         resetFilters() {
@@ -2176,4 +2248,5 @@ function treasuryReportApp() {
 }
 </script>
 
+@include('partials.amount-words-tooltip')
 </x-erp-layout>

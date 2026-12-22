@@ -934,6 +934,74 @@ class TreasuryController extends Controller
     /**
      * Treasury Report: Comprehensive Cash Inflow and Outflow Statement across Company Bank Accounts
      */
+    public function exportReportPdf(Request $request, PdfExportService $pdf): Response
+    {
+        $rawPayload = (string) $request->input('payload', '{}');
+        $payload = json_decode($rawPayload, true);
+        if (!is_array($payload)) {
+            $payload = [];
+        }
+
+        $filters = is_array($payload['filters'] ?? null) ? $payload['filters'] : [];
+        $projectId = trim((string) ($filters['project_id'] ?? $request->input('project_id', '')));
+        $project = ($projectId !== '' && $projectId !== 'all')
+            ? \App\Models\Project::find($projectId)
+            : null;
+
+        $projectName = (string) ($filters['project_name'] ?? $project?->name ?? 'All Projects');
+        if ($projectName === '— All Projects —' || $projectName === '') {
+            $projectName = 'All Projects';
+        }
+
+        $filterParts = [];
+        if (!empty($filters['bank_name']) && $filters['bank_name'] !== 'all company accounts') {
+            $filterParts[] = 'Bank: ' . $filters['bank_name'];
+        } else {
+            $filterParts[] = 'Bank: All Accounts';
+        }
+        if (!empty($filters['flow_type']) && $filters['flow_type'] !== 'all') {
+            $filterParts[] = 'Flow: ' . ucfirst((string) $filters['flow_type']);
+        }
+        if (!empty($filters['contractor_name']) && $filters['contractor_name'] !== '— All Contractors —') {
+            $filterParts[] = 'Contractor: ' . $filters['contractor_name'];
+        }
+        if (!empty($filters['vendor_name']) && $filters['vendor_name'] !== '— All Vendors —') {
+            $filterParts[] = 'Vendor: ' . $filters['vendor_name'];
+        }
+        if (!empty($filters['period_label'])) {
+            $filterParts[] = 'Period: ' . $filters['period_label'];
+        }
+
+        $txns = is_array($payload['transactions'] ?? null) ? $payload['transactions'] : [];
+        $totals = is_array($payload['totals'] ?? null) ? $payload['totals'] : [];
+        $inCats = is_array($payload['inflowCategories'] ?? null) ? $payload['inflowCategories'] : [];
+        $outCats = is_array($payload['outflowCategories'] ?? null) ? $payload['outflowCategories'] : [];
+
+        $filterParts[] = 'Transactions: ' . count($txns);
+
+        $projSlug = preg_replace('/[^A-Za-z0-9]+/', '_', $projectName);
+        $projSlug = trim((string) $projSlug, '_') ?: 'All_Projects';
+        $filename = "{$projSlug}_Treasury_Cash_Flow_Report_" . now('Asia/Kolkata')->format('Y-m-d') . '.pdf';
+
+        return $pdf->streamView('pdf.treasury_cashflow_report', [
+            'transactions' => $txns,
+            'totals' => $totals,
+            'inflowCategories' => $inCats,
+            'outflowCategories' => $outCats,
+            'project' => $project,
+            'projectName' => $projectName,
+            'reportTitle' => 'TREASURY CASH FLOW REPORT',
+            'filterSummary' => implode('  |  ', $filterParts),
+        ], $filename, [
+            'format' => 'A4-L',
+            'margin_left' => 8,
+            'margin_right' => 8,
+            'margin_top' => 34,
+            'margin_bottom' => 13,
+            'download' => $request->boolean('download'),
+        ]);
+    }
+
     public function report(Request $request): View
     {
         $projects = \App\Models\Project::orderBy('name')

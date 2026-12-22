@@ -288,7 +288,8 @@
                 <div class="min-w-0">
                     <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Total Sales</span>
                     <span id="salesSummaryTotalSales"
-                          class="block text-slate-800 font-black text-lg font-mono whitespace-nowrap mt-0.5"
+                          class="inline-block text-slate-800 font-black text-lg font-mono whitespace-nowrap mt-0.5 cursor-help"
+                          :data-amt-words="salesSummary.totalSales"
                           x-text="formatSummaryCurrency(salesSummary.totalSales)">₹0.00</span>
                     <span id="salesSummaryBookingsCount"
                           class="block font-bold font-mono text-emerald-700 whitespace-nowrap mt-0.5"
@@ -298,15 +299,17 @@
             </div>
 
             <!-- Collections -->
-            <div class="flex items-start gap-3 md:pl-5 md:border-l md:border-slate-200"
-                 :title="'Gross Realized: ' + formatSummaryCurrency(salesSummary.grossRealized) + ' - Refund Paid: ' + formatSummaryCurrency(salesSummary.totalRefundsPaid)">
+            <div class="flex items-start gap-3 md:pl-5 md:border-l md:border-slate-200">
                 <span class="w-5 h-5 rounded-lg shadow-sm shrink-0 mt-0.5" style="background-color: #a38c29;"></span>
                 <div class="min-w-0">
                     <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Collections</span>
                     <span id="salesSummaryTotalCollections"
-                          class="block text-slate-800 font-black text-lg font-mono whitespace-nowrap mt-0.5"
+                          class="inline-block text-slate-800 font-black text-lg font-mono whitespace-nowrap mt-0.5 cursor-help"
+                          :data-amt-words="salesSummary.totalCollections"
                           x-text="formatSummaryCurrency(salesSummary.totalCollections)">₹0.00</span>
-                    <span class="block font-bold font-mono text-slate-500 mt-0.5" style="font-size: 11px;">
+                    <span class="block font-bold font-mono text-slate-500 mt-0.5"
+                          style="font-size: 11px;"
+                          :title="'Gross Realized: ' + formatSummaryCurrency(salesSummary.grossRealized) + ' - Refund Paid: ' + formatSummaryCurrency(salesSummary.totalRefundsPaid)">
                         (Realized Collections<span id="salesSummaryRefundNote" x-show="salesSummary.totalRefundsPaid > 0" x-cloak class="text-rose-600" x-text="' · After ' + formatSummaryCurrency(salesSummary.totalRefundsPaid) + ' Refund'"></span>)
                     </span>
                 </div>
@@ -381,18 +384,23 @@
                             </td>
                             <td class="px-4 py-4 text-slate-600 border-b border-slate-100" x-text="sale.customer ? sale.customer.name : 'N/A'"></td>
                             <td class="px-4 py-4 text-slate-500 border-b border-slate-100" x-text="sale.broker ? sale.broker.name : '—'"></td>
-                            <td class="px-4 py-4 font-bold text-slate-900 border-b border-slate-100"
-                                :title="numberToWords(sale.sale_amount)"
-                                x-text="'₹' + Number(sale.sale_amount).toLocaleString()"></td>
+                            <td class="px-4 py-4 font-bold text-slate-900 border-b border-slate-100">
+                                <span class="inline-block cursor-help"
+                                      :data-amt-words="sale.sale_amount"
+                                      x-text="'₹' + Number(sale.sale_amount).toLocaleString()"></span>
+                            </td>
                             <td class="px-4 py-4 border-b border-slate-100">
                                 <span x-show="sale.gst_amount > 0"
-                                      :title="numberToWords(sale.gst_amount)"
+                                      class="inline-block cursor-help"
+                                      :data-amt-words="sale.gst_amount > 0 ? sale.gst_amount : ''"
                                       x-text="'₹' + Number(sale.gst_amount).toLocaleString()"></span>
                                 <span x-show="!sale.gst_amount || sale.gst_amount == 0" class="text-slate-400">N/A</span>
                             </td>
-                            <td class="px-4 py-4 font-bold text-emerald-700 border-b border-slate-100"
-                                :title="numberToWords(sale.total_amount)"
-                                x-text="'₹' + Number(sale.total_amount).toLocaleString()"></td>
+                            <td class="px-4 py-4 font-bold text-emerald-700 border-b border-slate-100">
+                                <span class="inline-block cursor-help"
+                                      :data-amt-words="sale.total_amount"
+                                      x-text="'₹' + Number(sale.total_amount).toLocaleString()"></span>
+                            </td>
                             <td class="px-4 py-4 text-slate-500 border-b border-slate-100" x-text="formatDate(sale.sale_date)"></td>
                             <td class="px-4 py-4 border-b border-slate-100">
                                 <span class="badge-pill" :class="getStatusBadgeClass(sale.status)" x-text="sale.status"></span>
@@ -2221,9 +2229,9 @@
                                         <td class="py-2 px-2 font-bold text-indigo-700" x-text="su.unit ? su.unit.door_no : '—'"></td>
                                         <td class="py-2 px-2" x-text="su.unit && su.unit.floor ? su.unit.floor.name : '—'"></td>
                                         <td class="py-2 px-2 font-mono" x-text="Number(su.area_sqft).toLocaleString()"></td>
-                                        <td class="py-2 px-2 font-mono" x-text="'₹' + Number(su.rate_per_sqft).toLocaleString()"></td>
-                                        <td class="py-2 px-2 whitespace-nowrap" x-text="su.gst_type !== 'none' ? '₹' + Number(su.gst_amount).toLocaleString() + ' (' + su.gst_type + ')' : 'None'"></td>
-                                        <td class="py-2 px-2 text-right font-mono text-slate-900" x-text="'₹' + Number(su.line_total).toLocaleString()"></td>
+                                        <td class="py-2 px-2 font-mono"><span class="inline-block cursor-help" :data-amt-words="su.rate_per_sqft" x-text="'₹' + Number(su.rate_per_sqft).toLocaleString()"></span></td>
+                                        <td class="py-2 px-2 whitespace-nowrap"><span :class="su.gst_type !== 'none' && su.gst_amount > 0 ? 'inline-block cursor-help' : ''" :data-amt-words="su.gst_type !== 'none' && su.gst_amount > 0 ? su.gst_amount : ''" x-text="su.gst_type !== 'none' ? '₹' + Number(su.gst_amount).toLocaleString() + ' (' + su.gst_type + ')' : 'None'"></span></td>
+                                        <td class="py-2 px-2 text-right font-mono text-slate-900"><span class="inline-block cursor-help" :data-amt-words="su.line_total" x-text="'₹' + Number(su.line_total).toLocaleString()"></span></td>
                                     </tr>
                                 </template>
                             </tbody>
@@ -2252,11 +2260,11 @@
                                     <template x-for="ew in activeSale.extra_works" :key="ew.id">
                                         <tr class="hover:bg-slate-55/40 transition-colors">
                                             <td class="px-4 py-3 font-bold text-slate-900" x-text="ew.description"></td>
-                                            <td class="px-4 py-3 text-right font-mono" x-text="'₹' + Number(ew.amount).toLocaleString()"></td>
+                                            <td class="px-4 py-3 text-right font-mono"><span class="inline-block cursor-help" :data-amt-words="ew.amount" x-text="'₹' + Number(ew.amount).toLocaleString()"></span></td>
                                             <td class="px-4 py-3 uppercase" x-text="ew.gst_type"></td>
                                             <td class="px-4 py-3" x-text="ew.gst_percentage + '%'"></td>
-                                            <td class="px-4 py-3 text-right font-mono" x-text="'₹' + Number(ew.gst_amount).toLocaleString()"></td>
-                                            <td class="px-4 py-3 text-right font-mono text-emerald-800 font-bold" x-text="'₹' + Number(ew.line_total).toLocaleString()"></td>
+                                            <td class="px-4 py-3 text-right font-mono"><span :class="ew.gst_amount > 0 ? 'inline-block cursor-help' : ''" :data-amt-words="ew.gst_amount > 0 ? ew.gst_amount : ''" x-text="'₹' + Number(ew.gst_amount).toLocaleString()"></span></td>
+                                            <td class="px-4 py-3 text-right font-mono text-emerald-800 font-bold"><span class="inline-block cursor-help" :data-amt-words="ew.line_total" x-text="'₹' + Number(ew.line_total).toLocaleString()"></span></td>
                                         </tr>
                                     </template>
                                 </tbody>
@@ -2270,24 +2278,24 @@
                     <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
                         <div>
                             <span class="text-[9px] text-slate-400 font-bold uppercase block tracking-wider">Agreed Rate / Sqft</span>
-                            <span class="font-extrabold text-slate-850 text-sm mt-1 block font-mono" x-text="activeSale.rate_per_sqft > 0 ? '₹' + Number(activeSale.rate_per_sqft).toLocaleString() : '₹0 (Flat Price)'"></span>
+                            <span class="font-extrabold text-slate-850 text-sm mt-1 inline-block font-mono" :class="activeSale.rate_per_sqft > 0 ? 'cursor-help' : ''" :data-amt-words="activeSale.rate_per_sqft > 0 ? activeSale.rate_per_sqft : ''" x-text="activeSale.rate_per_sqft > 0 ? '₹' + Number(activeSale.rate_per_sqft).toLocaleString() : '₹0 (Flat Price)'"></span>
                         </div>
                         <div>
                             <span class="text-[9px] text-slate-400 font-bold uppercase block tracking-wider">Total Base Amount</span>
-                            <span class="font-bold text-slate-800 text-sm mt-1 block font-mono" x-text="activeSale.base_amount ? '₹' + Number(activeSale.base_amount).toLocaleString() : '—'"></span>
+                            <span class="font-bold text-slate-800 text-sm mt-1 inline-block font-mono" :class="activeSale.base_amount ? 'cursor-help' : ''" :data-amt-words="activeSale.base_amount || ''" x-text="activeSale.base_amount ? '₹' + Number(activeSale.base_amount).toLocaleString() : '—'"></span>
                         </div>
                         <div>
                             <span class="text-[9px] text-slate-400 font-bold uppercase block tracking-wider">Total GST Amount</span>
-                            <span class="font-bold text-slate-800 text-sm mt-1 block" x-text="activeSale.gst_amount > 0 ? '₹' + Number(activeSale.gst_amount || 0).toLocaleString() : 'None / Excluded'"></span>
+                            <span class="font-bold text-slate-800 text-sm mt-1 inline-block" :class="activeSale.gst_amount > 0 ? 'cursor-help' : ''" :data-amt-words="activeSale.gst_amount > 0 ? activeSale.gst_amount : ''" x-text="activeSale.gst_amount > 0 ? '₹' + Number(activeSale.gst_amount || 0).toLocaleString() : 'None / Excluded'"></span>
                         </div>
                         <div>
                             <span class="text-[9px] text-slate-400 font-bold uppercase block tracking-wider">Total Contract Value</span>
-                            <span class="font-extrabold text-[#a38c29] text-base mt-1 block font-mono" x-text="'₹' + Number(activeSale.total_amount || 0).toLocaleString()"></span>
+                            <span class="font-extrabold text-[#a38c29] text-base mt-1 inline-block font-mono cursor-help" :data-amt-words="activeSale.total_amount || 0" x-text="'₹' + Number(activeSale.total_amount || 0).toLocaleString()"></span>
                         </div>
                         <template x-if="Number(activeSale.final_discount || 0) > 0">
                             <div>
                                 <span class="text-[9px] text-rose-500 font-bold uppercase block tracking-wider">Final Discount</span>
-                                <span class="font-extrabold text-rose-600 text-sm mt-1 block font-mono" x-text="'−₹' + Number(activeSale.final_discount || 0).toLocaleString()"></span>
+                                <span class="font-extrabold text-rose-600 text-sm mt-1 inline-block font-mono cursor-help" :data-amt-words="activeSale.final_discount || 0" x-text="'−₹' + Number(activeSale.final_discount || 0).toLocaleString()"></span>
                             </div>
                         </template>
                     </div>
@@ -2306,7 +2314,7 @@
                         </div>
                         <div>
                             <span class="text-[9px] text-slate-455 font-bold uppercase block tracking-wider">Remaining Balance</span>
-                            <span class="font-extrabold text-sm mt-1 block font-mono" :class="activeSale.remaining_balance > 0 ? 'text-rose-600' : 'text-emerald-700'" x-text="'₹' + Number(activeSale.remaining_balance || 0).toLocaleString()"></span>
+                            <span class="font-extrabold text-sm mt-1 inline-block font-mono cursor-help" :class="activeSale.remaining_balance > 0 ? 'text-rose-600' : 'text-emerald-700'" :data-amt-words="activeSale.remaining_balance ?? 0" x-text="'₹' + Number(activeSale.remaining_balance || 0).toLocaleString()"></span>
                         </div>
                     </div>
                 </div>
@@ -2331,7 +2339,7 @@
                                         <td class="px-4 py-3 font-bold text-slate-900" x-text="'REC-' + String(r.id).padStart(5, '0') + (r.reference_no ? ' (' + r.reference_no + ')' : '')"></td>
                                         <td class="px-4 py-3 text-slate-500" x-text="formatDate(r.receipt_date)"></td>
                                         <td class="px-4 py-3 text-slate-500 uppercase" x-text="r.payment_mode"></td>
-                                        <td class="px-4 py-3 text-right font-extrabold text-emerald-700 font-mono" x-text="'₹' + Number(r.amount).toLocaleString()"></td>
+                                        <td class="px-4 py-3 text-right font-extrabold text-emerald-700 font-mono"><span class="inline-block cursor-help" :data-amt-words="r.amount" x-text="'₹' + Number(r.amount).toLocaleString()"></span></td>
                                     </tr>
                                 </template>
                                 <template x-if="!activeSale.receipts || activeSale.receipts.length === 0">
@@ -2358,7 +2366,7 @@
                         <div>
                             <span class="text-[9px] text-slate-455 font-bold uppercase block tracking-wider">Payout Amount / Status</span>
                             <div class="flex items-center gap-1.5 mt-1">
-                                <span class="font-extrabold text-slate-900 font-mono" x-text="activeSale.brokerage ? '₹' + Number(activeSale.brokerage.commission_amount).toLocaleString() : '—'"></span>
+                                <span class="font-extrabold text-slate-900 font-mono" :class="activeSale.brokerage ? 'inline-block cursor-help' : ''" :data-amt-words="activeSale.brokerage ? activeSale.brokerage.commission_amount : ''" x-text="activeSale.brokerage ? '₹' + Number(activeSale.brokerage.commission_amount).toLocaleString() : '—'"></span>
                                 <span class="px-2 py-0.5 rounded-full text-[8px] font-bold uppercase tracking-wider inline-block"
                                       :class="activeSale.brokerage && activeSale.brokerage.status === 'paid' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'"
                                       x-text="activeSale.brokerage ? activeSale.brokerage.status : ''"></span>
@@ -6029,4 +6037,5 @@ window.fmtIndian = function(value) {
     window.exportCurrentTable = exportSalesReport;
     window.exportUnitsExcel = exportUnitsExcel;
 </script>
+@include('partials.amount-words-tooltip')
 </x-erp-layout>
