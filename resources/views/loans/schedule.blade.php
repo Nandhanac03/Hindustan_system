@@ -178,7 +178,7 @@
             </div>
             
             <div class="relative z-10 mt-2">
-                <span data-amt-words="{{ (float)$loan->principal_amount }}" class="text-xl xl:text-2xl font-black text-slate-900 font-mono tracking-tight inline-block cursor-help hover:underline decoration-dotted underline-offset-4 group-hover:text-[#a38c29] transition-colors duration-300">₹{{ number_format((float)$loan->principal_amount, 2) }}</span>
+                <span data-amt-words="{{ (float)$loan->principal_amount }}" class="text-xl xl:text-2xl font-black text-slate-900 font-mono tracking-tight inline-block cursor-help group-hover:text-[#a38c29] transition-colors duration-300">₹{{ number_format((float)$loan->principal_amount, 2) }}</span>
                 <p class="text-[9px] text-slate-400 mt-1.5 font-medium">Total loan amount sanctioned.</p>
             </div>
         </div>
@@ -196,7 +196,7 @@
             </div>
             
             <div class="relative z-10 mt-2">
-                <span data-amt-words="{{ (float)$loan->outstanding_balance }}" class="text-xl xl:text-2xl font-black text-rose-700 font-mono tracking-tight inline-block cursor-help hover:underline decoration-dotted underline-offset-4 group-hover:text-rose-600 transition-colors duration-300">₹{{ number_format((float)$loan->outstanding_balance, 2) }}</span>
+                <span data-amt-words="{{ (float)$loan->outstanding_balance }}" class="text-xl xl:text-2xl font-black text-rose-700 font-mono tracking-tight inline-block cursor-help group-hover:text-rose-600 transition-colors duration-300">₹{{ number_format((float)$loan->outstanding_balance, 2) }}</span>
                 <p class="text-[9px] text-slate-400 mt-1.5 font-medium">Remaining principal balance.</p>
             </div>
         </div>
@@ -282,19 +282,19 @@
                         @php if (!$firstDueMarked && $isUrgent) { $firstDueMarked = true; } @endphp
                             <td class="px-4 py-3.5 border font-bold text-slate-400">{{ $inst->installment_no }}</td>
                             <td class="px-4 py-3.5 border {{ $isUrgent ? 'text-rose-700 font-extrabold' : 'text-slate-650' }}">{{ $inst->due_date ? \Carbon\Carbon::parse($inst->due_date)->format('d M Y') : '—' }}</td>
-                            <td class="px-4 py-3.5 border font-mono text-slate-600"><span data-amt-words="{{ (float)$inst->principal_component }}" class="inline-block cursor-help hover:underline decoration-dotted underline-offset-2">₹{{ number_format((float)$inst->principal_component, 2) }}</span></td>
-                            <td class="px-4 py-3.5 border font-mono text-slate-600"><span data-amt-words="{{ (float)$inst->interest_component }}" class="inline-block cursor-help hover:underline decoration-dotted underline-offset-2">₹{{ number_format((float)$inst->interest_component, 2) }}</span></td>
-                            <td class="px-4 py-3.5 border font-mono {{ $isUrgent ? 'text-rose-600 font-extrabold text-[13px]' : 'text-slate-900 font-bold' }}"><span data-amt-words="{{ (float)$emiAmount }}" class="inline-block cursor-help hover:underline decoration-dotted underline-offset-2">₹{{ number_format($emiAmount, 2) }}</span></td>
+                            <td class="px-4 py-3.5 border font-mono text-slate-600"><span data-amt-words="{{ (float)$inst->principal_component }}" class="inline-block cursor-help">₹{{ number_format((float)$inst->principal_component, 2) }}</span></td>
+                            <td class="px-4 py-3.5 border font-mono text-slate-600"><span data-amt-words="{{ (float)$inst->interest_component }}" class="inline-block cursor-help">₹{{ number_format((float)$inst->interest_component, 2) }}</span></td>
+                            <td class="px-4 py-3.5 border font-mono {{ $isUrgent ? 'text-rose-600 font-extrabold text-[13px]' : 'text-slate-900 font-bold' }}"><span data-amt-words="{{ (float)$emiAmount }}" class="inline-block cursor-help">₹{{ number_format($emiAmount, 2) }}</span></td>
                             <td class="px-4 py-3.5 border font-mono font-bold">
                                 @if($isPartial)
                                     <div class="flex flex-col items-center gap-0.5">
-                                        <span data-amt-words="{{ (float)$amtPaid }}" class="text-emerald-700 cursor-help hover:underline decoration-dotted underline-offset-2">₹{{ number_format($amtPaid, 2) }}</span>
+                                        <span data-amt-words="{{ (float)$amtPaid }}" class="text-emerald-700 cursor-help">₹{{ number_format($amtPaid, 2) }}</span>
                                         <span class="text-[9px] font-bold text-amber-600 uppercase tracking-wider">Paid</span>
-                                        <span data-amt-words="{{ (float)$balance }}" class="text-rose-600 cursor-help hover:underline decoration-dotted underline-offset-2">₹{{ number_format($balance, 2) }}</span>
+                                        <span data-amt-words="{{ (float)$balance }}" class="text-rose-600 cursor-help">₹{{ number_format($balance, 2) }}</span>
                                         <span class="text-[9px] font-bold text-rose-400 uppercase tracking-wider">Balance Due</span>
                                     </div>
                                 @else
-                                    <span data-amt-words="{{ (float)$amtPaid }}" class="{{ $inst->status === 'Paid' ? 'text-emerald-800' : 'text-slate-400' }} cursor-help hover:underline decoration-dotted underline-offset-2">₹{{ number_format($amtPaid, 2) }}</span>
+                                    <span data-amt-words="{{ (float)$amtPaid }}" class="{{ $inst->status === 'Paid' ? 'text-emerald-800' : 'text-slate-400' }} cursor-help">₹{{ number_format($amtPaid, 2) }}</span>
                                 @endif
                             </td>
                             <td class="px-4 py-3.5 border text-slate-500">{{ $inst->paid_date ? \Carbon\Carbon::parse($inst->paid_date)->format('d M Y') : '—' }}</td>
@@ -317,7 +317,7 @@
                                         {{ $isPartial ? 'Pay Balance' : 'Pay Installment' }}
                                     </button>
                                     @if($isPartial)
-                                        <div class="text-[9px] text-amber-600 font-bold mt-1"><span data-amt-words="{{ (float)$balance }}" class="cursor-help hover:underline decoration-dotted underline-offset-2">₹{{ number_format($balance, 2) }}</span> pending</div>
+                                        <div class="text-[9px] text-amber-600 font-bold mt-1"><span data-amt-words="{{ (float)$balance }}" class="cursor-help">₹{{ number_format($balance, 2) }}</span> pending</div>
                                     @endif
                                 @else
                                     <span class="text-emerald-650 text-[10px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Cleared</span>
@@ -353,9 +353,9 @@
                         @foreach($loan->prepayments as $log)
                             <tr>
                                 <td class="px-4 py-3 border font-mono text-slate-600">{{ $log->prepayment_date ? \Carbon\Carbon::parse($log->prepayment_date)->format('d M Y') : '—' }}</td>
-                                <td class="px-4 py-3 border font-mono text-emerald-800"><span data-amt-words="{{ (float)$log->prepayment_amount }}" class="inline-block cursor-help hover:underline decoration-dotted underline-offset-2">₹{{ number_format((float)$log->prepayment_amount, 2) }}</span></td>
-                                <td class="px-4 py-3 border font-mono text-slate-550"><span data-amt-words="{{ (float)$log->previous_outstanding }}" class="inline-block cursor-help hover:underline decoration-dotted underline-offset-2">₹{{ number_format((float)$log->previous_outstanding, 2) }}</span></td>
-                                <td class="px-4 py-3 border font-mono text-rose-700 font-bold"><span data-amt-words="{{ (float)$log->new_outstanding }}" class="inline-block cursor-help hover:underline decoration-dotted underline-offset-2">₹{{ number_format((float)$log->new_outstanding, 2) }}</span></td>
+                                <td class="px-4 py-3 border font-mono text-emerald-800"><span data-amt-words="{{ (float)$log->prepayment_amount }}" class="inline-block cursor-help">₹{{ number_format((float)$log->prepayment_amount, 2) }}</span></td>
+                                <td class="px-4 py-3 border font-mono text-slate-550"><span data-amt-words="{{ (float)$log->previous_outstanding }}" class="inline-block cursor-help">₹{{ number_format((float)$log->previous_outstanding, 2) }}</span></td>
+                                <td class="px-4 py-3 border font-mono text-rose-700 font-bold"><span data-amt-words="{{ (float)$log->new_outstanding }}" class="inline-block cursor-help">₹{{ number_format((float)$log->new_outstanding, 2) }}</span></td>
                                 <td class="px-4 py-3 border text-slate-600 uppercase text-[10px]">{{ $log->reschedule_option === 'reduce_emi' ? 'Reduce EMI' : 'Reduce Tenure' }}</td>
                             </tr>
                         @endforeach
@@ -422,25 +422,25 @@
                         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
                             <div class="space-y-0.5">
                                 <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Total Loan Amount</span>
-                                <span class="text-xs font-mono font-black text-slate-900 inline-block cursor-help hover:underline decoration-dotted underline-offset-2"
+                                <span class="text-xs font-mono font-black text-slate-900 inline-block cursor-help"
                                       :data-amt-words="loan?.principal_amount || {{ (float)$loan->principal_amount }}"
                                       x-text="'₹' + Number(loan?.principal_amount || {{ (float)$loan->principal_amount }}).toLocaleString('en-IN', {minimumFractionDigits: 2})"></span>
                             </div>
                             <div class="space-y-0.5">
                                 <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Principal Amount</span>
-                                <span class="text-xs font-mono font-black text-slate-800 inline-block cursor-help hover:underline decoration-dotted underline-offset-2"
+                                <span class="text-xs font-mono font-black text-slate-800 inline-block cursor-help"
                                       :data-amt-words="payForm.principal_amount || activeInst?.principal_component || 0"
                                       x-text="'₹' + Number(payForm.principal_amount || activeInst?.principal_component || 0).toLocaleString('en-IN', {minimumFractionDigits: 2})"></span>
                             </div>
                             <div class="space-y-0.5">
                                 <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Interest Component</span>
-                                <span class="text-xs font-mono font-black text-slate-800 inline-block cursor-help hover:underline decoration-dotted underline-offset-2"
+                                <span class="text-xs font-mono font-black text-slate-800 inline-block cursor-help"
                                       :data-amt-words="payForm.interest_amount || activeInst?.interest_component || 0"
                                       x-text="'₹' + Number(payForm.interest_amount || activeInst?.interest_component || 0).toLocaleString('en-IN', {minimumFractionDigits: 2})"></span>
                             </div>
                             <div class="space-y-0.5">
                                 <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Payable Balance</span>
-                                <span class="text-sm font-black font-mono text-[#a38c29] inline-block cursor-help hover:underline decoration-dotted underline-offset-2"
+                                <span class="text-sm font-black font-mono text-[#a38c29] inline-block cursor-help"
                                       :data-amt-words="payForm.amount || 0"
                                       x-text="'₹' + Number(payForm.amount || 0).toLocaleString('en-IN', {minimumFractionDigits: 2})"></span>
                             </div>
@@ -671,21 +671,21 @@
                                     <span class="font-bold text-slate-600">
                                         Selected Bank Account Balance (<span x-text="selectedAccount?.bank_name || 'Bank'"></span>)
                                     </span>
-                                    <span class="font-mono font-extrabold text-blue-600 text-xs shrink-0 cursor-help hover:underline decoration-dotted underline-offset-2"
+                                    <span class="font-mono font-extrabold text-blue-600 text-xs shrink-0 cursor-help"
                                           :data-amt-words="selectedAccount?.current_balance || 0"
                                           x-text="'₹' + Number(selectedAccount?.current_balance || 0).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})">₹0.00</span>
                                 </div>
                                 
                                 <div class="flex items-center justify-between gap-3">
                                     <span class="font-bold text-slate-600">EMI Payment Amount</span>
-                                    <span class="font-mono font-extrabold text-rose-600 text-xs shrink-0 cursor-help hover:underline decoration-dotted underline-offset-2"
+                                    <span class="font-mono font-extrabold text-rose-600 text-xs shrink-0 cursor-help"
                                           :data-amt-words="totalOutflow || 0"
                                           x-text="'- ₹' + Number(totalOutflow).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})">- ₹0.00</span>
                                 </div>
 
                                 <div class="pt-1.5 border-t border-slate-200/80 flex items-center justify-between gap-3">
                                     <span class="font-extrabold text-slate-900 uppercase tracking-wider text-[10px] pr-2">Bank Balance After Payment</span>
-                                    <span class="font-mono font-black text-sm shrink-0 cursor-help hover:underline decoration-dotted underline-offset-2" 
+                                    <span class="font-mono font-black text-sm shrink-0 cursor-help" 
                                           :data-amt-words="Number(selectedAccount?.current_balance || 0) - Number(totalOutflow)"
                                           :class="(Number(selectedAccount?.current_balance || 0) - Number(totalOutflow)) < 0 ? 'text-rose-600' : 'text-slate-900'"
                                           x-text="'₹' + Number(Number(selectedAccount?.current_balance || 0) - Number(totalOutflow)).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})">₹0.00</span>
@@ -772,7 +772,7 @@
                         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
                             <div class="space-y-0.5">
                                 <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Sanctioned Principal</span>
-                                <span class="text-xs font-mono font-black text-slate-800 inline-block cursor-help hover:underline decoration-dotted underline-offset-2"
+                                <span class="text-xs font-mono font-black text-slate-800 inline-block cursor-help"
                                       :data-amt-words="loan ? loan.principal_amount : ''"
                                       x-text="loan ? '₹' + Number(loan.principal_amount).toLocaleString('en-IN', {minimumFractionDigits: 2}) : '—'"></span>
                             </div>
@@ -782,13 +782,13 @@
                             </div>
                             <div class="space-y-0.5">
                                 <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Current Outstanding</span>
-                                <span class="text-sm font-black font-mono text-rose-700 inline-block cursor-help hover:underline decoration-dotted underline-offset-2"
+                                <span class="text-sm font-black font-mono text-rose-700 inline-block cursor-help"
                                       :data-amt-words="loan ? loan.outstanding_balance : 0"
                                       x-text="loan ? '₹' + Number(loan.outstanding_balance).toLocaleString('en-IN', {minimumFractionDigits: 2}) : '₹0.00'"></span>
                             </div>
                             <div class="space-y-0.5">
                                 <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Total Net Payout</span>
-                                <span class="text-sm font-black font-mono text-[#a38c29] inline-block cursor-help hover:underline decoration-dotted underline-offset-2"
+                                <span class="text-sm font-black font-mono text-[#a38c29] inline-block cursor-help"
                                       :data-amt-words="totalOutflow || 0"
                                       x-text="'₹' + Number(totalOutflow).toLocaleString('en-IN', {minimumFractionDigits: 2})"></span>
                             </div>
@@ -986,21 +986,21 @@
                                     <span class="font-bold text-slate-600">
                                         Selected Bank Account Balance (<span x-text="selectedAccount?.bank_name || 'Bank'"></span>)
                                     </span>
-                                    <span class="font-mono font-extrabold text-blue-600 text-xs shrink-0 cursor-help hover:underline decoration-dotted underline-offset-2"
+                                    <span class="font-mono font-extrabold text-blue-600 text-xs shrink-0 cursor-help"
                                           :data-amt-words="selectedAccount?.current_balance || 0"
                                           x-text="'₹' + Number(selectedAccount?.current_balance || 0).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})">₹0.00</span>
                                 </div>
                                 
                                 <div class="flex items-center justify-between gap-3">
                                     <span class="font-bold text-slate-600">Total Prepayment Outflow</span>
-                                    <span class="font-mono font-extrabold text-rose-600 text-xs shrink-0 cursor-help hover:underline decoration-dotted underline-offset-2"
+                                    <span class="font-mono font-extrabold text-rose-600 text-xs shrink-0 cursor-help"
                                           :data-amt-words="totalOutflow || 0"
                                           x-text="'- ₹' + Number(totalOutflow).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})">- ₹0.00</span>
                                 </div>
 
                                 <div class="pt-1.5 border-t border-slate-200/80 flex items-center justify-between gap-3">
                                     <span class="font-extrabold text-slate-900 uppercase tracking-wider text-[10px] pr-2">Bank Balance After Payment</span>
-                                    <span class="font-mono font-black text-sm shrink-0 cursor-help hover:underline decoration-dotted underline-offset-2" 
+                                    <span class="font-mono font-black text-sm shrink-0 cursor-help" 
                                           :data-amt-words="Number(selectedAccount?.current_balance || 0) - Number(totalOutflow)"
                                           :class="(Number(selectedAccount?.current_balance || 0) - Number(totalOutflow)) < 0 ? 'text-rose-600' : 'text-slate-900'"
                                           x-text="'₹' + Number(Number(selectedAccount?.current_balance || 0) - Number(totalOutflow)).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})">₹0.00</span>

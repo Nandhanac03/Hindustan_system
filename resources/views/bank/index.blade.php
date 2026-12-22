@@ -134,14 +134,63 @@
                                 class="w-full px-3 py-2 text-xs border rounded-lg focus:ring-2 focus:ring-[#a38c29]/40 focus:border-[#a38c29] font-mono uppercase outline-none transition">
                         <template x-if="errors.ifsc_code"><p class="text-[10px] text-rose-600 font-semibold mt-1" x-text="Array.isArray(errors.ifsc_code) ? errors.ifsc_code[0] : errors.ifsc_code"></p></template>
                     </div>
-                    <div class="space-y-1.5">
+                    <div class="space-y-1.5"
+                         x-data="{
+                            open: false,
+                            popStyle: '',
+                            options: [
+                                { value: 'active', label: 'Active' },
+                                { value: 'inactive', label: 'Inactive' }
+                            ],
+                            toggle() {
+                                this.open = !this.open;
+                                if (this.open) this.updatePos();
+                            },
+                            updatePos() {
+                                const rect = this.$refs.addStatusTrigger.getBoundingClientRect();
+                                const spaceBelow = window.innerHeight - rect.bottom - 12;
+                                const flipAbove = spaceBelow < 100;
+                                this.popStyle = flipAbove
+                                    ? `position: fixed; top: ${rect.top - 4}px; left: ${rect.left}px; width: ${rect.width}px; transform: translateY(-100%); margin-top: 0; z-index: 9999;`
+                                    : `position: fixed; top: ${rect.bottom + 4}px; left: ${rect.left}px; width: ${rect.width}px; margin-top: 0; z-index: 9999;`;
+                            },
+                            getLabel() {
+                                const found = this.options.find(o => o.value === addForm.status);
+                                return found ? found.label : 'Active';
+                            },
+                            choose(val) {
+                                addForm.status = val;
+                                this.open = false;
+                            }
+                         }"
+                         @click.outside="open = false"
+                         @bank-modal-state.window="open = false"
+                         @keydown.escape.window="open = false">
                         <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider">Status <span class="text-rose-500">*</span></label>
-                        <select name="status" x-model="addForm.status" required
-                                :class="errors.status ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/30' : 'border-slate-300 bg-white'"
-                                class="w-full px-3 py-2 text-xs border rounded-lg focus:ring-2 focus:ring-[#a38c29]/40 focus:border-[#a38c29] outline-none transition">
-                            <option value="active">Active</option>
-                            <option value="inactive">Inactive</option>
-                        </select>
+                        <input type="hidden" name="status" :value="addForm.status">
+                        <button type="button"
+                                x-ref="addStatusTrigger"
+                                @click="toggle()"
+                                class="erp-dropdown-trigger w-full"
+                                :class="[
+                                    open ? 'active' : '',
+                                    errors.status ? '!border-rose-500 !ring-2 !ring-rose-500/20 !bg-rose-50/30' : ''
+                                ]">
+                            <span class="truncate text-xs font-bold text-slate-800" x-text="getLabel()">Active</span>
+                            <svg class="w-3.5 h-3.5 transition-transform duration-200 text-[#a38c29] shrink-0 ml-2" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                        </button>
+                        <div x-show="open" x-cloak :style="popStyle" class="erp-dropdown-popover" style="display: none;">
+                            <div class="overflow-y-auto divide-y divide-slate-100">
+                                <template x-for="opt in options" :key="opt.value">
+                                    <div @click="choose(opt.value)"
+                                         class="erp-dropdown-option"
+                                         :class="addForm.status === opt.value ? 'selected' : ''">
+                                        <span class="truncate" x-text="opt.label"></span>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                        <template x-if="errors.status"><p class="text-[10px] text-rose-600 font-semibold mt-1" x-text="Array.isArray(errors.status) ? errors.status[0] : errors.status"></p></template>
                     </div>
                 </div>
 
@@ -196,14 +245,63 @@
                                class="w-full px-3 py-2 text-xs border rounded-lg focus:ring-2 focus:ring-[#a38c29]/40 focus:border-[#a38c29] font-mono uppercase outline-none transition">
                         <template x-if="errors.edit_ifsc_code"><p class="text-[10px] text-rose-600 font-semibold mt-1" x-text="Array.isArray(errors.edit_ifsc_code) ? errors.edit_ifsc_code[0] : errors.edit_ifsc_code"></p></template>
                     </div>
-                    <div class="space-y-1.5">
+                    <div class="space-y-1.5"
+                         x-data="{
+                            open: false,
+                            popStyle: '',
+                            options: [
+                                { value: 'active', label: 'Active' },
+                                { value: 'inactive', label: 'Inactive' }
+                            ],
+                            toggle() {
+                                this.open = !this.open;
+                                if (this.open) this.updatePos();
+                            },
+                            updatePos() {
+                                const rect = this.$refs.editStatusTrigger.getBoundingClientRect();
+                                const spaceBelow = window.innerHeight - rect.bottom - 12;
+                                const flipAbove = spaceBelow < 100;
+                                this.popStyle = flipAbove
+                                    ? `position: fixed; top: ${rect.top - 4}px; left: ${rect.left}px; width: ${rect.width}px; transform: translateY(-100%); margin-top: 0; z-index: 9999;`
+                                    : `position: fixed; top: ${rect.bottom + 4}px; left: ${rect.left}px; width: ${rect.width}px; margin-top: 0; z-index: 9999;`;
+                            },
+                            getLabel() {
+                                const found = this.options.find(o => o.value === editForm.status);
+                                return found ? found.label : 'Active';
+                            },
+                            choose(val) {
+                                editForm.status = val;
+                                this.open = false;
+                            }
+                         }"
+                         @click.outside="open = false"
+                         @bank-modal-state.window="open = false"
+                         @keydown.escape.window="open = false">
                         <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider">Status <span class="text-rose-500">*</span></label>
-                        <select name="status" x-model="editForm.status" required
-                                :class="errors.edit_status ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/30' : 'border-slate-300 bg-white'"
-                                class="w-full px-3 py-2 text-xs border rounded-lg focus:ring-2 focus:ring-[#a38c29]/40 focus:border-[#a38c29] outline-none transition">
-                            <option value="active">Active</option>
-                            <option value="inactive">Inactive</option>
-                        </select>
+                        <input type="hidden" name="status" :value="editForm.status">
+                        <button type="button"
+                                x-ref="editStatusTrigger"
+                                @click="toggle()"
+                                class="erp-dropdown-trigger w-full"
+                                :class="[
+                                    open ? 'active' : '',
+                                    errors.edit_status ? '!border-rose-500 !ring-2 !ring-rose-500/20 !bg-rose-50/30' : ''
+                                ]">
+                            <span class="truncate text-xs font-bold text-slate-800" x-text="getLabel()">Active</span>
+                            <svg class="w-3.5 h-3.5 transition-transform duration-200 text-[#a38c29] shrink-0 ml-2" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                        </button>
+                        <div x-show="open" x-cloak :style="popStyle" class="erp-dropdown-popover" style="display: none;">
+                            <div class="overflow-y-auto divide-y divide-slate-100">
+                                <template x-for="opt in options" :key="opt.value">
+                                    <div @click="choose(opt.value)"
+                                         class="erp-dropdown-option"
+                                         :class="editForm.status === opt.value ? 'selected' : ''">
+                                        <span class="truncate" x-text="opt.label"></span>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                        <template x-if="errors.edit_status"><p class="text-[10px] text-rose-600 font-semibold mt-1" x-text="Array.isArray(errors.edit_status) ? errors.edit_status[0] : errors.edit_status"></p></template>
                     </div>
                 </div>
 
@@ -298,11 +396,13 @@ function bankApp() {
         },
 
         openAddModal() {
+            this.errors = {};
             this.addForm = {
                 bank_name: '',
                 ifsc_code: '',
                 status: 'active'
             };
+            window.dispatchEvent(new CustomEvent('bank-modal-state'));
             this.addModalOpen = true;
         },
 
@@ -316,12 +416,14 @@ function bankApp() {
         },
 
         openEditModal(id, bankName, ifscCode, status) {
+            this.errors = {};
             this.editForm = {
                 action: `{{ url('/bank') }}/${id}/update`,
                 bank_name: bankName,
                 ifsc_code: ifscCode,
-                status: status
+                status: String(status || 'active').toLowerCase()
             };
+            window.dispatchEvent(new CustomEvent('bank-modal-state'));
             this.editModalOpen = true;
         },
         submitAddBank(e) {
