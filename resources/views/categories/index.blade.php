@@ -7,29 +7,16 @@ function categoryMasterComponent() {
         openDeleteModal: false,
         openViewModal: false,
         search: '',
-        filterProjectId: '',
         filterStatus: '',
-        projectFilterOpen: false,
         statusFilterOpen: false,
-        projectsList: @json($projects),
-        defaultProjectId: '{{ $projects->first()?->id ?? '' }}',
-        addCategory: { category: '', chart_of_account_id: '', project_id: '{{ $projects->first()?->id ?? '' }}', status: 'active' },
-        viewCategory: { id: null, category: '', chart_of_account_id: '', coa_code: '', coa_name: '', project_name: '', status: 'active', created_at: '' },
-        editCategory: { id: null, category: '', chart_of_account_id: '', project_id: '', status: 'active' },
+        addCategory: { category: '', chart_of_account_id: '', status: 'active' },
+        viewCategory: { id: null, category: '', chart_of_account_id: '', coa_code: '', coa_name: '', status: 'active', created_at: '' },
+        editCategory: { id: null, category: '', chart_of_account_id: '', status: 'active' },
         deleteCategory: { id: null, category: '' },
         categories: @json($categoriesArray),
-        getSelectedProjectName() {
-            if (!this.filterProjectId) return 'All Projects';
-            const p = this.projectsList.find(x => String(x.id) === String(this.filterProjectId));
-            return p ? p.name : 'All Projects';
-        },
         getStatusLabel() {
             if (!this.filterStatus) return 'All Statuses';
             return this.filterStatus.toLowerCase() === 'active' ? 'Active' : 'Inactive';
-        },
-        selectProject(id) {
-            this.filterProjectId = id;
-            this.projectFilterOpen = false;
         },
         selectStatus(s) {
             this.filterStatus = s;
@@ -42,23 +29,19 @@ function categoryMasterComponent() {
                 const searchLower = this.search.toLowerCase().trim();
                 const matchesSearch = !searchLower || 
                     (c.category && c.category.toLowerCase().includes(searchLower)) || 
-                    (c.project_name && c.project_name.toLowerCase().includes(searchLower)) ||
                     (c.coa_code && c.coa_code.toLowerCase().includes(searchLower)) ||
                     (c.coa_name && c.coa_name.toLowerCase().includes(searchLower));
-                const matchesProject = !this.filterProjectId || String(c.project_id) === String(this.filterProjectId);
                 const matchesStatus = !this.filterStatus || String(c.status).toLowerCase() === String(this.filterStatus).toLowerCase();
-                return matchesSearch && matchesProject && matchesStatus;
+                return matchesSearch && matchesStatus;
             });
         },
         initAdd() {
-            this.addCategory = { category: '', chart_of_account_id: '', project_id: this.filterProjectId || this.defaultProjectId, status: 'active' };
+            this.addCategory = { category: '', chart_of_account_id: '', status: 'active' };
             this.openAddModal = true;
         },
         resetFilters() {
             this.search = '';
-            this.filterProjectId = '';
             this.filterStatus = '';
-            this.projectFilterOpen = false;
             this.statusFilterOpen = false;
         },
         initView(cat) {
@@ -68,8 +51,7 @@ function categoryMasterComponent() {
         initEdit(cat) {
             this.editCategory = { 
                 ...cat,
-                chart_of_account_id: cat.chart_of_account_id ? String(cat.chart_of_account_id) : '',
-                project_id: cat.project_id ? String(cat.project_id) : ''
+                chart_of_account_id: cat.chart_of_account_id ? String(cat.chart_of_account_id) : ''
             };
             this.openEditModal = true;
         },
@@ -93,7 +75,7 @@ function categoryMasterComponent() {
                 </div>
                 <div>
                     <h1 class="text-xl font-bold text-slate-900">Category Master</h1>
-                    <p class="text-xs text-slate-500 font-medium">Manage Expense & Site Categories, Project Scopes, and Master Statuses</p>
+                    <p class="text-xs text-slate-500 font-medium">Manage Expense &amp; Site Categories, COA Mappings, and Master Statuses</p>
                 </div>
             </div>
         </div>
@@ -201,7 +183,7 @@ function categoryMasterComponent() {
     {{-- Ultra-Clean Modern Light Instant Filter Panel (No Page Reload / No URL Change) --}}
     <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm transition-all">
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 flex-1">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1">
                 {{-- Search Input with Icon --}}
                 <div class="relative group">
                     <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
@@ -221,62 +203,10 @@ function categoryMasterComponent() {
                     </template>
                 </div>
 
-                {{-- Project Filter (Custom Gold Popover) --}}
-                <div class="relative w-full" @click.outside="projectFilterOpen = false">
-                    <button type="button"
-                            @click="projectFilterOpen = !projectFilterOpen; if(projectFilterOpen) { statusFilterOpen = false; }"
-                            class="erp-dropdown-trigger"
-                            :class="projectFilterOpen ? 'active' : ''">
-                        <div class="flex items-center gap-2 overflow-hidden min-w-0 flex-1">
-                            <svg class="w-4 h-4 text-[#a38c29] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
-                            </svg>
-                            <span class="truncate text-xs font-bold"
-                                  :class="filterProjectId ? 'text-slate-900 font-extrabold' : 'text-slate-500 font-medium'"
-                                  x-text="getSelectedProjectName()">All Projects</span>
-                        </div>
-
-                        <div class="flex items-center gap-1.5 shrink-0 ml-2">
-                            <template x-if="filterProjectId">
-                                <span @click.stop="selectProject('')" class="p-0.5 text-slate-400 hover:text-rose-600 rounded-full hover:bg-slate-100 transition" title="Clear selection">
-                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-                                </span>
-                            </template>
-                            <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200" :class="projectFilterOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                        </div>
-                    </button>
-
-                    {{-- Project Popover Menu --}}
-                    <div x-show="projectFilterOpen" x-cloak
-                         x-transition:enter="transition ease-out duration-150"
-                         x-transition:enter-start="opacity-0 translate-y-1"
-                         x-transition:enter-end="opacity-100 translate-y-0"
-                         x-transition:leave="transition ease-in duration-100"
-                         x-transition:leave-start="opacity-100 translate-y-0"
-                         x-transition:leave-end="opacity-0 translate-y-1"
-                         class="erp-dropdown-popover"
-                         style="display: none;">
-                        <div class="overflow-y-auto divide-y divide-slate-100 max-h-52">
-                            <div @click="selectProject('')"
-                                 class="erp-dropdown-option"
-                                 :class="!filterProjectId ? 'selected-all' : ''">
-                                <span>All Projects</span>
-                            </div>
-                            <template x-for="p in projectsList" :key="p.id">
-                                <div @click="selectProject(String(p.id))"
-                                     class="erp-dropdown-option"
-                                     :class="String(filterProjectId) === String(p.id) ? 'selected' : ''">
-                                    <span x-text="p.name"></span>
-                                </div>
-                            </template>
-                        </div>
-                    </div>
-                </div>
-
                 {{-- Status Filter (Custom Gold Popover) --}}
                 <div class="relative w-full" @click.outside="statusFilterOpen = false">
                     <button type="button"
-                            @click="statusFilterOpen = !statusFilterOpen; if(statusFilterOpen) { projectFilterOpen = false; }"
+                            @click="statusFilterOpen = !statusFilterOpen"
                             class="erp-dropdown-trigger"
                             :class="statusFilterOpen ? 'active' : ''">
                         <div class="flex items-center gap-2 overflow-hidden min-w-0 flex-1">
@@ -347,7 +277,6 @@ function categoryMasterComponent() {
                         <th class="px-4 py-3.5 w-16 border-r border-slate-600">SL.NO</th>
                         <th class="px-4 py-3.5 border-r border-slate-600">CATEGORY NAME</th>
                         <th class="px-4 py-3.5 border-r border-slate-600">PARENT COA ACCOUNT</th>
-                        <th class="px-4 py-3.5 border-r border-slate-600">PROJECT SCOPE</th>
                         <th class="px-4 py-3.5 text-center border-r border-slate-600">STATUS</th>
                         <th class="px-4 py-3.5 text-right pr-4">ACTIONS</th>
                     </tr>
@@ -366,14 +295,6 @@ function categoryMasterComponent() {
                                 </template>
                                 <template x-if="!cat.coa_code">
                                     <span class="text-slate-400 italic text-[11px]">Not Mapped</span>
-                                </template>
-                            </td>
-                            <td class="px-4 py-3.5 font-medium text-slate-800">
-                                <template x-if="cat.project_name && cat.project_name !== 'Unassigned (Global)'">
-                                    <span class="px-2.5 py-1 bg-blue-50 text-blue-800 border border-blue-200 rounded-md font-bold text-[11px]" x-text="cat.project_name"></span>
-                                </template>
-                                <template x-if="!cat.project_name || cat.project_name === 'Unassigned (Global)'">
-                                    <span class="text-slate-400 italic">Unassigned (Global)</span>
                                 </template>
                             </td>
                             <td class="px-4 py-3.5 text-center">
@@ -396,7 +317,7 @@ function categoryMasterComponent() {
                         </tr>
                     </template>
                     <tr x-show="filteredCategories.length === 0">
-                        <td colspan="6" class="px-4 py-8 text-center text-slate-400 font-medium">
+                        <td colspan="5" class="px-4 py-8 text-center text-slate-400 font-medium">
                             No Categories found matching your filter criteria.
                         </td>
                     </tr>
@@ -441,10 +362,6 @@ function categoryMasterComponent() {
                     <template x-if="!viewCategory.coa_code">
                         <span class="text-slate-400 italic">Not Mapped</span>
                     </template>
-                </div>
-                <div class="flex justify-between border-b border-slate-100 pb-2.5">
-                    <span class="text-slate-500 font-bold uppercase tracking-wider text-[10px]">PROJECT SCOPE</span>
-                    <span class="font-semibold text-blue-700" x-text="viewCategory.project_name"></span>
                 </div>
                 <div class="flex justify-between border-b border-slate-100 pb-2.5">
                     <span class="text-slate-500 font-bold uppercase tracking-wider text-[10px]">STATUS</span>
@@ -502,17 +419,6 @@ function categoryMasterComponent() {
                     <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Category Name <span class="text-rose-500">*</span></label>
                     <input type="text" name="category" x-model="addCategory.category" required placeholder="e.g. Refreshments, Transport, Minor Tools..." 
                            class="w-full bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/20 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-900 outline-none transition shadow-2xs">
-                </div>
-
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Project Scope (Optional)</label>
-                    <select name="project_id" x-model="addCategory.project_id" class="w-full bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/20 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-800 outline-none transition cursor-pointer shadow-2xs">
-                        <option value="">All Projects (Global Scope)</option>
-                        @foreach($projects as $p)
-                            <option value="{{ $p->id }}">{{ $p->name }}</option>
-                        @endforeach
-                    </select>
-                    <p class="text-[10px] text-slate-400 mt-1 font-medium">Leave blank if this category applies globally to all projects.</p>
                 </div>
 
                 <div>
@@ -575,16 +481,6 @@ function categoryMasterComponent() {
                     <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Category Name <span class="text-rose-500">*</span></label>
                     <input type="text" name="category" x-model="editCategory.category" required
                            class="w-full bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/20 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-900 outline-none transition shadow-2xs">
-                </div>
-
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Project Scope (Optional)</label>
-                    <select name="project_id" x-model="editCategory.project_id" class="w-full bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/20 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-800 outline-none transition cursor-pointer shadow-2xs">
-                        <option value="">All Projects (Global Scope)</option>
-                        @foreach($projects as $p)
-                            <option value="{{ $p->id }}">{{ $p->name }}</option>
-                        @endforeach
-                    </select>
                 </div>
 
                 <div>
