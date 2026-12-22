@@ -21,8 +21,10 @@ use App\Models\VoucherType;
 use App\Models\CompanyBankAccount;
 use App\Models\LockInPeriod;
 use App\Models\Voucher;
+use App\Services\PdfExportService;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\DB;
@@ -35,50 +37,10 @@ class SalesController extends Controller
             $defaultProject = $projectsList->firstWhere('is_active', true) ?? $projectsList->first();
             $request->merge(['project_id' => (string) $defaultProject->id]);
         }
-        $query = Sale::with(['project', 'unit.unitType', 'unit.floor', 'customer', 'broker', 'receipts', 'customerInstallments', 'saleUnits.unit.floor', 'saleUnits.unit.unitType', 'extraWorks', 'statusLogs']);
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('sale_number', 'like', "%{$search}%")
-                  ->orWhereHas('customer', function ($cq) use ($search) {
-                      $cq->where('name', 'like', "%{$search}%");
-                  });
-            });
-        }
-        $isReturnExchange = in_array($request->tab, ['exchange', 'sale-return', 'returns', 'cancellations']);
-        if ($request->filled('project_id') && !$isReturnExchange) {
-            $query->where('project_id', $request->project_id);
-        }
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
-        } else {
-            $query->where('status', '!=', 'inactive');
-        }
-
-        // Financial Year date calculation
+        $query = $this->buildSalesQuery($request);
         $financialYear = $request->input('financial_year');
         $dateFrom = $request->input('date_from') ?: $request->input('from_date');
         $dateTo = $request->input('date_to') ?: $request->input('to_date');
-
-        if ($financialYear && $financialYear !== 'All' && $financialYear !== 'Custom') {
-            $fyClean = str_replace('FY ', '', $financialYear);
-            $parts = explode('-', $fyClean);
-            if (count($parts) === 2) {
-                $startYear = (int)$parts[0];
-                $endYear = (int)$parts[1];
-                if ($startYear < 100) $startYear += 2000;
-                if ($endYear < 100) $endYear += 2000;
-                $query->whereDate('sale_date', '>=', sprintf('%04d-04-01', $startYear))
-                      ->whereDate('sale_date', '<=', sprintf('%04d-03-31', $endYear));
-            }
-        } elseif ($dateFrom || $dateTo) {
-            if ($dateFrom) {
-                $query->whereDate('sale_date', '>=', $dateFrom);
-            }
-            if ($dateTo) {
-                $query->whereDate('sale_date', '<=', $dateTo);
-            }
-        }
         $postedVouchers = DB::table('vouchers')
             ->whereIn('type', ['Receipt', 'Payment'])
             ->where('status', 'Posted')
@@ -182,6 +144,155 @@ class SalesController extends Controller
             'paymentModes' => PaymentMode::where('status', 'active')->orderBy('name')->get(),
         ]);
     }
+    private function buildSalesQuery(Request $request)
+    {
+        $query = Sale::with([
+            'project',
+            'unit.unitType',
+            'unit.floor',
+            'customer',
+            'broker',
+            'receipts',
+            'customerInstallments',
+            'saleUnits.unit.floor',
+            'saleUnits.unit.unitType',
+            'extraWorks',
+            'statusLogs',
+        ]);
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('sale_number', 'like', "%{$search}%")
+                  ->orWhereHas('customer', function ($cq) use ($search) {
+                      $cq->where('name', 'like', "%{$search}%");
+                  });
+            });
+        }
+
+        $isReturnExchange = in_array($request->tab, ['exchange', 'sale-return', 'returns', 'cancellations']);
+        if ($request->filled('project_id') && !$isReturnExchange) {
+            $query->where('project_id', $request->project_id);
+        }
+
+        if ($request->filled('status')) {
+            $query->where('status', $request->status);
+        } else {
+            $query->where('status', '!=', 'inactive');
+        }
+
+        $financialYear = $request->input('financial_year');
+        $dateFrom = $request->input('date_from') ?: $request->input('from_date');
+        $dateTo = $request->input('date_to') ?: $request->input('to_date');
+
+        if ($financialYear && $financialYear !== 'All' && $financialYear !== 'Custom') {
+            $fyClean = str_replace('FY ', '', $financialYear);
+            $parts = explode('-', $fyClean);
+            if (count($parts) === 2) {
+                $startYear = (int) $parts[0];
+                $endYear = (int) $parts[1];
+                if ($startYear < 100) $startYear += 2000;
+                if ($endYear < 100) $endYear += 2000;
+                $query->whereDate('sale_date', '>=', sprintf('%04d-04-01', $startYear))
+                      ->whereDate('sale_date', '<=', sprintf('%04d-03-31', $endYear));
+            }
+        } elseif ($dateFrom || $dateTo) {
+            if ($dateFrom) {
+                $query->whereDate('sale_date', '>=', $dateFrom);
+            }
+            if ($dateTo) {
+                $query->whereDate('sale_date', '<=', $dateTo);
+            }
+        }
+
+        return $query;
+    }
+
+    public function exportPdf(Request $request, PdfExportService $pdf): Response
+    {
+        $salesQuery = $this->buildSalesQuery($request);
+        if (!$request->filled('status')) {
+            // Match Sale Report Excel's active-sales scope when no status filter is chosen
+            $salesQuery->where('status', 'active');
+        }
+        $salesList = $salesQuery->orderByDesc('sale_date')->get();
+
+        $project = $request->filled('project_id') ? Project::find($request->project_id) : null;
+        $projectName = $project?->name ?? 'All Projects';
+
+        $filterParts = [];
+        if ($request->filled('status')) {
+            $filterParts[] = 'Status: ' . ucfirst((string) $request->status);
+        }
+        $fy = (string) $request->input('financial_year', '');
+        $from = (string) ($request->input('date_from') ?: $request->input('from_date') ?: '');
+        $to = (string) ($request->input('date_to') ?: $request->input('to_date') ?: '');
+        if ($fy !== '' && $fy !== 'All' && $fy !== 'Custom') {
+            $filterParts[] = 'Period: FY ' . str_replace('FY ', '', $fy);
+        } elseif ($from !== '' || $to !== '') {
+            $filterParts[] = 'Period: ' . ($from ?: 'Start') . ' to ' . ($to ?: 'Present');
+        }
+        if ($request->filled('search')) {
+            $filterParts[] = 'Search: ' . $request->search;
+        }
+        $filterParts[] = 'Total Sales: ' . $salesList->count();
+
+        $projSlug = preg_replace('/[^A-Za-z0-9]+/', '_', $projectName);
+        $projSlug = trim((string) $projSlug, '_') ?: 'All_Projects';
+        $filename = "{$projSlug}_Sale_Report_" . now('Asia/Kolkata')->format('Y-m-d') . '.pdf';
+
+        return $pdf->streamView('pdf.sales_register', [
+            'salesList' => $salesList,
+            'project' => $project,
+            'reportTitle' => 'SALE REPORT',
+            'projectName' => $project?->name ?? 'All Projects',
+            'filterSummary' => implode('  |  ', $filterParts),
+        ], $filename, [
+            'format' => 'A3-L',
+            'margin_left' => 6,
+            'margin_right' => 6,
+            'margin_top' => 34,
+            'margin_bottom' => 12,
+            'download' => $request->boolean('download'),
+        ]);
+    }
+
+    public function downloadSalePdf(int $id, Request $request, PdfExportService $pdf): Response
+    {
+        $sale = Sale::with([
+            'project',
+            'unit.unitType',
+            'unit.floor',
+            'customer',
+            'broker',
+            'saleUnits.unit.floor',
+            'saleUnits.unit.unitType',
+            'extraWorks',
+            'receipts',
+            'customerInstallments',
+        ])->findOrFail($id);
+
+        $projectName = $sale->project?->name ?? 'Project';
+        $saleSlug = preg_replace('/[^A-Za-z0-9\-]+/', '_', (string) ($sale->sale_number ?: 'Sale_' . $sale->id));
+        $saleSlug = trim((string) $saleSlug, '_') ?: ('Sale_' . $sale->id);
+        $filename = "{$saleSlug}_Sale_Statement_" . now('Asia/Kolkata')->format('Y-m-d') . '.pdf';
+
+        return $pdf->streamView('pdf.sale_detail', [
+            'sale' => $sale,
+            'project' => $sale->project,
+            'reportTitle' => 'SALE STATEMENT',
+            'projectName' => $projectName,
+            'filterSummary' => 'Sale No: ' . $sale->sale_number . '  |  Customer: ' . ($sale->customer?->name ?? 'N/A'),
+        ], $filename, [
+            'format' => 'A4',
+            'margin_left' => 8,
+            'margin_right' => 8,
+            'margin_top' => 34,
+            'margin_bottom' => 13,
+            'download' => $request->boolean('inline') ? false : true,
+        ]);
+    }
+
     public function salesExcelTable(Request $request): View
     {
         $projectId = $request->project_id ?: $request->project;

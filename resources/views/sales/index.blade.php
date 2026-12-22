@@ -248,6 +248,18 @@
                 </svg>
                 <span>Unit Report</span>
             </button>
+
+            <button @click="exportSalesPdf()" type="button"
+                    class="h-[38px] px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 active:scale-95 text-white text-xs font-bold rounded-xl transition shadow hover:shadow-md flex items-center gap-1.5 uppercase tracking-wider cursor-pointer"
+                    title="Export Filtered Sales Register to PDF (mPDF)">
+                <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                    <polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                    <rect x="3" y="11.5" width="18" height="7.5" rx="1.5" fill="currentColor"/>
+                    <text x="12" y="17" text-anchor="middle" font-size="5.8" font-weight="900" font-family="Arial, Helvetica, sans-serif" fill="#e11d48">PDF</text>
+                </svg>
+                <span>Export PDF</span>
+            </button>
         </div>
     </div>
 
@@ -389,6 +401,17 @@
                                 <div class="inline-flex items-center justify-end gap-1.5">
                                     <a :href="`{{ url('emi-collections/ledger') }}/${sale.id}`" class="p-2 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-600 hover:text-indigo-800 transition inline-flex items-center justify-center shadow-sm" title="EMI & Collection Ledger">
                                         <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                    </a>
+                                    <a :href="`{{ url('sales') }}/${sale.id}/pdf`"
+                                       class="p-2 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white transition inline-flex items-center justify-center shadow-sm group"
+                                       :title="'Download PDF for ' + (sale.sale_number || 'Sale')"
+                                       :aria-label="'Download PDF for ' + (sale.sale_number || 'Sale')">
+                                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none">
+                                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                                            <polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                                            <rect x="3" y="11.5" width="18" height="7.5" rx="1.5" fill="currentColor"/>
+                                            <text x="12" y="17" text-anchor="middle" font-size="5.8" font-weight="900" font-family="Arial, Helvetica, sans-serif" class="fill-white group-hover:fill-rose-600">PDF</text>
+                                        </svg>
                                     </a>
                                     <button @click="openViewModal(sale.id)" class="p-2 rounded-lg bg-[#a38c29]/10 hover:bg-[#a38c29]/20 text-[#a38c29] hover:text-[#8a7522] transition inline-flex items-center justify-center shadow-sm" title="View Sale">
                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
@@ -2514,6 +2537,18 @@ function salesApp() {
             if (typeof window.exportUnitsExcel === 'function') {
                 window.exportUnitsExcel();
             }
+        },
+        exportSalesPdf() {
+            const params = new URLSearchParams();
+            if (this.filters.search) params.set('search', this.filters.search);
+            if (this.filters.project_id) params.set('project_id', this.filters.project_id);
+            if (this.filters.status) params.set('status', this.filters.status);
+            if (this.filters.financial_year) params.set('financial_year', this.filters.financial_year);
+            if (this.filters.date_from) params.set('date_from', this.filters.date_from);
+            if (this.filters.date_to) params.set('date_to', this.filters.date_to);
+            const qs = params.toString();
+            const url = `{{ route('sales.export-pdf') }}` + (qs ? `?${qs}` : '');
+            window.open(url, '_blank');
         },
         sales: @js($initialSalesData ?? []),
         currentPage: 1,

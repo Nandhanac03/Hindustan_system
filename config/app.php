@@ -123,4 +123,13 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Company Branding & Contact Defaults for Reports / PDFs
+    |--------------------------------------------------------------------------
+    */
+    'company_phone' => env('COMPANY_PHONE', ''),
+    'company_email' => env('COMPANY_EMAIL', ''),
+    'copyright' => env('APP_COPYRIGHT', 'Hindustan Real Estate ERP © ' . date('Y') . '. All rights reserved.'),
+
 ];
