@@ -393,7 +393,7 @@
                                     <button @click="openViewModal(sale.id)" class="p-2 rounded-lg bg-[#a38c29]/10 hover:bg-[#a38c29]/20 text-[#a38c29] hover:text-[#8a7522] transition inline-flex items-center justify-center shadow-sm" title="View Sale">
                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                                     </button>
-                                    <button x-show="!isSaleLocked(sale) && !['cancelled', 'exchanged', 'inactive'].includes((sale.status || '').toLowerCase())" @click="openEditModal(sale.id)" class="p-2 rounded-lg bg-[#09876B]/10 hover:bg-[#09876B]/20 text-[#09876B] hover:text-[#076852] transition inline-flex items-center justify-center shadow-sm" title="Edit Sale">
+                                    <button x-show="!isSaleLocked(sale) && !['cancelled', 'exchanged', 'inactive'].includes((sale.status || '').toLowerCase())" @click="openEditModal(sale.id)" class="p-2 rounded-lg bg-[#09876B]/10 hover:bg-[#09876B]/20 text-[#09876B] hover:text-[#076852] transition inline-flex items-center justify-center shadow-sm" :title="(sale.edit_restriction && sale.edit_restriction.is_restricted) ? ('Edit Restricted — ' + (sale.edit_restriction.unit_label || 'Unit') + ' (EMI / Payment Recorded)') : 'Edit Sale'">
                                         <svg class="w-4 h-4 text-[#09876B]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                                     </button>
                                     <button x-show="!isSaleLocked(sale) && !['cancelled', 'exchanged', 'inactive', 'returned'].includes((sale.status || '').toLowerCase())" @click="deactivateSale(sale)" class="p-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 hover:text-rose-800 transition inline-flex items-center justify-center shadow-sm" title="Deactivate Sale">
@@ -1451,7 +1451,7 @@
                 </div>
             </div>
             <form @submit.prevent="submitEditSale()">
-                <div class="p-6 space-y-6 max-h-[75vh] overflow-y-auto font-sans text-xs bg-slate-50/50">
+                <div x-ref="editModalScroll" class="p-6 space-y-6 max-h-[75vh] overflow-y-auto font-sans text-xs bg-slate-50/50">
                     {{-- ═══ Sticky Fixed Top Calculation Summary Bar ═══ --}}
                     <div class="sticky top-0 z-30 -mt-6 -mx-6 mb-4 px-6 py-3 bg-slate-900/95 backdrop-blur-md border-b border-slate-700/80 shadow-lg mt-2">
                         <div class="flex items-center justify-between gap-2 mb-2">
@@ -1516,6 +1516,26 @@
                             </div>
                         </div>
                     </div>
+                    {{-- ── Validation Alert Banner (EMI Generated / Payment Proceeded) ── --}}
+                    <div x-show="isEditFinanciallyRestricted || (errors.financial_lock && errors.financial_lock.length)" x-cloak
+                         class="p-4 rounded-xl bg-rose-50 border-2 border-rose-300 shadow-sm flex items-start gap-3">
+                        <div class="w-8 h-8 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center shrink-0 mt-0.5">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                        </div>
+                        <div class="space-y-1 flex-1 min-w-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-[10px] font-black uppercase tracking-widest text-rose-700">Sale Edit Validation — Financial & Unit Entries Locked</span>
+                                <template x-if="activeSale.edit_restriction && activeSale.edit_restriction.unit_label">
+                                    <span class="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold font-mono" x-text="'Unit(s): ' + activeSale.edit_restriction.unit_label"></span>
+                                </template>
+                            </div>
+                            <p class="text-xs font-bold text-rose-900 leading-relaxed"
+                               x-text="(errors.financial_lock && errors.financial_lock.length) ? (Array.isArray(errors.financial_lock) ? errors.financial_lock[0] : errors.financial_lock) : editRestrictionMessage"></p>
+                            <p class="text-[11px] font-medium text-rose-700">
+                                Unit selection, rates, sale amounts, GST, extra work, brokerage, initial payment, EMI/payment plan, and discount cannot be modified. Only Registration Date and Remarks / Notes may be updated.
+                            </p>
+                        </div>
+                    </div>
                     {{-- ── Section 1 — Basics (Read-Only) ── --}}
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                         {{-- Project Card --}}
@@ -1556,15 +1576,20 @@
                                 <svg class="w-3.5 h-3.5 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5"/></svg>
                                 <span>🏢 Booked Inventory / Units</span>
                             </p>
-                            <button type="button" @click="addUnitRow('edit')"
-                                    class="px-2.5 py-1 bg-primary hover:bg-primary-700 text-white font-bold rounded-lg text-[10px] uppercase tracking-wider transition shadow-sm">
-                                + Add Unit Row
-                            </button>
+                            <div class="flex items-center gap-2">
+                                <span x-show="isEditFinanciallyRestricted" x-cloak class="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 font-bold text-[10px] uppercase tracking-wider">
+                                    🔒 Locked (<span x-text="activeSale.edit_restriction?.unit_label || 'Unit'"></span>)
+                                </span>
+                                <button type="button" @click="addUnitRow('edit')" x-show="!isEditFinanciallyRestricted"
+                                        class="px-2.5 py-1 bg-primary hover:bg-primary-700 text-white font-bold rounded-lg text-[10px] uppercase tracking-wider transition shadow-sm">
+                                    + Add Unit Row
+                                </button>
+                            </div>
                         </div>
                         <div class="space-y-4">
                             <template x-for="(row, index) in forms.edit.units" :key="index">
                                 <div class="p-4 bg-slate-50/50 border border-slate-200/60 rounded-xl space-y-3 relative">
-                                    <button type="button" @click="removeUnitRow(index, 'edit')" x-show="forms.edit.units.length > 1"
+                                    <button type="button" @click="removeUnitRow(index, 'edit')" x-show="forms.edit.units.length > 1 && !isEditFinanciallyRestricted"
                                             class="absolute top-2 right-2 text-rose-500 hover:text-rose-700 font-bold text-[10px] uppercase tracking-wider">✕ Remove</button>
                                      <!-- Single row: 5 fields (Unit, Built Up Area, Agreed Sale Amount, Expected Rate/Sqft, Sale Rate/Sqft) -->
                                      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-start">
@@ -1573,10 +1598,10 @@
                                              <div class="relative" x-data="{ open: false, search: '' }" @click.outside="open = false">
                                                  <!-- Trigger Button -->
                                                  <button type="button" 
-                                                         @click="open = !open; if (open) { $nextTick(() => $refs.unitEditSearchInput?.focus()); }" 
-                                                         :disabled="!forms.edit.project_id"
-                                                         :class="open ? 'border-primary ring-4 ring-primary/10 bg-white shadow-sm' : 'border-slate-250 bg-white hover:bg-slate-50 hover:border-slate-300'"
-                                                         class="w-full px-2.5 py-1.5 border rounded-xl text-xs focus:outline-none transition-all disabled:opacity-50 text-left flex justify-between items-center h-9 shadow-sm cursor-pointer">
+                                                         @click="if (!isEditFinanciallyRestricted) { open = !open; if (open) { $nextTick(() => $refs.unitEditSearchInput?.focus()); } }" 
+                                                         :disabled="!forms.edit.project_id || isEditFinanciallyRestricted"
+                                                         :class="isEditFinanciallyRestricted ? 'border-slate-200 bg-slate-100 text-slate-500 cursor-not-allowed' : (open ? 'border-primary ring-4 ring-primary/10 bg-white shadow-sm cursor-pointer' : 'border-slate-250 bg-white hover:bg-slate-50 hover:border-slate-300 cursor-pointer')"
+                                                         class="w-full px-2.5 py-1.5 border rounded-xl text-xs focus:outline-none transition-all disabled:opacity-70 text-left flex justify-between items-center h-9 shadow-sm">
                                                      <template x-if="row.unit_id && availableUnits.edit.find(u => u.id == row.unit_id)">
                                                          <div class="flex items-center gap-2 overflow-hidden min-w-0">
                                                              <span class="font-extrabold text-slate-800 truncate text-xs" x-text="availableUnits.edit.find(u => u.id == row.unit_id).door_no"></span>
@@ -1587,7 +1612,7 @@
                                                          <span class="text-slate-400 font-medium">— Select Unit —</span>
                                                      </template>
                                                      <div class="flex items-center gap-1 shrink-0 ml-1">
-                                                         <template x-if="row.unit_id">
+                                                         <template x-if="row.unit_id && !isEditFinanciallyRestricted">
                                                              <span @click.stop="row.unit_id = ''; onRowUnitSelect(index, 'edit'); search = '';" class="p-0.5 text-slate-400 hover:text-rose-600 rounded-full hover:bg-slate-100 transition" title="Clear unit">
                                                                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                                                              </span>
@@ -1671,13 +1696,13 @@
                                          </div>
                                          <div x-show="!isRowParking(index, 'edit')" class="space-y-1.5">
                                              <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Expected Rate/Sqft *</label>
-                                             <input type="number" step="0.01" x-model="row.rate_per_sqft" placeholder="Expected rate"
-                                                    class="w-full h-9 px-2.5 py-1.5 bg-white border border-slate-250 focus:ring-2 focus:ring-primary/20 focus:border-primary rounded-xl text-xs focus:outline-none transition-all shadow-sm">
+                                             <input type="number" step="0.01" x-model="row.rate_per_sqft" :disabled="isEditFinanciallyRestricted" placeholder="Expected rate"
+                                                    class="w-full h-9 px-2.5 py-1.5 bg-white border border-slate-250 focus:ring-2 focus:ring-primary/20 focus:border-primary rounded-xl text-xs focus:outline-none transition-all shadow-sm disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed">
                                          </div>
                                           <div x-show="!isRowParking(index, 'edit')" class="space-y-1">
                                               <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Sale Rate/Sqft *</label>
-                                              <input type="number" step="0.01" x-model="row.sale_rate_per_sqft" @input="onRowSaleRateChange(index, 'edit')" placeholder="Sale rate"
-                                                     class="w-full h-9 px-2.5 py-1.5 bg-white border border-slate-250 focus:ring-2 focus:ring-primary/20 focus:border-primary rounded-xl text-xs focus:outline-none transition-all shadow-sm">
+                                              <input type="number" step="0.01" x-model="row.sale_rate_per_sqft" @input="onRowSaleRateChange(index, 'edit')" :disabled="isEditFinanciallyRestricted" placeholder="Sale rate"
+                                                     class="w-full h-9 px-2.5 py-1.5 bg-white border border-slate-250 focus:ring-2 focus:ring-primary/20 focus:border-primary rounded-xl text-xs focus:outline-none transition-all shadow-sm disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed">
                                               <div class="text-xs sm:text-sm font-extrabold font-mono flex items-center gap-1.5 pt-0.5"
                                                    :class="getRowDifference(index, 'edit') > 0 ? 'text-emerald-600' : (getRowDifference(index, 'edit') < 0 ? 'text-rose-600' : 'text-slate-500')">
                                                   <span class="text-[9px] uppercase tracking-wider text-slate-400 font-bold">Diff:</span>
@@ -1690,8 +1715,8 @@
                                                   <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
                                                       <span class="text-slate-400 font-bold text-xs">₹</span>
                                                   </div>
-                                                  <input type="number" step="0.01" x-model="row.expected_sale_amount" @input="row.sale_amount = row.expected_sale_amount; recalculateRowGst(index, 'edit')" placeholder="Enter parking expected sale amount"
-                                                         class="block w-full h-full pl-7 pr-3 py-1.5 border border-slate-250 focus:ring-2 focus:ring-primary/20 focus:border-primary bg-amber-50/30 rounded-xl text-xs focus:outline-none transition-all font-mono font-bold text-slate-800 placeholder-slate-400">
+                                                  <input type="number" step="0.01" x-model="row.expected_sale_amount" @input="row.sale_amount = row.expected_sale_amount; recalculateRowGst(index, 'edit')" :disabled="isEditFinanciallyRestricted" placeholder="Enter parking expected sale amount"
+                                                         class="block w-full h-full pl-7 pr-3 py-1.5 border border-slate-250 focus:ring-2 focus:ring-primary/20 focus:border-primary bg-amber-50/30 rounded-xl text-xs focus:outline-none transition-all font-mono font-bold text-slate-800 placeholder-slate-400 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed">
                                               </div>
                                           </div>
                                       </div>
@@ -1703,14 +1728,14 @@
                                                  <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
                                                      <span class="text-slate-400 font-bold text-xs">₹</span>
                                                  </div>
-                                                 <input type="number" step="0.01" x-model="row.sale_amount" @input="onRowSaleAmountChange(index, 'edit')" placeholder="0.00"
-                                                        class="block w-full h-full pl-7 pr-3 py-1.5 border border-slate-200 focus:ring-2 focus:ring-[#a38c29]/20 focus:border-[#a38c29] bg-slate-50/50 focus:bg-white rounded-xl text-xs focus:outline-none transition-all font-mono font-bold text-slate-800 placeholder-slate-400">
+                                                 <input type="number" step="0.01" x-model="row.sale_amount" @input="onRowSaleAmountChange(index, 'edit')" :disabled="isEditFinanciallyRestricted" placeholder="0.00"
+                                                        class="block w-full h-full pl-7 pr-3 py-1.5 border border-slate-200 focus:ring-2 focus:ring-[#a38c29]/20 focus:border-[#a38c29] bg-slate-50/50 focus:bg-white rounded-xl text-xs focus:outline-none transition-all font-mono font-bold text-slate-800 placeholder-slate-400 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed">
                                              </div>
                                          </div>
                                          <div class="space-y-1.5">
                                              <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">GST Percentage (%)</label>
-                                             <input type="number" step="0.01" x-model="row.gst_percentage" @input="recalculateRowGst(index, 'edit')" placeholder="e.g. 18"
-                                                    class="w-full h-9 px-2.5 py-1.5 bg-white border border-slate-250 focus:ring-2 focus:ring-primary/20 focus:border-primary rounded-xl text-xs focus:outline-none transition-all shadow-sm">
+                                             <input type="number" step="0.01" x-model="row.gst_percentage" @input="recalculateRowGst(index, 'edit')" :disabled="isEditFinanciallyRestricted" placeholder="e.g. 18"
+                                                    class="w-full h-9 px-2.5 py-1.5 bg-white border border-slate-250 focus:ring-2 focus:ring-primary/20 focus:border-primary rounded-xl text-xs focus:outline-none transition-all shadow-sm disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed">
                                          </div>
                                          <div class="space-y-1.5">
                                              <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">GST Amount (₹)</label>
@@ -1718,8 +1743,8 @@
                                                  <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
                                                      <span class="text-slate-400 font-bold text-xs">₹</span>
                                                  </div>
-                                                 <input type="number" step="0.01" x-model="row.gst_amount" @input="recalculateRowGstFromAmount(index, 'edit')" placeholder="0.00"
-                                                        class="block w-full h-full pl-7 pr-3 py-1.5 border border-slate-250 focus:ring-2 focus:ring-primary/20 focus:border-primary bg-white rounded-xl text-xs focus:outline-none transition-all font-mono font-bold text-slate-800 placeholder-slate-400">
+                                                 <input type="number" step="0.01" x-model="row.gst_amount" @input="recalculateRowGstFromAmount(index, 'edit')" :disabled="isEditFinanciallyRestricted" placeholder="0.00"
+                                                        class="block w-full h-full pl-7 pr-3 py-1.5 border border-slate-250 focus:ring-2 focus:ring-primary/20 focus:border-primary bg-white rounded-xl text-xs focus:outline-none transition-all font-mono font-bold text-slate-800 placeholder-slate-400 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed">
                                              </div>
                                          </div>
                                          <div class="space-y-1">
@@ -1738,7 +1763,7 @@
                                 <svg class="w-3.5 h-3.5 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                                 <span>🛠️ Custom Alterations / Extra Work</span>
                             </p>
-                            <button type="button" @click="addExtraWorkRow('edit')"
+                            <button type="button" @click="addExtraWorkRow('edit')" x-show="!isEditFinanciallyRestricted"
                                     class="px-2.5 py-1 bg-primary hover:bg-primary-700 text-white font-bold rounded-lg text-[10px] uppercase tracking-wider transition shadow-sm">
                                 + Add Extra Work
                             </button>
@@ -1746,23 +1771,23 @@
                         <div class="space-y-4">
                             <template x-for="(row, index) in forms.edit.extra_works" :key="index">
                                 <div class="p-4 bg-slate-50/50 border border-slate-200/60 rounded-xl space-y-3 relative">
-                                    <button type="button" @click="removeExtraWorkRow(index, 'edit')"
+                                    <button type="button" @click="removeExtraWorkRow(index, 'edit')" x-show="!isEditFinanciallyRestricted"
                                             class="absolute top-2 right-2 text-rose-500 hover:text-rose-700 font-bold text-[10px] uppercase tracking-wider">✕ Remove</button>
                                     <div class="grid grid-cols-1 sm:grid-cols-4 gap-4 items-start">
                                         <div class="space-y-1.5 sm:col-span-2">
                                             <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Description / Work Details *</label>
-                                            <input type="text" x-model="row.description" placeholder="e.g. Flooring Upgrade, Custom Fittings"
-                                                   class="w-full px-2.5 py-1.5 bg-white border border-slate-250 focus:ring-2 focus:ring-primary/20 focus:border-primary rounded-xl text-xs focus:outline-none transition-all shadow-sm">
+                                            <input type="text" x-model="row.description" :disabled="isEditFinanciallyRestricted" placeholder="e.g. Flooring Upgrade, Custom Fittings"
+                                                   class="w-full px-2.5 py-1.5 bg-white border border-slate-250 focus:ring-2 focus:ring-primary/20 focus:border-primary rounded-xl text-xs focus:outline-none transition-all shadow-sm disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed">
                                         </div>
                                         <div class="space-y-1.5">
                                             <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Amount (₹) *</label>
-                                            <input type="number" step="0.01" x-model="row.amount" @input="recalculateExtraWorkRowGst(index, 'edit')" placeholder="Enter amount"
-                                                   class="w-full px-2.5 py-1.5 bg-white border border-slate-250 focus:ring-2 focus:ring-primary/20 focus:border-primary rounded-xl text-xs focus:outline-none transition-all font-mono shadow-sm">
+                                            <input type="number" step="0.01" x-model="row.amount" @input="recalculateExtraWorkRowGst(index, 'edit')" :disabled="isEditFinanciallyRestricted" placeholder="Enter amount"
+                                                   class="w-full px-2.5 py-1.5 bg-white border border-slate-250 focus:ring-2 focus:ring-primary/20 focus:border-primary rounded-xl text-xs focus:outline-none transition-all font-mono shadow-sm disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed">
                                         </div>
                                         <div class="space-y-1.5">
                                             <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">GST Type</label>
-                                            <select x-model="row.gst_type" @change="recalculateExtraWorkRowGst(index, 'edit')"
-                                                    class="w-full px-2.5 py-1.5 bg-white border border-slate-250 focus:ring-2 focus:ring-primary/20 focus:border-primary rounded-xl text-xs focus:outline-none transition-all shadow-sm">
+                                            <select x-model="row.gst_type" @change="recalculateExtraWorkRowGst(index, 'edit')" :disabled="isEditFinanciallyRestricted"
+                                                    class="w-full px-2.5 py-1.5 bg-white border border-slate-250 focus:ring-2 focus:ring-primary/20 focus:border-primary rounded-xl text-xs focus:outline-none transition-all shadow-sm disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed">
                                                 <option value="none">None</option>
                                                 <option value="exclusive">Exclusive</option>
                                                 <option value="inclusive">Inclusive</option>
@@ -1772,8 +1797,8 @@
                                     <div class="grid grid-cols-1 sm:grid-cols-4 gap-4 items-end pt-2 border-t border-slate-200/50">
                                         <div class="space-y-1.5 sm:col-span-1" x-show="row.gst_type !== 'none'">
                                             <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">GST (%)</label>
-                                            <input type="number" step="0.01" x-model="row.gst_percentage" @input="recalculateExtraWorkRowGst(index, 'edit')" placeholder="18"
-                                                   class="w-full px-2.5 py-1.5 bg-white border border-slate-250 focus:ring-2 focus:ring-primary/20 focus:border-primary rounded-xl text-xs focus:outline-none transition-all shadow-sm">
+                                            <input type="number" step="0.01" x-model="row.gst_percentage" @input="recalculateExtraWorkRowGst(index, 'edit')" :disabled="isEditFinanciallyRestricted" placeholder="18"
+                                                   class="w-full px-2.5 py-1.5 bg-white border border-slate-250 focus:ring-2 focus:ring-primary/20 focus:border-primary rounded-xl text-xs focus:outline-none transition-all shadow-sm disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed">
                                         </div>
                                         <div class="space-y-1.5 sm:col-span-1" x-show="row.gst_type !== 'none'">
                                             <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block font-bold text-emerald-800">GST Amount</p>
@@ -1813,8 +1838,8 @@
                     </div>
                     {{-- ── Section 3 — Broker / Commission ── --}}
                     <div class="bg-white p-5 rounded-xl border border-slate-200/80 shadow-sm space-y-4">
-                        <label class="flex items-center gap-2 border-b border-slate-100 pb-2 cursor-pointer">
-                            <input type="checkbox" x-model="forms.edit.broker_involved" class="rounded text-primary focus:ring-primary/20">
+                        <label class="flex items-center gap-2 border-b border-slate-100 pb-2" :class="isEditFinanciallyRestricted ? 'cursor-not-allowed opacity-75' : 'cursor-pointer'">
+                            <input type="checkbox" x-model="forms.edit.broker_involved" :disabled="isEditFinanciallyRestricted" class="rounded text-primary focus:ring-primary/20 disabled:cursor-not-allowed">
                             <span class="text-[10px] font-bold text-slate-800 uppercase tracking-widest flex items-center gap-2">
                                 <svg class="w-3.5 h-3.5 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
                                 <span>💼 Broker / Commission Details</span>
@@ -1825,14 +1850,14 @@
                                 <div class="space-y-1.5">
                                     <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Broker</label>
                                     <div class="flex gap-2">
-                                        <select x-model="forms.edit.broker_id" @change="onBrokerSelect('edit')"
-                                                class="flex-1 min-w-0 w-full h-9 px-3 py-1.5 bg-slate-50 border border-slate-250 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary rounded-xl text-xs focus:outline-none transition-all shadow-sm">
+                                        <select x-model="forms.edit.broker_id" @change="onBrokerSelect('edit')" :disabled="isEditFinanciallyRestricted"
+                                                class="flex-1 min-w-0 w-full h-9 px-3 py-1.5 bg-slate-50 border border-slate-250 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary rounded-xl text-xs focus:outline-none transition-all shadow-sm disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed">
                                             <option value="">— Select Broker —</option>
                                             <template x-for="b in brokerList" :key="b.id">
                                                 <option :value="b.id" x-text="b.name"></option>
                                             </template>
                                         </select>
-                                        <button type="button" @click="openQuickAddBroker('edit')"
+                                        <button type="button" @click="openQuickAddBroker('edit')" x-show="!isEditFinanciallyRestricted"
                                                 title="Quick Add Broker"
                                                 class="flex-shrink-0 w-9 h-9 flex items-center justify-center border border-slate-300 rounded-xl text-slate-500 hover:border-primary hover:text-primary hover:bg-primary/5 transition shadow-xs">
                                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
@@ -1842,21 +1867,21 @@
                                 <div class="space-y-1.5">
                                     <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Brokerage Type</label>
                                     <div class="flex items-center gap-4 h-9 px-3 bg-slate-50 border border-slate-250 rounded-xl shadow-sm">
-                                        <label class="flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
-                                            <input type="radio" value="percentage" x-model="forms.edit.brokerage_type" @change="onBrokerageTypeChange('edit')" class="text-primary focus:ring-primary/20">
+                                        <label class="flex items-center gap-1.5 text-xs font-semibold text-slate-700" :class="isEditFinanciallyRestricted ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'">
+                                            <input type="radio" value="percentage" x-model="forms.edit.brokerage_type" @change="onBrokerageTypeChange('edit')" :disabled="isEditFinanciallyRestricted" class="text-primary focus:ring-primary/20">
                                             <span>Percentage (%)</span>
                                         </label>
-                                        <label class="flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
-                                            <input type="radio" value="fixed" x-model="forms.edit.brokerage_type" @change="onBrokerageTypeChange('edit')" class="text-primary focus:ring-primary/20">
+                                        <label class="flex items-center gap-1.5 text-xs font-semibold text-slate-700" :class="isEditFinanciallyRestricted ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'">
+                                            <input type="radio" value="fixed" x-model="forms.edit.brokerage_type" @change="onBrokerageTypeChange('edit')" :disabled="isEditFinanciallyRestricted" class="text-primary focus:ring-primary/20">
                                             <span>Fixed (₹)</span>
                                         </label>
                                     </div>
                                 </div>
                                 <div class="space-y-1.5">
                                     <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Brokerage Value</label>
-                                    <input type="number" step="any" min="0" :max="forms.edit.brokerage_type === 'percentage' ? 100 : null" x-model="forms.edit.brokerage_value" @input="recalculateBrokerage('edit')"
+                                    <input type="number" step="any" min="0" :max="forms.edit.brokerage_type === 'percentage' ? 100 : null" x-model="forms.edit.brokerage_value" @input="recalculateBrokerage('edit')" :disabled="isEditFinanciallyRestricted"
                                            :placeholder="forms.edit.brokerage_type === 'fixed' ? 'Enter fixed amount (₹)' : 'e.g. 2 for 2%'"
-                                           class="w-full h-9 px-3 py-1.5 bg-slate-50 border border-slate-250 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary rounded-xl text-xs focus:outline-none transition-all font-mono shadow-sm">
+                                           class="w-full h-9 px-3 py-1.5 bg-slate-50 border border-slate-250 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary rounded-xl text-xs focus:outline-none transition-all font-mono shadow-sm disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed">
                                 </div>
                                 <div class="space-y-1.5">
                                     <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Brokerage Amount</p>
@@ -1864,9 +1889,11 @@
                                 </div>
                                 <div class="space-y-1.5">
                                     <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Brokerage Status</label>
-                                    <select x-model="forms.edit.brokerage_status"
-                                            class="w-full h-9 px-3 py-1.5 bg-slate-50 border border-slate-250 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary rounded-xl text-xs focus:outline-none transition-all shadow-sm">
+                                    <select x-model="forms.edit.brokerage_status" :disabled="isEditFinanciallyRestricted"
+                                            class="w-full h-9 px-3 py-1.5 bg-slate-50 border border-slate-250 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary rounded-xl text-xs focus:outline-none transition-all shadow-sm disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed">
                                         <option value="pending">Pending</option>
+                                        <option value="partial">Partial</option>
+                                        <option value="payable">Payable</option>
                                         <option value="paid">Paid</option>
                                     </select>
                                 </div>
@@ -1882,8 +1909,8 @@
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div class="space-y-1.5">
                                 <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Agreement / Sale Date *</label>
-                                <input type="date" x-model="forms.edit.sale_date"
-                                       class="w-full px-3 py-2 bg-slate-50 border border-slate-250 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary rounded-xl text-xs focus:outline-none transition-all shadow-sm">
+                                <input type="date" x-model="forms.edit.sale_date" :disabled="isEditFinanciallyRestricted"
+                                       class="w-full px-3 py-2 bg-slate-50 border border-slate-250 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary rounded-xl text-xs focus:outline-none transition-all shadow-sm disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed">
                             </div>
                             <div class="space-y-1.5">
                                 <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Registration Date</label>
@@ -1904,14 +1931,14 @@
                                 <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Initial Payment Amount & %</label>
                                 <div class="grid grid-cols-2 gap-3">
                                     <div>
-                                        <input type="number" step="0.01" min="0" x-model="forms.edit.initial_payment_amount" @input="updateInitialPaymentFromAmount('edit', $event)" placeholder="Amount (₹)"
+                                        <input type="number" step="0.01" min="0" x-model="forms.edit.initial_payment_amount" @input="updateInitialPaymentFromAmount('edit', $event)" :disabled="isEditFinanciallyRestricted" placeholder="Amount (₹)"
                                                :class="{'border-rose-500 ring-2 ring-rose-500/20 text-rose-700 bg-rose-50/20': forms.edit.total_amount > 0 && (parseFloat(forms.edit.initial_payment_amount) || 0) > parseFloat(forms.edit.total_amount)}"
-                                               class="w-full px-3 py-2 bg-white border border-slate-200 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary rounded-xl text-xs focus:outline-none transition-all shadow-sm font-mono">
+                                               class="w-full px-3 py-2 bg-white border border-slate-200 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary rounded-xl text-xs focus:outline-none transition-all shadow-sm font-mono disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed">
                                     </div>
                                     <div>
-                                        <input type="number" step="0.01" min="0" max="100" x-model="forms.edit.initial_payment_percentage" @input="updateInitialPaymentFromPercentage('edit', $event)" placeholder="Percentage (%)"
+                                        <input type="number" step="0.01" min="0" max="100" x-model="forms.edit.initial_payment_percentage" @input="updateInitialPaymentFromPercentage('edit', $event)" :disabled="isEditFinanciallyRestricted" placeholder="Percentage (%)"
                                                :class="{'border-rose-500 ring-2 ring-rose-500/20 text-rose-700 bg-rose-50/20': (parseFloat(forms.edit.initial_payment_percentage) || 0) > 100}"
-                                               class="w-full px-3 py-2 bg-white border border-slate-200 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary rounded-xl text-xs focus:outline-none transition-all shadow-sm font-mono">
+                                               class="w-full px-3 py-2 bg-white border border-slate-200 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary rounded-xl text-xs focus:outline-none transition-all shadow-sm font-mono disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed">
                                     </div>
                                 </div>
                                 <p x-show="!((parseFloat(forms.edit.total_amount) > 0 && (parseFloat(forms.edit.initial_payment_amount) || 0) > parseFloat(forms.edit.total_amount)) || (parseFloat(forms.edit.initial_payment_percentage) || 0) > 100)"
@@ -1926,8 +1953,8 @@
                             </div>
                             <div class="space-y-1.5 w-full md:w-40">
                                 <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Payment Mode</label>
-                                <select x-model="forms.edit.payment_mode"
-                                        class="w-full px-3 py-2 bg-white border border-slate-200 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary rounded-xl text-xs focus:outline-none transition-all shadow-sm">
+                                <select x-model="forms.edit.payment_mode" :disabled="isEditFinanciallyRestricted"
+                                        class="w-full px-3 py-2 bg-white border border-slate-200 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary rounded-xl text-xs focus:outline-none transition-all shadow-sm disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed">
                                     @if(isset($paymentModes) && count($paymentModes) > 0)
                                         @foreach($paymentModes as $pm)
                                             <option value="{{ $pm->name }}">{{ $pm->name }}</option>
@@ -1943,21 +1970,21 @@
                             </div>
                             <div class="space-y-1.5 w-full md:w-40">
                                 <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Payment Date</label>
-                                <input type="date" x-model="forms.edit.initial_payment_date"
-                                       class="w-full px-3 py-2 bg-white border border-slate-200 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary rounded-xl text-xs focus:outline-none transition-all shadow-sm">
+                                <input type="date" x-model="forms.edit.initial_payment_date" :disabled="isEditFinanciallyRestricted"
+                                       class="w-full px-3 py-2 bg-white border border-slate-200 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary rounded-xl text-xs focus:outline-none transition-all shadow-sm disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed">
                             </div>
                         </div>
 
                         <div x-show="['Bank Transfer', 'Cheque', 'UPI'].includes(forms.edit.payment_mode)" class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-3 bg-slate-50/50 border border-slate-200/60 rounded-xl p-4 shadow-sm" x-transition>
                             <div class="space-y-1.5">
                                 <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block" x-text="forms.edit.payment_mode === 'UPI' ? 'UPI Number / Transaction ID' : 'Reference / Cheque No'"></label>
-                                <input type="text" x-model="forms.edit.reference_no" :placeholder="forms.edit.payment_mode === 'UPI' ? 'Enter UPI Number or Ref ID' : 'e.g. UTR / Cheque number'"
-                                       class="w-full px-3 py-2 bg-white border border-slate-200 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary rounded-xl text-xs focus:outline-none transition-all shadow-sm">
+                                <input type="text" x-model="forms.edit.reference_no" :disabled="isEditFinanciallyRestricted" :placeholder="forms.edit.payment_mode === 'UPI' ? 'Enter UPI Number or Ref ID' : 'e.g. UTR / Cheque number'"
+                                       class="w-full px-3 py-2 bg-white border border-slate-200 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary rounded-xl text-xs focus:outline-none transition-all shadow-sm disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed">
                             </div>
                             <div class="space-y-1.5">
                                 <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Bank Name</label>
-                                <select x-model="forms.edit.bank_id"
-                                        class="w-full px-3 py-2 bg-white border border-slate-200 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary rounded-xl text-xs focus:outline-none transition-all shadow-sm">
+                                <select x-model="forms.edit.bank_id" :disabled="isEditFinanciallyRestricted"
+                                        class="w-full px-3 py-2 bg-white border border-slate-200 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary rounded-xl text-xs focus:outline-none transition-all shadow-sm disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed">
                                     <option value="">Select Bank Account</option>
                                     <template x-for="bank in bankAccountsList" :key="bank.id">
                                         <option :value="bank.id" x-text="bank.name"></option>
@@ -1980,12 +2007,12 @@
                             <div class="space-y-3 md:col-span-2">
                                 <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Payment Plan</label>
                                 <div class="flex items-center gap-4 h-9">
-                                    <label class="flex items-center gap-1.5 text-xs font-semibold cursor-pointer">
-                                        <input type="radio" value="lump_sum" x-model="forms.edit.payment_plan" class="text-primary focus:ring-primary/20">
+                                    <label class="flex items-center gap-1.5 text-xs font-semibold" :class="isEditFinanciallyRestricted ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'">
+                                        <input type="radio" value="lump_sum" x-model="forms.edit.payment_plan" :disabled="isEditFinanciallyRestricted" class="text-primary focus:ring-primary/20">
                                         <span>Lump Sum (Full payment)</span>
                                     </label>
-                                    <label class="flex items-center gap-1.5 text-xs font-semibold cursor-pointer">
-                                        <input type="radio" value="emi" x-model="forms.edit.payment_plan" class="text-primary focus:ring-primary/20">
+                                    <label class="flex items-center gap-1.5 text-xs font-semibold" :class="isEditFinanciallyRestricted ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'">
+                                        <input type="radio" value="emi" x-model="forms.edit.payment_plan" :disabled="isEditFinanciallyRestricted" class="text-primary focus:ring-primary/20">
                                         <span>EMI / Installment Plan</span>
                                     </label>
                                 </div>
@@ -1994,20 +2021,20 @@
                                     <div class="grid grid-cols-3 gap-3 border border-slate-200/60 p-3 rounded-xl bg-slate-50/50">
                                         <div class="space-y-1">
                                             <label class="text-[9px] font-bold text-slate-400 uppercase block">No. of Installments</label>
-                                            <input type="number" x-model="forms.edit.emi_installment_count" min="1" placeholder="e.g. 12"
-                                                   class="w-full px-2.5 py-1.5 bg-white border border-slate-250 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary shadow-sm">
+                                            <input type="number" x-model="forms.edit.emi_installment_count" :disabled="isEditFinanciallyRestricted" min="1" placeholder="e.g. 12"
+                                                   class="w-full px-2.5 py-1.5 bg-white border border-slate-250 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary shadow-sm disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed">
                                         </div>
                                         <div class="space-y-1">
                                             <label class="text-[9px] font-bold text-slate-400 uppercase block">Frequency</label>
-                                            <select x-model="forms.edit.emi_frequency"
-                                                    class="w-full px-2.5 py-1.5 bg-white border border-slate-250 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary shadow-sm">
+                                            <select x-model="forms.edit.emi_frequency" :disabled="isEditFinanciallyRestricted"
+                                                    class="w-full px-2.5 py-1.5 bg-white border border-slate-250 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary shadow-sm disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed">
                                                 <option value="monthly">Monthly</option>
                                             </select>
                                         </div>
                                         <div class="space-y-1">
                                             <label class="text-[9px] font-bold text-slate-400 uppercase block">First Installment Date</label>
-                                            <input type="date" x-model="forms.edit.first_installment_date"
-                                                   class="w-full px-2.5 py-1.5 bg-white border border-slate-250 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary shadow-sm">
+                                            <input type="date" x-model="forms.edit.first_installment_date" :disabled="isEditFinanciallyRestricted"
+                                                   class="w-full px-2.5 py-1.5 bg-white border border-slate-250 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary shadow-sm disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed">
                                         </div>
                                     </div>
                                     {{-- Live Preview Block --}}
@@ -2042,12 +2069,12 @@
                             {{-- Discount Amount Input --}}
                             <div class="space-y-1.5">
                                 <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Discount Amount (₹)</label>
-                                <input type="number" step="0.01" min="0" x-model="forms.edit.final_discount"
+                                <input type="number" step="0.01" min="0" x-model="forms.edit.final_discount" :disabled="isEditFinanciallyRestricted"
                                        @input="recalculateAllTotals('edit')"
                                        @focus="if(parseFloat(forms.edit.final_discount) === 0 || forms.edit.final_discount === '0' || !forms.edit.final_discount) forms.edit.final_discount = ''"
                                        @blur="if(forms.edit.final_discount === '' || forms.edit.final_discount === null || forms.edit.final_discount === undefined) { forms.edit.final_discount = 0; recalculateAllTotals('edit'); }"
                                        placeholder="e.g. 50000"
-                                       class="w-full h-9 px-3 py-1.5 bg-rose-50/50 border border-rose-200 focus:bg-white focus:ring-4 focus:ring-rose-400/10 focus:border-rose-400 rounded-xl text-xs focus:outline-none transition-all font-mono shadow-sm">
+                                       class="w-full h-9 px-3 py-1.5 bg-rose-50/50 border border-rose-200 focus:bg-white focus:ring-4 focus:ring-rose-400/10 focus:border-rose-400 rounded-xl text-xs focus:outline-none transition-all font-mono shadow-sm disabled:bg-slate-100 disabled:border-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed">
                                 <template x-if="parseFloat(forms.edit.final_discount) > 0">
                                     <div class="amount-in-words-label text-[10px] text-amber-800 font-extrabold capitalize mt-1.5 px-2.5 py-1 rounded-lg bg-amber-50/90 border border-amber-200/80 tracking-wide transition-all leading-snug break-words block w-full shadow-xs" x-text="numberToWords(forms.edit.final_discount)"></div>
                                 </template>
@@ -2083,9 +2110,14 @@
                                   class="w-full px-3 py-2 bg-slate-50 border border-slate-250 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary rounded-xl text-xs focus:outline-none transition-all resize-none shadow-sm"></textarea>
                     </div>
                 </div>
-                <div class="px-6 py-4 border-t border-slate-200 flex items-center justify-end gap-2 bg-slate-50">
-                    <button type="button" @click="closeEditModal()" class="px-4 py-2 border border-slate-250 hover:bg-slate-100 text-slate-650 text-xs font-bold rounded-xl transition uppercase tracking-wider">Cancel</button>
-                    <button type="submit" class="px-5 py-2 rounded-xl bg-[#a38c29] hover:bg-[#8e7a23] text-white text-xs font-bold shadow-md shadow-[#a38c29]/20 uppercase transition tracking-wider">Save Changes</button>
+                <div class="px-6 py-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50">
+                    <div class="text-[11px] font-semibold text-rose-700" x-show="isEditFinanciallyRestricted" x-cloak>
+                        🔒 Unit & amount fields locked (<span x-text="activeSale.edit_restriction?.unit_label || 'Unit'"></span>) — only Registration Date & Notes can be updated.
+                    </div>
+                    <div class="flex items-center justify-end gap-2 ml-auto">
+                        <button type="button" @click="closeEditModal()" class="px-4 py-2 border border-slate-250 hover:bg-slate-100 text-slate-650 text-xs font-bold rounded-xl transition uppercase tracking-wider">Cancel</button>
+                        <button type="submit" class="px-5 py-2 rounded-xl bg-[#a38c29] hover:bg-[#8e7a23] text-white text-xs font-bold shadow-md shadow-[#a38c29]/20 uppercase transition tracking-wider">Save Changes</button>
+                    </div>
                 </div>
             </form>
         </div>
@@ -2427,6 +2459,13 @@ function salesApp() {
             if (typeof window.isErpDateLocked !== 'function') return false;
             return window.isErpDateLocked(sale.sale_date || sale.agreement_date || sale.created_at, 'financial');
         },
+        get isEditFinanciallyRestricted() {
+            return Boolean(this.activeSale?.edit_restriction?.is_restricted);
+        },
+        get editRestrictionMessage() {
+            return this.activeSale?.edit_restriction?.message || '';
+        },
+        originalEditMeta: { registration_date: '', notes: '' },
         async toggleSaleLock(sale) {
             if (!sale || !sale.id) return;
             try {
@@ -4280,6 +4319,10 @@ function salesApp() {
             this.recalculateAllTotals(mode);
         },
         removeUnitRow(index, mode = 'add') {
+            if (mode === 'edit' && this.isEditFinanciallyRestricted) {
+                this.showToast(this.editRestrictionMessage || 'Cannot remove units when EMI schedule or payments exist.', 'error');
+                return;
+            }
             if (this.forms[mode].units.length <= 1) {
                 this.showToast('At least one unit row is required in the sale contract.', 'error');
                 return;
@@ -4312,7 +4355,7 @@ function salesApp() {
                 index: index,
                 mode: mode,
                 doorNo: doorNo,
-                hasEmis: (mode === 'edit' && this.activeSale && this.activeSale.emis && this.activeSale.emis.length > 0),
+                hasEmis: (mode === 'edit' && this.activeSale && ((this.activeSale.customer_installments && this.activeSale.customer_installments.length > 0) || (this.activeSale.emis && this.activeSale.emis.length > 0))),
                 hasReceipts: (mode === 'edit' && this.activeSale && this.activeSale.receipts && this.activeSale.receipts.length > 0),
                 isEmiPlan: (mode === 'edit' && this.forms.edit.payment_plan === 'emi')
             };
@@ -5126,10 +5169,29 @@ function salesApp() {
                 // Calculate live summary totals immediately upon opening edit modal
                 this.recalculateAllTotals('edit');
 
+                // Pre-populate already booked units immediately so locked unit label never flickers before async fetch completes
+                this.availableUnits.edit = [];
+                this.forms.edit.units.forEach(u => {
+                    if (u.unit_id && !this.availableUnits.edit.some(au => au.id == u.unit_id)) {
+                        const activeSU = this.activeSale.sale_units?.find(su => su.unit_id == u.unit_id);
+                        const unitObj = activeSU?.unit || this.activeSale.unit;
+                        this.availableUnits.edit.push({
+                            id: u.unit_id,
+                            door_no: unitObj?.door_no || 'Current Unit',
+                            floor_name: unitObj?.floor?.name || '',
+                            floor_number: (unitObj?.floor?.floor_number !== undefined && unitObj?.floor?.floor_number !== null) ? Number(unitObj.floor.floor_number) : 0,
+                            built_up_area: unitObj?.built_up_area || 0,
+                            expected_rate_per_sqft: unitObj?.expected_rate_per_sqft || 0,
+                            expected_sale_amount: unitObj?.expected_sale_amount || 0,
+                            unit_type_name: unitObj?.unit_type?.name || '',
+                            unit_type_category: unitObj?.unit_type?.category || ''
+                        });
+                    }
+                });
+
                 // Load available units for project
                 if (this.forms.edit.project_id) {
                     const projectId = this.forms.edit.project_id;
-                    this.availableUnits.edit = [];
                     fetch(`{{ url('sales/available-units') }}/${projectId}`, {
                         headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
                     })
@@ -5176,11 +5238,27 @@ function salesApp() {
                     .catch(err => console.error(err));
                 }
                 this.modals.edit.open = true;
+                this.originalEditMeta = {
+                    registration_date: this.forms.edit.registration_date || '',
+                    notes: this.forms.edit.notes || ''
+                };
+                if (this.isEditFinanciallyRestricted) {
+                    this.errors = { financial_lock: [this.editRestrictionMessage] };
+                }
             })
             .catch(err => { console.error(err); this.showToast('Failed to load sale.', 'error'); });
         },
-        closeEditModal() { this.modals.edit.open = false; this.statusChange.pending = false; },
+        closeEditModal() { this.modals.edit.open = false; this.statusChange.pending = false; this.errors = {}; },
         submitEditSale() {
+            if (this.isEditFinanciallyRestricted) {
+                const regDate = this.forms.edit.registration_date || '';
+                const notes = this.forms.edit.notes || '';
+                if (regDate === this.originalEditMeta.registration_date && notes === this.originalEditMeta.notes) {
+                    this.errors = { financial_lock: [this.editRestrictionMessage] };
+                    this.$refs.editModalScroll?.scrollTo({ top: 0, behavior: 'smooth' });
+                    return;
+                }
+            }
             const paidEdit = parseFloat(this.forms.edit.initial_payment_amount) || 0;
             const totalEdit = parseFloat(this.forms.edit.total_contract_value) || parseFloat(this.forms.edit.total_amount) || parseFloat(this.forms.edit.sale_amount) || 0;
             if (totalEdit > 0 && paidEdit > totalEdit) {
@@ -5198,8 +5276,14 @@ function salesApp() {
             })
             .then(async res => {
                 let data = await res.json();
-                if (res.status === 422) { this.errors = data.errors || {}; }
-                else if (!res.ok) { this.showToast(data.error || 'Server error.', 'error'); }
+                if (res.status === 422) {
+                    this.errors = data.errors || {};
+                    const firstErr = data.errors ? Object.values(data.errors).flat()[0] : null;
+                    const errMsg = firstErr || data.message || 'Validation failed.';
+                    this.showToast(errMsg, 'error');
+                    this.$refs.editModalScroll?.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+                else if (!res.ok) { this.showToast(data.message || data.error || 'Server error.', 'error'); }
                 else { 
                     if (window.showSuccessModal) {
                         window.showSuccessModal('Sale Updated!', 'Sale Saved', 'The sale details have been updated successfully.', 'Sale record updated successfully.');

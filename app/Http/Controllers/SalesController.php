@@ -35,7 +35,7 @@ class SalesController extends Controller
             $defaultProject = $projectsList->firstWhere('is_active', true) ?? $projectsList->first();
             $request->merge(['project_id' => (string) $defaultProject->id]);
         }
-        $query = Sale::with(['project', 'unit.unitType', 'unit.floor', 'customer', 'broker', 'receipts', 'saleUnits.unit.floor', 'saleUnits.unit.unitType', 'extraWorks', 'statusLogs']);
+        $query = Sale::with(['project', 'unit.unitType', 'unit.floor', 'customer', 'broker', 'receipts', 'customerInstallments', 'saleUnits.unit.floor', 'saleUnits.unit.unitType', 'extraWorks', 'statusLogs']);
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
@@ -125,6 +125,7 @@ class SalesController extends Controller
         $sales = $query->orderByDesc('created_at')->get()->map(function ($sale) use ($refundsPaidBySale, $refundPaymentsBySale) {
             $sale->refund_paid = $refundsPaidBySale[$sale->id] ?? 0.00;
             $sale->refund_payments = $refundPaymentsBySale[$sale->id] ?? [];
+            $sale->setAttribute('edit_restriction', $this->getFinancialEditRestriction($sale));
             return $sale;
         });
         if ($request->wantsJson() || $request->ajax()) {
@@ -657,25 +658,52 @@ class SalesController extends Controller
     }
     public function show(int $id): JsonResponse
     {
-        $sale = Sale::with(['project', 'unit.floor', 'unit.unitType', 'customer', 'broker', 'statusLogs', 'receipts', 'brokerage', 'saleUnits.unit.floor', 'saleUnits.unit.unitType', 'extraWorks'])->findOrFail($id);
+        $sale = Sale::with(['project', 'unit.floor', 'unit.unitType', 'customer', 'broker', 'statusLogs', 'receipts', 'customerInstallments', 'brokerage', 'saleUnits.unit.floor', 'saleUnits.unit.unitType', 'extraWorks'])->findOrFail($id);
         $sale->status_logs = $sale->statusLogs;
+        $sale->setAttribute('edit_restriction', $this->getFinancialEditRestriction($sale));
         return response()->json(['sale' => $sale]);
     }
     public function update(Request $request, int $id): JsonResponse
     {
-        $sale = Sale::findOrFail($id);
+        $sale = Sale::with(['customerInstallments', 'receipts', 'brokerage', 'saleUnits.unit.floor', 'unit.floor', 'extraWorks'])->findOrFail($id);
         if ($sale->is_locked) {
             return response()->json([
                 'message' => 'This sale is locked by Super Admin. Unlock it first to make changes.',
             ], 423);
         }
         LockInPeriod::assertDateUnlocked($sale->sale_date ?? $sale->agreement_date ?? $sale->created_at, 'Sale Edit', 'financial');
+
+        $restriction = $this->getFinancialEditRestriction($sale);
+        if ($restriction['is_restricted']) {
+            if ($this->detectRestrictedFinancialChanges($sale, $request->all())) {
+                return response()->json([
+                    'message'          => $restriction['message'],
+                    'errors'           => [
+                        'financial_lock' => [$restriction['message']],
+                    ],
+                    'edit_restriction' => $restriction,
+                ], 422);
+            }
+
+            $metaValidated = $request->validate([
+                'registration_date' => ['nullable', 'date'],
+                'notes'             => ['nullable', 'string'],
+            ]);
+
+            $sale->update([
+                'registration_date' => !empty($metaValidated['registration_date']) ? $metaValidated['registration_date'] : null,
+                'notes'             => $metaValidated['notes'] ?? null,
+            ]);
+
+            $freshSale = $sale->fresh(['project', 'unit.floor', 'unit.unitType', 'customer', 'broker', 'receipts', 'customerInstallments', 'brokerage', 'saleUnits.unit.floor', 'saleUnits.unit.unitType', 'extraWorks']);
+            $freshSale->setAttribute('edit_restriction', $this->getFinancialEditRestriction($freshSale));
+
+            return response()->json(['sale' => $freshSale], 200);
+        }
+
         $validated = $request->validate([
             'sale_date'              => ['required', 'date'],
             'registration_date'      => ['nullable', 'date'],
-            'broker_involved'        => ['nullable', 'boolean'],
-            'broker_id'              => ['nullable', 'required_if:broker_involved,true', 'exists:brokers,id'],
-            'brokerage_status'       => ['nullable', Rule::in(['pending', 'partial', 'paid'])],
             'initial_payment_amount' => ['nullable', 'numeric', 'min:0'],
             'payment_mode'           => ['nullable', 'string'],
             'reference_no'           => ['nullable', 'string'],
@@ -698,7 +726,7 @@ class SalesController extends Controller
             'broker_id'              => ['nullable', 'required_if:broker_involved,true', 'exists:brokers,id'],
             'brokerage_type'         => ['nullable', Rule::in(['percentage', 'fixed'])],
             'brokerage_value'        => ['nullable', 'numeric', 'min:0'],
-            'brokerage_status'       => ['nullable', Rule::in(['pending', 'paid'])],
+            'brokerage_status'       => ['nullable', Rule::in(['pending', 'partial', 'payable', 'paid'])],
             'final_discount'         => ['nullable', 'numeric', 'min:0'],
             'extra_works'            => ['nullable', 'array'],
             'extra_works.*.description' => ['required', 'string'],
@@ -1830,5 +1858,258 @@ class SalesController extends Controller
                 ? "Sale {$sale->sale_number} has been locked."
                 : "Sale {$sale->sale_number} has been unlocked.",
         ]);
+    }
+
+    private function getFinancialEditRestriction(Sale $sale): array
+    {
+        $sale->loadMissing(['customerInstallments', 'receipts', 'saleUnits.unit.floor', 'unit.floor']);
+
+        $emiCount = $sale->customerInstallments->count();
+        $hasEmiGenerated = $emiCount > 0;
+
+        $validReceipts = $sale->receipts->filter(function ($r) {
+            $status = strtolower((string) ($r->realization_status ?? ''));
+            return !in_array($status, ['bounced', 'cancelled'], true) && (float) $r->amount > 0;
+        });
+
+        $receiptsCount = $validReceipts->count();
+        $totalPaid = round((float) $validReceipts->sum('amount'), 2);
+        $hasPaymentProceeded = $receiptsCount > 0 && $totalPaid > 0;
+
+        $unitNames = [];
+        if ($sale->saleUnits && $sale->saleUnits->isNotEmpty()) {
+            foreach ($sale->saleUnits as $su) {
+                if ($su->unit) {
+                    $door = trim((string) $su->unit->door_no);
+                    $floor = trim((string) ($su->unit->floor?->name ?? ''));
+                    if ($door !== '') {
+                        $unitNames[] = $floor !== '' ? "{$door} ({$floor})" : $door;
+                    }
+                }
+            }
+        } elseif ($sale->unit) {
+            $door = trim((string) $sale->unit->door_no);
+            $floor = trim((string) ($sale->unit->floor?->name ?? ''));
+            if ($door !== '') {
+                $unitNames[] = $floor !== '' ? "{$door} ({$floor})" : $door;
+            }
+        }
+
+        $unitNames = array_values(array_unique($unitNames));
+        $unitLabel = !empty($unitNames) ? implode(', ', $unitNames) : ($sale->sale_number ?: ('Sale #' . $sale->id));
+
+        $reasons = [];
+        if ($hasEmiGenerated) {
+            $reasons[] = "EMI schedule has been generated ({$emiCount} installment" . ($emiCount === 1 ? '' : 's') . ')';
+        }
+        if ($hasPaymentProceeded) {
+            $reasons[] = 'payment has already proceeded (₹' . number_format($totalPaid, 2) . " across {$receiptsCount} receipt" . ($receiptsCount === 1 ? '' : 's') . ')';
+        }
+
+        $isRestricted = $hasEmiGenerated || $hasPaymentProceeded;
+        $message = $isRestricted
+            ? "Cannot edit amount, units, or payment/EMI entries for Unit(s): {$unitLabel} because " . implode(' and ', $reasons) . '.'
+            : null;
+
+        return [
+            'is_restricted'         => $isRestricted,
+            'has_emi_generated'     => $hasEmiGenerated,
+            'emi_count'             => $emiCount,
+            'has_payment_proceeded' => $hasPaymentProceeded,
+            'receipts_count'        => $receiptsCount,
+            'total_paid'            => $totalPaid,
+            'unit_names'            => $unitNames,
+            'unit_label'            => $unitLabel,
+            'message'               => $message,
+        ];
+    }
+
+    private function detectRestrictedFinancialChanges(Sale $sale, array $payload): bool
+    {
+        if (array_key_exists('sale_date', $payload)) {
+            $existingSaleDate = $sale->sale_date ? $sale->sale_date->format('Y-m-d') : '';
+            $submittedSaleDate = !empty($payload['sale_date'])
+                ? \Carbon\Carbon::parse($payload['sale_date'])->format('Y-m-d')
+                : '';
+            if ($existingSaleDate !== $submittedSaleDate) {
+                return true;
+            }
+        }
+
+        if (array_key_exists('payment_plan', $payload)) {
+            $existingPlan = $sale->payment_plan ?: 'lump_sum';
+            if ($existingPlan !== (string) $payload['payment_plan']) {
+                return true;
+            }
+            if ($existingPlan === 'emi') {
+                if (array_key_exists('emi_installment_count', $payload)
+                    && (int) ($sale->emi_installment_count ?? 12) !== (int) $payload['emi_installment_count']) {
+                    return true;
+                }
+                if (array_key_exists('emi_frequency', $payload)
+                    && ($sale->emi_frequency ?: 'monthly') !== (string) ($payload['emi_frequency'] ?: 'monthly')) {
+                    return true;
+                }
+                if (!empty($sale->first_installment_date) && array_key_exists('first_installment_date', $payload)) {
+                    $existingFirst = \Carbon\Carbon::parse($sale->first_installment_date)->format('Y-m-d');
+                    $submittedFirst = !empty($payload['first_installment_date'])
+                        ? \Carbon\Carbon::parse($payload['first_installment_date'])->format('Y-m-d')
+                        : '';
+                    if ($existingFirst !== $submittedFirst) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        if (array_key_exists('final_discount', $payload)
+            && abs((float) ($sale->final_discount ?? 0) - (float) ($payload['final_discount'] ?? 0)) > 0.01) {
+            return true;
+        }
+
+        if (array_key_exists('broker_involved', $payload)) {
+            $existingBroker = $sale->brokerage;
+            $submittedBrokerInvolved = filter_var($payload['broker_involved'], FILTER_VALIDATE_BOOLEAN);
+            if ((bool) $existingBroker !== $submittedBrokerInvolved) {
+                return true;
+            }
+            if ($existingBroker) {
+                if ((int) $existingBroker->broker_id !== (int) ($payload['broker_id'] ?? 0)) {
+                    return true;
+                }
+                $existingBType = $existingBroker->commission_type ?: 'percentage';
+                if ($existingBType !== (string) ($payload['brokerage_type'] ?? 'percentage')) {
+                    return true;
+                }
+                $existingBVal = $existingBType === 'percentage'
+                    ? (float) ($existingBroker->commission_percent ?? 0)
+                    : (float) ($existingBroker->commission_amount ?? 0);
+                if (abs($existingBVal - (float) ($payload['brokerage_value'] ?? 0)) > 0.01) {
+                    return true;
+                }
+                if (($existingBroker->status ?: 'pending') !== (string) ($payload['brokerage_status'] ?? 'pending')) {
+                    return true;
+                }
+            }
+        }
+
+        if (array_key_exists('initial_payment_amount', $payload)) {
+            $initialReceipt = $sale->receipts->firstWhere('remarks', 'Initial payment at sale creation');
+            $existingInitAmt = $initialReceipt ? (float) $initialReceipt->amount : 0.0;
+            $submittedInitAmt = (float) ($payload['initial_payment_amount'] ?? 0);
+            if (abs($existingInitAmt - $submittedInitAmt) > 0.01) {
+                return true;
+            }
+            if ($initialReceipt && $existingInitAmt > 0) {
+                if (array_key_exists('payment_mode', $payload)
+                    && (string) ($initialReceipt->payment_mode ?? '') !== (string) ($payload['payment_mode'] ?? '')) {
+                    return true;
+                }
+                if (array_key_exists('reference_no', $payload)
+                    && (string) ($initialReceipt->reference_no ?? '') !== (string) ($payload['reference_no'] ?? '')) {
+                    return true;
+                }
+                if (array_key_exists('bank_id', $payload)
+                    && (string) ($initialReceipt->bank_id ?? '') !== (string) ($payload['bank_id'] ?? '')) {
+                    return true;
+                }
+                if (array_key_exists('initial_payment_date', $payload)) {
+                    $existingRecDate = $initialReceipt->receipt_date
+                        ? \Carbon\Carbon::parse($initialReceipt->receipt_date)->format('Y-m-d')
+                        : '';
+                    $submittedRecDate = !empty($payload['initial_payment_date'])
+                        ? \Carbon\Carbon::parse($payload['initial_payment_date'])->format('Y-m-d')
+                        : '';
+                    if ($existingRecDate !== $submittedRecDate) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        if (array_key_exists('extra_works', $payload)) {
+            $submittedExtra = is_array($payload['extra_works']) ? array_values($payload['extra_works']) : [];
+            $existingExtra = $sale->extraWorks->values();
+            if (count($submittedExtra) !== $existingExtra->count()) {
+                return true;
+            }
+            foreach ($existingExtra as $idx => $ew) {
+                $row = $submittedExtra[$idx] ?? null;
+                if (!$row) {
+                    return true;
+                }
+                if ((string) $ew->description !== (string) ($row['description'] ?? '')) {
+                    return true;
+                }
+                if ((string) ($ew->gst_type ?? 'none') !== (string) ($row['gst_type'] ?? 'none')) {
+                    return true;
+                }
+                if (abs((float) ($ew->gst_percentage ?? 0) - (float) ($row['gst_percentage'] ?? 0)) > 0.01) {
+                    return true;
+                }
+                $expectedDisplayAmt = ($ew->gst_type === 'inclusive') ? (float) $ew->line_total : (float) $ew->amount;
+                if (abs($expectedDisplayAmt - (float) ($row['amount'] ?? 0)) > 0.05) {
+                    return true;
+                }
+            }
+        }
+
+        if (array_key_exists('units', $payload)) {
+            $submittedUnits = is_array($payload['units']) ? array_values($payload['units']) : [];
+            if ($sale->saleUnits->isNotEmpty()) {
+                $existingUnits = $sale->saleUnits->values();
+                if (count($submittedUnits) !== $existingUnits->count()) {
+                    return true;
+                }
+                foreach ($existingUnits as $idx => $su) {
+                    $row = $submittedUnits[$idx] ?? null;
+                    if (!$row) {
+                        return true;
+                    }
+                    if ((int) $su->unit_id !== (int) ($row['unit_id'] ?? 0)) {
+                        return true;
+                    }
+                    if (abs((float) $su->base_amount - (float) ($row['sale_amount'] ?? 0)) > 0.05) {
+                        return true;
+                    }
+                    if (abs((float) $su->rate_per_sqft - (float) ($row['sale_rate_per_sqft'] ?? $row['rate_per_sqft'] ?? 0)) > 0.05) {
+                        return true;
+                    }
+                    if (array_key_exists('gst_amount', $row) && $row['gst_amount'] !== '' && $row['gst_amount'] !== null
+                        && abs((float) $su->gst_amount - (float) $row['gst_amount']) > 0.05) {
+                        return true;
+                    }
+                    if (array_key_exists('rate_per_sqft', $row) && $su->unit) {
+                        $isParking = $su->unit->unitType && (
+                            strtolower((string) $su->unit->unitType->name) === 'parking'
+                            || strtolower((string) $su->unit->unitType->category) === 'parking'
+                        );
+                        if (!$isParking && abs((float) $su->unit->expected_rate_per_sqft - (float) $row['rate_per_sqft']) > 0.05) {
+                            return true;
+                        }
+                    }
+                }
+            } elseif ($sale->unit_id) {
+                if (count($submittedUnits) !== 1) {
+                    return true;
+                }
+                $row = $submittedUnits[0] ?? [];
+                if ((int) $sale->unit_id !== (int) ($row['unit_id'] ?? 0)) {
+                    return true;
+                }
+                if (abs((float) $sale->sale_amount - (float) ($row['sale_amount'] ?? 0)) > 0.05) {
+                    return true;
+                }
+                if (abs((float) $sale->rate_per_sqft - (float) ($row['sale_rate_per_sqft'] ?? $row['rate_per_sqft'] ?? 0)) > 0.05) {
+                    return true;
+                }
+                if (array_key_exists('gst_amount', $row) && $row['gst_amount'] !== '' && $row['gst_amount'] !== null
+                    && abs((float) $sale->gst_amount - (float) $row['gst_amount']) > 0.05) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 }
