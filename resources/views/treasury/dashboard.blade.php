@@ -395,139 +395,37 @@
              };
          },
 
-         async exportToPdf() {
+         exportToPdf() {
              try {
                  const data = this.buildTreasuryExportData();
                  if (!data) return;
 
-                 if (!window.ErpPdfReport || typeof window.ErpPdfReport.generate !== 'function') {
-                     alert('PDF generator is still loading. Please try again in a moment.');
-                     return;
-                 }
-
-                 const fmtNum = (n) => {
-                     const num = parseFloat(n);
-                     if (isNaN(num)) return '0.00';
-                     return num.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                 const payload = {
+                     ...data,
+                     project_id: this.selectedProjectId || ''
                  };
 
-                 const dirPdfRows = data.directoryRows.map((r) => ({
-                     sl: String(r.sl),
-                     bank: `${r.bank_name}\n${r.account_meta}`,
-                     account_no: r.account_no,
-                     ifsc_branch: r.ifsc_branch,
-                     realized: `${r.realized_count} (${fmtNum(r.realized_amt)})`,
-                     pending: `${r.pending_count} (${fmtNum(r.pending_amt)})`,
-                     debits: fmtNum(r.debit_amt),
-                     balance: fmtNum(r.balance_amt)
-                 }));
+                 const form = document.createElement('form');
+                 form.method = 'POST';
+                 form.action = '{{ route('treasury.export-pdf') }}';
+                 form.target = '_blank';
+                 form.style.display = 'none';
 
-                 const extraTables = [];
-                 if (data.txnRows.length > 0) {
-                     extraTables.push({
-                         heading: 'BANK TRANSACTION STATEMENT ENTRIES',
-                         fontSize: 6.2,
-                         headFontSize: 5.8,
-                         columns: [
-                             { header: 'SL NO',                  dataKey: 'sl',          align: 'center', width: 9 },
-                             { header: 'BANK ACCOUNT',           dataKey: 'bank_name',   align: 'left',   width: 24 },
-                             { header: 'DATE',                   dataKey: 'date',        align: 'center', width: 17 },
-                             { header: 'VOUCHER / REF NO.',      dataKey: 'voucher_ref', align: 'left',   width: 30 },
-                             { header: 'PARTICULARS / CUSTOMER', dataKey: 'particulars', align: 'left',   width: 44 },
-                             { header: 'INSTRUMENT',             dataKey: 'instrument',  align: 'center', width: 25 },
-                             { header: 'TYPE',                   dataKey: 'type',        align: 'center', width: 13 },
-                             { header: 'CREDIT (Rs.)',           dataKey: 'credit',      align: 'center', width: 22 },
-                             { header: 'DEBIT (Rs.)',            dataKey: 'debit',       align: 'center', width: 22 },
-                             { header: 'BALANCE (Rs.)',          dataKey: 'balance',     align: 'center', width: 24 }
-                         ],
-                         rows: data.txnRows.map((t) => ({
-                             sl: String(t.sl),
-                             bank_name: t.bank_name,
-                             date: t.date,
-                             voucher_ref: t.voucher_ref,
-                             particulars: t.particulars,
-                             instrument: t.instrument,
-                             type: t.type.toUpperCase(),
-                             credit: t.credit_amt > 0 ? fmtNum(t.credit_amt) : '—',
-                             debit: t.debit_amt > 0 ? fmtNum(t.debit_amt) : '—',
-                             balance: fmtNum(t.balance_amt)
-                         })),
-                         summaryRow: [
-                             { content: 'TOTAL STATEMENT SUMMARY', colSpan: 7, styles: { halign: 'center', fontStyle: 'bold' } },
-                             { content: fmtNum(data.txnTotals.creditAmt), styles: { halign: 'center', fontStyle: 'bold' } },
-                             { content: fmtNum(data.txnTotals.debitAmt), styles: { halign: 'center', fontStyle: 'bold' } },
-                             { content: `${data.txnRows.length} Entries`, styles: { halign: 'center', fontStyle: 'bold' } }
-                         ],
-                         didParseCell(cellData) {
-                             if (cellData.section !== 'body') return;
-                             const key = cellData.column.dataKey;
-                             const raw = String(cellData.cell.raw ?? '').trim();
-                             if (key === 'type') {
-                                 cellData.cell.styles.fontStyle = 'bold';
-                                 cellData.cell.styles.textColor = raw === 'DEBIT' ? [185, 28, 28] : [4, 120, 87];
-                             } else if (key === 'credit' && raw !== '—') {
-                                 cellData.cell.styles.fontStyle = 'bold';
-                                 cellData.cell.styles.textColor = [4, 120, 87];
-                             } else if (key === 'debit' && raw !== '—') {
-                                 cellData.cell.styles.fontStyle = 'bold';
-                                 cellData.cell.styles.textColor = [185, 28, 28];
-                             } else if (key === 'balance') {
-                                 cellData.cell.styles.fontStyle = 'bold';
-                             }
-                         }
-                     });
-                 }
+                 const tokenInput = document.createElement('input');
+                 tokenInput.type = 'hidden';
+                 tokenInput.name = '_token';
+                 tokenInput.value = document.getElementsByName('csrf-token')[0]?.getAttribute('content') || '{{ csrf_token() }}';
+                 form.appendChild(tokenInput);
 
-                 const pdfTitle = data.selectedBankLabel !== 'All Bank Accounts'
-                     ? `${data.selectedBankLabel.toUpperCase()} — TREASURY & BANK STATEMENT`
-                     : 'COMPANY BANK ACCOUNTS & TREASURY DIRECTORY';
+                 const payloadInput = document.createElement('input');
+                 payloadInput.type = 'hidden';
+                 payloadInput.name = 'payload';
+                 payloadInput.value = JSON.stringify(payload);
+                 form.appendChild(payloadInput);
 
-                 await window.ErpPdfReport.generate({
-                     orientation: 'landscape',
-                     title: pdfTitle,
-                     projectName: data.selectedProj,
-                     filename: data.baseFilename,
-                     fontSize: 6.8,
-                     headFontSize: 6.2,
-                     columns: [
-                         { header: 'SL NO',                    dataKey: 'sl',          align: 'center', width: 10 },
-                         { header: 'BANK / ACCOUNT DETAILS',   dataKey: 'bank',        align: 'left',   width: 42 },
-                         { header: 'ACCOUNT NUMBER',           dataKey: 'account_no',  align: 'center', width: 26 },
-                         { header: 'IFSC & BRANCH',            dataKey: 'ifsc_branch', align: 'center', width: 32 },
-                         { header: 'REALIZED INSTRUMENTS (Rs.)',dataKey: 'realized',   align: 'center', width: 30 },
-                         { header: 'PENDING CHEQUES (Rs.)',    dataKey: 'pending',     align: 'center', width: 28 },
-                         { header: 'BANK DEBITS (Rs.)',        dataKey: 'debits',      align: 'center', width: 26 },
-                         { header: 'CURRENT BALANCE (Rs.)',    dataKey: 'balance',     align: 'center', width: 28 }
-                     ],
-                     rows: dirPdfRows,
-                     summaryRow: [
-                         { content: 'TOTAL BANK ACCOUNTS SUMMARY', colSpan: 4, styles: { halign: 'center', fontStyle: 'bold' } },
-                         { content: fmtNum(data.directoryTotals.realizedAmt), styles: { halign: 'center', fontStyle: 'bold' } },
-                         { content: fmtNum(data.directoryTotals.pendingAmt), styles: { halign: 'center', fontStyle: 'bold' } },
-                         { content: fmtNum(data.directoryTotals.debitAmt), styles: { halign: 'center', fontStyle: 'bold' } },
-                         { content: fmtNum(data.directoryTotals.balanceAmt), styles: { halign: 'center', fontStyle: 'bold' } }
-                     ],
-                     didParseCell(cellData) {
-                         if (cellData.section !== 'body') return;
-                         const key = cellData.column.dataKey;
-                         if (key === 'bank' || key === 'sl') {
-                             cellData.cell.styles.fontStyle = 'bold';
-                         } else if (key === 'realized') {
-                             cellData.cell.styles.fontStyle = 'bold';
-                             cellData.cell.styles.textColor = [4, 120, 87];
-                         } else if (key === 'pending') {
-                             cellData.cell.styles.fontStyle = 'bold';
-                             cellData.cell.styles.textColor = [180, 83, 9];
-                         } else if (key === 'debits') {
-                             cellData.cell.styles.fontStyle = 'bold';
-                             cellData.cell.styles.textColor = [185, 28, 28];
-                         } else if (key === 'balance') {
-                             cellData.cell.styles.fontStyle = 'bold';
-                             cellData.cell.styles.textColor = [138, 117, 34];
-                         }
-                     },
-                     extraTables
-                 });
+                 document.body.appendChild(form);
+                 form.submit();
+                 document.body.removeChild(form);
              } catch (err) {
                  console.error('Export PDF Error:', err);
                  alert('An error occurred during PDF export: ' + err.message);
@@ -1779,5 +1677,4 @@
 
 </div>
 
-@include('partials.common-pdf-report')
 </x-erp-layout>

@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\CompanyBankAccount;
 use App\Models\Receipt;
+use App\Services\PdfExportService;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
 use Carbon\Carbon;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -17,6 +19,63 @@ class TreasuryController extends Controller
     /**
      * Show the treasury dashboard.
      */
+    public function exportPdf(Request $request, PdfExportService $pdf): Response
+    {
+        $rawPayload = (string) $request->input('payload', '{}');
+        $payload = json_decode($rawPayload, true);
+        if (!is_array($payload)) {
+            $payload = [];
+        }
+
+        $projectId = trim((string) ($payload['project_id'] ?? $request->input('project_id', '')));
+        $project = ($projectId !== '' && $projectId !== 'all')
+            ? \App\Models\Project::find($projectId)
+            : null;
+
+        $selectedProj = (string) ($payload['selectedProj'] ?? $project?->name ?? 'All Projects');
+        $selectedBankLabel = (string) ($payload['selectedBankLabel'] ?? 'All Bank Accounts');
+        $selectedContractor = (string) ($payload['selectedContractor'] ?? 'All Contractors');
+        $selectedVendor = (string) ($payload['selectedVendor'] ?? 'All Vendors');
+
+        $directoryRows = is_array($payload['directoryRows'] ?? null) ? $payload['directoryRows'] : [];
+        $directoryTotals = is_array($payload['directoryTotals'] ?? null) ? $payload['directoryTotals'] : [];
+        $txnRows = is_array($payload['txnRows'] ?? null) ? $payload['txnRows'] : [];
+        $txnTotals = is_array($payload['txnTotals'] ?? null) ? $payload['txnTotals'] : [];
+
+        $reportTitle = $selectedBankLabel !== 'All Bank Accounts'
+            ? strtoupper($selectedBankLabel) . ' - TREASURY & BANK STATEMENT'
+            : 'TREASURY & BANK STATEMENT';
+
+        $filterParts = [
+            'Bank: ' . $selectedBankLabel,
+            'Contractor: ' . $selectedContractor,
+            'Vendor: ' . $selectedVendor,
+            'Accounts: ' . count($directoryRows),
+            'Entries: ' . count($txnRows),
+        ];
+
+        $baseFilename = (string) ($payload['baseFilename'] ?? 'Treasury_Bank_Statement');
+        $filename = $baseFilename . '_' . now('Asia/Kolkata')->format('Y-m-d') . '.pdf';
+
+        return $pdf->streamView('pdf.treasury_statement', [
+            'directoryRows' => $directoryRows,
+            'directoryTotals' => $directoryTotals,
+            'txnRows' => $txnRows,
+            'txnTotals' => $txnTotals,
+            'project' => $project,
+            'projectName' => $selectedProj,
+            'reportTitle' => $reportTitle,
+            'filterSummary' => implode('  |  ', $filterParts),
+        ], $filename, [
+            'format' => 'A4-L',
+            'margin_left' => 8,
+            'margin_right' => 8,
+            'margin_top' => 34,
+            'margin_bottom' => 13,
+            'download' => $request->boolean('download'),
+        ]);
+    }
+
  public function dashboard(Request $request): View|JsonResponse
     {
         $projects = \App\Models\Project::orderBy('name')->get(['id', 'name', 'is_active']);

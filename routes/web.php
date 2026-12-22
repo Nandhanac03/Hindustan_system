@@ -699,6 +699,7 @@ Route::middleware(['auth', 'system.active', 'module.permission'])->group(functio
     Route::get('/vouchers/{id}/payment-voucher-print', [\App\Http\Controllers\VoucherController::class, 'printPaymentVoucher'])->name('vouchers.payment-voucher-print');
 
     Route::get('/treasury/dashboard', [\App\Http\Controllers\TreasuryController::class, 'dashboard'])->name('treasury.dashboard');
+    Route::post('/treasury/export-pdf', [\App\Http\Controllers\TreasuryController::class, 'exportPdf'])->name('treasury.export-pdf');
     Route::get('/treasury/report', [\App\Http\Controllers\TreasuryController::class, 'report'])->name('treasury.report');
     
     // Outward Payments Workflow (Screens 5.5 - 5.6)
