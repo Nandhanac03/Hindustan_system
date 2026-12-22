@@ -11,6 +11,7 @@ class PayrollSalary extends Model
 {
     protected $fillable = [
         'system_id',
+        'project_id',
         'salary_head_id',
         'employee_id',
         'payroll_month',
@@ -50,6 +51,11 @@ class PayrollSalary extends Model
         'net_salary' => 'decimal:2',
         'payment_date' => 'date',
     ];
+
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(Project::class, 'project_id');
+    }
 
     public function salaryHead(): BelongsTo
     {

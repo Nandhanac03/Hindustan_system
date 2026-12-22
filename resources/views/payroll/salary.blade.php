@@ -59,6 +59,7 @@
 
         $salaryDetailsMap[$s->id] = [
             'id' => $s->id,
+            'project_name' => $s->project?->name ?? '—',
             'employee_name' => $emp?->name ?? 'Employee',
             'employee_code' => $emp?->employee_id ?? 'N/A',
             'designation' => $emp?->designation ?: 'Staff',
@@ -75,8 +76,9 @@
     $defaultAddHeadId = (string) old('salary_head_id', ($headId && $headId !== 'all') ? $headId : '');
     $defaultAddMonth = (string) old('payroll_month', $defaultAddHeadId !== '' ? ($headsNameMap[$defaultAddHeadId] ?? '') : '');
     $salaryAddInit = [
-        'openAdd' => (bool) session('open_add_salary', false),
+        'openAdd' => (bool) session('open_add_salary', false) || $errors->has('project_id') || $errors->has('employee_id'),
         'warning' => (string) (session('warning') ?? ''),
+        'project_id' => (string) old('project_id', $defaultProjectId ?? ''),
         'salary_head_id' => $defaultAddHeadId,
         'payroll_month' => $defaultAddMonth,
         'employee_id' => (string) old('employee_id', ''),
@@ -85,12 +87,25 @@
         'deductions' => old('deductions', 0),
         'status' => (string) old('status', 'Pending'),
     ];
+    $projectsListData = $projects->map(fn($p) => [
+        'id' => (string) $p->id,
+        'name' => $p->name,
+        'is_active' => (bool) $p->is_active,
+    ])->values();
+    $salaryFilterInit = [
+        'project_id' => (string) ($projectFilter ?? ($defaultProjectId ?: 'all')),
+        'head_id' => (string) ($headId ?: 'all'),
+        'status' => (string) ($statusFilter ?: 'all'),
+        'default_project_id' => (string) ($defaultProjectId ?? 'all'),
+    ];
 @endphp
 <script>
     window.__salaryEmployeesMap = @json($employeesMapData);
     window.__salaryDetailsMap = @json($salaryDetailsMap);
     window.__salaryHeadsMap = @json($headsNameMap);
     window.__salaryAddInit = @json($salaryAddInit);
+    window.__salaryProjectsList = @json($projectsListData);
+    window.__salaryFilterInit = @json($salaryFilterInit);
 </script>
 <div class="space-y-6 p-4 sm:p-6" style="font-family: 'Plus Jakarta Sans', sans-serif;" x-data="{
     openAdd: Boolean((window.__salaryAddInit || {}).openAdd),
@@ -101,12 +116,67 @@
     deleteAction: '',
     deleteName: '',
     search: '',
+    projectFilterDropdownOpen: false,
+    projectFilterSearch: '',
+    headFilterDropdownOpen: false,
+    statusFilterDropdownOpen: false,
+    projectsList: window.__salaryProjectsList || [],
+    defaultProjectId: (window.__salaryFilterInit || {}).default_project_id || 'all',
+    filters: {
+        project_id: (window.__salaryFilterInit || {}).project_id || 'all',
+        head_id: (window.__salaryFilterInit || {}).head_id || 'all',
+        status: (window.__salaryFilterInit || {}).status || 'all'
+    },
+    get selectedFilterProjectName() {
+        if (!this.filters.project_id || this.filters.project_id === 'all') return 'All Projects';
+        const found = (this.projectsList || []).find(p => String(p.id) === String(this.filters.project_id));
+        return found ? found.name : 'All Projects';
+    },
+    getFilteredFilterProjects(q) {
+        const list = this.projectsList || [];
+        const term = (q || '').trim().toLowerCase();
+        if (!term) return list;
+        return list.filter(p => (p.name || '').toLowerCase().includes(term));
+    },
+    selectFilterProject(val) {
+        this.filters.project_id = String(val);
+        this.projectFilterDropdownOpen = false;
+        this.projectFilterSearch = '';
+        this.$nextTick(() => this.$refs.filterForm?.submit());
+    },
+    get selectedFilterHeadName() {
+        if (!this.filters.head_id || this.filters.head_id === 'all') return 'All Payroll Heads';
+        return (this.headsMap || {})[this.filters.head_id] || 'All Payroll Heads';
+    },
+    selectFilterHead(val) {
+        this.filters.head_id = String(val);
+        this.headFilterDropdownOpen = false;
+        this.$nextTick(() => this.$refs.filterForm?.submit());
+    },
+    get selectedFilterStatusName() {
+        if (!this.filters.status || this.filters.status === 'all') return 'All Statuses';
+        return this.filters.status;
+    },
+    selectFilterStatus(val) {
+        this.filters.status = String(val);
+        this.statusFilterDropdownOpen = false;
+        this.$nextTick(() => this.$refs.filterForm?.submit());
+    },
+    resetFilters() {
+        this.search = '';
+        this.projectFilterSearch = '';
+        this.filters.project_id = this.defaultProjectId || 'all';
+        this.filters.head_id = 'all';
+        this.filters.status = 'all';
+        window.location.href = '{{ route('payroll.salary.index') }}';
+    },
     employeesMap: window.__salaryEmployeesMap || {},
     detailsMap: window.__salaryDetailsMap || {},
     headsMap: window.__salaryHeadsMap || {},
     addWarning: (window.__salaryAddInit || {}).warning || '',
-    viewItem: { employee_name: '', employee_code: '', designation: '', head_name: '', status: '', total_earnings: 0, total_deductions: 0, net_salary: 0, earnings: [], deductions: [] },
+    viewItem: { project_name: '', employee_name: '', employee_code: '', designation: '', head_name: '', status: '', total_earnings: 0, total_deductions: 0, net_salary: 0, earnings: [], deductions: [] },
     addForm: {
+        project_id: (window.__salaryAddInit || {}).project_id || '{{ $defaultProjectId ?? '' }}',
         salary_head_id: (window.__salaryAddInit || {}).salary_head_id || '',
         payroll_month: (window.__salaryAddInit || {}).payroll_month || '',
         employee_id: (window.__salaryAddInit || {}).employee_id || '',
@@ -155,7 +225,7 @@
         const gross = parseFloat(this.addForm.allowances || 0) + parseFloat(this.addForm.overtime_pay || 0);
         return Math.max(0, gross - parseFloat(this.addForm.deductions || 0)).toFixed(2);
     },
-    editItem: { id: null, employee_name: '', working_days: 26, present_days: 26, leave_days: 0, overtime_hours: 0, basic_salary: 0, hra: 0, allowances: 0, overtime_pay: 0, deductions: 0, payment_date: '', payment_mode: 'Bank Transfer', status: 'Pending', remarks: '' },
+    editItem: { id: null, project_id: '{{ $defaultProjectId ?? '' }}', employee_name: '', working_days: 26, present_days: 26, leave_days: 0, overtime_hours: 0, basic_salary: 0, hra: 0, allowances: 0, overtime_pay: 0, deductions: 0, payment_date: '', payment_mode: 'Bank Transfer', status: 'Pending', remarks: '' },
     payItem: { id: null, employee_name: '', employee_code: '', head_name: '', net_salary: 0, lop_amount: 0, company_bank_account_id: '{{ $bankAccounts->first()?->id ?? '' }}', payment_date: '{{ now()->toDateString() }}', payment_mode: 'Bank Transfer', payment_reference: '', remarks: '' },
     initView(id) {
         if (this.detailsMap[id]) {
@@ -185,6 +255,7 @@
     initEdit(item) {
         this.editItem = {
             id: item.id,
+            project_id: item.project_id ? String(item.project_id) : '{{ $defaultProjectId ?? '' }}',
             employee_name: item.employee ? item.employee.name : '',
             working_days: item.working_days || 26,
             present_days: item.present_days || 26,
@@ -331,47 +402,210 @@
         </div>
     </div>
 
-    {{-- Filter & Batch Generate Bar --}}
-    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col xl:flex-row xl:items-center justify-between gap-3 text-xs">
-        <div class="flex flex-wrap items-center gap-2.5 flex-1">
-            <form method="GET" action="{{ route('payroll.salary.index') }}" class="flex flex-wrap items-center gap-2.5">
-                <select name="head_id" onchange="this.form.submit()" class="px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 font-bold text-slate-700 cursor-pointer">
-                    <option value="all">All Payroll Heads</option>
+    {{-- Ultra-Clean Modern Light Search & Filter Panel (Unit Master Design) --}}
+    <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm space-y-3 transition-all">
+        <form x-ref="filterForm" method="GET" action="{{ route('payroll.salary.index') }}" class="hidden">
+            <input type="hidden" name="project_id" :value="filters.project_id">
+            <input type="hidden" name="head_id" :value="filters.head_id">
+            <input type="hidden" name="status" :value="filters.status">
+        </form>
+
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 flex-1">
+                {{-- Pro Light Search Input --}}
+                <div class="relative group">
+                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                        <svg class="w-4 h-4 text-[#a38c29] group-focus-within:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                        </svg>
+                    </div>
+                    <input type="text" placeholder="Search employee name or code..."
+                           x-model="search"
+                           class="w-full erp-search-input placeholder-slate-400">
+                    <div class="absolute inset-y-0 right-0 pr-2 flex items-center">
+                        <button type="button" x-show="search" @click="search = ''" x-cloak
+                                class="p-1 rounded-md bg-slate-200/70 hover:bg-rose-500 hover:text-white text-slate-600 transition" title="Clear Search">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </button>
+                    </div>
+                </div>
+
+                {{-- Project Filter (Custom Searchable Gold Popover, Default Active Project) --}}
+                <div class="relative" @click.outside="projectFilterDropdownOpen = false">
+                    <div @click="projectFilterDropdownOpen = !projectFilterDropdownOpen; headFilterDropdownOpen = false; statusFilterDropdownOpen = false; if (projectFilterDropdownOpen) { $nextTick(() => $refs.filterProjectSearchInput?.focus()); }"
+                         class="erp-dropdown-trigger"
+                         :class="projectFilterDropdownOpen ? 'active' : ''">
+                        <div class="flex items-center gap-2 truncate min-w-0 flex-1">
+                            <svg class="w-4 h-4 shrink-0 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21h18M5 21V7l8-4v18m6 0V11l-6-3"/>
+                            </svg>
+                            <span class="truncate font-extrabold text-slate-800" x-text="selectedFilterProjectName"></span>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0 ml-1">
+                            <template x-if="filters.project_id && filters.project_id !== 'all'">
+                                <span @click.stop="selectFilterProject('all')" class="p-0.5 text-slate-400 hover:text-rose-600 rounded-full hover:bg-slate-100 transition cursor-pointer" title="Show all projects">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                                </span>
+                            </template>
+                            <svg class="w-3.5 h-3.5 transition-transform duration-200 shrink-0 text-[#a38c29]" :class="projectFilterDropdownOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                            </svg>
+                        </div>
+                    </div>
+
+                    <div x-show="projectFilterDropdownOpen" x-transition
+                         class="erp-dropdown-popover"
+                         style="display: none;">
+                        <div class="p-2 bg-slate-50 border-b border-slate-100 sticky top-0 z-10">
+                            <div class="relative">
+                                <svg class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                                </svg>
+                                <input type="text" x-model="projectFilterSearch" x-ref="filterProjectSearchInput" placeholder="Search project..."
+                                       class="w-full pl-8 pr-7 py-1.5 bg-white border border-slate-200 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/10 rounded-xl text-xs focus:outline-none transition-all placeholder:text-slate-400 font-medium"
+                                       @keydown.escape="projectFilterDropdownOpen = false">
+                                <template x-if="projectFilterSearch">
+                                    <button type="button" @click="projectFilterSearch = ''; $refs.filterProjectSearchInput?.focus()" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">✕</button>
+                                </template>
+                            </div>
+                        </div>
+                        <div class="overflow-y-auto divide-y divide-slate-100 max-h-52">
+                            <div @click="selectFilterProject('all')"
+                                 x-show="!projectFilterSearch || 'all projects'.includes(projectFilterSearch.toLowerCase())"
+                                 class="erp-dropdown-option flex items-center justify-between gap-2"
+                                 :class="filters.project_id === 'all' ? 'selected-all' : ''">
+                                <span>All Projects</span>
+                                <span class="text-[10px] text-slate-400 font-normal" x-text="'(' + (projectsList ? projectsList.length : 0) + ')'"></span>
+                            </div>
+                            <template x-for="proj in getFilteredFilterProjects(projectFilterSearch)" :key="proj.id">
+                                <div @click="selectFilterProject(proj.id)"
+                                     class="erp-dropdown-option flex items-center justify-between gap-2"
+                                     :class="String(filters.project_id) === String(proj.id) ? 'selected' : ''">
+                                    <span class="truncate" x-text="proj.name"></span>
+                                    <span class="flex items-center gap-1.5 shrink-0">
+                                        <template x-if="proj.is_active">
+                                            <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[9px] font-black uppercase">Active</span>
+                                        </template>
+                                    </span>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Payroll Head Filter (Custom Gold Popover) --}}
+                <div class="relative" @click.outside="headFilterDropdownOpen = false">
+                    <div @click="headFilterDropdownOpen = !headFilterDropdownOpen; projectFilterDropdownOpen = false; statusFilterDropdownOpen = false;"
+                         class="erp-dropdown-trigger"
+                         :class="headFilterDropdownOpen ? 'active' : ''">
+                        <div class="flex items-center gap-2 truncate">
+                            <svg class="w-4 h-4 shrink-0 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                            </svg>
+                            <span class="truncate font-extrabold text-slate-800" x-text="selectedFilterHeadName"></span>
+                        </div>
+                        <svg class="w-3.5 h-3.5 transition-transform duration-200 shrink-0 text-[#a38c29]" :class="headFilterDropdownOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                        </svg>
+                    </div>
+
+                    <div x-show="headFilterDropdownOpen" x-transition
+                         class="erp-dropdown-popover"
+                         style="display: none;">
+                        <div class="overflow-y-auto divide-y divide-slate-100 max-h-52">
+                            <div @click="selectFilterHead('all')"
+                                 class="erp-dropdown-option"
+                                 :class="!filters.head_id || filters.head_id === 'all' ? 'selected-all' : ''">
+                                <span>All Payroll Heads</span>
+                            </div>
+                            @foreach($heads as $h)
+                                <div @click="selectFilterHead('{{ $h->id }}')"
+                                     class="erp-dropdown-option"
+                                     :class="String(filters.head_id) === '{{ $h->id }}' ? 'selected' : ''">
+                                    <span>{{ $h->name }}</span>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Status Filter (Custom Gold Popover) --}}
+                <div class="relative" @click.outside="statusFilterDropdownOpen = false">
+                    <div @click="statusFilterDropdownOpen = !statusFilterDropdownOpen; projectFilterDropdownOpen = false; headFilterDropdownOpen = false;"
+                         class="erp-dropdown-trigger"
+                         :class="statusFilterDropdownOpen ? 'active' : ''">
+                        <div class="flex items-center gap-2 truncate">
+                            <svg class="w-4 h-4 shrink-0 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h10M7 12h10m-7 5h7"/>
+                            </svg>
+                            <span class="truncate font-extrabold text-slate-800" x-text="selectedFilterStatusName"></span>
+                        </div>
+                        <svg class="w-3.5 h-3.5 transition-transform duration-200 shrink-0 text-[#a38c29]" :class="statusFilterDropdownOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                        </svg>
+                    </div>
+
+                    <div x-show="statusFilterDropdownOpen" x-transition
+                         class="erp-dropdown-popover"
+                         style="display: none;">
+                        <div class="overflow-y-auto divide-y divide-slate-100 max-h-52">
+                            <div @click="selectFilterStatus('all')"
+                                 class="erp-dropdown-option"
+                                 :class="!filters.status || filters.status === 'all' ? 'selected-all' : ''">
+                                <span>All Statuses</span>
+                            </div>
+                            <div @click="selectFilterStatus('Pending')"
+                                 class="erp-dropdown-option"
+                                 :class="filters.status === 'Pending' ? 'selected' : ''">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                                    <span>Pending</span>
+                                </div>
+                            </div>
+                            <div @click="selectFilterStatus('Processed')"
+                                 class="erp-dropdown-option"
+                                 :class="filters.status === 'Processed' ? 'selected' : ''">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-2 h-2 rounded-full bg-blue-500"></span>
+                                    <span>Processed</span>
+                                </div>
+                            </div>
+                            <div @click="selectFilterStatus('Paid')"
+                                 class="erp-dropdown-option"
+                                 :class="filters.status === 'Paid' ? 'selected' : ''">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                                    <span>Paid</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {{-- Reset Filters Button --}}
+            <button type="button" @click="resetFilters()"
+                    class="inline-flex items-center justify-center gap-2 rounded-xl theme-btn px-5 h-[38px] text-xs font-extrabold uppercase tracking-wider group active:scale-95 shrink-0 cursor-pointer">
+                <svg class="h-3.5 w-3.5 text-white transition-transform duration-300 group-hover:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                <span>Reset Filters</span>
+            </button>
+        </div>
+
+        @if(auth()->user()->hasModulePermission('payroll.salary', 'create') && $heads->count() > 0)
+        <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-end gap-2">
+            <form action="{{ route('payroll.salary.generate') }}" method="POST" class="flex flex-wrap items-center gap-2">
+                @csrf
+                <input type="hidden" name="project_id" :value="(filters.project_id && filters.project_id !== 'all') ? filters.project_id : (defaultProjectId !== 'all' ? defaultProjectId : '')">
+                <select name="salary_head_id" required class="px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 font-bold text-slate-700 h-[38px]">
                     @foreach($heads as $h)
                         <option value="{{ $h->id }}" {{ (string)$headId === (string)$h->id ? 'selected' : '' }}>{{ $h->name }}</option>
                     @endforeach
                 </select>
-                <select name="status" onchange="this.form.submit()" class="px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 font-bold text-slate-700 cursor-pointer">
-                    <option value="all">All Statuses</option>
-                    @foreach(['Pending', 'Processed', 'Paid'] as $st)
-                        <option value="{{ $st }}" {{ $statusFilter === $st ? 'selected' : '' }}>{{ $st }}</option>
-                    @endforeach
-                </select>
+                <button type="submit" class="px-4 h-[38px] rounded-xl bg-[#2a2415] hover:bg-slate-900 text-white text-xs font-black uppercase tracking-wider cursor-pointer transition">
+                    Generate Active Employees
+                </button>
             </form>
-
-            <div class="relative flex-1 min-w-[200px] max-w-xs">
-                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <svg class="w-4 h-4 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-                    </svg>
-                </div>
-                <input type="text" x-model="search" placeholder="Search employee name or code..."
-                       class="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#a38c29]/30">
-            </div>
         </div>
-
-        @if(auth()->user()->hasModulePermission('payroll.salary', 'create') && $heads->count() > 0)
-        <form action="{{ route('payroll.salary.generate') }}" method="POST" class="flex flex-wrap items-center gap-2">
-            @csrf
-            <select name="salary_head_id" required class="px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 font-bold text-slate-700">
-                @foreach($heads as $h)
-                    <option value="{{ $h->id }}" {{ (string)$headId === (string)$h->id ? 'selected' : '' }}>{{ $h->name }}</option>
-                @endforeach
-            </select>
-            <button type="submit" class="px-4 py-2 rounded-xl bg-[#2a2415] hover:bg-slate-900 text-white text-xs font-black uppercase tracking-wider cursor-pointer transition">
-                Generate Active Employees
-            </button>
-        </form>
         @endif
     </div>
 
@@ -382,6 +616,7 @@
                 <thead class="erp-table-header text-white uppercase text-[10px] font-extrabold tracking-wider">
                     <tr>
                         <th class="px-4 py-3.5 erp-table-header w-12 text-center">#</th>
+                        <th class="px-4 py-3.5 erp-table-header">Project</th>
                         <th class="px-4 py-3.5 erp-table-header">Payroll Head</th>
                         <th class="px-4 py-3.5 erp-table-header">Employee</th>
                         <th class="px-4 py-3.5 erp-table-header text-right">Total Earnings (₹)</th>
@@ -399,6 +634,7 @@
                         @endphp
                         <tr x-show="matchesSearch({{ Js::from($empName) }}, {{ Js::from($empCode) }})" class="hover:bg-slate-50/70">
                             <td class="px-4 py-3 text-center text-slate-400 font-bold">{{ $idx + 1 }}</td>
+                            <td class="px-4 py-3 font-semibold text-slate-700">{{ $s->project?->name ?? '—' }}</td>
                             <td class="px-4 py-3 font-semibold text-slate-700">{{ $s->salaryHead?->name ?? $s->payroll_month }}</td>
                             <td class="px-4 py-3">
                                 <div class="font-bold text-slate-900">{{ $empName }}</div>
@@ -444,7 +680,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="px-4 py-8 text-center text-slate-400 italic">No salary records found.</td>
+                            <td colspan="9" class="px-4 py-8 text-center text-slate-400 italic">No salary records found.</td>
                         </tr>
                     @endforelse
                 </tbody>
@@ -564,6 +800,18 @@
                     </div>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div class="sm:col-span-2">
+                        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">Project *</label>
+                        <select name="project_id" required x-model="addForm.project_id" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 font-semibold text-slate-900">
+                            <option value="">-- Select Project --</option>
+                            @foreach($projects as $p)
+                                <option value="{{ $p->id }}">{{ $p->name }}{{ $p->is_active ? ' (Active)' : '' }}</option>
+                            @endforeach
+                        </select>
+                        @error('project_id')
+                            <p class="mt-1 text-[10px] font-bold text-rose-600">{{ $message }}</p>
+                        @enderror
+                    </div>
                     <div>
                         <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">Payroll Head</label>
                         <select name="salary_head_id" x-model="addForm.salary_head_id" @change="onSelectHead()" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 font-semibold text-slate-900">
@@ -631,6 +879,15 @@
                 @csrf
                 <input type="hidden" name="basic_salary" :value="editItem.basic_salary">
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div class="sm:col-span-2">
+                        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">Project *</label>
+                        <select name="project_id" required x-model="editItem.project_id" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 font-semibold text-slate-900">
+                            <option value="">-- Select Project --</option>
+                            @foreach($projects as $p)
+                                <option value="{{ $p->id }}">{{ $p->name }}{{ $p->is_active ? ' (Active)' : '' }}</option>
+                            @endforeach
+                        </select>
+                    </div>
                     <div>
                         <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">Allowances / Earnings (₹)</label>
                         <input type="number" step="0.01" min="0" name="allowances" x-model="editItem.allowances" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 font-bold font-mono text-slate-900">

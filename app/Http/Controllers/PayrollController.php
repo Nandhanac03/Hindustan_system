@@ -15,6 +15,7 @@ use App\Models\PayrollFinancialPeriod;
 use App\Models\PayrollLeaveQuota;
 use App\Models\PayrollSalary;
 use App\Models\PayrollSalaryHead;
+use App\Models\Project;
 use App\Models\SalaryComponent;
 use App\Models\System;
 use App\Models\VoucherType;
@@ -43,6 +44,23 @@ class PayrollController extends Controller
             return (int) $user->system_id;
         }
         return (int) (System::where('is_active', true)->value('id') ?? 1);
+    }
+
+    private function getProjectsAndDefault(int $systemId): array
+    {
+        $projects = Project::where('system_id', $systemId)
+            ->orderByDesc('is_active')
+            ->orderBy('name')
+            ->get(['id', 'name', 'is_active']);
+        if ($projects->isEmpty()) {
+            $projects = Project::orderByDesc('is_active')
+                ->orderBy('name')
+                ->get(['id', 'name', 'is_active']);
+        }
+        $activeProject = $projects->firstWhere('is_active', true) ?? $projects->first();
+        $defaultProjectId = (string) ($activeProject?->id ?? '');
+
+        return [$projects, $defaultProjectId];
     }
 
     // =========================================================================
@@ -415,8 +433,14 @@ class PayrollController extends Controller
 
     public function salaryIndex(Request $request): View
     {
-        $headId = $request->query('head_id');
-        $statusFilter = $request->query('status');
+        [$projects, $defaultProjectId] = $this->getProjectsAndDefault($this->resolveSystemId());
+
+        $headId = (string) $request->query('head_id', 'all');
+        $statusFilter = (string) $request->query('status', 'all');
+        $rawProjectFilter = $request->has('project_id')
+            ? (string) $request->query('project_id', '')
+            : $defaultProjectId;
+        $projectFilter = ($rawProjectFilter === '' || $rawProjectFilter === 'all') ? 'all' : $rawProjectFilter;
 
         $heads = $this->scopeBySystem(PayrollSalaryHead::query())
             ->orderByDesc('year')
@@ -429,11 +453,14 @@ class PayrollController extends Controller
             ->orderBy('name')
             ->get();
 
-        $query = $this->scopeBySystem(PayrollSalary::with(['employee.salaryComponents', 'salaryHead', 'companyBankAccount']));
-        if ($headId && $headId !== 'all') {
+        $query = $this->scopeBySystem(PayrollSalary::with(['employee.salaryComponents', 'salaryHead', 'companyBankAccount', 'project']));
+        if ($projectFilter !== 'all' && is_numeric($projectFilter)) {
+            $query->where('project_id', (int) $projectFilter);
+        }
+        if ($headId !== '' && $headId !== 'all') {
             $query->where('salary_head_id', (int) $headId);
         }
-        if ($statusFilter && $statusFilter !== 'all') {
+        if ($statusFilter !== '' && $statusFilter !== 'all') {
             $query->where('status', $statusFilter);
         }
 
@@ -452,6 +479,9 @@ class PayrollController extends Controller
             'salaries',
             'heads',
             'employees',
+            'projects',
+            'defaultProjectId',
+            'projectFilter',
             'bankAccounts',
             'headId',
             'statusFilter',
@@ -466,6 +496,7 @@ class PayrollController extends Controller
     {
         $systemId = $this->resolveSystemId();
         $data = $request->validate([
+            'project_id' => 'required|exists:projects,id',
             'salary_head_id' => 'nullable|integer',
             'employee_id' => 'required|exists:employees,id',
             'payroll_month' => 'nullable|string|max:60',
@@ -505,6 +536,7 @@ class PayrollController extends Controller
 
         PayrollSalary::create([
             'system_id' => $systemId,
+            'project_id' => (int) $data['project_id'],
             'salary_head_id' => $head?->id,
             'employee_id' => (int) $data['employee_id'],
             'payroll_month' => $monthLabel,
@@ -536,6 +568,7 @@ class PayrollController extends Controller
     {
         $salary = $this->scopeBySystem(PayrollSalary::query())->findOrFail($id);
         $data = $request->validate([
+            'project_id' => 'required|exists:projects,id',
             'working_days' => 'nullable|numeric|min:0|max:31',
             'present_days' => 'nullable|numeric|min:0|max:31',
             'leave_days' => 'nullable|numeric|min:0|max:31',
@@ -560,6 +593,7 @@ class PayrollController extends Controller
         $net = max(0, $gross - $ded);
 
         $salary->update([
+            'project_id' => (int) $data['project_id'],
             'working_days' => $data['working_days'] ?? $salary->working_days,
             'present_days' => $data['present_days'] ?? $salary->present_days,
             'leave_days' => $data['leave_days'] ?? $salary->leave_days,
@@ -746,20 +780,31 @@ class PayrollController extends Controller
 
     public function generateSalaries(Request $request): RedirectResponse
     {
-        $request->validate(['salary_head_id' => 'required|integer']);
+        $request->validate([
+            'salary_head_id' => 'required|integer',
+            'project_id' => 'nullable|exists:projects,id',
+        ]);
         $head = $this->scopeBySystem(PayrollSalaryHead::query())->findOrFail((int) $request->input('salary_head_id'));
-        $created = $this->generateForHead($head);
+        $projectId = $request->filled('project_id') ? (int) $request->input('project_id') : null;
+        $created = $this->generateForHead($head, $projectId);
 
-        return redirect()->route('payroll.salary.index', ['head_id' => $head->id])
+        $redirectParams = ['head_id' => $head->id];
+        if ($projectId) {
+            $redirectParams['project_id'] = $projectId;
+        }
+
+        return redirect()->route('payroll.salary.index', $redirectParams)
             ->with('status', "Generated {$created} salary record(s) for {$head->name}.");
     }
 
-    private function generateForHead(PayrollSalaryHead $head): int
+    private function generateForHead(PayrollSalaryHead $head, ?int $projectId = null): int
     {
         $employees = Employee::with('salaryComponents')
             ->where('system_id', $head->system_id)
             ->where('status', 'active')
             ->get();
+        [, $defaultProjectId] = $this->getProjectsAndDefault((int) $head->system_id);
+        $resolvedProjectId = $projectId ?: ($defaultProjectId !== '' ? (int) $defaultProjectId : null);
         $created = 0;
 
         foreach ($employees as $emp) {
@@ -786,6 +831,7 @@ class PayrollController extends Controller
 
             PayrollSalary::create([
                 'system_id' => $head->system_id,
+                'project_id' => $resolvedProjectId,
                 'salary_head_id' => $head->id,
                 'employee_id' => $emp->id,
                 'payroll_month' => $head->name,
