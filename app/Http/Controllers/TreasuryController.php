@@ -601,8 +601,8 @@ class TreasuryController extends Controller
             }
         }
 
-        // Outward Debits: Paid Office Rents (where payment was made from a company bank account without a Payment voucher)
-        $paidOfficeRents = \App\Models\OfficeRent::where('payment_status', 'Paid')
+        // Outward Debits: Paid Office & Admin Expenses (where payment was made from a company bank account without a Payment voucher)
+        $paidOfficeRents = \App\Models\OfficeAdminExpense::where('payment_status', 'Paid')
             ->whereNotNull('company_bank_account_id')
             ->when($allPaymentVouchers->isNotEmpty(), function ($q) use ($allPaymentVouchers) {
                 $pvIds = $allPaymentVouchers->pluck('id')->all();
@@ -617,12 +617,14 @@ class TreasuryController extends Controller
         foreach ($paidOfficeRents as $rent) {
             $acc = $bankAccounts->firstWhere('id', $rent->company_bank_account_id);
             if ($selectedProjectId !== '') {
-                $rentProjId = null;
-                $rentText = trim(($rent->office_location ?? '') . ' ' . ($rent->remarks ?? ''));
-                foreach ($projects as $projItem) {
-                    if ($projItem->name && stripos($rentText, $projItem->name) !== false) {
-                        $rentProjId = (int) $projItem->id;
-                        break;
+                $rentProjId = $rent->project_id ? (int) $rent->project_id : null;
+                if (!$rentProjId) {
+                    $rentText = trim(($rent->office_location ?? '') . ' ' . ($rent->remarks ?? ''));
+                    foreach ($projects as $projItem) {
+                        if ($projItem->name && stripos($rentText, $projItem->name) !== false) {
+                            $rentProjId = (int) $projItem->id;
+                            break;
+                        }
                     }
                 }
                 if (!$rentProjId && $acc && $acc->account_name) {
@@ -648,9 +650,9 @@ class TreasuryController extends Controller
                 'raw_date' => $rentDate ? $rentDate->timestamp : 0,
                 'datetime_formatted' => $rentDate ? $rentDate->format('d M Y') : '—',
                 'voucher_no' => 'RENT/' . str_pad((string)$rent->id, 5, '0', STR_PAD_LEFT),
-                'customer_name' => ($rent->landlord_name ?: 'Landlord') . ' (Office Rent - ' . ($rent->rent_period_label ?: ($rent->office_location ?: 'Office')) . ')',
+                'customer_name' => ($rent->landlord_name ?: 'Payee') . ' (Office & Admin Expense - ' . ($rent->rent_period_label ?: ($rent->office_location ?: 'Office')) . ')',
                 'customer_phone' => '',
-                'narration' => 'Office Rent paid to ' . ($rent->landlord_name ?: 'Landlord') . ($rent->rent_period_label ? ' (' . $rent->rent_period_label . ')' : ''),
+                'narration' => 'Office & Admin Expense paid to ' . ($rent->landlord_name ?: 'Payee') . ($rent->rent_period_label ? ' (' . $rent->rent_period_label . ')' : ''),
                 'payment_mode' => 'BANK TRANSFER',
                 'cheque_no' => $rent->payment_reference ?: '—',
                 'drawee_bank' => '—',
@@ -660,7 +662,7 @@ class TreasuryController extends Controller
                 'type' => 'Debit',
                 'amount' => $rentAmt,
                 'balance' => (float)($acc?->current_balance ?? 0),
-                'remarks' => $rent->remarks ?: 'Office Rent Payment'
+                'remarks' => $rent->remarks ?: 'Office & Admin Expense Payment'
             ];
 
             $allRecentTxns[] = $rentTxn;

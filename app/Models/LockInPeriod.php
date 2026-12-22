@@ -221,7 +221,7 @@ class LockInPeriod extends Model
             SiteExpensePayment::class   => ['Site Expense Payment', fn($m, $orig) => $orig ? $m->getOriginal('payment_date') : $m->payment_date],
             RaBill::class               => ['RA Bill', fn($m, $orig) => ($orig ? ($m->getOriginal('verified_date') ?? $m->getOriginal('submit_date')) : ($m->verified_date ?? $m->submit_date))],
             RaBillPayment::class        => ['RA Bill Payment', fn($m, $orig) => $orig ? $m->getOriginal('payment_date') : $m->payment_date],
-            OfficeRent::class           => ['Office Rent', fn($m, $orig) => ($orig ? ($m->getOriginal('payment_date') ?? $m->getOriginal('voucher_date')) : ($m->payment_date ?? $m->voucher_date))],
+            OfficeAdminExpense::class => ['Office & Admin Expense', fn($m, $orig) => ($orig ? ($m->getOriginal('payment_date') ?? $m->getOriginal('voucher_date')) : ($m->payment_date ?? $m->voucher_date))],
             Loan::class                 => ['Bank Loan', fn($m, $orig) => ($orig ? ($m->getOriginal('start_date') ?? $m->getOriginal('created_at')) : ($m->start_date ?? $m->created_at))],
             LoanDisbursal::class        => ['Loan Disbursal', fn($m, $orig) => $orig ? $m->getOriginal('disbursal_date') : $m->disbursal_date],
             LoanPrepayment::class       => ['Loan Prepayment', fn($m, $orig) => ($orig ? ($m->getOriginal('prepayment_date') ?? $m->getOriginal('created_at')) : ($m->prepayment_date ?? $m->created_at))],

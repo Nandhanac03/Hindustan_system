@@ -538,7 +538,7 @@
         @endif
 
         <!-- 💰 Project Profitability & Costing -->
-        @if(auth()->user()->canAccessAnySubModule(['partners.contributions', 'partners.ledger', 'partners.payout', 'reports.margins', 'company-bank.manage', 'treasury.dashboard', 'treasury.report', 'vouchers.contra', 'coa.manage', 'voucher-types.manage', 'reports.trial_balance', 'reports.profit_loss', 'reports.balance_sheet', 'reports.gst', 'office_rent.manage']))
+        @if(auth()->user()->canAccessAnySubModule(['partners.contributions', 'partners.ledger', 'partners.payout', 'reports.margins', 'company-bank.manage', 'treasury.dashboard', 'treasury.report', 'vouchers.contra', 'coa.manage', 'voucher-types.manage', 'reports.trial_balance', 'reports.profit_loss', 'reports.balance_sheet', 'reports.gst', 'office_admin_expenses.categories', 'office_admin_expenses.locations', 'office_admin_expenses.manage']))
         <p class="px-2 pt-3 pb-0.5 text-[9.5px] font-bold text-white/60 uppercase tracking-wider">Finance & Analytics</p>
         
         @if(auth()->user()->canAccessAnySubModule(['partners.contributions', 'partners.ledger', 'partners.payout', 'reports.margins']))
@@ -678,14 +678,36 @@
         @endif
         @endif
 
-        <!-- 🏢 Office Rent -->
-        @if(auth()->user()->canViewModule('office_rent.manage'))
-        <a href="{{ route('office-rent.index') }}" class="flex items-center gap-2 px-2 py-2 mt-1 text-xs font-semibold rounded-lg transition-all duration-200 {{ Request::routeIs('office-rent.*') ? 'bg-[#a38c29] text-white shadow-md font-bold' : 'text-white/90 hover:text-primary-300 hover:bg-slate-800/30' }}">
-            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
-            </svg>
-            <span>Office Rent</span>
-        </a>
+        <!-- 🏢 Office & Admin Expenses -->
+        @if(auth()->user()->canAccessAnySubModule(['office_admin_expenses.categories', 'office_admin_expenses.locations', 'office_admin_expenses.manage']))
+        <div x-data="{ openOfficeAdminMenu: {{ Request::routeIs('office-admin-expenses.*') || Request::routeIs('office-expense-categories.*') || Request::routeIs('office-locations.*') ? 'true' : 'false' }} }" class="space-y-1 mt-2">
+            <button @click="openOfficeAdminMenu = !openOfficeAdminMenu" class="w-full text-left flex items-center justify-between px-2 py-2 text-xs font-semibold rounded-lg hover:text-primary-300 hover:bg-slate-800/30 transition-all {{ Request::routeIs('office-admin-expenses.*') || Request::routeIs('office-expense-categories.*') || Request::routeIs('office-locations.*') ? 'text-white bg-slate-800/20' : 'text-white/90' }}">
+                <div class="flex items-center gap-2">
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                    </svg>
+                    <span>Office &amp; Admin Expenses</span>
+                </div>
+                <svg :class="openOfficeAdminMenu ? 'rotate-90' : ''" class="w-3.5 h-3.5 shrink-0 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+            </button>
+            <div x-show="openOfficeAdminMenu" x-transition.opacity class="pl-3 space-y-0.5" style="display: none;">
+                @if(auth()->user()->canViewModule('office_admin_expenses.categories'))
+                <a href="{{ route('office-expense-categories.index') }}" class="flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition-all duration-200 {{ Request::routeIs('office-expense-categories.*') ? 'bg-[#a38c29] text-white shadow-md font-bold' : 'text-white/80 hover:bg-slate-800 hover:text-white' }}">
+                    Office Expense Category
+                </a>
+                @endif
+                @if(auth()->user()->canViewModule('office_admin_expenses.locations'))
+                <a href="{{ route('office-locations.index') }}" class="flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition-all duration-200 {{ Request::routeIs('office-locations.*') ? 'bg-[#a38c29] text-white shadow-md font-bold' : 'text-white/80 hover:bg-slate-800 hover:text-white' }}">
+                    Office Location
+                </a>
+                @endif
+                @if(auth()->user()->canViewModule('office_admin_expenses.manage'))
+                <a href="{{ route('office-admin-expenses.index') }}" class="flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition-all duration-200 {{ Request::routeIs('office-admin-expenses.*') ? 'bg-[#a38c29] text-white shadow-md font-bold' : 'text-white/80 hover:bg-slate-800 hover:text-white' }}">
+                    Office &amp; Admin Expenses
+                </a>
+                @endif
+            </div>
+        </div>
         @endif
 
         <!-- 💸 Loans & Debt Servicing -->

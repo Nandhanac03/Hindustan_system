@@ -604,14 +604,33 @@ Route::middleware(['auth', 'system.active', 'module.permission'])->group(functio
         Route::post('/components/{id}/delete', [\App\Http\Controllers\PayrollController::class, 'destroyComponent'])->name('components.destroy');
     });
 
-    // Office Rent Module
-    Route::prefix('office-rent')->name('office-rent.')->group(function () {
-        Route::get('/', [\App\Http\Controllers\OfficeRentController::class, 'index'])->name('index');
-        Route::get('/export', [\App\Http\Controllers\OfficeRentController::class, 'exportExcel'])->name('export');
-        Route::post('/', [\App\Http\Controllers\OfficeRentController::class, 'store'])->name('store');
-        Route::post('/{id}/pay', [\App\Http\Controllers\OfficeRentController::class, 'pay'])->name('pay');
-        Route::post('/{id}/delete', [\App\Http\Controllers\OfficeRentController::class, 'destroy'])->name('destroy');
+    // Office & Admin Expenses Module
+    Route::prefix('office-admin-expenses')->name('office-admin-expenses.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\OfficeAdminExpenseController::class, 'index'])->name('index');
+        Route::get('/export', [\App\Http\Controllers\OfficeAdminExpenseController::class, 'exportExcel'])->name('export');
+        Route::post('/', [\App\Http\Controllers\OfficeAdminExpenseController::class, 'store'])->name('store');
+        Route::post('/{id}/pay', [\App\Http\Controllers\OfficeAdminExpenseController::class, 'pay'])->name('pay');
+        Route::post('/{id}/delete', [\App\Http\Controllers\OfficeAdminExpenseController::class, 'destroy'])->name('destroy');
     });
+    Route::redirect('/office-rent', '/office-admin-expenses');
+
+    // Office Expense Category Master Module
+    Route::get('/office-expense-categories', [\App\Http\Controllers\OfficeExpenseCategoryController::class, 'index'])->name('office-expense-categories.index');
+    Route::post('/office-expense-categories', [\App\Http\Controllers\OfficeExpenseCategoryController::class, 'store'])->name('office-expense-categories.store');
+    Route::match(['put', 'post'], '/office-expense-categories/{officeExpenseCategory}', [\App\Http\Controllers\OfficeExpenseCategoryController::class, 'update'])->name('office-expense-categories.update');
+    Route::match(['put', 'post'], '/office-expense-categories/{officeExpenseCategory}/update', [\App\Http\Controllers\OfficeExpenseCategoryController::class, 'update'])->name('office-expense-categories.update.post');
+    Route::post('/office-expense-categories/{officeExpenseCategory}/toggle-status', [\App\Http\Controllers\OfficeExpenseCategoryController::class, 'toggleStatus'])->name('office-expense-categories.toggle-status');
+    Route::delete('/office-expense-categories/{officeExpenseCategory}', [\App\Http\Controllers\OfficeExpenseCategoryController::class, 'destroy'])->name('office-expense-categories.destroy');
+    Route::match(['post', 'delete'], '/office-expense-categories/{officeExpenseCategory}/delete', [\App\Http\Controllers\OfficeExpenseCategoryController::class, 'destroy'])->name('office-expense-categories.destroy.post');
+
+    // Office Location Master Module
+    Route::get('/office-locations', [\App\Http\Controllers\OfficeLocationController::class, 'index'])->name('office-locations.index');
+    Route::post('/office-locations', [\App\Http\Controllers\OfficeLocationController::class, 'store'])->name('office-locations.store');
+    Route::match(['put', 'post'], '/office-locations/{officeLocation}', [\App\Http\Controllers\OfficeLocationController::class, 'update'])->name('office-locations.update');
+    Route::match(['put', 'post'], '/office-locations/{officeLocation}/update', [\App\Http\Controllers\OfficeLocationController::class, 'update'])->name('office-locations.update.post');
+    Route::post('/office-locations/{officeLocation}/toggle-status', [\App\Http\Controllers\OfficeLocationController::class, 'toggleStatus'])->name('office-locations.toggle-status');
+    Route::delete('/office-locations/{officeLocation}', [\App\Http\Controllers\OfficeLocationController::class, 'destroy'])->name('office-locations.destroy');
+    Route::match(['post', 'delete'], '/office-locations/{officeLocation}/delete', [\App\Http\Controllers\OfficeLocationController::class, 'destroy'])->name('office-locations.destroy.post');
 
     // Vouchers & Core Accounting Engine
     Route::get('/vouchers/approvals', [\App\Http\Controllers\VoucherController::class, 'approvalsIndex'])->name('vouchers.approvals');
