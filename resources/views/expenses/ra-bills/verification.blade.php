@@ -486,7 +486,7 @@
                                     @elseif($bill->verified_date)
                                         <button type="button" @click="openVerifyModal({{ json_encode($bill) }})"
                                                 class="p-2 rounded-lg bg-[#a38c29]/10 hover:bg-[#a38c29]/20 text-[#a38c29] hover:text-[#8a741f] transition inline-flex items-center justify-center shadow-2xs cursor-pointer"
-                                                title="Verified By: {{ $bill->engineer_name }}. Click to view or update sign-off.">
+                                                title="Verified By: {{ $bill->engineer_name }}. Locked — click to view details or edit Remarks only.">
                                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                                         </button>
                                     @else
@@ -1128,7 +1128,7 @@
                 @csrf
 
                 <!-- Scrollable Body (Spacious & Free Layout) -->
-                <div class="p-5 sm:p-6 space-y-3.5" style="overflow-y: auto; flex: 1 1 auto; min-height: 0;">
+                <div x-ref="verifyModalScroll" class="p-5 sm:p-6 space-y-3.5" style="overflow-y: auto; flex: 1 1 auto; min-height: 0;">
 
                     <!-- KPI Summary Bar (Polished 4-Col Card) -->
                     <div class="px-4 py-2.5 bg-slate-50/80 border border-slate-200/90 rounded-xl grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs items-center shadow-2xs">
@@ -1182,16 +1182,30 @@
                         </div>
                     </div>
 
+                    <!-- Inline Validation Lock Banner (Verified / Payment Disbursed -> Remarks-Only Edit) -->
+                    <div x-show="isVerifyFieldsLocked" x-cloak class="p-3.5 bg-rose-50 border-2 border-rose-300 rounded-xl text-xs flex items-start gap-3 shadow-2xs">
+                        <div class="w-7 h-7 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center shrink-0 mt-0.5">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                        </div>
+                        <div class="space-y-1 flex-1 min-w-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-[10px] font-black uppercase tracking-widest text-rose-700">Validation — Verification Fields Locked</span>
+                                <span class="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold font-mono" x-text="selectedBill ? ('RA Bill #' + selectedBill.ra_bill_number) : ''"></span>
+                            </div>
+                            <p class="text-[11px] font-bold text-rose-900 leading-relaxed" x-text="verifyLockWarning || verifyLockMessage"></p>
+                        </div>
+                    </div>
+
                     <!-- Row 1: Verified Date, Site Engineer & Due Date (3 cols) -->
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 items-start">
                         <div>
                             <label class="block text-[11px] font-bold uppercase tracking-wider mb-1 {{ $errors->has('verified_date') ? 'text-rose-600' : 'text-slate-700' }}">
                                 Verified Date <span class="text-rose-500 font-bold">*</span>
                             </label>
-                            <input type="date" name="verified_date" x-model="verifyDateInput" @click="$el.showPicker && $el.showPicker()" required
-                                   class="w-full h-[38px] px-3.5 rounded-xl text-xs font-bold focus:outline-none transition-all shadow-2xs text-slate-900 border cursor-pointer bg-slate-50 hover:bg-white focus:bg-white"
-                                   :class="(hasAttemptedVerifySubmit && !verifyDateInput) || {{ $errors->has('verified_date') ? 'true' : 'false' }} ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/30' : 'border-slate-200 focus:ring-2 focus:ring-[#a38c29]/20 focus:border-[#a38c29]'">
-                            <p x-show="hasAttemptedVerifySubmit && !verifyDateInput" class="mt-1 text-[10px] font-bold text-rose-600">The verified date field is required.</p>
+                            <input type="date" name="verified_date" x-model="verifyDateInput" @click="if (!isVerifyFieldsLocked && $el.showPicker) $el.showPicker()" :required="!isVerifyFieldsLocked" :disabled="isVerifyFieldsLocked"
+                                   class="w-full h-[38px] px-3.5 rounded-xl text-xs font-bold focus:outline-none transition-all shadow-2xs text-slate-900 border cursor-pointer bg-slate-50 hover:bg-white focus:bg-white disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed disabled:hover:bg-slate-100"
+                                   :class="(!isVerifyFieldsLocked && ((hasAttemptedVerifySubmit && !verifyDateInput) || {{ $errors->has('verified_date') ? 'true' : 'false' }})) ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/30' : 'border-slate-200 focus:ring-2 focus:ring-[#a38c29]/20 focus:border-[#a38c29]'">
+                            <p x-show="!isVerifyFieldsLocked && hasAttemptedVerifySubmit && !verifyDateInput" class="mt-1 text-[10px] font-bold text-rose-600">The verified date field is required.</p>
                             @error('verified_date')
                                 <p class="mt-1 text-[10px] font-bold text-rose-600">{{ $message }}</p>
                             @enderror
@@ -1201,9 +1215,9 @@
                             <label class="block text-[11px] font-bold uppercase tracking-wider mb-1 {{ $errors->has('engineer_id') ? 'text-rose-600' : 'text-slate-700' }}">
                                 Site Engineer <span class="text-rose-500 font-bold">*</span>
                             </label>
-                            <select name="engineer_id" x-model="selectedEngineerId" required
-                                    class="w-full h-[38px] px-3.5 rounded-xl text-xs font-bold focus:outline-none transition-all shadow-2xs cursor-pointer text-slate-900 border"
-                                    :class="(hasAttemptedVerifySubmit && !selectedEngineerId) || {{ $errors->has('engineer_id') ? 'true' : 'false' }} ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/30' : 'bg-slate-50 hover:bg-white focus:bg-white border-slate-200 focus:ring-2 focus:ring-[#a38c29]/20 focus:border-[#a38c29]'">
+                            <select name="engineer_id" x-model="selectedEngineerId" :required="!isVerifyFieldsLocked" :disabled="isVerifyFieldsLocked"
+                                    class="w-full h-[38px] px-3.5 rounded-xl text-xs font-bold focus:outline-none transition-all shadow-2xs cursor-pointer text-slate-900 border disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
+                                    :class="(!isVerifyFieldsLocked && ((hasAttemptedVerifySubmit && !selectedEngineerId) || {{ $errors->has('engineer_id') ? 'true' : 'false' }})) ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/30' : 'bg-slate-50 hover:bg-white focus:bg-white border-slate-200 focus:ring-2 focus:ring-[#a38c29]/20 focus:border-[#a38c29]'">
                                 <option value="">Select Verifying Engineer</option>
                                 @foreach($engineers as $eng)
                                     <option value="{{ $eng->id }}" :selected="selectedEngineerId == {{ $eng->id }}">
@@ -1211,7 +1225,7 @@
                                     </option>
                                 @endforeach
                             </select>
-                            <p x-show="hasAttemptedVerifySubmit && !selectedEngineerId" class="mt-1 text-[10px] font-bold text-rose-600">The engineer id field is required.</p>
+                            <p x-show="!isVerifyFieldsLocked && hasAttemptedVerifySubmit && !selectedEngineerId" class="mt-1 text-[10px] font-bold text-rose-600">The engineer id field is required.</p>
                             @error('engineer_id')
                                 <p class="mt-1 text-[10px] font-bold text-rose-600">{{ $message }}</p>
                             @enderror
@@ -1221,8 +1235,8 @@
                             <label class="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
                                 RA Bill Due Date
                             </label>
-                            <input type="date" name="due_date" x-model="verifyDueDateInput" @click="$el.showPicker && $el.showPicker()"
-                                   class="w-full h-[38px] px-3.5 bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-900 focus:ring-2 focus:ring-[#a38c29]/20 focus:border-[#a38c29] focus:outline-none transition shadow-2xs cursor-pointer">
+                            <input type="date" name="due_date" x-model="verifyDueDateInput" @click="if (!isVerifyFieldsLocked && $el.showPicker) $el.showPicker()" :disabled="isVerifyFieldsLocked"
+                                   class="w-full h-[38px] px-3.5 bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-900 focus:ring-2 focus:ring-[#a38c29]/20 focus:border-[#a38c29] focus:outline-none transition shadow-2xs cursor-pointer disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed disabled:hover:bg-slate-100">
                         </div>
                     </div>
 
@@ -1234,12 +1248,12 @@
                             </label>
                             <div class="relative">
                                 <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400 text-xs font-extrabold">₹</span>
-                                <input type="number" step="0.01" name="correction_amount" x-model="correctionInput" @input="recalcVerification()" required
-                                       class="w-full h-[38px] pl-7 pr-3 rounded-xl text-xs font-mono font-bold focus:outline-none transition-all shadow-2xs text-slate-900 border"
-                                       :class="(hasAttemptedVerifySubmit && (correctionInput === '' || correctionInput === null)) || {{ $errors->has('correction_amount') ? 'true' : 'false' }} ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/30' : 'bg-slate-50 hover:bg-white focus:bg-white border-slate-200 focus:ring-2 focus:ring-[#a38c29]/20 focus:border-[#a38c29]'"
+                                <input type="number" step="0.01" name="correction_amount" x-model="correctionInput" @input="recalcVerification()" :required="!isVerifyFieldsLocked" :disabled="isVerifyFieldsLocked"
+                                       class="w-full h-[38px] pl-7 pr-3 rounded-xl text-xs font-mono font-bold focus:outline-none transition-all shadow-2xs text-slate-900 border disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
+                                       :class="(!isVerifyFieldsLocked && ((hasAttemptedVerifySubmit && (correctionInput === '' || correctionInput === null)) || {{ $errors->has('correction_amount') ? 'true' : 'false' }})) ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/30' : 'bg-slate-50 hover:bg-white focus:bg-white border-slate-200 focus:ring-2 focus:ring-[#a38c29]/20 focus:border-[#a38c29]'"
                                        placeholder="0.00">
                             </div>
-                            <p x-show="hasAttemptedVerifySubmit && (correctionInput === '' || correctionInput === null)" class="mt-1 text-[10px] font-bold text-rose-600">The correction amount field is required.</p>
+                            <p x-show="!isVerifyFieldsLocked && hasAttemptedVerifySubmit && (correctionInput === '' || correctionInput === null)" class="mt-1 text-[10px] font-bold text-rose-600">The correction amount field is required.</p>
                             @error('correction_amount')
                                 <p class="mt-1 text-[10px] font-bold text-rose-600">{{ $message }}</p>
                             @enderror
@@ -1266,9 +1280,9 @@
                                 Additional Percentage (%)
                             </label>
                             <div class="relative">
-                                <input type="number" step="0.01" name="additional_percentage" x-model="verifyAdditionalPercent" @input="calcAdditionalFromPercent()" placeholder="0.00"
+                                <input type="number" step="0.01" name="additional_percentage" x-model="verifyAdditionalPercent" @input="calcAdditionalFromPercent()" :disabled="isVerifyFieldsLocked" placeholder="0.00"
                                        data-no-words="true"
-                                       class="w-full h-[38px] pl-3 pr-7 bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 rounded-xl text-xs font-mono font-bold text-slate-900 focus:ring-2 focus:ring-[#a38c29]/20 focus:border-[#a38c29] focus:outline-none transition shadow-2xs">
+                                       class="w-full h-[38px] pl-3 pr-7 bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 rounded-xl text-xs font-mono font-bold text-slate-900 focus:ring-2 focus:ring-[#a38c29]/20 focus:border-[#a38c29] focus:outline-none transition shadow-2xs disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed disabled:hover:bg-slate-100">
                                 <span class="absolute inset-y-0 right-0 pr-2.5 flex items-center pointer-events-none text-slate-400 text-xs font-extrabold">%</span>
                             </div>
                             <p class="mt-0.5 text-[9.5px] font-medium text-slate-400 h-3.5 flex items-center truncate" x-text="verifyAdditionalPercent ? verifyAdditionalPercent + '% of ₹ ' + numberFormat(calculatedAfterCorrection) : 'Applied on After-Correction base'"></p>
@@ -1284,8 +1298,8 @@
                             </label>
                             <div class="relative">
                                 <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400 text-xs font-extrabold">₹</span>
-                                <input type="number" step="0.01" name="additional_amount" x-model="verifyAdditionalAmount" @input="calcPercentFromAdditional()" placeholder="0.00"
-                                       class="w-full h-[38px] pl-7 pr-3 bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 rounded-xl text-xs font-mono font-bold text-slate-900 focus:ring-2 focus:ring-[#a38c29]/20 focus:border-[#a38c29] focus:outline-none transition shadow-2xs">
+                                <input type="number" step="0.01" name="additional_amount" x-model="verifyAdditionalAmount" @input="calcPercentFromAdditional()" :disabled="isVerifyFieldsLocked" placeholder="0.00"
+                                       class="w-full h-[38px] pl-7 pr-3 bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 rounded-xl text-xs font-mono font-bold text-slate-900 focus:ring-2 focus:ring-[#a38c29]/20 focus:border-[#a38c29] focus:outline-none transition shadow-2xs disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed disabled:hover:bg-slate-100">
                             </div>
                             <p class="mt-0.5 text-[9.5px] font-medium text-slate-400 h-3.5 flex items-center">Added to After-Correction base</p>
                         </div>
@@ -1313,24 +1327,35 @@
 
                     <!-- Row 4: Remarks (1 col) -->
                     <div>
-                        <label class="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                            Verification Remarks
-                        </label>
-                        <input type="text" name="remarks" x-model="verifyRemarksInput" placeholder="Details of measurements checked, corrections or retentions applied..."
-                               class="w-full h-[36px] px-3.5 bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:ring-2 focus:ring-[#a38c29]/20 focus:border-[#a38c29] focus:outline-none transition shadow-2xs">
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="block text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+                                Verification Remarks
+                            </label>
+                            <span x-show="isVerifyFieldsLocked" x-cloak class="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 text-[9.5px] font-bold uppercase tracking-wider">
+                                Editable Field
+                            </span>
+                        </div>
+                        <input type="text" name="remarks" x-model="verifyRemarksInput" @input="verifyLockWarning = ''" placeholder="Details of measurements checked, corrections or retentions applied..."
+                               :class="isVerifyFieldsLocked ? 'bg-white border-[#a38c29]/60 ring-2 ring-[#a38c29]/15' : 'bg-slate-50 hover:bg-white focus:bg-white border-slate-200 focus:ring-2 focus:ring-[#a38c29]/20 focus:border-[#a38c29]'"
+                               class="w-full h-[36px] px-3.5 border rounded-xl text-xs font-medium text-slate-800 focus:outline-none transition shadow-2xs">
                     </div>
 
                 </div>
 
                 <!-- Sticky / Default-Displayed Footer Buttons (ALWAYS 100% visible by default, never cut off) -->
-                <div class="px-6 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2.5 flex-shrink-0">
-                    <button type="button" @click="verifyModalOpen = false" class="px-5 py-2 bg-slate-200/80 hover:bg-slate-300 text-slate-700 text-xs font-bold uppercase rounded-xl transition cursor-pointer">
-                        Cancel
-                    </button>
-                    <button type="submit" class="px-6 py-2 bg-gradient-to-r from-[#a38c29] to-[#8a7522] hover:from-[#8a7522] hover:to-[#73611c] text-white text-xs font-extrabold uppercase tracking-wider rounded-xl transition shadow-md shadow-[#a38c29]/30 border border-[#a38c29]/40 cursor-pointer flex items-center gap-1.5">
-                        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
-                        <span x-text="selectedBill && selectedBill.verified_date ? 'UPDATE VERIFICATION SIGN-OFF' : 'CONFIRM SIGN-OFF'"></span>
-                    </button>
+                <div class="px-6 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2.5 flex-shrink-0">
+                    <span x-show="isVerifyFieldsLocked" x-cloak class="text-[11px] font-semibold text-rose-700">
+                        🔒 Locked — only Verification Remarks can be edited.
+                    </span>
+                    <div class="flex items-center justify-end gap-2.5 ml-auto">
+                        <button type="button" @click="verifyModalOpen = false" class="px-5 py-2 bg-slate-200/80 hover:bg-slate-300 text-slate-700 text-xs font-bold uppercase rounded-xl transition cursor-pointer">
+                            Cancel
+                        </button>
+                        <button type="submit" class="px-6 py-2 bg-gradient-to-r from-[#a38c29] to-[#8a7522] hover:from-[#8a7522] hover:to-[#73611c] text-white text-xs font-extrabold uppercase tracking-wider rounded-xl transition shadow-md shadow-[#a38c29]/30 border border-[#a38c29]/40 cursor-pointer flex items-center gap-1.5">
+                            <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+                            <span x-text="isVerifyFieldsLocked ? 'UPDATE REMARKS' : (selectedBill && selectedBill.verified_date ? 'UPDATE VERIFICATION SIGN-OFF' : 'CONFIRM SIGN-OFF')"></span>
+                        </button>
+                    </div>
                 </div>
             </form>
         </div>
@@ -1451,6 +1476,24 @@ function raBillVerification() {
         verifyDateInput: '{{ date("Y-m-d") }}',
         verifyRemarksInput: '',
         verifyDueDateInput: '',
+        originalVerifyRemarks: '',
+        verifyLockWarning: '',
+
+        get isVerifyFieldsLocked() {
+            if (!this.selectedBill) return false;
+            if (Boolean(this.selectedBill.verification_lock?.is_restricted)) return true;
+            if (Boolean(this.selectedBill.verified_date)) return true;
+            if (parseFloat(this.selectedBill.paid_amount || 0) > 0) return true;
+            return Boolean(this.selectedBill.payments && this.selectedBill.payments.length > 0);
+        },
+
+        get verifyLockMessage() {
+            if (this.selectedBill?.verification_lock?.message) {
+                return this.selectedBill.verification_lock.message;
+            }
+            if (!this.selectedBill) return '';
+            return `Verification amounts, dates, engineer, and deductions cannot be edited for RA Bill #${this.selectedBill.ra_bill_number}. Only Verification Remarks can be edited.`;
+        },
 
         // Custom Datepicker state (Reference UI design)
         datePickerOpen: false,
@@ -1734,6 +1777,15 @@ function raBillVerification() {
 
         submitVerify(e) {
             this.hasAttemptedVerifySubmit = true;
+            if (this.isVerifyFieldsLocked) {
+                if ((this.verifyRemarksInput || '') === (this.originalVerifyRemarks || '')) {
+                    e.preventDefault();
+                    this.verifyLockWarning = 'No changes detected in Verification Remarks. ' + this.verifyLockMessage;
+                    this.$refs.verifyModalScroll?.scrollTo({ top: 0, behavior: 'smooth' });
+                    return false;
+                }
+                return true;
+            }
             if (!this.verifyDateInput || !this.selectedEngineerId || this.correctionInput === '' || this.correctionInput === null) {
                 e.preventDefault();
                 return false;
@@ -1773,6 +1825,8 @@ function raBillVerification() {
 
             this.calculatedNet = Math.max(0, this.calculatedAfterCorrection + (parseFloat(this.verifyAdditionalAmount) || 0));
             this.verifyRemarksInput = bill.remarks || '';
+            this.originalVerifyRemarks = bill.remarks || '';
+            this.verifyLockWarning = '';
             this.verifyDueDateInput = bill.due_date ? String(bill.due_date).substring(0, 10) : '';
 
             if (bill.verified_date) {

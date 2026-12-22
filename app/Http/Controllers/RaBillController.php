@@ -80,7 +80,10 @@ class RaBillController extends Controller
         ])
             ->where('system_id', $systemId)
             ->orderBy('id', 'desc')
-            ->get();
+            ->get()
+            ->each(function ($bill) {
+                $bill->setAttribute('verification_lock', $this->getVerificationEditRestriction($bill));
+            });
 
         $contractors = Payee::where('system_id', $systemId)
             ->whereIn('type', ['Contractor', 'Supplier'])
@@ -395,7 +398,29 @@ class RaBillController extends Controller
      */
     public function verify(Request $request, int $id): RedirectResponse
     {
-        $raBill = RaBill::findOrFail($id);
+        $raBill = RaBill::with(['contractor', 'payments'])->findOrFail($id);
+        $restriction = $this->getVerificationEditRestriction($raBill);
+
+        if ($restriction['is_restricted']) {
+            if ($this->detectLockedVerificationFieldChanges($raBill, $request->all())) {
+                return redirect()->back()
+                    ->withErrors(['verify_lock' => $restriction['message']])
+                    ->with('error', $restriction['message'])
+                    ->withInput();
+            }
+
+            $remarksValidated = $request->validate([
+                'remarks' => ['nullable', 'string', 'max:500'],
+            ]);
+
+            $raBill->update([
+                'remarks' => $remarksValidated['remarks'] ?? null,
+            ]);
+
+            return redirect()->back()
+                ->with('success', "✅ Verification remarks updated for RA Bill #{$raBill->ra_bill_number}.");
+        }
+
         $gross = (float) $raBill->gross_amount;
 
         $validated = $request->validate([
@@ -855,5 +880,98 @@ class RaBillController extends Controller
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::error('Journal Voucher Creation Error on RA Payment #' . $payment->id . ': ' . $e->getMessage());
         }
+    }
+
+    private function getVerificationEditRestriction(RaBill $raBill): array
+    {
+        $raBill->loadMissing(['contractor', 'payments']);
+
+        $isVerified = !empty($raBill->verified_date);
+        $paymentsCount = $raBill->payments->count();
+        $paidAmount = round((float) $raBill->paid_amount, 2);
+        $hasPayments = $paymentsCount > 0 || $paidAmount > 0;
+        $isRestricted = $isVerified || $hasPayments;
+
+        $contractorName = $raBill->contractor?->name ?: ($raBill->contractor_name ?: 'Contractor');
+        $billLabel = "RA Bill #{$raBill->ra_bill_number} ({$contractorName})";
+
+        $reasons = [];
+        if ($isVerified) {
+            $verDateStr = $raBill->verified_date ? $raBill->verified_date->format('d/m/Y') : '';
+            $reasons[] = 'verification sign-off has already been completed' . ($verDateStr !== '' ? " on {$verDateStr}" : '') . ' and moved to Contractor Payout';
+        }
+        if ($hasPayments) {
+            $reasons[] = 'payment disbursement has already proceeded (₹' . number_format($paidAmount, 2)
+                . ($paymentsCount > 0 ? " across {$paymentsCount} payment" . ($paymentsCount === 1 ? '' : 's') : '') . ')';
+        }
+
+        $message = $isRestricted
+            ? "Verification amounts, dates, engineer, and deductions cannot be edited for {$billLabel} because " . implode(' and ', $reasons) . '. Only Verification Remarks can be edited.'
+            : null;
+
+        return [
+            'is_restricted'  => $isRestricted,
+            'is_verified'    => $isVerified,
+            'has_payments'   => $hasPayments,
+            'payments_count' => $paymentsCount,
+            'paid_amount'    => $paidAmount,
+            'bill_label'     => $billLabel,
+            'message'        => $message,
+        ];
+    }
+
+    private function detectLockedVerificationFieldChanges(RaBill $raBill, array $payload): bool
+    {
+        if (array_key_exists('verified_date', $payload)) {
+            $existing = $raBill->verified_date ? $raBill->verified_date->format('Y-m-d') : '';
+            $submitted = !empty($payload['verified_date'])
+                ? \Carbon\Carbon::parse($payload['verified_date'])->format('Y-m-d')
+                : '';
+            if ($existing !== $submitted) {
+                return true;
+            }
+        }
+
+        if (array_key_exists('due_date', $payload)) {
+            $existing = $raBill->due_date ? $raBill->due_date->format('Y-m-d') : '';
+            $submitted = !empty($payload['due_date'])
+                ? \Carbon\Carbon::parse($payload['due_date'])->format('Y-m-d')
+                : '';
+            if ($existing !== $submitted) {
+                return true;
+            }
+        }
+
+        if (!empty($payload['engineer_id'])) {
+            $eng = Engineer::find($payload['engineer_id']);
+            if ($eng) {
+                $submittedName = $eng->name . ($eng->designation ? " ({$eng->designation})" : '');
+                if (trim((string) ($raBill->engineer_name ?? '')) !== trim($submittedName)) {
+                    return true;
+                }
+            } else {
+                return true;
+            }
+        }
+
+        if (array_key_exists('correction_amount', $payload) && $payload['correction_amount'] !== '' && $payload['correction_amount'] !== null) {
+            if (abs((float) $raBill->correction_amount - (float) $payload['correction_amount']) > 0.01) {
+                return true;
+            }
+        }
+
+        if (array_key_exists('additional_percentage', $payload) && $payload['additional_percentage'] !== '' && $payload['additional_percentage'] !== null) {
+            if (abs((float) ($raBill->additional_percentage ?? 0) - (float) $payload['additional_percentage']) > 0.01) {
+                return true;
+            }
+        }
+
+        if (array_key_exists('additional_amount', $payload) && $payload['additional_amount'] !== '' && $payload['additional_amount'] !== null) {
+            if (abs((float) ($raBill->additional_amount ?? 0) - (float) $payload['additional_amount']) > 0.01) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

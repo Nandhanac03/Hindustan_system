@@ -1508,7 +1508,6 @@ class TreasuryController extends Controller
             'selectedProjectId',
             'selectedContractorId',
             'selectedVendorId',
-            'selectedBankAccountId',
             'bankAccounts',
             'allTransactions',
             'selectedBankId',
