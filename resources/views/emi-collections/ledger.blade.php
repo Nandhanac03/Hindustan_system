@@ -1091,6 +1091,30 @@
                           </template>
                       </div>
 
+                      {{-- Cheque Replacement History Chain --}}
+                      <template x-if="viewReceiptData.replacement_chain && viewReceiptData.replacement_chain.length > 1">
+                          <div class="p-3.5 rounded-xl border border-[#a38c29]/30 bg-amber-50/30 shadow-2xs space-y-2">
+                              <div class="flex items-center justify-between gap-1.5 text-[9px] font-black text-[#8a7522] uppercase tracking-wider border-b border-amber-200/70 pb-1.5">
+                                  <span>↻ Cheque Replacement History Chain</span>
+                                  <span class="font-mono" x-text="viewReceiptData.replacement_chain.length + ' Cheque(s)'"></span>
+                              </div>
+                              <div class="space-y-1.5">
+                                  <template x-for="chq in viewReceiptData.replacement_chain" :key="'rc-' + chq.id">
+                                      <div class="p-2 rounded-lg bg-white border border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                                          <div class="flex items-center gap-1.5 flex-wrap">
+                                              <span class="px-1.5 py-0.5 rounded bg-slate-800 text-white text-[9px] font-mono font-bold" x-text="'#' + chq.step"></span>
+                                              <span class="font-mono font-extrabold text-slate-900" x-text="'Cheque #' + chq.cheque_no"></span>
+                                              <span class="text-slate-500" x-text="'(' + chq.bank_name + ' · ' + chq.cheque_date_formatted + ')'"></span>
+                                          </div>
+                                          <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase border"
+                                                :class="chq.status === 'CLEARED' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : (chq.status === 'REPLACED' ? 'bg-purple-50 text-purple-700 border-purple-200' : (chq.status === 'BOUNCED' ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-amber-50 text-amber-800 border-amber-200'))"
+                                                x-text="chq.status"></span>
+                                      </div>
+                                  </template>
+                              </div>
+                          </div>
+                      </template>
+
                       {{-- Clearance & Replacement Logs --}}
                       <template x-if="viewReceiptData.formatted_logs && viewReceiptData.formatted_logs.length > 0">
                           <div class="p-3.5 rounded-xl border border-slate-200/80 bg-white shadow-2xs space-y-2">

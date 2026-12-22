@@ -33,7 +33,12 @@ class ChequeReceiptEntryController extends Controller
         $activeTab = $request->input('tab', 'all');
 
         // Query for Main Receipts Table
-        $query = Receipt::with(['companyBankAccount', 'customer', 'project', 'unit.floor', 'bank', 'sale.project', 'sale.unit.floor', 'sale.saleUnits.unit.floor'])
+        $query = Receipt::with([
+            'companyBankAccount', 'customer', 'project', 'unit.floor', 'bank',
+            'sale.project', 'sale.unit.floor', 'sale.saleUnits.unit.floor',
+            'cheques.milestone', 'cheques.replacedByCheque', 'cheques.replacesCheque',
+            'chequeReplacementLogs.performedBy',
+        ])
             ->latest('receipt_date')
             ->latest('id');
 
@@ -266,6 +271,23 @@ class ChequeReceiptEntryController extends Controller
                 'destination_bank'            => $bankName ? ($bankName . ($accNo ? " (A/C: {$accNo})" : '')) : '—Not Assigned—',
                 'drawee_bank'                 => $custBank,
                 'realized_at'                 => $r->realized_at?->format('d M Y, h:i A'),
+                'active_cheque_no'            => $r->activeCheque?->cheque_no ?? $r->reference_no,
+                'active_cheque_status'        => $r->activeCheque?->status,
+                'replacement_chain'           => $r->getReplacementHistoryChain(),
+                'replacement_logs'            => $r->chequeReplacementLogs->map(fn($rl) => [
+                    'id'               => $rl->id,
+                    'old_cheque_no'    => $rl->old_cheque_no,
+                    'old_bank_name'    => $rl->old_bank_name ?: '—',
+                    'old_cheque_date'  => $rl->old_cheque_date?->format('d M Y') ?? '—',
+                    'old_status'       => $rl->old_status,
+                    'new_cheque_no'    => $rl->new_cheque_no,
+                    'new_bank_name'    => $rl->new_bank_name ?: '—',
+                    'new_cheque_date'  => $rl->new_cheque_date?->format('d M Y') ?? '—',
+                    'new_status'       => $rl->new_status,
+                    'replacement_date' => $rl->replacement_date?->format('d M Y') ?? '—',
+                    'reason'           => $rl->reason,
+                    'performed_by'     => $rl->performedBy?->name ?? 'System',
+                ])->values()->all(),
             ];
         });
 

@@ -22,15 +22,14 @@
         formAction: '#',
         replaceFormAction: '#',
         replaceForm: {
-            reference_no: '',
-            new_due_date: '{{ date('Y-m-d') }}',
-            receipt_date: '{{ date('Y-m-d') }}',
-            payment_mode: 'Cheque',
-            penalty_amount: 0,
-            drawee_bank: '',
+            new_cheque_no: '',
+            new_bank_name: '',
+            new_cheque_date: '{{ date('Y-m-d') }}',
+            replacement_date: '{{ date('Y-m-d') }}',
+            new_status: 'PENDING',
             company_bank_account_id: '',
             installment_id: '',
-            remarks: ''
+            reason: ''
         },
         replaceErrors: {},
         
@@ -50,7 +49,7 @@
         openProcessFromView() {
             let r = this.viewReceipt;
             this.viewModalOpen = false;
-            if (r && !r.is_terminal && r.realization_status !== 'realized') {
+            if (r && !r.is_terminal && !r.is_replaced && !r.is_cleared && r.realization_status !== 'realized') {
                 this.openProcessModal(r);
             }
         },
@@ -58,44 +57,61 @@
         openReplaceFromView() {
             let r = this.viewReceipt;
             this.viewModalOpen = false;
-            if (r && r.is_terminal) {
+            if (r && r.is_replaceable) {
                 this.openReplaceModal(r);
             }
         },
 
         openReplaceModal(r) {
+            if (!r || !r.is_replaceable) return;
             this.replaceReceipt = r;
-            this.replaceFormAction = `{{ url('cheque-realization') }}/${r.id}/replace`;
+            const targetId = r.cheque_id || r.id;
+            this.replaceFormAction = `{{ url('cheque-realization') }}/${targetId}/replace`;
+            const todayStr = '{{ date('Y-m-d') }}';
+            const defChqDate = r.reopened_emi_due_date || todayStr;
+            const rawOldBank = (r.customer_bank && r.customer_bank !== '—') ? r.customer_bank : ((r.drawee_bank && r.drawee_bank !== '—') ? r.drawee_bank : '');
+            const matchedCustomerBank = (this.customerBanksList || []).find(b => String(b).trim().toLowerCase() === String(rawOldBank).trim().toLowerCase()) || '';
             this.replaceForm = {
-                reference_no: '',
-                new_due_date: r.reopened_emi_due_date || '{{ date('Y-m-d') }}',
-                receipt_date: '{{ date('Y-m-d') }}',
-                payment_mode: r.payment_mode || 'Cheque',
-                penalty_amount: 0,
-                drawee_bank: (r.customer_bank && r.customer_bank !== '—') ? r.customer_bank : '',
+                new_cheque_no: '',
+                new_bank_name: matchedCustomerBank,
+                new_cheque_date: defChqDate,
+                replacement_date: todayStr,
+                new_status: (defChqDate > todayStr) ? 'PDC' : 'PENDING',
                 company_bank_account_id: r.company_bank_account_id || (this.banks && this.banks.length > 0 ? this.banks[0].id : ''),
-                installment_id: r.reopened_emi_id || '',
-                remarks: ''
+                installment_id: r.reopened_emi_id || r.milestone_id || '',
+                reason: ''
             };
             this.replaceErrors = {};
             this.replaceModalOpen = true;
         },
 
-        get replaceTotalAmount() {
-            const base = this.replaceReceipt ? Number(this.replaceReceipt.amount || 0) : 0;
-            const pen = Number(this.replaceForm.penalty_amount || 0);
-            return base + (pen > 0 ? pen : 0);
+        syncReplacementStatusFromDate() {
+            if (this.replaceForm.new_cheque_date && this.replaceForm.replacement_date) {
+                this.replaceForm.new_status = (this.replaceForm.new_cheque_date > this.replaceForm.replacement_date) ? 'PDC' : 'PENDING';
+            }
         },
 
         validateAndSubmitReplaceForm(event) {
             this.replaceErrors = {};
             let hasErr = false;
-            if (!this.replaceForm.reference_no || !this.replaceForm.reference_no.trim()) {
-                this.replaceErrors.reference_no = 'Please enter the new Cheque / Reference No.';
+            if (!this.replaceForm.new_cheque_no || !this.replaceForm.new_cheque_no.trim()) {
+                this.replaceErrors.new_cheque_no = 'Please enter the New Cheque No.';
                 hasErr = true;
             }
-            if (!this.replaceForm.new_due_date) {
-                this.replaceErrors.new_due_date = 'Please select the new EMI Due Date / Cheque Date.';
+            if (!this.replaceForm.new_bank_name || !this.replaceForm.new_bank_name.trim()) {
+                this.replaceErrors.new_bank_name = 'Please select the New Bank Name.';
+                hasErr = true;
+            }
+            if (!this.replaceForm.new_cheque_date) {
+                this.replaceErrors.new_cheque_date = 'Please select the New Cheque Date.';
+                hasErr = true;
+            }
+            if (!this.replaceForm.replacement_date) {
+                this.replaceErrors.replacement_date = 'Please select the Replacement Date.';
+                hasErr = true;
+            }
+            if (!this.replaceForm.reason || !this.replaceForm.reason.trim()) {
+                this.replaceErrors.reason = 'Please enter Reason / Remarks.';
                 hasErr = true;
             }
             if (hasErr) return false;
@@ -142,6 +158,7 @@
         },
         
         projectsList: {{ Js::from(($projects ?? collect())->map(fn($p) => ['id' => (string)$p->id, 'name' => $p->name, 'is_active' => (bool)($p->is_active ?? false)])->values()) }},
+        customerBanksList: {{ Js::from(($banks ?? collect())->pluck('bank_name')->values()) }},
         kpiReceiptsList: {{ Js::from($allKpiReceipts ?? []) }},
         allReceipts: {{ json_encode($allReceiptsFormatted) }},
         filters: {
@@ -1182,25 +1199,20 @@
                                          :class="filters.status === 'pending' ? 'selected' : ''">
                                         <span>Pending</span>
                                     </div>
-                                    <div @click="filters.status = 'cheque_in_hand'; currentPage = 1; open = false; triggerLoading()"
+                                    <div @click="filters.status = 'pdc'; currentPage = 1; open = false; triggerLoading()"
                                          class="erp-dropdown-option"
-                                         :class="filters.status === 'cheque_in_hand' ? 'selected' : ''">
-                                        <span>Cheque In Hand</span>
-                                    </div>
-                                    <div @click="filters.status = 'deposited'; currentPage = 1; open = false; triggerLoading()"
-                                         class="erp-dropdown-option"
-                                         :class="filters.status === 'deposited' ? 'selected' : ''">
-                                        <span>Deposited</span>
-                                    </div>
-                                    <div @click="filters.status = 'in_clearing'; currentPage = 1; open = false; triggerLoading()"
-                                         class="erp-dropdown-option"
-                                         :class="filters.status === 'in_clearing' ? 'selected' : ''">
-                                        <span>In Clearing</span>
+                                         :class="filters.status === 'pdc' ? 'selected' : ''">
+                                        <span>PDC</span>
                                     </div>
                                     <div @click="filters.status = 'bounced'; currentPage = 1; open = false; triggerLoading()"
                                          class="erp-dropdown-option"
                                          :class="filters.status === 'bounced' ? 'selected' : ''">
                                         <span>Bounced</span>
+                                    </div>
+                                    <div @click="filters.status = 'replaced'; currentPage = 1; open = false; triggerLoading()"
+                                         class="erp-dropdown-option"
+                                         :class="filters.status === 'replaced' ? 'selected' : ''">
+                                        <span>Replaced</span>
                                     </div>
                                 </div>
                             </div>
@@ -1418,7 +1430,18 @@
                     <tbody class="divide-y divide-slate-100 text-xs font-semibold">
                         <template x-for="receipt in paginatedReceipts" :key="receipt.id">
                             <tr class="hover:bg-slate-50 transition-all duration-150 border-l-4 border-l-amber-500">
-                                <td class="px-4 py-3.5 font-mono font-bold text-slate-900" x-text="receipt.ref"></td>
+                                <td class="px-4 py-3.5 font-mono font-bold text-slate-900">
+                                    <div x-text="receipt.cheque_no || receipt.ref"></div>
+                                    <div class="text-[10px] font-semibold text-slate-400" x-text="receipt.receipt_no"></div>
+                                    <template x-if="receipt.replaces_cheque_no">
+                                        <span class="inline-block mt-1 px-1.5 py-0.5 rounded bg-amber-50 text-[#8a7522] border border-[#a38c29]/30 text-[9px] font-extrabold"
+                                              x-text="'↻ Replaces #' + receipt.replaces_cheque_no"></span>
+                                    </template>
+                                    <template x-if="receipt.replaced_by_cheque_no">
+                                        <span class="inline-block mt-1 px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200 text-[9px] font-extrabold"
+                                              x-text="'→ Replaced by #' + receipt.replaced_by_cheque_no"></span>
+                                    </template>
+                                </td>
                                 <td class="px-4 py-3.5 text-slate-500 font-medium" x-text="receipt.date_formatted"></td>
                                 <td class="px-4 py-3.5 font-bold text-slate-900" x-text="receipt.customer_name"></td>
                                 <td class="px-4 py-3.5">
@@ -1452,7 +1475,7 @@
                                             <template x-if="window.isErpDateLocked(receipt.receipt_date, 'financial')">
                                                 <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-black" title="Locked under Lock In Period">🔒 Locked</span>
                                             </template>
-                                            <template x-if="!window.isErpDateLocked(receipt.receipt_date, 'financial') && !receipt.is_terminal">
+                                            <template x-if="!window.isErpDateLocked(receipt.receipt_date, 'financial') && !receipt.is_terminal && !receipt.is_replaced && !receipt.is_cleared">
                                                 <button type="button" @click.prevent="openProcessModal(receipt)"
                                                         class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#a38c29]/10 hover:bg-[#a38c29] text-[#a38c29] hover:text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all duration-200 border border-[#a38c29]/30 hover:shadow-sm group cursor-pointer"
                                                         title="Process Clearance">
@@ -1460,13 +1483,16 @@
                                                     <svg class="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
                                                 </button>
                                             </template>
-                                            <template x-if="!window.isErpDateLocked(receipt.receipt_date, 'financial') && receipt.is_terminal">
+                                            <template x-if="!window.isErpDateLocked(receipt.receipt_date, 'financial') && receipt.is_replaceable">
                                                 <button type="button" @click.prevent="openReplaceModal(receipt)"
-                                                        class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white rounded-xl text-[10px] font-black uppercase tracking-wider transition-all duration-200 border border-rose-300 hover:shadow-sm group cursor-pointer"
-                                                        title="Replace Cheque / Re-Pay Existing EMI">
-                                                    <span>Re-Pay</span>
+                                                        class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 hover:bg-amber-600 text-amber-800 hover:text-white rounded-xl text-[10px] font-black uppercase tracking-wider transition-all duration-200 border border-amber-300 hover:shadow-sm group cursor-pointer"
+                                                        title="Replace Cheque (PENDING / PDC / BOUNCED)">
+                                                    <span>Replace Cheque</span>
                                                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                                                 </button>
+                                            </template>
+                                            <template x-if="receipt.is_replaced">
+                                                <span class="px-2.5 py-1 rounded-xl bg-purple-50 text-purple-700 border border-purple-200 text-[10px] font-black uppercase tracking-wider">Replaced</span>
                                             </template>
                                         @endunless
 
@@ -1481,7 +1507,7 @@
                                         </button>
 
                                         {{-- View Replacement & Clearance Logs Clock Icon Button --}}
-                                        <template x-if="receipt.logs && receipt.logs.length > 0">
+                                        <template x-if="(receipt.logs && receipt.logs.length > 0) || (receipt.replacement_chain && receipt.replacement_chain.length > 1) || (receipt.replacement_logs && receipt.replacement_logs.length > 0)">
                                             <button type="button" @click.prevent="openLogsModal(receipt)"
                                                     class="w-8 h-8 rounded-xl bg-amber-50 hover:bg-[#a38c29] text-[#a38c29] hover:text-white border border-[#a38c29]/30 transition-all inline-flex items-center justify-center shadow-2xs cursor-pointer group relative"
                                                     title="View Replacement & Clearance Logs">
@@ -2114,37 +2140,74 @@
                             </template>
                         </div>
 
+                        {{-- 5. Cheque Replacement History Chain --}}
+                        <template x-if="viewReceipt?.replacement_chain && viewReceipt.replacement_chain.length > 1">
+                            <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-3">
+                                <div class="flex items-center justify-between pb-2.5 border-b border-slate-100">
+                                    <div class="flex items-center gap-2">
+                                        <div class="w-6 h-6 rounded-lg bg-amber-50 text-[#a38c29] flex items-center justify-center font-bold text-xs">
+                                            ↻
+                                        </div>
+                                        <h4 class="text-xs font-black uppercase tracking-wider text-slate-800">Cheque Replacement History Chain</h4>
+                                    </div>
+                                    <span class="text-[10px] font-bold text-slate-400 uppercase" x-text="viewReceipt.replacement_chain.length + ' Cheque(s) Linked to ' + (viewReceipt.receipt_no || 'Receipt')"></span>
+                                </div>
+                                <div class="space-y-2">
+                                    <template x-for="c in viewReceipt.replacement_chain" :key="c.id">
+                                        <div class="p-3 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-2"
+                                             :class="c.is_current ? 'bg-amber-50/50 border-[#a38c29]/40' : 'bg-slate-50 border-slate-200'">
+                                            <div class="flex items-center gap-2 flex-wrap">
+                                                <span class="px-1.5 py-0.5 rounded bg-slate-800 text-white text-[9px] font-mono font-bold" x-text="'#' + c.step"></span>
+                                                <span class="font-mono font-extrabold text-slate-900" x-text="'Cheque #' + c.cheque_no"></span>
+                                                <span class="text-slate-500 font-medium" x-text="'(' + c.bank_name + ' · ' + c.cheque_date_formatted + ')'"></span>
+                                            </div>
+                                            <div class="flex items-center gap-2">
+                                                <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider border"
+                                                      :class="c.status === 'CLEARED' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : (c.status === 'REPLACED' ? 'bg-purple-50 text-purple-700 border-purple-200' : (c.status === 'BOUNCED' ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-amber-50 text-amber-800 border-amber-200'))"
+                                                      x-text="c.status"></span>
+                                                <template x-if="c.replacement_reason">
+                                                    <span class="text-[10px] text-slate-500 italic" x-text="'— ' + c.replacement_reason"></span>
+                                                </template>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                        </template>
+
                     </div>
 
                     {{-- Footer Actions --}}
-                    <div class="px-6 sm:px-8 py-4 bg-white border-t border-slate-200/80 flex items-center justify-between shrink-0">
+                    <div class="px-6 sm:px-8 py-4 bg-white border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2 shrink-0">
                         <button type="button" @click="viewModalOpen = false" 
                                 class="h-10 px-6 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition uppercase cursor-pointer">
                             Close
                         </button>
 
-                        <template x-if="!viewReceipt?.is_terminal && viewReceipt?.realization_status !== 'realized'">
-                            <button type="button" @click="openProcessFromView()"
-                                    class="h-10 px-6 bg-[#a38c29] hover:bg-[#8a7522] text-white font-black rounded-xl text-xs uppercase tracking-wider transition shadow-md shadow-[#a38c29]/20 flex items-center gap-2 cursor-pointer active:scale-95">
-                                <span>Process This Cheque</span>
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
-                            </button>
-                        </template>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <template x-if="viewReceipt?.is_replaceable">
+                                <button type="button" @click="openReplaceFromView()"
+                                        class="h-10 px-5 bg-amber-50 hover:bg-amber-600 text-amber-800 hover:text-white border border-amber-300 font-black rounded-xl text-xs uppercase tracking-wider transition flex items-center gap-2 cursor-pointer active:scale-95">
+                                    <span>Replace Cheque</span>
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                                </button>
+                            </template>
 
-                        <template x-if="viewReceipt?.is_terminal">
-                            <button type="button" @click="openReplaceFromView()"
-                                    class="h-10 px-6 bg-rose-600 hover:bg-rose-700 text-white font-black rounded-xl text-xs uppercase tracking-wider transition shadow-md shadow-rose-600/20 flex items-center gap-2 cursor-pointer active:scale-95">
-                                <span>Replace Cheque / Re-Pay Existing EMI</span>
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-                            </button>
-                        </template>
+                            <template x-if="!viewReceipt?.is_terminal && !viewReceipt?.is_replaced && !viewReceipt?.is_cleared && viewReceipt?.realization_status !== 'realized'">
+                                <button type="button" @click="openProcessFromView()"
+                                        class="h-10 px-6 bg-[#a38c29] hover:bg-[#8a7522] text-white font-black rounded-xl text-xs uppercase tracking-wider transition shadow-md shadow-[#a38c29]/20 flex items-center gap-2 cursor-pointer active:scale-95">
+                                    <span>Process This Cheque</span>
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+                                </button>
+                            </template>
+                        </div>
                     </div>
 
                 </div>
             </div>
         </template>
 
-        {{-- ── REPLACE BOUNCED / CANCELLED CHEQUE & UPDATE EXISTING EMI MODAL ── --}}
+        {{-- ── REPLACE CHEQUE MODAL (PENDING / PDC / BOUNCED → REPLACED + NEW PENDING/PDC) ── --}}
         <template x-teleport="body">
             <div x-show="replaceModalOpen"
                  class="fixed inset-0 top-0 left-0 w-screen h-screen z-[99999] flex items-center justify-center p-3 sm:p-5 bg-slate-950/60 backdrop-blur-xs"
@@ -2161,10 +2224,10 @@
                             </div>
                             <div>
                                 <div class="flex items-center gap-2">
-                                    <span class="inline-block px-2.5 py-0.5 bg-rose-500/20 text-rose-300 text-[9px] font-black uppercase tracking-wider rounded border border-rose-500/40"
-                                          x-text="replaceReceipt ? ('REPLACING ' + replaceReceipt.status_display_name + ' #' + replaceReceipt.ref) : 'CHEQUE REPLACEMENT'"></span>
+                                    <span class="inline-block px-2.5 py-0.5 bg-[#a38c29]/30 text-[#f3e5ab] text-[9px] font-black uppercase tracking-wider rounded border border-[#a38c29]/40"
+                                          x-text="replaceReceipt ? ('REPLACING ' + (replaceReceipt.cheque_status || replaceReceipt.status_display_name) + ' #' + replaceReceipt.ref) : 'CHEQUE REPLACEMENT'"></span>
                                 </div>
-                                <h3 class="font-black text-base uppercase tracking-wider text-white mt-0.5">Replace Cheque / Payment on Existing EMI</h3>
+                                <h3 class="font-black text-base uppercase tracking-wider text-white mt-0.5">Replace Cheque</h3>
                             </div>
                         </div>
                         <button type="button" @click="replaceModalOpen = false" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center font-bold text-sm transition cursor-pointer relative z-10">✕</button>
@@ -2173,87 +2236,105 @@
                     <form :action="replaceFormAction" method="POST" novalidate @submit.prevent="validateAndSubmitReplaceForm($event)" class="flex flex-col flex-1 min-h-0 bg-white">
                         @csrf
                         <input type="hidden" name="installment_id" :value="replaceForm.installment_id">
-                        <input type="hidden" name="amount" :value="replaceTotalAmount">
+                        <input type="hidden" name="new_status" :value="replaceForm.new_status">
 
                         <div class="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1 text-xs">
-                            {{-- Overview Strip --}}
-                            <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/90 grid grid-cols-2 sm:grid-cols-4 gap-4">
-                                <div>
-                                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Customer</span>
-                                    <span class="text-xs sm:text-sm font-black text-slate-900 block truncate" x-text="replaceReceipt?.customer_name || '—'"></span>
+                            {{-- Old Cheque Details (Read-Only) --}}
+                            <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/90 space-y-3">
+                                <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+                                    <span class="text-[10px] font-black uppercase tracking-wider text-slate-600">Old Cheque Details (Read-Only)</span>
+                                    <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider border"
+                                          :class="replaceReceipt?.status_badge_classes || 'bg-slate-100 text-slate-700 border-slate-200'"
+                                          x-text="replaceReceipt?.cheque_status || replaceReceipt?.status_display_name || '—'"></span>
                                 </div>
-                                <div>
-                                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Re-Opened EMI</span>
-                                    <span class="text-xs font-extrabold text-[#a38c29] block" x-text="replaceReceipt?.reopened_emi_label ? (replaceReceipt.reopened_emi_label + ' (Due)') : 'Existing Installment'"></span>
-                                </div>
-                                <div>
-                                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Base Installment Due</span>
-                                    <span class="text-xs sm:text-sm font-mono font-bold text-slate-800 block" x-text="replaceReceipt ? ('₹' + Number(replaceReceipt.amount).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})) : '₹0.00'"></span>
-                                </div>
-                                <div class="sm:text-right">
-                                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Updated EMI + Penalty</span>
-                                    <span class="text-sm sm:text-base font-mono font-black text-emerald-700 block" x-text="'₹' + replaceTotalAmount.toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})"></span>
+                                <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                                    <div>
+                                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Old Cheque No</span>
+                                        <input type="text" readonly :value="replaceReceipt?.cheque_no || replaceReceipt?.ref || '—'"
+                                               class="mt-1 w-full h-9 px-3 bg-slate-100 border border-slate-200 rounded-xl text-xs font-mono font-extrabold text-slate-800 cursor-not-allowed">
+                                    </div>
+                                    <div>
+                                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Old Bank Name</span>
+                                        <input type="text" readonly :value="replaceReceipt?.drawee_bank || replaceReceipt?.customer_bank || '—'"
+                                               class="mt-1 w-full h-9 px-3 bg-slate-100 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 cursor-not-allowed">
+                                    </div>
+                                    <div>
+                                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Old Cheque Date</span>
+                                        <input type="text" readonly :value="replaceReceipt?.cheque_date_formatted || replaceReceipt?.date_formatted || '—'"
+                                               class="mt-1 w-full h-9 px-3 bg-slate-100 border border-slate-200 rounded-xl text-xs font-mono font-bold text-slate-700 cursor-not-allowed">
+                                    </div>
+                                    <div>
+                                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Customer</span>
+                                        <span class="mt-1 text-xs font-black text-slate-900 block truncate" x-text="replaceReceipt?.customer_name || '—'"></span>
+                                    </div>
+                                    <div>
+                                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Payment Receipt &amp; Milestone</span>
+                                        <span class="mt-1 text-xs font-mono font-bold text-[#a38c29] block truncate" x-text="(replaceReceipt?.receipt_no || '—') + (replaceReceipt?.milestone_label ? ' · ' + replaceReceipt.milestone_label : '')"></span>
+                                    </div>
+                                    <div class="sm:text-right">
+                                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Amount</span>
+                                        <span class="mt-1 text-sm font-mono font-black text-emerald-700 block" x-text="replaceReceipt ? ('₹' + Number(replaceReceipt.amount).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})) : '₹0.00'"></span>
+                                    </div>
                                 </div>
                             </div>
 
-                            {{-- Form Fields --}}
+                            {{-- Capture New Replacement Cheque Fields --}}
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div>
                                     <label class="block font-bold text-slate-700 mb-1.5 uppercase tracking-wide text-[10px]">
-                                        New Cheque / Reference No. <span class="text-rose-500">*</span>
+                                        New Cheque No <span class="text-rose-500">*</span>
                                     </label>
-                                    <input type="text" name="reference_no" x-model="replaceForm.reference_no" @input="replaceErrors.reference_no = ''"
-                                           placeholder="Enter new Cheque No. or UTR / Ref"
-                                           :class="replaceErrors.reference_no ? 'border-rose-400 bg-rose-50/20' : 'border-slate-200 focus:border-[#a38c29]'"
-                                           class="w-full h-10 px-3.5 bg-white border rounded-xl text-xs font-bold text-slate-800 focus:outline-none transition shadow-2xs">
-                                    <p x-show="replaceErrors.reference_no" x-cloak class="text-rose-600 text-[11px] font-bold mt-1" x-text="replaceErrors.reference_no"></p>
+                                    <input type="text" name="new_cheque_no" x-model="replaceForm.new_cheque_no" @input="replaceErrors.new_cheque_no = ''"
+                                           placeholder="Enter new Cheque No."
+                                           :class="replaceErrors.new_cheque_no ? 'border-rose-400 bg-rose-50/20' : 'border-slate-200 focus:border-[#a38c29]'"
+                                           class="w-full h-10 px-3.5 bg-white border rounded-xl text-xs font-mono font-bold text-slate-800 focus:outline-none transition shadow-2xs">
+                                    <p x-show="replaceErrors.new_cheque_no" x-cloak class="text-rose-600 text-[11px] font-bold mt-1" x-text="replaceErrors.new_cheque_no"></p>
                                 </div>
 
                                 <div>
                                     <label class="block font-bold text-slate-700 mb-1.5 uppercase tracking-wide text-[10px]">
-                                        New EMI Due Date / Cheque Date <span class="text-rose-500">*</span>
+                                        New Bank Name <span class="text-rose-500">*</span>
                                     </label>
-                                    <input type="date" name="new_due_date" x-model="replaceForm.new_due_date" @input="replaceErrors.new_due_date = ''"
-                                           :class="replaceErrors.new_due_date ? 'border-rose-400 bg-rose-50/20' : 'border-slate-200 focus:border-[#a38c29]'"
-                                           class="w-full h-10 px-3.5 bg-white border rounded-xl text-xs font-bold text-slate-800 focus:outline-none transition shadow-2xs">
-                                    <p x-show="replaceErrors.new_due_date" x-cloak class="text-rose-600 text-[11px] font-bold mt-1" x-text="replaceErrors.new_due_date"></p>
-                                </div>
-
-                                <div>
-                                    <label class="block font-bold text-slate-700 mb-1.5 uppercase tracking-wide text-[10px]">
-                                        Payment Mode <span class="text-rose-500">*</span>
-                                    </label>
-                                    <select name="payment_mode" x-model="replaceForm.payment_mode"
-                                            class="w-full h-10 px-3.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:border-[#a38c29] transition shadow-2xs">
-                                        @if(isset($paymentModes) && $paymentModes->count() > 0)
-                                            @foreach($paymentModes as $pm)
-                                                <option value="{{ $pm->name }}">{{ $pm->name }}</option>
-                                            @endforeach
-                                        @else
-                                            <option value="Cheque">Cheque</option>
-                                            <option value="Bank Transfer (NEFT / RTGS / IMPS)">Bank Transfer (NEFT / RTGS / IMPS)</option>
-                                            <option value="Cash">Cash</option>
-                                            <option value="UPI">UPI</option>
-                                        @endif
+                                    <select name="new_bank_name" x-model="replaceForm.new_bank_name" @change="replaceErrors.new_bank_name = ''"
+                                            :class="replaceErrors.new_bank_name ? 'border-rose-400 bg-rose-50/20' : 'border-slate-200 focus:border-[#a38c29]'"
+                                            class="w-full h-10 px-3.5 bg-white border rounded-xl text-xs font-bold text-slate-800 focus:outline-none transition shadow-2xs">
+                                        <option value="">-- Select Bank --</option>
+                                        @foreach($banks as $cb)
+                                            <option value="{{ $cb->bank_name }}">{{ $cb->bank_name }}</option>
+                                        @endforeach
                                     </select>
+                                    <p x-show="replaceErrors.new_bank_name" x-cloak class="text-rose-600 text-[11px] font-bold mt-1" x-text="replaceErrors.new_bank_name"></p>
                                 </div>
 
                                 <div>
                                     <label class="block font-bold text-slate-700 mb-1.5 uppercase tracking-wide text-[10px]">
-                                        Bank Penalty / Bounce Charges (₹)
+                                        New Cheque Date <span class="text-rose-500">*</span>
                                     </label>
-                                    <input type="number" step="0.01" min="0" name="penalty_amount" x-model.number="replaceForm.penalty_amount"
-                                           placeholder="0.00"
-                                           class="w-full h-10 px-3.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:border-[#a38c29] transition shadow-2xs">
+                                    <input type="date" name="new_cheque_date" x-model="replaceForm.new_cheque_date" @input="replaceErrors.new_cheque_date = ''; syncReplacementStatusFromDate()"
+                                           :class="replaceErrors.new_cheque_date ? 'border-rose-400 bg-rose-50/20' : 'border-slate-200 focus:border-[#a38c29]'"
+                                           class="w-full h-10 px-3.5 bg-white border rounded-xl text-xs font-bold text-slate-800 focus:outline-none transition shadow-2xs">
+                                    <p x-show="replaceErrors.new_cheque_date" x-cloak class="text-rose-600 text-[11px] font-bold mt-1" x-text="replaceErrors.new_cheque_date"></p>
                                 </div>
 
                                 <div>
                                     <label class="block font-bold text-slate-700 mb-1.5 uppercase tracking-wide text-[10px]">
-                                        Customer Bank (Drawee Bank)
+                                        Replacement Date <span class="text-rose-500">*</span>
                                     </label>
-                                    <input type="text" name="drawee_bank" x-model="replaceForm.drawee_bank"
-                                           placeholder="e.g. ICICI Bank / HDFC Bank"
-                                           class="w-full h-10 px-3.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#a38c29] transition shadow-2xs">
+                                    <input type="date" name="replacement_date" x-model="replaceForm.replacement_date" @input="replaceErrors.replacement_date = ''; syncReplacementStatusFromDate()"
+                                           :class="replaceErrors.replacement_date ? 'border-rose-400 bg-rose-50/20' : 'border-slate-200 focus:border-[#a38c29]'"
+                                           class="w-full h-10 px-3.5 bg-white border rounded-xl text-xs font-bold text-slate-800 focus:outline-none transition shadow-2xs">
+                                    <p x-show="replaceErrors.replacement_date" x-cloak class="text-rose-600 text-[11px] font-bold mt-1" x-text="replaceErrors.replacement_date"></p>
+                                </div>
+
+                                <div>
+                                    <label class="block font-bold text-slate-700 mb-1.5 uppercase tracking-wide text-[10px]">
+                                        New Cheque Status
+                                    </label>
+                                    <select x-model="replaceForm.new_status"
+                                            class="w-full h-10 px-3.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:border-[#a38c29] transition shadow-2xs">
+                                        <option value="PENDING">PENDING</option>
+                                        <option value="PDC">PDC (Post-Dated Cheque)</option>
+                                    </select>
                                 </div>
 
                                 <div>
@@ -2272,15 +2353,17 @@
 
                             <div>
                                 <label class="block font-bold text-slate-700 mb-1.5 uppercase tracking-wide text-[10px]">
-                                    Replacement Remarks / Notes
+                                    Reason / Remarks <span class="text-rose-500">*</span>
                                 </label>
-                                <input type="text" name="remarks" x-model="replaceForm.remarks"
-                                       placeholder="Enter replacement cheque notes or bank charge remarks..."
-                                       class="w-full h-10 px-3.5 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:border-[#a38c29] transition shadow-2xs">
+                                <textarea name="reason" rows="2" x-model="replaceForm.reason" @input="replaceErrors.reason = ''"
+                                          placeholder="Reason for replacement (e.g., Signature mismatch, insufficient funds, post-dated reissue)..."
+                                          :class="replaceErrors.reason ? 'border-rose-400 bg-rose-50/20' : 'border-slate-200 focus:border-[#a38c29]'"
+                                          class="w-full p-3 bg-white border rounded-xl text-xs font-medium text-slate-800 focus:outline-none transition shadow-2xs"></textarea>
+                                <p x-show="replaceErrors.reason" x-cloak class="text-rose-600 text-[11px] font-bold mt-1" x-text="replaceErrors.reason"></p>
                             </div>
 
                             <div class="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200 text-amber-900 text-[11px] font-medium leading-relaxed">
-                                <strong class="font-black uppercase tracking-wide">Existing EMI Update:</strong> This updates the same existing re-opened EMI record with the new cheque/reference number, new due date, and adds any bank penalty/bounce charges directly to the customer's account without creating a duplicate EMI row.
+                                <strong class="font-black uppercase tracking-wide">Audit &amp; Accounting Guarantee:</strong> Old cheque will be marked <span class="font-mono font-bold">REPLACED</span> and linked to the new <span class="font-mono font-bold" x-text="replaceForm.new_status"></span> cheque on the exact same Payment Receipt &amp; Milestone. No duplicate Payment Receipt is created, and <strong>1001 Bank Balances</strong> is posted only when the new cheque is marked <strong>CLEARED</strong>.
                             </div>
                         </div>
 
@@ -2291,7 +2374,7 @@
                             </button>
                             <button type="submit"
                                     class="h-10 px-8 bg-gradient-to-r from-[#a38c29] to-[#8a7522] hover:from-[#8a7522] hover:to-[#73611b] text-white rounded-xl text-xs font-black uppercase tracking-wider transition shadow-md cursor-pointer">
-                                Save Replacement & Update EMI
+                                Confirm Replace Cheque
                             </button>
                         </div>
                     </form>
@@ -2318,7 +2401,7 @@
                             </div>
                             <div>
                                 <div class="flex items-center gap-2">
-                                    <span class="px-2 py-0.5 bg-[#a38c29]/30 text-[#f3e5ab] text-[9px] font-black uppercase tracking-wider rounded border border-[#a38c29]/40">AUDIT & REPLACEMENT LOGS</span>
+                                    <span class="px-2 py-0.5 bg-[#a38c29]/30 text-[#f3e5ab] text-[9px] font-black uppercase tracking-wider rounded border border-[#a38c29]/40">AUDIT &amp; REPLACEMENT LOGS</span>
                                     <span class="text-[11px] font-mono font-bold text-amber-300" x-text="logsReceipt ? ('#' + logsReceipt.ref) : ''"></span>
                                 </div>
                                 <h3 class="font-black text-sm sm:text-base uppercase tracking-wider text-white mt-0.5"
@@ -2329,16 +2412,43 @@
                     </div>
 
                     {{-- Body --}}
-                    <div class="p-6 space-y-3.5 overflow-y-auto flex-1 bg-slate-50/60">
+                    <div class="p-6 space-y-4 overflow-y-auto flex-1 bg-slate-50/60">
+                        {{-- Replacement Chain Summary --}}
+                        <template x-if="logsReceipt && logsReceipt.replacement_logs && logsReceipt.replacement_logs.length > 0">
+                            <div class="space-y-2.5">
+                                <div class="text-[10px] font-black uppercase tracking-widest text-[#8a7522]">Cheque Replacement Audit Trail</div>
+                                <template x-for="rl in logsReceipt.replacement_logs" :key="'rl-' + rl.id">
+                                    <div class="bg-white rounded-2xl border border-[#a38c29]/30 p-4 shadow-2xs space-y-2">
+                                        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                                            <div class="flex items-center gap-2 flex-wrap text-xs">
+                                                <span class="px-2 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200 font-mono font-bold" x-text="'Old #' + rl.old_cheque_no + ' (' + rl.old_status + ')'"></span>
+                                                <span class="text-slate-400 font-bold">→</span>
+                                                <span class="px-2 py-0.5 rounded bg-amber-50 text-[#8a7522] border border-[#a38c29]/40 font-mono font-black" x-text="'New #' + rl.new_cheque_no + ' (' + rl.new_status + ')'"></span>
+                                            </div>
+                                            <div class="text-[10px] text-slate-500 font-medium">
+                                                <span class="font-bold text-slate-700" x-text="rl.performed_by"></span> • <span class="font-mono" x-text="rl.replacement_date"></span>
+                                            </div>
+                                        </div>
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-slate-600">
+                                            <div>Old Bank / Date: <strong class="text-slate-800" x-text="rl.old_bank_name + ' (' + rl.old_cheque_date + ')'"></strong></div>
+                                            <div>New Bank / Date: <strong class="text-slate-800" x-text="rl.new_bank_name + ' (' + rl.new_cheque_date + ')'"></strong></div>
+                                        </div>
+                                        <p class="text-xs font-semibold text-slate-800" x-text="'Reason: ' + rl.reason"></p>
+                                    </div>
+                                </template>
+                            </div>
+                        </template>
+
                         <template x-if="logsReceipt && logsReceipt.logs && logsReceipt.logs.length > 0">
                             <div class="space-y-3">
+                                <div class="text-[10px] font-black uppercase tracking-widest text-slate-500">Clearance Status Transitions</div>
                                 <template x-for="(log, idx) in logsReceipt.logs" :key="log.id || idx">
                                     <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs space-y-2.5">
                                         <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
                                             <div class="flex items-center gap-2 flex-wrap">
                                                 <template x-if="log.is_replacement">
                                                     <span class="px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-amber-100 text-[#8a7522] border border-[#a38c29]/40">
-                                                        ↻ Replaced Cheque / EMI
+                                                        ↻ Replaced Cheque
                                                     </span>
                                                 </template>
                                                 <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200" x-text="log.old_status"></span>
@@ -2362,7 +2472,7 @@
                             </div>
                         </template>
 
-                        <template x-if="!logsReceipt || !logsReceipt.logs || logsReceipt.logs.length === 0">
+                        <template x-if="(!logsReceipt || !logsReceipt.logs || logsReceipt.logs.length === 0) && (!logsReceipt?.replacement_logs || logsReceipt.replacement_logs.length === 0)">
                             <div class="py-10 text-center text-xs text-slate-400 italic bg-white rounded-2xl border border-dashed border-slate-200">
                                 No replacement or status logs recorded for this instrument yet.
                             </div>

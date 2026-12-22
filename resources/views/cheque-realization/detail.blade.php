@@ -199,6 +199,32 @@
             </div>
             
         </form>
+
+        @if(!empty($replacementChain) && count($replacementChain) > 1)
+            <div class="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Cheque Replacement History Chain</h3>
+                    <span class="text-xs font-semibold text-slate-500">{{ count($replacementChain) }} Linked Cheque(s)</span>
+                </div>
+                <div class="space-y-2.5">
+                    @foreach($replacementChain as $stepItem)
+                        <div class="p-3 rounded-lg border text-xs flex flex-wrap items-center justify-between gap-2 {{ $stepItem['is_current'] ? 'bg-amber-50/50 border-[#a38c29]/40' : 'bg-slate-50 border-slate-200' }}">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="px-2 py-0.5 rounded bg-slate-800 text-white text-[10px] font-mono font-bold">#{{ $stepItem['step'] }}</span>
+                                <span class="font-mono font-bold text-slate-900">Cheque #{{ $stepItem['cheque_no'] }}</span>
+                                <span class="text-slate-600">({{ $stepItem['bank_name'] }} · {{ $stepItem['cheque_date_formatted'] }})</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold border bg-white text-slate-800">{{ $stepItem['status'] }}</span>
+                                @if(!empty($stepItem['replacement_reason']))
+                                    <span class="text-slate-500 italic">— {{ $stepItem['replacement_reason'] }}</span>
+                                @endif
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        @endif
     </div>
 
 </x-erp-layout>

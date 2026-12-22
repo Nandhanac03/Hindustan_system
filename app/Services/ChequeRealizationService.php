@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Models\Cheque;
+use App\Models\ChequeReplacementLog;
 use App\Models\CompanyBankAccount;
 use App\Models\Receipt;
 use App\Models\ReceiptRealizationLog;
@@ -40,7 +42,7 @@ class ChequeRealizationService
      * @return Receipt         The refreshed receipt after realization.
      * @throws \Exception      If already in a terminal state.
      */
-    public function realize(Receipt $receipt, array $data): Receipt
+    public function realize(Receipt $receipt, array $data, ?Cheque $targetCheque = null): Receipt
     {
         if ($receipt->isTerminal()) {
             throw new \Exception(
@@ -48,7 +50,14 @@ class ChequeRealizationService
             );
         }
 
-        $bankAccountId = $data['company_bank_account_id'] ?? $receipt->company_bank_account_id;
+        $activeCheque = $targetCheque ?: Cheque::ensureForReceipt($receipt);
+        if ($activeCheque && $activeCheque->isReplaced()) {
+            throw new \Exception(
+                "Cheque #{$activeCheque->cheque_no} has already been REPLACED and cannot be realized. Process its replacement cheque instead."
+            );
+        }
+
+        $bankAccountId = $data['company_bank_account_id'] ?? $activeCheque?->company_bank_account_id ?? $receipt->company_bank_account_id;
 
         if (!$bankAccountId) {
             throw new \Exception(
@@ -56,7 +65,7 @@ class ChequeRealizationService
             );
         }
 
-        return DB::transaction(function () use ($receipt, $data, $bankAccountId) {
+        return DB::transaction(function () use ($receipt, $data, $bankAccountId, $activeCheque) {
             $oldStatus  = $receipt->realization_status;
             $userId     = $data['realized_by'];
             $remarks    = $data['remarks'] ?? 'Cheque cleared by bank.';
@@ -66,7 +75,7 @@ class ChequeRealizationService
             $dateInput  = $data['realized_at'] ?? ($data['realization_date'] ?? null);
             $realizedAt = !empty($dateInput) ? \Carbon\Carbon::parse($dateInput) : now();
 
-            // 1. Update receipt status and bank account
+            // 1. Update receipt status and bank account (never overwrite original cheque_no / cheque_date on receipt)
             $receipt->update([
                 'company_bank_account_id' => $bankAccountId,
                 'realization_status'      => 'realized',
@@ -74,7 +83,17 @@ class ChequeRealizationService
                 'realized_by'             => $userId,
             ]);
 
-            // 2. Credit company bank account balance (Step 5.4)
+            if ($activeCheque) {
+                $activeCheque->update([
+                    'status'                  => Cheque::STATUS_CLEARED,
+                    'company_bank_account_id' => $bankAccountId,
+                    'realized_at'             => $realizedAt,
+                    'realized_by'             => $userId,
+                    'remarks'                 => $remarks,
+                ]);
+            }
+
+            // 2. Credit company bank account balance ONCE (Step 5.4)
             $bankAccount = CompanyBankAccount::lockForUpdate()->findOrFail($bankAccountId);
             $bankAccount->increment('current_balance', $receipt->amount);
 
@@ -88,7 +107,7 @@ class ChequeRealizationService
                     'receipt_date'            => $receipt->receipt_date,
                     'amount'                  => $receipt->amount,
                     'payment_mode'            => $receipt->payment_mode ?: 'Cheque',
-                    'reference_no'            => $receipt->reference_no,
+                    'reference_no'            => $activeCheque?->cheque_no ?? $receipt->reference_no,
                     'remarks'                 => $remarks,
                     'status'                  => 'realized',
                     'created_by'              => $userId,
@@ -96,11 +115,12 @@ class ChequeRealizationService
             );
 
             // 3. Write audit log
+            $clearedChequeLabel = $activeCheque ? "Cheque #{$activeCheque->cheque_no} CLEARED — " : '';
             ReceiptRealizationLog::create([
                 'receipt_id' => $receipt->id,
                 'old_status' => $oldStatus,
                 'new_status' => 'realized',
-                'remarks'    => $remarks,
+                'remarks'    => $clearedChequeLabel . $remarks,
                 'changed_by' => $userId,
             ]);
 
@@ -144,7 +164,7 @@ class ChequeRealizationService
                 );
 
                 $custName = $receipt->customer ? $receipt->customer->name : 'Customer';
-                $refNo = $receipt->reference_no ? $receipt->reference_no : $receipt->id;
+                $refNo = $activeCheque?->cheque_no ?: ($receipt->reference_no ?: $receipt->id);
 
                 $journalVoucher = JournalVoucher::create([
                     'voucher_no'      => 'JV-CR-' . date('Y') . '-' . str_pad((string)$receipt->id, 4, '0', STR_PAD_LEFT),
@@ -196,7 +216,7 @@ class ChequeRealizationService
      * @return Receipt
      * @throws \Exception
      */
-    public function markBounced(Receipt $receipt, array $data): Receipt
+    public function markBounced(Receipt $receipt, array $data, ?Cheque $targetCheque = null): Receipt
     {
         if ($receipt->isTerminal()) {
             throw new \Exception(
@@ -204,7 +224,14 @@ class ChequeRealizationService
             );
         }
 
-        return DB::transaction(function () use ($receipt, $data) {
+        $activeCheque = $targetCheque ?: Cheque::ensureForReceipt($receipt);
+        if ($activeCheque && $activeCheque->isReplaced()) {
+            throw new \Exception(
+                "Cheque #{$activeCheque->cheque_no} has already been REPLACED and cannot be marked bounced."
+            );
+        }
+
+        return DB::transaction(function () use ($receipt, $data, $activeCheque) {
             $oldStatus   = $receipt->realization_status;
             $bounceDate  = !empty($data['realization_date']) ? \Carbon\Carbon::parse($data['realization_date']) : now();
             $reasonText  = trim((string)($data['remarks'] ?? 'Cheque dishonoured by bank.'));
@@ -221,6 +248,15 @@ class ChequeRealizationService
                 'realized_by'        => $data['changed_by'] ?? auth()->id(),
                 'remarks'            => $formattedRemarks,
             ]);
+
+            if ($activeCheque) {
+                $activeCheque->update([
+                    'status'      => Cheque::STATUS_BOUNCED,
+                    'realized_at' => $bounceDate,
+                    'realized_by' => $data['changed_by'] ?? auth()->id(),
+                    'remarks'     => $formattedRemarks,
+                ]);
+            }
 
             \App\Models\ReceiptStore::where('receipt_id', $receipt->id)->update([
                 'status'  => 'bounced',
@@ -285,104 +321,183 @@ class ChequeRealizationService
     }
 
     // ─────────────────────────────────────────────────────────────────────────
-    // Replace Bounced / Cancelled Cheque & Update Existing EMI Record
+    // Replace Cheque (PENDING / PDC / BOUNCED → REPLACED + New PENDING / PDC)
     // ─────────────────────────────────────────────────────────────────────────
 
     /**
-     * Replace a bounced or cancelled cheque/payment by updating the same existing
-     * EMI installment record (new cheque number, new due date, and optional bank
-     * penalty / bounce charges) without creating a new EMI row.
+     * Replace an existing PENDING, PDC, or BOUNCED cheque without overwriting
+     * the Payment Receipt or creating a duplicate receipt / double-counting payment.
      */
-    public function replaceInstrument(Receipt $receipt, array $data): Receipt
+    public function replaceCheque(Cheque $oldCheque, array $data): Cheque
     {
-        if (!in_array($receipt->realization_status, ['bounced', 'cancelled'], true)) {
-            throw new \Exception(
-                "Only bounced or cancelled instruments can be replaced (current: '{$receipt->realization_status}')."
-            );
-        }
+        return DB::transaction(function () use ($oldCheque, $data) {
+            $oldCheque = Cheque::lockForUpdate()->findOrFail($oldCheque->id);
 
-        return DB::transaction(function () use ($receipt, $data) {
-            $oldStatus  = $receipt->realization_status;
-            $oldRef     = $receipt->reference_no ?: ('REC-' . $receipt->id);
-            $newRef     = trim((string)($data['reference_no'] ?? $oldRef));
-            $newDueDate = !empty($data['new_due_date'])
-                ? \Carbon\Carbon::parse($data['new_due_date'])->toDateString()
-                : ($receipt->cheque_date?->toDateString() ?? now()->toDateString());
-            $receiptDate = !empty($data['receipt_date'])
-                ? \Carbon\Carbon::parse($data['receipt_date'])->toDateString()
+            if (!$oldCheque->isReplaceable()) {
+                throw new \Exception(
+                    "Only cheques with status PENDING, PDC, or BOUNCED can be replaced (current: '{$oldCheque->status}')."
+                );
+            }
+
+            $receipt = Receipt::lockForUpdate()->findOrFail($oldCheque->receipt_id);
+            $oldChequeStatus = strtoupper((string) $oldCheque->status);
+            $oldReceiptStatus = $receipt->realization_status ?? 'pending';
+
+            $newChequeNo = trim((string) ($data['new_cheque_no'] ?? $data['reference_no'] ?? ''));
+            if ($newChequeNo === '') {
+                throw new \Exception('New Cheque No is required.');
+            }
+
+            $newBankName = trim((string) ($data['new_bank_name'] ?? $data['drawee_bank'] ?? ''));
+            $newChequeDate = \Carbon\Carbon::parse($data['new_cheque_date'] ?? $data['new_due_date'])->toDateString();
+            $replacementDate = !empty($data['replacement_date'])
+                ? \Carbon\Carbon::parse($data['replacement_date'])->toDateString()
                 : now()->toDateString();
-            $paymentMode = $data['payment_mode'] ?? ($receipt->payment_mode ?: 'Cheque');
-            $penaltyAmt  = isset($data['penalty_amount']) ? max(0.0, round((float)$data['penalty_amount'], 2)) : 0.0;
-            $userId      = $data['changed_by'] ?? auth()->id();
-
-            // 1. Re-open existing EMI installment due and apply new due date + penalty to the SAME EMI record
-            $targetInst = $this->reopenInstallmentAndApplyPenalty(
-                $receipt,
-                $penaltyAmt,
-                $newDueDate,
-                isset($data['installment_id']) ? (int)$data['installment_id'] : null
-            );
-
-            $baseAmount = (float)$receipt->amount;
-            $updatedAmount = isset($data['amount']) && (float)$data['amount'] > 0
-                ? round((float)$data['amount'], 2)
-                : round($baseAmount + $penaltyAmt, 2);
-
-            $dueDateFormatted = \Carbon\Carbon::parse($newDueDate)->format('d M Y');
-            $emiLabel = $targetInst ? $targetInst->label : 'Installment';
-            $replacementNote = "Replaced " . strtoupper((string)$oldStatus) . " #{$oldRef} with #{$newRef} for {$emiLabel} (New Due: {$dueDateFormatted}"
-                . ($penaltyAmt > 0 ? ", Bounce/Penalty Charge: ₹" . number_format($penaltyAmt, 2) : "")
-                . ")" . (!empty($data['remarks']) ? " — " . trim((string)$data['remarks']) : "");
-
-            $updateFields = [
-                'reference_no'       => $newRef,
-                'cheque_date'        => $newDueDate,
-                'receipt_date'       => $receiptDate,
-                'payment_mode'       => $paymentMode,
-                'amount'             => $updatedAmount,
-                'realization_status' => 'pending',
-                'realized_at'        => null,
-                'realized_by'        => null,
-                'remarks'            => $replacementNote,
-            ];
-
-            if (!empty($data['company_bank_account_id'])) {
-                $updateFields['company_bank_account_id'] = $data['company_bank_account_id'];
-            }
-            if (!empty($data['drawee_bank'])) {
-                $updateFields['drawee_bank'] = $data['drawee_bank'];
-            }
-            if (!empty($data['bank_id'])) {
-                $updateFields['bank_id'] = $data['bank_id'];
+            $reason = trim((string) ($data['reason'] ?? $data['remarks'] ?? 'Cheque replaced'));
+            if ($reason === '') {
+                $reason = 'Cheque replaced';
             }
 
-            $receipt->update($updateFields);
+            $requestedStatus = strtoupper(trim((string) ($data['new_status'] ?? '')));
+            if (in_array($requestedStatus, [Cheque::STATUS_PENDING, Cheque::STATUS_PDC], true)) {
+                $newStatus = $requestedStatus;
+            } else {
+                $newStatus = ($newChequeDate > $replacementDate) ? Cheque::STATUS_PDC : Cheque::STATUS_PENDING;
+            }
 
-            \App\Models\ReceiptStore::where('receipt_id', $receipt->id)->update([
-                'reference_no' => $newRef,
-                'receipt_date' => $receiptDate,
-                'payment_mode' => $paymentMode,
-                'amount'       => $updatedAmount,
-                'status'       => 'pending',
-                'remarks'      => $replacementNote,
+            $userId = $data['changed_by'] ?? auth()->id();
+
+            $milestoneId = $oldCheque->milestone_id;
+            if (!$milestoneId && !empty($data['installment_id'])) {
+                $milestoneId = (int) $data['installment_id'];
+            }
+            if (!$milestoneId && $receipt->sale_id) {
+                $milestoneId = \App\Models\CustomerInstallment::where('sale_id', $receipt->sale_id)
+                    ->orderByRaw("CASE WHEN status IN ('pending','partial','overdue') THEN 0 ELSE 1 END")
+                    ->orderBy('installment_no')
+                    ->value('id');
+            }
+
+            $bankAccountId = !empty($data['company_bank_account_id'])
+                ? (int) $data['company_bank_account_id']
+                : $oldCheque->company_bank_account_id;
+
+            // 1. Create the new replacement Cheque linked to the EXACT same receipt_id & milestone_id
+            $newCheque = Cheque::create([
+                'receipt_id'              => $receipt->id,
+                'milestone_id'            => $milestoneId,
+                'sale_id'                 => $oldCheque->sale_id ?? $receipt->sale_id,
+                'customer_id'             => $oldCheque->customer_id ?? $receipt->customer_id,
+                'project_id'              => $oldCheque->project_id ?? $receipt->project_id,
+                'cheque_no'               => $newChequeNo,
+                'bank_name'               => $newBankName ?: null,
+                'company_bank_account_id' => $bankAccountId,
+                'cheque_date'             => $newChequeDate,
+                'amount'                  => (float) ($oldCheque->amount ?: $receipt->amount),
+                'status'                  => $newStatus,
+                'replaces_cheque_id'      => $oldCheque->id,
+                'replacement_date'        => $replacementDate,
+                'replacement_reason'      => $reason,
+                'remarks'                 => $reason,
+                'created_by'              => $userId,
             ]);
+
+            // 2. Mark old cheque record as REPLACED and link via replaced_by_cheque_id
+            $oldCheque->update([
+                'status'                => Cheque::STATUS_REPLACED,
+                'replaced_by_cheque_id' => $newCheque->id,
+                'replacement_date'      => $replacementDate,
+                'replacement_reason'    => $reason,
+            ]);
+
+            // 3. Keep the SAME single Payment Receipt (never duplicate, never overwrite cheque_no/cheque_date, never credit 1001 yet)
+            $receiptUpdates = [];
+            if ($bankAccountId && $receipt->company_bank_account_id !== $bankAccountId) {
+                $receiptUpdates['company_bank_account_id'] = $bankAccountId;
+            }
+            if (in_array(strtolower((string) $receipt->realization_status), ['bounced', 'cancelled'], true)) {
+                $receiptUpdates['realization_status'] = 'pending';
+                $receiptUpdates['realized_at'] = null;
+                $receiptUpdates['realized_by'] = null;
+            }
+            if (!empty($receiptUpdates)) {
+                $receipt->update($receiptUpdates);
+            }
+
+            // 4. Write audit log in cheque_replacement_logs & receipt_realization_logs
+            ChequeReplacementLog::create([
+                'receipt_id'       => $receipt->id,
+                'milestone_id'     => $milestoneId,
+                'old_cheque_id'    => $oldCheque->id,
+                'new_cheque_id'    => $newCheque->id,
+                'old_cheque_no'    => $oldCheque->cheque_no,
+                'old_bank_name'    => $oldCheque->bank_name,
+                'old_cheque_date'  => $oldCheque->cheque_date?->toDateString(),
+                'old_status'       => $oldChequeStatus,
+                'new_cheque_no'    => $newCheque->cheque_no,
+                'new_bank_name'    => $newCheque->bank_name,
+                'new_cheque_date'  => $newChequeDate,
+                'new_status'       => $newStatus,
+                'replacement_date' => $replacementDate,
+                'reason'           => $reason,
+                'performed_by'     => $userId,
+            ]);
+
+            $newDateFmt = \Carbon\Carbon::parse($newChequeDate)->format('d M Y');
+            $repDateFmt = \Carbon\Carbon::parse($replacementDate)->format('d M Y');
+            $replacementNote = "Replaced {$oldChequeStatus} Cheque #{$oldCheque->cheque_no} → #{$newChequeNo} ({$newStatus})"
+                . " | Bank: " . ($newBankName ?: '—')
+                . " | Cheque Date: {$newDateFmt}"
+                . " | Replaced On: {$repDateFmt}"
+                . " | Reason: {$reason}";
 
             ReceiptRealizationLog::create([
                 'receipt_id' => $receipt->id,
-                'old_status' => $oldStatus,
-                'new_status' => 'pending',
+                'old_status' => $oldReceiptStatus,
+                'new_status' => strtolower($newStatus) === 'pdc' ? 'pending' : strtolower($newStatus),
                 'remarks'    => $replacementNote,
                 'changed_by' => $userId,
             ]);
 
-            // 2. Re-allocate payment status on the sale so the existing EMI reflects the replacement instrument
+            // Update milestone status without duplicating payment
             $sale = $this->resolveSaleForReceipt($receipt);
             if ($sale) {
+                if ($milestoneId) {
+                    \App\Models\CustomerInstallment::where('sale_id', $sale->id)
+                        ->where('id', $milestoneId)
+                        ->whereIn('status', ['pending', 'partial', 'overdue'])
+                        ->update(['due_date' => $newChequeDate]);
+                }
                 \App\Models\CustomerInstallment::allocatePaymentStatusForSale($sale->id);
             }
 
-            return $receipt->fresh();
+            return $newCheque->fresh();
         });
+    }
+
+    /**
+     * Backward-compatible wrapper: delegates to replaceCheque() without overwriting Receipt columns.
+     */
+    public function replaceInstrument(Receipt $receipt, array $data): Receipt
+    {
+        $oldCheque = Cheque::ensureForReceipt($receipt);
+        if (!$oldCheque) {
+            throw new \Exception("No cheque record found for Receipt #{$receipt->id}.");
+        }
+
+        $this->replaceCheque($oldCheque, [
+            'new_cheque_no'           => $data['new_cheque_no'] ?? $data['reference_no'] ?? '',
+            'new_bank_name'           => $data['new_bank_name'] ?? $data['drawee_bank'] ?? ($oldCheque->bank_name ?: 'Customer Bank'),
+            'new_cheque_date'         => $data['new_cheque_date'] ?? $data['new_due_date'] ?? now()->toDateString(),
+            'replacement_date'        => $data['replacement_date'] ?? $data['receipt_date'] ?? now()->toDateString(),
+            'reason'                  => $data['reason'] ?? $data['remarks'] ?? 'Cheque replaced',
+            'company_bank_account_id' => $data['company_bank_account_id'] ?? null,
+            'installment_id'          => $data['installment_id'] ?? null,
+            'new_status'              => $data['new_status'] ?? null,
+            'changed_by'              => $data['changed_by'] ?? auth()->id(),
+        ]);
+
+        return $receipt->fresh();
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -439,6 +554,21 @@ class ChequeRealizationService
             }
 
             $receipt->update($updateData);
+
+            $activeCheque = Cheque::ensureForReceipt($receipt);
+            if ($activeCheque && !$activeCheque->isReplaced()) {
+                $chqStatus = $newStatus === 'cancelled'
+                    ? Cheque::STATUS_CANCELLED
+                    : (($activeCheque->cheque_date && $activeCheque->cheque_date->toDateString() > now()->toDateString()) ? Cheque::STATUS_PDC : Cheque::STATUS_PENDING);
+                $chequeUpdates = ['status' => $chqStatus];
+                if (!empty($data['company_bank_account_id'])) {
+                    $chequeUpdates['company_bank_account_id'] = $data['company_bank_account_id'];
+                }
+                if ($newStatus === 'cancelled') {
+                    $chequeUpdates['remarks'] = $remarks ?: $activeCheque->remarks;
+                }
+                $activeCheque->update($chequeUpdates);
+            }
 
             \App\Models\ReceiptStore::where('receipt_id', $receipt->id)->update([
                 'status'  => $newStatus,

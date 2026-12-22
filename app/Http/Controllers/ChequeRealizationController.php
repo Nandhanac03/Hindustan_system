@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Cheque;
+use App\Models\ChequeReplacementLog;
 use App\Models\Receipt;
 use App\Models\CompanyBankAccount;
 use App\Models\PaymentMode;
@@ -21,13 +23,55 @@ class ChequeRealizationController extends Controller
      */
     public function realizationQueue(Request $request): View
     {
-        $query = Receipt::with(['companyBankAccount', 'customer.sales.project', 'project', 'sale.project', 'unit', 'bank', 'realizedBy', 'realizationLogs.changedBy'])
+        Receipt::with(['bank', 'sale'])
             ->whereIn('realization_status', ['pending', 'cheque_in_hand', 'deposited', 'in_clearing', 'bounced', 'cancelled'])
-            ->latest('receipt_date');
+            ->get()
+            ->each(fn($r) => Cheque::ensureForReceipt($r));
 
-        $this->applyDateAndFyFilters($query, $request);
+        $chequeQuery = Cheque::with([
+            'receipt.companyBankAccount',
+            'receipt.customer.sales.project',
+            'receipt.project',
+            'receipt.sale.project',
+            'receipt.unit',
+            'receipt.bank',
+            'receipt.realizedBy',
+            'receipt.realizationLogs.changedBy',
+            'milestone',
+            'replacedByCheque',
+            'replacesCheque',
+            'companyBankAccount',
+            'realizedByUser',
+        ])
+            ->whereIn('status', [
+                Cheque::STATUS_PENDING,
+                Cheque::STATUS_PDC,
+                Cheque::STATUS_BOUNCED,
+                Cheque::STATUS_REPLACED,
+                Cheque::STATUS_CANCELLED,
+            ])
+            ->latest('id');
 
-        $pendingReceipts = (clone $query)->paginate(25)->withQueryString();
+        if ($request->filled('date_from')) {
+            $chequeQuery->whereHas('receipt', fn($q) => $q->whereDate('receipt_date', '>=', $request->date_from));
+        }
+        if ($request->filled('date_to')) {
+            $chequeQuery->whereHas('receipt', fn($q) => $q->whereDate('receipt_date', '<=', $request->date_to));
+        }
+        if (!$request->filled('date_from') && !$request->filled('date_to') && $request->filled('financial_year') && $request->financial_year !== 'All' && $request->financial_year !== 'Custom') {
+            $parts = explode('-', $request->financial_year);
+            if (count($parts) === 2) {
+                $startYear = (int)$parts[0];
+                $endYear = strlen($parts[1]) === 2 ? ((int)substr((string)$startYear, 0, 2) * 100 + (int)$parts[1]) : (int)$parts[1];
+                $chequeQuery->whereHas('receipt', fn($q) => $q->whereBetween('receipt_date', ["{$startYear}-04-01", "{$endYear}-03-31"]));
+            }
+        }
+
+        $pendingReceipts = Receipt::with(['companyBankAccount', 'customer.sales.project', 'project', 'sale.project', 'unit', 'bank'])
+            ->whereIn('realization_status', ['pending', 'cheque_in_hand', 'deposited', 'in_clearing', 'bounced', 'cancelled'])
+            ->latest('receipt_date')
+            ->paginate(25)
+            ->withQueryString();
 
         $companyBankAccounts = CompanyBankAccount::orderByDesc('is_default')
             ->orderBy('bank_name')
@@ -68,8 +112,8 @@ class ChequeRealizationController extends Controller
 
         $chequeStatusesMap = $this->buildChequeStatusesMap($chequeStatuses);
 
-        $allReceipts = $query->get();
-        $allReceiptsFormatted = $this->formatReceipts($allReceipts, $chequeStatusesMap);
+        $allCheques = $chequeQuery->get();
+        $allReceiptsFormatted = $this->formatCheques($allCheques, $chequeStatusesMap);
 
         return view('cheque-realization.queue', compact(
             'pendingReceipts',
@@ -100,7 +144,20 @@ class ChequeRealizationController extends Controller
      */
     public function realizedReceipts(Request $request): View
     {
-        $query = Receipt::with(['companyBankAccount', 'customer.sales.project', 'project', 'sale.project', 'unit', 'bank', 'realizedBy', 'realizationLogs.changedBy'])
+        $query = Receipt::with([
+            'companyBankAccount',
+            'customer.sales.project',
+            'project',
+            'sale.project',
+            'unit',
+            'bank',
+            'realizedBy',
+            'realizationLogs.changedBy',
+            'cheques.milestone',
+            'cheques.replacedByCheque',
+            'cheques.replacesCheque',
+            'chequeReplacementLogs.performedBy',
+        ])
             ->where('realization_status', 'realized')
             ->latest('receipt_date');
 
@@ -354,9 +411,14 @@ class ChequeRealizationController extends Controller
 
             return [
                 'id'                          => $r->id,
+                'cheque_id'                   => $r->activeCheque?->id ?? $r->cheques->last()?->id,
+                'receipt_id'                  => $r->id,
+                'milestone_id'                => $r->activeCheque?->milestone_id ?? $r->cheques->last()?->milestone_id,
+                'milestone_label'             => $r->activeCheque?->milestone?->label ?? $r->cheques->last()?->milestone?->label,
                 'sale_id'                     => $saleId,
                 'receipt_no'                  => $r->receipt_no ?? ('RV/2025-26/' . str_pad((string)$r->id, 6, '0', STR_PAD_LEFT)),
-                'ref'                         => $r->reference_no ?: ('REC-' . str_pad((string)$r->id, 5, '0', STR_PAD_LEFT)),
+                'ref'                         => $r->activeCheque?->cheque_no ?? ($r->reference_no ?: ('REC-' . str_pad((string)$r->id, 5, '0', STR_PAD_LEFT))),
+                'cheque_no'                   => $r->activeCheque?->cheque_no ?? $r->reference_no,
                 'date'                        => $r->receipt_date?->format('Y-m-d'),
                 'date_formatted'              => $r->receipt_date?->format('d M Y') ?? '—',
                 'customer_id'                 => $r->customer_id,
@@ -372,14 +434,15 @@ class ChequeRealizationController extends Controller
                 'company_bank_account_number' => $accNo,
                 'company_bank_account_title'  => $accTitle,
                 'company_bank_branch'         => $branch,
-                'customer_bank'               => $custBank,
-                'drawee_bank'                 => $custBank ?: '—',
-                'cheque_date'                 => $r->cheque_date?->format('Y-m-d'),
-                'cheque_date_formatted'       => $r->cheque_date?->format('d M Y') ?? '—',
+                'customer_bank'               => $r->activeCheque?->bank_name ?: $custBank,
+                'drawee_bank'                 => ($r->activeCheque?->bank_name ?: $custBank) ?: '—',
+                'cheque_date'                 => ($r->activeCheque?->cheque_date ?? $r->cheque_date)?->format('Y-m-d'),
+                'cheque_date_formatted'       => ($r->activeCheque?->cheque_date ?? $r->cheque_date)?->format('d M Y') ?? '—',
                 'amount'                      => (float)$r->amount,
                 'payment_mode'                => $r->payment_mode ?: 'Cheque',
                 'realization_status'          => $r->realization_status ?? 'pending',
-                'status_display_name'         => $statusName,
+                'cheque_status'               => strtoupper((string) ($r->activeCheque?->status ?? ($rst === 'realized' ? 'CLEARED' : $rst))),
+                'status_display_name'         => $rst === 'realized' ? 'CLEARED' : $statusName,
                 'status_badge_classes'        => $badgeClasses,
                 'status_icon'                 => $icons[$r->realization_status] ?? '•',
                 'remarks'                     => $cleanRemarks ?: ($r->remarks ?: '—'),
@@ -388,6 +451,14 @@ class ChequeRealizationController extends Controller
                 'realized_at'                 => $r->realized_at?->format('d M Y, h:i A') ?? null,
                 'realized_by'                 => $r->realizedBy?->name ?? null,
                 'is_terminal'                 => $isTerminal,
+                'is_cleared'                  => $rst === 'realized',
+                'is_replaced'                 => false,
+                'is_replaceable'              => in_array(strtoupper((string) ($r->activeCheque?->status ?? '')), Cheque::REPLACEABLE_STATUSES, true),
+                'replaces_cheque_id'          => $r->activeCheque?->replaces_cheque_id,
+                'replaces_cheque_no'          => $r->activeCheque?->replacesCheque?->cheque_no,
+                'replaced_by_cheque_id'       => null,
+                'replaced_by_cheque_no'       => null,
+                'replacement_chain'           => $r->getReplacementHistoryChain(),
                 'reopened_emi_id'             => $reopenedEmiId,
                 'reopened_emi_label'          => $reopenedEmiLabel,
                 'reopened_emi_due_date'       => $reopenedEmiDueDate,
@@ -396,21 +467,187 @@ class ChequeRealizationController extends Controller
         })->values()->all();
     }
 
+    private function formatCheques($cheques, array $chequeStatusesMap): array
+    {
+        $icons = [
+            'PENDING'   => '⏳',
+            'PDC'       => '🗓',
+            'BOUNCED'   => '❌',
+            'REPLACED'  => '🔁',
+            'CLEARED'   => '✅',
+            'CANCELLED' => '🚫',
+        ];
+
+        $logsByReceiptId = ChequeReplacementLog::with('performedBy')
+            ->whereIn('receipt_id', $cheques->pluck('receipt_id')->unique()->filter())
+            ->orderByDesc('id')
+            ->get()
+            ->groupBy('receipt_id');
+
+        $chainsByReceiptId = [];
+
+        return $cheques->map(function (Cheque $cheque) use ($chequeStatusesMap, $icons, $logsByReceiptId, &$chainsByReceiptId) {
+            $r = $cheque->receipt;
+            $bankAcc = $cheque->companyBankAccount ?? $r?->companyBankAccount;
+            $bankName = $bankAcc?->bank_name;
+            $accNo    = $bankAcc?->account_number;
+            $accTitle = $bankAcc?->account_name;
+            $branch   = $bankAcc?->branch_name;
+            $custBank = $cheque->bank_name ?: ($r?->drawee_bank ?: ($r?->bank?->bank_name ?: null));
+
+            $chqStatus = strtoupper((string) ($cheque->status ?: 'PENDING'));
+            $rst = strtolower((string) ($r?->realization_status ?? 'pending'));
+
+            $badgeClasses = match ($chqStatus) {
+                Cheque::STATUS_CLEARED   => 'bg-emerald-50 text-emerald-800 border-emerald-300',
+                Cheque::STATUS_PDC       => 'bg-indigo-50 text-indigo-800 border-indigo-300',
+                Cheque::STATUS_BOUNCED   => 'bg-rose-50 text-rose-800 border-rose-300',
+                Cheque::STATUS_REPLACED  => 'bg-purple-50 text-purple-800 border-purple-300',
+                Cheque::STATUS_CANCELLED => 'bg-slate-100 text-slate-600 border-slate-300',
+                default => ($chequeStatusesMap[$rst]['badge_classes'] ?? 'bg-amber-50 text-amber-800 border-amber-300'),
+            };
+
+            $statusDisplay = match ($chqStatus) {
+                Cheque::STATUS_PENDING  => (in_array($rst, ['cheque_in_hand', 'deposited', 'in_clearing'], true)
+                    ? ($chequeStatusesMap[$rst]['name'] ?? strtoupper(str_replace('_', ' ', $rst)))
+                    : 'PENDING'),
+                default => $chqStatus,
+            };
+
+            $logs = $r ? $r->realizationLogs->map(function ($log) {
+                $logRem = $log->remarks ?? '';
+                $logRef = '';
+                if ($logRem && preg_match('/\(Bank Ref:\s*(.*?)\)/', $logRem, $m)) {
+                    $logRef = $m[1];
+                    $logRem = trim(str_replace($m[0], '', $logRem));
+                }
+                return [
+                    'id'             => $log->id,
+                    'old_status'     => $log->old_status_label ?? $log->old_status ?? '—',
+                    'new_status'     => $log->new_status_label ?? $log->new_status ?? '—',
+                    'is_replacement' => str_starts_with(trim($logRem), 'Replaced '),
+                    'remarks'        => $logRem ?: '—',
+                    'bank_ref'       => $logRef,
+                    'user_name'      => $log->changedBy?->name ?? 'System',
+                    'date_formatted' => $log->created_at?->format('d M Y, h:i A') ?? '—',
+                ];
+            })->values()->all() : [];
+
+            if (!isset($chainsByReceiptId[$cheque->receipt_id])) {
+                $chainsByReceiptId[$cheque->receipt_id] = $cheque->getReplacementChain();
+            }
+
+            $repLogs = ($logsByReceiptId->get($cheque->receipt_id) ?? collect())->map(function (ChequeReplacementLog $rl) {
+                return [
+                    'id'               => $rl->id,
+                    'old_cheque_no'    => $rl->old_cheque_no,
+                    'old_bank_name'    => $rl->old_bank_name ?: '—',
+                    'old_cheque_date'  => $rl->old_cheque_date?->format('d M Y') ?? '—',
+                    'old_status'       => $rl->old_status,
+                    'new_cheque_no'    => $rl->new_cheque_no,
+                    'new_bank_name'    => $rl->new_bank_name ?: '—',
+                    'new_cheque_date'  => $rl->new_cheque_date?->format('d M Y') ?? '—',
+                    'new_status'       => $rl->new_status,
+                    'replacement_date' => $rl->replacement_date?->format('d M Y') ?? '—',
+                    'reason'           => $rl->reason,
+                    'performed_by'     => $rl->performedBy?->name ?? 'System',
+                    'logged_at'        => $rl->created_at?->format('d M Y, h:i A') ?? '—',
+                ];
+            })->values()->all();
+
+            $isTerminal = in_array($chqStatus, [Cheque::STATUS_BOUNCED, Cheque::STATUS_CANCELLED, Cheque::STATUS_REPLACED], true);
+
+            return [
+                'id'                          => $cheque->id,
+                'cheque_id'                   => $cheque->id,
+                'receipt_id'                  => $cheque->receipt_id,
+                'milestone_id'                => $cheque->milestone_id,
+                'milestone_label'             => $cheque->milestone?->label,
+                'sale_id'                     => $cheque->sale_id ?? $r?->sale_id,
+                'receipt_no'                  => $r?->receipt_no ?? ('RV/2025-26/' . str_pad((string)$cheque->receipt_id, 6, '0', STR_PAD_LEFT)),
+                'ref'                         => $cheque->cheque_no,
+                'cheque_no'                   => $cheque->cheque_no,
+                'date'                        => $r?->receipt_date?->format('Y-m-d'),
+                'date_formatted'              => $cheque->cheque_date?->format('d M Y') ?? ($r?->receipt_date?->format('d M Y') ?? '—'),
+                'receipt_date'                => $r?->receipt_date?->format('Y-m-d'),
+                'customer_id'                 => $cheque->customer_id ?? $r?->customer_id,
+                'customer_name'               => $r?->customer?->name ?? '—',
+                'customer_phone'              => $r?->customer?->phone ?? '—',
+                'customer_email'              => $r?->customer?->email ?? '—',
+                'customer_address'            => $r?->customer?->address ?? '—',
+                'project_id'                  => $cheque->project_id ?? $r?->project_id ?? $r?->sale?->project_id ?? $r?->unit?->project_id ?? $r?->customer?->sales?->first()?->project_id,
+                'project_name'                => $r?->project?->name ?? $r?->sale?->project?->name ?? $r?->customer?->sales?->first()?->project?->name ?? '—',
+                'unit_number'                 => $r?->unit?->unit_number ?? ($r?->unit?->door_no ?? '—'),
+                'company_bank_account_id'     => $cheque->company_bank_account_id ?? $r?->company_bank_account_id,
+                'company_bank_account_name'   => $bankName,
+                'company_bank_account_number' => $accNo,
+                'company_bank_account_title'  => $accTitle,
+                'company_bank_branch'         => $branch,
+                'customer_bank'               => $custBank,
+                'drawee_bank'                 => $custBank ?: '—',
+                'cheque_date'                 => $cheque->cheque_date?->format('Y-m-d'),
+                'cheque_date_formatted'       => $cheque->cheque_date?->format('d M Y') ?? '—',
+                'amount'                      => (float)$cheque->amount,
+                'payment_mode'                => $r?->payment_mode ?: 'Cheque',
+                'realization_status'          => $chqStatus === Cheque::STATUS_PDC ? 'pdc' : strtolower($chqStatus),
+                'cheque_status'               => $chqStatus,
+                'status_display_name'         => $statusDisplay,
+                'status_badge_classes'        => $badgeClasses,
+                'status_icon'                 => $icons[$chqStatus] ?? '•',
+                'remarks'                     => $cheque->replacement_reason ?: ($cheque->remarks ?: ($r?->remarks ?: '—')),
+                'remarksText'                 => $cheque->remarks ?: ($r?->remarks ?? ''),
+                'bank_reference_no'           => '',
+                'realized_at'                 => $cheque->realized_at?->format('d M Y, h:i A') ?? $r?->realized_at?->format('d M Y, h:i A'),
+                'realized_by'                 => $cheque->realizedByUser?->name ?? $r?->realizedBy?->name,
+                'is_terminal'                 => $isTerminal,
+                'is_cleared'                  => $cheque->isCleared(),
+                'is_replaced'                 => $cheque->isReplaced(),
+                'is_replaceable'              => $cheque->isReplaceable(),
+                'replaces_cheque_id'          => $cheque->replaces_cheque_id,
+                'replaces_cheque_no'          => $cheque->replacesCheque?->cheque_no,
+                'replaced_by_cheque_id'       => $cheque->replaced_by_cheque_id,
+                'replaced_by_cheque_no'       => $cheque->replacedByCheque?->cheque_no,
+                'replacement_date'            => $cheque->replacement_date?->format('d M Y'),
+                'replacement_reason'          => $cheque->replacement_reason,
+                'replacement_chain'           => $chainsByReceiptId[$cheque->receipt_id],
+                'replacement_logs'            => $repLogs,
+                'reopened_emi_id'             => $cheque->milestone_id,
+                'reopened_emi_label'          => $cheque->milestone?->label,
+                'reopened_emi_due_date'       => $cheque->milestone?->due_date?->format('Y-m-d'),
+                'logs'                        => $logs,
+            ];
+        })->values()->all();
+    }
+
+    private function resolveChequeAndReceipt(int $id): array
+    {
+        $cheque = Cheque::with('receipt')->find($id);
+        if ($cheque && $cheque->receipt) {
+            return [$cheque, $cheque->receipt];
+        }
+
+        $receipt = Receipt::findOrFail($id);
+        $cheque = Cheque::ensureForReceipt($receipt);
+        return [$cheque, $receipt];
+    }
+
     /**
      * Show realization process details screen.
      */
     public function showRealizationProcess(Request $request, int $id): View
     {
-        $receipt = Receipt::with(['companyBankAccount', 'customer', 'project', 'bank'])
-            ->findOrFail($id);
+        [$cheque, $receipt] = $this->resolveChequeAndReceipt($id);
+        $receipt->load(['companyBankAccount', 'customer', 'project', 'bank', 'realizationLogs.changedBy', 'cheques.milestone', 'chequeReplacementLogs.performedBy']);
 
         $companyBankAccounts = CompanyBankAccount::orderByDesc('is_default')
             ->orderBy('bank_name')
             ->get();
 
         $chequeStatuses = \App\Models\ChequeStatus::where('is_active', 1)->get();
+        $replacementChain = $receipt->getReplacementHistoryChain();
+        $replacementLogs = $receipt->chequeReplacementLogs;
 
-        return view('cheque-realization.detail', compact('receipt', 'companyBankAccounts', 'chequeStatuses'));
+        return view('cheque-realization.detail', compact('receipt', 'cheque', 'companyBankAccounts', 'chequeStatuses', 'replacementChain', 'replacementLogs'));
     }
 
     /**
@@ -425,10 +662,11 @@ class ChequeRealizationController extends Controller
             'remarks' => ['nullable', 'string', 'max:500'],
         ]);
 
-        $receipt = Receipt::findOrFail($id);
+        [$cheque, $receipt] = $this->resolveChequeAndReceipt($id);
 
         // Validation: Check if there are older pending cheques for the same customer
         $olderPendingCheque = Receipt::where('customer_id', $receipt->customer_id)
+            ->where('id', '!=', $receipt->id)
             ->whereIn('realization_status', ['pending', 'cheque_in_hand', 'deposited', 'in_clearing'])
             ->where(function ($query) use ($receipt) {
                 $query->where('receipt_date', '<', $receipt->receipt_date)
@@ -450,14 +688,17 @@ class ChequeRealizationController extends Controller
                 'company_bank_account_id' => $validated['company_bank_account_id'],
                 'realization_date' => $validated['realization_date'],
                 'bank_reference_no' => $validated['bank_reference_no'] ?? null,
-            ]);
+            ], $cheque);
 
-            $bankName = $receipt->companyBankAccount?->bank_name ?? 'Company Bank Account';
+            $bankName = CompanyBankAccount::find($validated['company_bank_account_id'])?->bank_name
+                ?? $receipt->companyBankAccount?->bank_name
+                ?? 'Company Bank Account';
             $amount   = number_format((float) $receipt->amount, 2);
+            $chqLabel = $cheque ? "Cheque #{$cheque->cheque_no}" : "Receipt #{$receipt->id}";
 
             return redirect()->route('treasury.dashboard')->with(
                 'success',
-                "✅ Receipt #{$id} Realized! ₹{$amount} credited to {$bankName}. Treasury balance updated."
+                "✅ {$chqLabel} Cleared & Realized! ₹{$amount} credited to {$bankName} (1001 Bank Balances)."
             );
         } catch (\Exception $e) {
             return redirect()->back()->with('error', $e->getMessage());
@@ -477,7 +718,7 @@ class ChequeRealizationController extends Controller
             'remarks.required' => 'Please enter the reason for cheque bounce.',
         ]);
 
-        $receipt = Receipt::findOrFail($id);
+        [$cheque, $receipt] = $this->resolveChequeAndReceipt($id);
 
         try {
             $this->realizationService->markBounced($receipt, [
@@ -485,11 +726,13 @@ class ChequeRealizationController extends Controller
                 'realization_date' => $validated['realization_date'] ?? now()->toDateString(),
                 'remarks'          => $validated['remarks'],
                 'penalty_amount'   => $validated['penalty_amount'] ?? 0,
-            ]);
+            ], $cheque);
+
+            $chqLabel = $cheque ? "Cheque #{$cheque->cheque_no}" : "Receipt #{$receipt->id}";
 
             return redirect()->route('cheque-realization.queue')->with(
                 'success',
-                "❌ Receipt #{$id} marked as Bounced. Existing EMI installment due re-opened and Customer Receivable updated."
+                "❌ {$chqLabel} marked as Bounced. Existing milestone/EMI reopened — use Replace Cheque to record the replacement instrument."
             );
         } catch (\Exception $e) {
             return redirect()->back()->with('error', $e->getMessage());
@@ -510,7 +753,7 @@ class ChequeRealizationController extends Controller
             'bank_reference_no'       => ['nullable', 'string', 'max:255'],
         ]);
 
-        $receipt = Receipt::findOrFail($id);
+        [, $receipt] = $this->resolveChequeAndReceipt($id);
 
         try {
             $this->realizationService->advanceStatus($receipt, $validated['new_status'], [
@@ -524,8 +767,8 @@ class ChequeRealizationController extends Controller
 
             $label = Receipt::STATUSES[$validated['new_status']] ?? $validated['new_status'];
             $msg = $validated['new_status'] === 'cancelled'
-                ? "🚫 Receipt #{$id} marked as Cancelled. Existing EMI installment due re-opened and Customer Receivable updated."
-                : "Receipt #{$id} updated to: {$label}";
+                ? "🚫 Receipt #{$receipt->id} marked as Cancelled. Existing EMI installment due re-opened and Customer Receivable updated."
+                : "Receipt #{$receipt->id} updated to: {$label}";
 
             return redirect()->route('cheque-realization.queue')->with('success', $msg);
         } catch (\Exception $e) {
@@ -534,39 +777,40 @@ class ChequeRealizationController extends Controller
     }
 
     /**
-     * Replace a Bounced / Cancelled Cheque with a New Cheque / Payment & Update the Existing EMI Record
+     * Replace a PENDING / PDC / BOUNCED Cheque with a new Cheque linked to the same Receipt & Milestone.
      */
     public function replaceInstrument(Request $request, int $id): RedirectResponse
     {
         $validated = $request->validate([
-            'reference_no'            => ['required', 'string', 'max:100'],
-            'new_due_date'            => ['required', 'date'],
-            'receipt_date'            => ['nullable', 'date'],
-            'payment_mode'            => ['required', 'string', 'max:100'],
-            'penalty_amount'          => ['nullable', 'numeric', 'min:0'],
-            'amount'                  => ['nullable', 'numeric', 'min:0.01'],
-            'drawee_bank'             => ['nullable', 'string', 'max:150'],
+            'new_cheque_no'           => ['required', 'string', 'max:100'],
+            'new_bank_name'           => ['required', 'string', 'max:150'],
+            'new_cheque_date'         => ['required', 'date'],
+            'replacement_date'        => ['required', 'date'],
+            'reason'                  => ['required', 'string', 'max:500'],
+            'new_status'              => ['nullable', 'in:PENDING,PDC'],
             'company_bank_account_id' => ['nullable', 'exists:company_bank_accounts,id'],
             'installment_id'          => ['nullable', 'integer'],
-            'remarks'                 => ['nullable', 'string', 'max:500'],
         ], [
-            'reference_no.required' => 'Please enter the new Cheque / Reference No.',
-            'new_due_date.required' => 'Please select the new EMI Due Date / Cheque Date.',
+            'new_cheque_no.required'    => 'Please enter the New Cheque No.',
+            'new_bank_name.required'    => 'Please enter the New Bank Name.',
+            'new_cheque_date.required'  => 'Please select the New Cheque Date.',
+            'replacement_date.required' => 'Please select the Replacement Date.',
+            'reason.required'           => 'Please enter Reason / Remarks for replacing the cheque.',
         ]);
 
-        $receipt = Receipt::findOrFail($id);
+        [$oldCheque, ] = $this->resolveChequeAndReceipt($id);
+        if (!$oldCheque) {
+            return redirect()->back()->with('error', 'Cheque record not found for replacement.');
+        }
 
         try {
-            $updated = $this->realizationService->replaceInstrument($receipt, array_merge($validated, [
+            $newCheque = $this->realizationService->replaceCheque($oldCheque, array_merge($validated, [
                 'changed_by' => auth()->id(),
             ]));
 
-            $penalty = (float)($validated['penalty_amount'] ?? 0);
-            $penaltyMsg = $penalty > 0 ? " (including ₹" . number_format($penalty, 2) . " bank penalty/bounce charges applied to account)" : "";
-
             return redirect()->route('cheque-realization.queue')->with(
                 'success',
-                "🔄 Replacement instrument #{$updated->reference_no} recorded{$penaltyMsg}. Existing EMI updated with new due date and re-queued for clearance."
+                "🔄 Cheque #{$oldCheque->cheque_no} marked REPLACED and new {$newCheque->status} Cheque #{$newCheque->cheque_no} created on Receipt #{$newCheque->receipt_id} (no duplicate receipt created)."
             );
         } catch (\Exception $e) {
             return redirect()->back()->with('error', $e->getMessage());

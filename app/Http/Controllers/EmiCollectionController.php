@@ -342,7 +342,7 @@ class EmiCollectionController extends Controller
         $partners     = Payee::where('type', 'Partner')->orderBy('name')->get();
         $banks        = \App\Models\Bank::where('status', 'active')->orderBy('bank_name')->get();
 
-        $recentReceipts = Receipt::with(['customer', 'sale.project', 'sale.unit', 'partner', 'bank'])
+        $recentReceipts = Receipt::with(['customer', 'sale.project', 'sale.unit', 'partner', 'bank', 'cheques.replacedByCheque', 'cheques.replacesCheque'])
             ->latest('receipt_date')
             ->take(20)
             ->get();
@@ -492,45 +492,16 @@ class EmiCollectionController extends Controller
                 }
 
                 if ($replacedReceipt) {
-                    $oldStatus = $replacedReceipt->realization_status;
-                    $oldRef = $replacedReceipt->reference_no ?: ('REC-' . $replacedReceipt->id);
                     $newDueStr = !empty($validated['new_due_date']) ? $validated['new_due_date'] : ($validated['receipt_date'] ?? now()->toDateString());
-                    $dueDateFormatted = \Carbon\Carbon::parse($newDueStr)->format('d M Y');
-                    $emiLabel = $targetInst ? $targetInst->label : 'Installment';
-                    $replacementNote = "Replaced " . strtoupper((string)$oldStatus) . " #{$oldRef} with #{$validated['reference_no']} for {$emiLabel} (New Due: {$dueDateFormatted})"
-                        . ($remarksNote ? " — {$remarksNote}" : "");
-
-                    $replacedReceipt->update([
-                        'receipt_date'       => $validated['receipt_date'] ?? now()->toDateString(),
-                        'cheque_date'        => $newDueStr,
-                        'amount'             => $validated['amount'],
-                        'payment_mode'       => $validated['payment_mode'],
-                        'reference_no'       => $validated['reference_no'] ?? null,
-                        'bank_id'            => $bankId,
-                        'realization_status' => 'pending',
-                        'realized_at'        => null,
-                        'realized_by'        => null,
-                        'remarks'            => $replacementNote,
+                    $receipt = app(\App\Services\ChequeRealizationService::class)->replaceInstrument($replacedReceipt, [
+                        'new_cheque_no'    => $validated['reference_no'] ?? '',
+                        'new_bank_name'    => $validated['bank_name'] ?? ($replacedReceipt->drawee_bank ?: 'Customer Bank'),
+                        'new_cheque_date'  => $newDueStr,
+                        'replacement_date' => $validated['receipt_date'] ?? now()->toDateString(),
+                        'reason'           => $remarksNote ?: 'Cheque replaced via Customer Ledger',
+                        'installment_id'   => $targetInst?->id,
+                        'changed_by'       => auth()->id() ?? 1,
                     ]);
-
-                    \App\Models\ReceiptStore::where('receipt_id', $replacedReceipt->id)->update([
-                        'reference_no' => $validated['reference_no'] ?? null,
-                        'receipt_date' => $validated['receipt_date'] ?? now()->toDateString(),
-                        'payment_mode' => $validated['payment_mode'],
-                        'amount'       => $validated['amount'],
-                        'status'       => 'pending',
-                        'remarks'      => $replacementNote,
-                    ]);
-
-                    \App\Models\ReceiptRealizationLog::create([
-                        'receipt_id' => $replacedReceipt->id,
-                        'old_status' => $oldStatus,
-                        'new_status' => 'pending',
-                        'remarks'    => $replacementNote,
-                        'changed_by' => auth()->id() ?? 1,
-                    ]);
-
-                    $receipt = $replacedReceipt->fresh();
                 } else {
                     $receipt = Receipt::create([
                         'sale_id'      => $sale->id,
@@ -777,7 +748,7 @@ class EmiCollectionController extends Controller
             CustomerInstallment::allocatePaymentStatusForSale($sale->id);
         }
 
-        $sale->load(['customer', 'project', 'unit.floor', 'unit.unitType', 'saleUnits.unit.floor', 'saleUnits.unit.unitType', 'receipts.bank', 'receipts.realizationLogs.changedBy', 'receipts.realizedBy']);
+        $sale->load(['customer', 'project', 'unit.floor', 'unit.unitType', 'saleUnits.unit.floor', 'saleUnits.unit.unitType', 'receipts.bank', 'receipts.realizationLogs.changedBy', 'receipts.realizedBy', 'receipts.cheques.milestone', 'receipts.cheques.replacedByCheque', 'receipts.cheques.replacesCheque', 'receipts.chequeReplacementLogs.performedBy']);
 
         $archiveSnapshot = null;
         $archivedStatuses = ['exchanged', 'cancelled', 'returned', 'resale'];
@@ -881,6 +852,21 @@ class EmiCollectionController extends Controller
             }
             $receiptLogsById[$rc->id] = $rLogs;
             $rc->setAttribute('formatted_logs', $rLogs);
+            $rc->setAttribute('replacement_chain', $rc->getReplacementHistoryChain());
+            $rc->setAttribute('replacement_logs', $rc->chequeReplacementLogs->map(fn($rl) => [
+                'id'               => $rl->id,
+                'old_cheque_no'    => $rl->old_cheque_no,
+                'old_bank_name'    => $rl->old_bank_name ?: '—',
+                'old_cheque_date'  => $rl->old_cheque_date?->format('d M Y') ?? '—',
+                'old_status'       => $rl->old_status,
+                'new_cheque_no'    => $rl->new_cheque_no,
+                'new_bank_name'    => $rl->new_bank_name ?: '—',
+                'new_cheque_date'  => $rl->new_cheque_date?->format('d M Y') ?? '—',
+                'new_status'       => $rl->new_status,
+                'replacement_date' => $rl->replacement_date?->format('d M Y') ?? '—',
+                'reason'           => $rl->reason,
+                'performed_by'     => $rl->performedBy?->name ?? 'System',
+            ])->values()->all());
         }
 
         // Only allocate non-bounced and non-cancelled receipts to installments

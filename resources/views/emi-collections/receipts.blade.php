@@ -239,8 +239,21 @@
                             </td>
                             <td class="px-5 py-3 text-right font-bold text-slate-900 font-mono">₹{{ number_format($receipt->amount, 2) }}</td>
                             <td class="px-5 py-3">
-                                @php $modeColors = ['Cash'=>'bg-emerald-50 text-emerald-700','Cheque'=>'bg-amber-50 text-amber-700','Bank Transfer'=>'bg-blue-50 text-blue-700','Online'=>'bg-primary-50 text-primary-700']; @endphp
+                                @php
+                                    $modeColors = ['Cash'=>'bg-emerald-50 text-emerald-700','Cheque'=>'bg-amber-50 text-amber-700','Bank Transfer'=>'bg-blue-50 text-blue-700','Online'=>'bg-primary-50 text-primary-700'];
+                                    $activeCheque = $receipt->cheques->where('status', '!=', 'REPLACED')->sortByDesc('id')->first() ?? $receipt->cheques->sortByDesc('id')->first();
+                                    $replacedCount = $receipt->cheques->where('status', 'REPLACED')->count();
+                                @endphp
                                 <span class="text-[9px] font-bold px-1.5 py-0.5 rounded {{ $modeColors[$receipt->payment_mode] ?? 'bg-slate-100 text-slate-600' }}">{{ $receipt->payment_mode }}</span>
+                                @if($activeCheque)
+                                    <div class="text-[9px] text-slate-500 mt-1 font-mono">
+                                        Chq: <strong class="text-slate-700">{{ $activeCheque->cheque_no }}</strong>
+                                        <span class="px-1 py-0.2 rounded bg-slate-100 text-slate-600 font-sans">{{ $activeCheque->status }}</span>
+                                    </div>
+                                @endif
+                                @if($replacedCount > 0)
+                                    <div class="text-[8.5px] font-bold text-indigo-700 mt-0.5">↻ {{ $replacedCount }} Replaced</div>
+                                @endif
                                 @if($receipt->partner)
                                 <div class="text-[9px] font-bold text-primary-700 mt-1">Via: {{ $receipt->partner->name }}</div>
                                 @endif

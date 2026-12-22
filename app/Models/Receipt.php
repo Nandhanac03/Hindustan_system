@@ -4,8 +4,11 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 use App\Models\JournalVoucher;
 use App\Models\JournalEntry;
 use App\Models\ChartOfAccount;
@@ -68,6 +71,30 @@ class Receipt extends Model
         'realization_status_color',
     ];
 
+    protected static function booted(): void
+    {
+        static::created(function (self $receipt) {
+            if (Schema::hasTable('cheques')) {
+                Cheque::ensureForReceipt($receipt);
+            }
+        });
+
+        static::updating(function (self $receipt) {
+            if (!Schema::hasTable('cheques')) {
+                return;
+            }
+            $refDirty = $receipt->isDirty('reference_no') && !empty($receipt->getOriginal('reference_no'));
+            $dateDirty = $receipt->isDirty('cheque_date') && !empty($receipt->getOriginal('cheque_date'));
+            if (($refDirty || $dateDirty) && ($receipt->cheques()->exists() || $receipt->isChequeInstrument())) {
+                throw ValidationException::withMessages([
+                    'reference_no' => [
+                        'Direct editing or overwriting of existing cheque numbers or dates on a Payment Receipt is not allowed. Use Replace Cheque in Cheque Realization instead.',
+                    ],
+                ]);
+            }
+        });
+    }
+
     // ─────────────────────────────────────────────
     // Relationships
     // ─────────────────────────────────────────────
@@ -115,6 +142,32 @@ class Receipt extends Model
     public function realizationLogs(): HasMany
     {
         return $this->hasMany(ReceiptRealizationLog::class, 'receipt_id')->latest();
+    }
+
+    public function cheques(): HasMany
+    {
+        return $this->hasMany(Cheque::class, 'receipt_id')->orderBy('id');
+    }
+
+    public function activeCheque(): HasOne
+    {
+        return $this->hasOne(Cheque::class, 'receipt_id')
+            ->where('status', '!=', Cheque::STATUS_REPLACED)
+            ->latestOfMany();
+    }
+
+    public function chequeReplacementLogs(): HasMany
+    {
+        return $this->hasMany(ChequeReplacementLog::class, 'receipt_id')->orderByDesc('id');
+    }
+
+    public function getReplacementHistoryChain(): array
+    {
+        if (!Schema::hasTable('cheques')) {
+            return [];
+        }
+        $latest = $this->cheques->last() ?? Cheque::ensureForReceipt($this);
+        return $latest ? $latest->getReplacementChain() : [];
     }
 
     // ─────────────────────────────────────────────
