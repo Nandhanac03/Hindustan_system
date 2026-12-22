@@ -124,7 +124,8 @@
                 <span class="text-[9px] text-slate-500 font-bold bg-white px-2 py-0.5 rounded-md border border-slate-200 uppercase tracking-wider shadow-sm transition-all duration-300 group-hover:border-[#0D9488]/40 group-hover:text-[#0D9488] group-hover:bg-[#0D9488]/5">Sanctioned</span>
             </div>
             <div class="relative z-10 mt-2">
-                <span class="text-xl xl:text-2xl font-black text-slate-900 font-mono tracking-tight block group-hover:text-[#0D9488] transition-colors duration-300">₹{{ number_format($totalLoansAmount, 2) }}</span>
+                <span data-amt-words="{{ (float)$totalLoansAmount }}"
+                      class="text-xl xl:text-2xl font-black text-slate-900 font-mono tracking-tight inline-block cursor-help hover:underline decoration-dotted underline-offset-4 group-hover:text-[#0D9488] transition-colors duration-300">₹{{ number_format($totalLoansAmount, 2) }}</span>
                 <p class="text-[9px] text-slate-400 mt-1.5 font-medium">Cumulative principal across all active loans.</p>
             </div>
         </div>
@@ -141,7 +142,8 @@
                 <span class="text-[9px] text-slate-500 font-bold bg-white px-2 py-0.5 rounded-md border border-slate-200 uppercase tracking-wider shadow-sm transition-all duration-300 group-hover:border-emerald-300 group-hover:text-emerald-700 group-hover:bg-emerald-50/50">Cleared</span>
             </div>
             <div class="relative z-10 mt-2">
-                <span class="text-xl xl:text-2xl font-black text-slate-900 font-mono tracking-tight block group-hover:text-emerald-700 transition-colors duration-300">₹{{ number_format($totalPaidPrincipal, 2) }}</span>
+                <span data-amt-words="{{ (float)$totalPaidPrincipal }}"
+                      class="text-xl xl:text-2xl font-black text-slate-900 font-mono tracking-tight inline-block cursor-help hover:underline decoration-dotted underline-offset-4 group-hover:text-emerald-700 transition-colors duration-300">₹{{ number_format($totalPaidPrincipal, 2) }}</span>
                 <p class="text-[9px] text-slate-400 mt-1.5 font-medium">
                     @if($totalLoansAmount > 0)
                         <span class="text-emerald-600 font-bold">{{ number_format(($totalPaidPrincipal / $totalLoansAmount) * 100, 1) }}% completed</span>
@@ -164,7 +166,8 @@
                 <span class="text-[9px] text-slate-500 font-bold bg-white px-2 py-0.5 rounded-md border border-slate-200 uppercase tracking-wider shadow-sm transition-all duration-300 group-hover:border-rose-300 group-hover:text-rose-700 group-hover:bg-rose-50/50">Balance</span>
             </div>
             <div class="relative z-10 mt-2">
-                <span class="text-xl xl:text-2xl font-black text-rose-700 font-mono tracking-tight block group-hover:text-rose-800 transition-colors duration-300">₹{{ number_format($totalOutstanding, 2) }}</span>
+                <span data-amt-words="{{ (float)$totalOutstanding }}"
+                      class="text-xl xl:text-2xl font-black text-rose-700 font-mono tracking-tight inline-block cursor-help hover:underline decoration-dotted underline-offset-4 group-hover:text-rose-800 transition-colors duration-300">₹{{ number_format($totalOutstanding, 2) }}</span>
                 <p class="text-[9px] text-slate-400 mt-1.5 font-medium">
                     @if($totalLoansAmount > 0)
                         <span class="text-rose-600 font-bold">{{ number_format(($totalOutstanding / $totalLoansAmount) * 100, 1) }}% balance</span>
@@ -187,7 +190,8 @@
                 <span class="text-[9px] text-slate-500 font-bold bg-white px-2 py-0.5 rounded-md border border-slate-200 uppercase tracking-wider shadow-sm transition-all duration-300 group-hover:border-[#a38c29]/40 group-hover:text-[#8a7522] group-hover:bg-[#a38c29]/5">Expense</span>
             </div>
             <div class="relative z-10 mt-2">
-                <span class="text-xl xl:text-2xl font-black text-slate-900 font-mono tracking-tight block group-hover:text-[#a38c29] transition-colors duration-300">₹{{ number_format($totalInterestPaid, 2) }}</span>
+                <span data-amt-words="{{ (float)$totalInterestPaid }}"
+                      class="text-xl xl:text-2xl font-black text-slate-900 font-mono tracking-tight inline-block cursor-help hover:underline decoration-dotted underline-offset-4 group-hover:text-[#a38c29] transition-colors duration-300">₹{{ number_format($totalInterestPaid, 2) }}</span>
                 <p class="text-[9px] text-slate-400 mt-1.5 font-medium">Cumulative interest expenses paid.</p>
             </div>
         </div>
@@ -279,7 +283,7 @@
                     <div class="sm:col-span-6 space-y-2 text-xs">
                         <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
                             <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Total Capital Borrowed</span>
-                            <span class="font-mono font-black text-slate-900 text-sm">₹{{ number_format($totalLoansAmount, 2) }}</span>
+                            <span data-amt-words="{{ (float)$totalLoansAmount }}" class="font-mono font-black text-slate-900 text-sm inline-block cursor-help hover:underline decoration-dotted underline-offset-2">₹{{ number_format($totalLoansAmount, 2) }}</span>
                         </div>
 
                         <div class="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-100/90 flex justify-between items-center">
@@ -287,7 +291,7 @@
                                 <span class="text-[10px] font-bold text-emerald-800 uppercase tracking-wider block">
                                     Principal Repaid
                                 </span>
-                                <span class="font-mono font-black text-emerald-700 text-xs">₹{{ number_format($totalPaidPrincipal, 2) }}</span>
+                                <span data-amt-words="{{ (float)$totalPaidPrincipal }}" class="font-mono font-black text-emerald-700 text-xs inline-block cursor-help hover:underline decoration-dotted underline-offset-2">₹{{ number_format($totalPaidPrincipal, 2) }}</span>
                             </div>
                             <span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-white text-emerald-800 border border-emerald-200 shadow-2xs">
                                 {{ $totalLoansAmount > 0 ? number_format(($totalPaidPrincipal / $totalLoansAmount) * 100, 1) : 0 }}%
@@ -299,7 +303,7 @@
                                 <span class="text-[10px] font-bold text-rose-700 uppercase tracking-wider block">
                                     Outstanding Principal
                                 </span>
-                                <span class="font-mono font-black text-rose-700 text-xs">₹{{ number_format($totalOutstanding, 2) }}</span>
+                                <span data-amt-words="{{ (float)$totalOutstanding }}" class="font-mono font-black text-rose-700 text-xs inline-block cursor-help hover:underline decoration-dotted underline-offset-2">₹{{ number_format($totalOutstanding, 2) }}</span>
                             </div>
                             <span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-white text-rose-700 border border-rose-200 shadow-2xs">
                                 {{ $totalLoansAmount > 0 ? number_format(($totalOutstanding / $totalLoansAmount) * 100, 1) : 0 }}%
@@ -311,7 +315,7 @@
                                 <span class="text-[10px] font-bold text-[#8a7522] uppercase tracking-wider block">
                                     Interest Paid
                                 </span>
-                                <span class="font-mono font-black text-[#8a7522] text-xs">₹{{ number_format($totalInterestPaid, 2) }}</span>
+                                <span data-amt-words="{{ (float)$totalInterestPaid }}" class="font-mono font-black text-[#8a7522] text-xs inline-block cursor-help hover:underline decoration-dotted underline-offset-2">₹{{ number_format($totalInterestPaid, 2) }}</span>
                             </div>
                             <span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-white text-[#8a7522] border border-amber-200 shadow-2xs">
                                 Expense
@@ -328,7 +332,7 @@
                         <span class="text-[10px] font-bold text-slate-600 uppercase tracking-wider block">Total Cashflow Paid (Principal + Interest)</span>
                         <span class="text-[11px] text-slate-400">Total treasury outflow settled to lenders</span>
                     </div>
-                    <strong class="text-slate-900 font-mono font-black text-base">₹{{ number_format($totalPaidPrincipal + $totalInterestPaid, 2) }}</strong>
+                    <strong data-amt-words="{{ (float)($totalPaidPrincipal + $totalInterestPaid) }}" class="text-slate-900 font-mono font-black text-base cursor-help hover:underline decoration-dotted underline-offset-4">₹{{ number_format($totalPaidPrincipal + $totalInterestPaid, 2) }}</strong>
                 </div>
             </div>
         </div>
@@ -362,7 +366,7 @@
                             <tr class="hover:bg-slate-50/80 transition-colors">
                                 <td class="px-4 py-3.5 border text-slate-900 font-bold font-mono text-center">{{ $item->loan->loan_account_no }}</td>
                                 <td class="px-4 py-3.5 border text-slate-700 text-center font-bold">{{ $item->loan->lender_name }}</td>
-                                <td class="px-4 py-3.5 border font-mono text-rose-700 font-extrabold text-center">₹{{ number_format($item->emi_amount - $item->amount_paid, 2) }}</td>
+                                <td class="px-4 py-3.5 border font-mono text-rose-700 font-extrabold text-center"><span data-amt-words="{{ (float)($item->emi_amount - $item->amount_paid) }}" class="inline-block cursor-help hover:underline decoration-dotted underline-offset-2">₹{{ number_format($item->emi_amount - $item->amount_paid, 2) }}</span></td>
                                 <td class="px-4 py-3.5 border text-center">
                                     <a href="{{ route('loans.schedule', $item->loan_id) }}" class="inline-flex items-center gap-1.5 px-3 py-1 bg-[#a38c29] hover:bg-[#8a7522] text-white rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all shadow-sm shadow-[#a38c29]/20 cursor-pointer">
                                         <span>Pay EMI</span>
@@ -404,7 +408,7 @@
                             <tr class="hover:bg-slate-50/80 transition-colors">
                                 <td class="px-4 py-3.5 border text-slate-900 font-bold font-mono text-center">{{ $item->loan->loan_account_no }}</td>
                                 <td class="px-4 py-3.5 border text-slate-700 text-center">{{ $item->due_date ? \Carbon\Carbon::parse($item->due_date)->format('d M Y') : '—' }}</td>
-                                <td class="px-4 py-3.5 border font-mono text-slate-900 font-extrabold text-center">₹{{ number_format($item->emi_amount - $item->amount_paid, 2) }}</td>
+                                <td class="px-4 py-3.5 border font-mono text-slate-900 font-extrabold text-center"><span data-amt-words="{{ (float)($item->emi_amount - $item->amount_paid) }}" class="inline-block cursor-help hover:underline decoration-dotted underline-offset-2">₹{{ number_format($item->emi_amount - $item->amount_paid, 2) }}</span></td>
                                 <td class="px-4 py-3.5 border text-center">
                                     <a href="{{ route('loans.schedule', $item->loan_id) }}" class="inline-flex items-center gap-1.5 px-3 py-1 bg-[#a38c29] hover:bg-[#8a7522] text-white rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all shadow-sm shadow-[#a38c29]/20 cursor-pointer">
                                         <span>Schedule</span>
@@ -765,9 +769,9 @@
                             <td class="px-4 py-3.5 border text-center font-mono font-bold text-slate-700" x-text="'Inst #' + item.installment_no"></td>
                             <td class="px-4 py-3.5 border text-center text-slate-600" x-text="item.due_date"></td>
                             <td class="px-4 py-3.5 border text-center font-mono font-bold text-slate-900" x-text="item.paid_date"></td>
-                            <td class="px-4 py-3.5 border text-right font-mono font-bold text-emerald-700" x-text="'₹' + formatInr(item.principal_paid)"></td>
-                            <td class="px-4 py-3.5 border text-right font-mono font-bold text-[#8a7522]" x-text="'₹' + formatInr(item.interest_paid)"></td>
-                            <td class="px-4 py-3.5 border text-right font-mono font-black text-slate-900" x-text="'₹' + formatInr(item.amount_paid)"></td>
+                            <td class="px-4 py-3.5 border text-right font-mono font-bold text-emerald-700"><span class="inline-block cursor-help hover:underline decoration-dotted underline-offset-2" :data-amt-words="item.principal_paid" x-text="'₹' + formatInr(item.principal_paid)"></span></td>
+                            <td class="px-4 py-3.5 border text-right font-mono font-bold text-[#8a7522]"><span class="inline-block cursor-help hover:underline decoration-dotted underline-offset-2" :data-amt-words="item.interest_paid" x-text="'₹' + formatInr(item.interest_paid)"></span></td>
+                            <td class="px-4 py-3.5 border text-right font-mono font-black text-slate-900"><span class="inline-block cursor-help hover:underline decoration-dotted underline-offset-2" :data-amt-words="item.amount_paid" x-text="'₹' + formatInr(item.amount_paid)"></span></td>
                             <td class="px-4 py-3.5 border text-center">
                                 <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-50 border border-emerald-200 text-emerald-700" x-text="item.status"></span>
                             </td>
@@ -885,7 +889,8 @@
                             <span class="text-[9px] font-mono text-emerald-600 font-bold"
                                   x-text="(viewEmiDetails && viewEmiDetails.amount_paid > 0 ? ((viewEmiDetails.principal_paid / viewEmiDetails.amount_paid) * 100).toFixed(1) : '0.0') + '%'"></span>
                         </div>
-                        <span class="text-base sm:text-lg font-black font-mono text-emerald-700 block leading-tight"
+                        <span class="text-base sm:text-lg font-black font-mono text-emerald-700 inline-block leading-tight cursor-help hover:underline decoration-dotted underline-offset-4"
+                              :data-amt-words="viewEmiDetails?.principal_paid ?? 0"
                               x-text="'₹ ' + formatInr(viewEmiDetails?.principal_paid || 0)"></span>
                         <div class="text-[9.5px] text-slate-500 font-medium mt-1.5 pt-1 border-t border-slate-100">
                             Principal amortized
@@ -898,7 +903,8 @@
                             <span class="text-[9px] font-mono text-[#8a7522] font-bold"
                                   x-text="(viewEmiDetails?.loan_interest_rate || 0) + '% p.a.'"></span>
                         </div>
-                        <span class="text-base sm:text-lg font-black font-mono text-[#8a7522] block leading-tight"
+                        <span class="text-base sm:text-lg font-black font-mono text-[#8a7522] inline-block leading-tight cursor-help hover:underline decoration-dotted underline-offset-4"
+                              :data-amt-words="viewEmiDetails?.interest_paid ?? 0"
                               x-text="'₹ ' + formatInr(viewEmiDetails?.interest_paid || 0)"></span>
                         <div class="text-[9.5px] text-slate-500 font-medium mt-1.5 pt-1 border-t border-slate-100">
                             Interest component settled
@@ -910,10 +916,11 @@
                             <span class="text-[9px] font-extrabold uppercase tracking-wider text-slate-700">TOTAL AMOUNT PAID</span>
                             <span class="text-[9px] font-mono text-slate-500 font-bold">Settled</span>
                         </div>
-                        <span class="text-base sm:text-lg font-black font-mono text-slate-900 block leading-tight"
+                        <span class="text-base sm:text-lg font-black font-mono text-slate-900 inline-block leading-tight cursor-help hover:underline decoration-dotted underline-offset-4"
+                              :data-amt-words="viewEmiDetails?.amount_paid ?? 0"
                               x-text="'₹ ' + formatInr(viewEmiDetails?.amount_paid || 0)"></span>
                         <div class="text-[9.5px] text-slate-500 font-medium mt-1.5 pt-1 border-t border-slate-100">
-                            Scheduled EMI: <strong class="font-mono text-slate-700" x-text="'₹ ' + formatInr(viewEmiDetails?.emi_amount || 0)"></strong>
+                            Scheduled EMI: <strong class="font-mono text-slate-700 cursor-help hover:underline decoration-dotted underline-offset-2" :data-amt-words="viewEmiDetails?.emi_amount ?? 0" x-text="'₹ ' + formatInr(viewEmiDetails?.emi_amount || 0)"></strong>
                         </div>
                     </div>
                 </div>
@@ -938,7 +945,7 @@
                         </div>
                         <div class="flex justify-between gap-2">
                             <span class="text-slate-500 font-medium">Sanctioned Principal</span>
-                            <span class="text-slate-900 font-mono font-bold text-right" x-text="'₹ ' + formatInr(viewEmiDetails?.loan_principal || 0)"></span>
+                            <span class="text-slate-900 font-mono font-bold text-right cursor-help hover:underline decoration-dotted underline-offset-2" :data-amt-words="viewEmiDetails?.loan_principal ?? 0" x-text="'₹ ' + formatInr(viewEmiDetails?.loan_principal || 0)"></span>
                         </div>
                         <div class="flex justify-between gap-2">
                             <span class="text-slate-500 font-medium">Repayment Terms</span>
@@ -965,7 +972,7 @@
                         </div>
                         <div class="flex justify-between gap-2">
                             <span class="text-slate-500 font-medium">Current Loan Balance</span>
-                            <span class="text-rose-700 font-mono font-bold text-right" x-text="'₹ ' + formatInr(viewEmiDetails?.loan_outstanding_balance || 0)"></span>
+                            <span class="text-rose-700 font-mono font-bold text-right cursor-help hover:underline decoration-dotted underline-offset-2" :data-amt-words="viewEmiDetails?.loan_outstanding_balance ?? 0" x-text="'₹ ' + formatInr(viewEmiDetails?.loan_outstanding_balance || 0)"></span>
                         </div>
                         <div class="flex justify-between gap-2">
                             <span class="text-slate-500 font-medium">Loan Status</span>
@@ -1831,4 +1838,5 @@
     }
 </script>
 
+@include('partials.amount-words-tooltip')
 </x-erp-layout>

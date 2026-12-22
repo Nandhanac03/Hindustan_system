@@ -129,7 +129,8 @@
             </div>
             
             <div class="mt-2">
-                <span class="text-xl xl:text-2xl font-black text-slate-900 font-mono tracking-tight block group-hover:text-[#a38c29] transition-colors duration-300">₹{{ number_format((float)($totalOutstanding ?? 0), 2) }}</span>
+                <span data-amt-words="{{ (float)($totalOutstanding ?? 0) }}"
+                      class="text-xl xl:text-2xl font-black text-slate-900 font-mono tracking-tight inline-block cursor-help hover:underline decoration-dotted underline-offset-4 group-hover:text-[#a38c29] transition-colors duration-300">₹{{ number_format((float)($totalOutstanding ?? 0), 2) }}</span>
                 <p class="text-[9px] text-slate-400 mt-1.5 font-medium">Across {{ $activeLoansCount ?? 0 }} {{ ($activeLoansCount ?? 0) == 1 ? 'Loan' : 'Loans' }}</p>
             </div>
         </div>
@@ -165,7 +166,8 @@
             </div>
             
             <div class="mt-2">
-                <span class="text-xl xl:text-2xl font-black text-slate-800 font-mono tracking-tight block group-hover:text-emerald-700 transition-colors duration-300">₹{{ number_format((float)($totalPaidPrincipal ?? 0), 2) }}</span>
+                <span data-amt-words="{{ (float)($totalPaidPrincipal ?? 0) }}"
+                      class="text-xl xl:text-2xl font-black text-slate-800 font-mono tracking-tight inline-block cursor-help hover:underline decoration-dotted underline-offset-4 group-hover:text-emerald-700 transition-colors duration-300">₹{{ number_format((float)($totalPaidPrincipal ?? 0), 2) }}</span>
                 <p class="text-[9px] text-slate-400 mt-1.5 font-medium">Principal repaid.</p>
             </div>
         </div>
@@ -183,7 +185,8 @@
             </div>
             
             <div class="mt-2">
-                <span class="text-xl xl:text-2xl font-black text-slate-800 font-mono tracking-tight block group-hover:text-amber-700 transition-colors duration-300">₹{{ number_format((float)($totalPaidInterest ?? 0), 2) }}</span>
+                <span data-amt-words="{{ (float)($totalPaidInterest ?? 0) }}"
+                      class="text-xl xl:text-2xl font-black text-slate-800 font-mono tracking-tight inline-block cursor-help hover:underline decoration-dotted underline-offset-4 group-hover:text-amber-700 transition-colors duration-300">₹{{ number_format((float)($totalPaidInterest ?? 0), 2) }}</span>
                 <p class="text-[9px] text-slate-400 mt-1.5 font-medium">Interest paid so far.</p>
             </div>
         </div>
@@ -198,9 +201,9 @@
                 </svg>
                 <span>
                     @if(isset($overdueCount) && $overdueCount > 0)
-                        Attention: <strong class="text-amber-900">{{ $overdueCount }}</strong> EMI payments are overdue and <strong class="text-amber-900">{{ $dueThisMonthCount }}</strong> are due this month — Total <strong class="text-amber-900">₹{{ number_format($totalPendingAmount, 2) }}</strong>.
+                        Attention: <strong class="text-amber-900">{{ $overdueCount }}</strong> EMI payments are overdue and <strong class="text-amber-900">{{ $dueThisMonthCount }}</strong> are due this month — Total <strong class="text-amber-900 cursor-help underline decoration-dotted underline-offset-2" data-amt-words="{{ (float)($totalPendingAmount ?? 0) }}">₹{{ number_format($totalPendingAmount, 2) }}</strong>.
                     @else
-                        Attention: <strong class="text-amber-900">{{ $totalPendingCount }}</strong> EMI payments are pending this month, totaling <strong class="text-amber-900">₹{{ number_format($totalPendingAmount, 2) }}</strong>.
+                        Attention: <strong class="text-amber-900">{{ $totalPendingCount }}</strong> EMI payments are pending this month, totaling <strong class="text-amber-900 cursor-help underline decoration-dotted underline-offset-2" data-amt-words="{{ (float)($totalPendingAmount ?? 0) }}">₹{{ number_format($totalPendingAmount, 2) }}</strong>.
                     @endif
                 </span>
             </div>
@@ -568,13 +571,25 @@
                                 <div class="inline-flex items-center justify-center px-3 py-1 rounded-full bg-slate-100 border border-slate-200 text-[10px] uppercase tracking-wider shadow-sm" x-text="loan.lender_name">
                                 </div>
                             </td>
-                            <td class="px-4 py-3.5 border text-right font-mono text-slate-900 font-extrabold" x-text="'₹' + formatCurrency(loan.principal_amount)">
+                            <td class="px-4 py-3.5 border text-right font-mono text-slate-900 font-extrabold">
+                                <span class="inline-block cursor-help hover:underline decoration-dotted underline-offset-2"
+                                      :data-amt-words="loan.principal_amount"
+                                      x-text="'₹' + formatCurrency(loan.principal_amount)"></span>
                             </td>
-                            <td class="px-4 py-3.5 border text-right font-mono text-slate-900 font-bold" x-text="loan.current_emi > 0 && loan.status === 'Active' ? '₹' + formatCurrency(loan.current_emi) : '—'">
+                            <td class="px-4 py-3.5 border text-right font-mono text-slate-900 font-bold">
+                                <span :class="loan.current_emi > 0 && loan.status === 'Active' ? 'inline-block cursor-help hover:underline decoration-dotted underline-offset-2' : ''"
+                                      :data-amt-words="loan.current_emi > 0 && loan.status === 'Active' ? loan.current_emi : ''"
+                                      x-text="loan.current_emi > 0 && loan.status === 'Active' ? '₹' + formatCurrency(loan.current_emi) : '—'"></span>
                             </td>
-                            <td class="px-4 py-3.5 border text-right font-mono text-slate-600" x-text="loan.principal_component > 0 && loan.status === 'Active' ? '₹' + formatCurrency(loan.principal_component) : '—'">
+                            <td class="px-4 py-3.5 border text-right font-mono text-slate-600">
+                                <span :class="loan.principal_component > 0 && loan.status === 'Active' ? 'inline-block cursor-help hover:underline decoration-dotted underline-offset-2' : ''"
+                                      :data-amt-words="loan.principal_component > 0 && loan.status === 'Active' ? loan.principal_component : ''"
+                                      x-text="loan.principal_component > 0 && loan.status === 'Active' ? '₹' + formatCurrency(loan.principal_component) : '—'"></span>
                             </td>
-                            <td class="px-4 py-3.5 border text-right font-mono text-slate-600" x-text="loan.interest_component > 0 && loan.status === 'Active' ? '₹' + formatCurrency(loan.interest_component) : '—'">
+                            <td class="px-4 py-3.5 border text-right font-mono text-slate-600">
+                                <span :class="loan.interest_component > 0 && loan.status === 'Active' ? 'inline-block cursor-help hover:underline decoration-dotted underline-offset-2' : ''"
+                                      :data-amt-words="loan.interest_component > 0 && loan.status === 'Active' ? loan.interest_component : ''"
+                                      x-text="loan.interest_component > 0 && loan.status === 'Active' ? '₹' + formatCurrency(loan.interest_component) : '—'"></span>
                             </td>
                             <td class="px-4 py-3.5 border text-center text-slate-600" x-text="loan.status === 'Active' ? loan.next_due_date_formatted : '—'">
                             </td>
@@ -704,14 +719,18 @@
                     {{-- KPI 1: Sanctioned Principal --}}
                     <div class="p-3.5 rounded-xl bg-white border border-slate-200/90 shadow-2xs space-y-1">
                         <span class="text-[9.5px] font-extrabold uppercase tracking-wider text-slate-500 block">Sanctioned Principal</span>
-                        <div class="text-sm sm:text-base font-black text-slate-900 font-mono tracking-tight" x-text="'₹' + formatCurrency(selectedLoan?.principal_amount || 0)"></div>
+                        <div class="text-sm sm:text-base font-black text-slate-900 font-mono tracking-tight inline-block cursor-help hover:underline decoration-dotted underline-offset-4"
+                             :data-amt-words="selectedLoan?.principal_amount ?? 0"
+                             x-text="'₹' + formatCurrency(selectedLoan?.principal_amount || 0)"></div>
                         <p class="text-[9px] text-slate-400 font-medium">Original Borrowed Capital</p>
                     </div>
 
                     {{-- KPI 2: Current Outstanding --}}
                     <div class="p-3.5 rounded-xl bg-white border border-slate-200/90 shadow-2xs space-y-1">
                         <span class="text-[9.5px] font-extrabold uppercase tracking-wider text-slate-500 block">Current Outstanding</span>
-                        <div class="text-sm sm:text-base font-black text-rose-600 font-mono tracking-tight" x-text="'₹' + formatCurrency(selectedLoan?.outstanding_balance || 0)"></div>
+                        <div class="text-sm sm:text-base font-black text-rose-600 font-mono tracking-tight inline-block cursor-help hover:underline decoration-dotted underline-offset-4"
+                             :data-amt-words="selectedLoan?.outstanding_balance ?? 0"
+                             x-text="'₹' + formatCurrency(selectedLoan?.outstanding_balance || 0)"></div>
                         <p class="text-[9px] text-slate-400 font-medium">Remaining Loan Balance</p>
                     </div>
 
@@ -721,14 +740,18 @@
                             <span class="text-[9.5px] font-extrabold uppercase tracking-wider text-slate-500 block">Principal Repaid</span>
                             <span class="text-[9px] font-bold text-emerald-600 font-mono" x-text="(selectedLoan?.repaid_percentage || 0) + '%'"></span>
                         </div>
-                        <div class="text-sm sm:text-base font-black text-emerald-600 font-mono tracking-tight" x-text="'₹' + formatCurrency(selectedLoan?.paid_principal_to_date || 0)"></div>
+                        <div class="text-sm sm:text-base font-black text-emerald-600 font-mono tracking-tight inline-block cursor-help hover:underline decoration-dotted underline-offset-4"
+                             :data-amt-words="selectedLoan?.paid_principal_to_date ?? 0"
+                             x-text="'₹' + formatCurrency(selectedLoan?.paid_principal_to_date || 0)"></div>
                         <p class="text-[9px] text-slate-400 font-medium">Principal Cleared to Date</p>
                     </div>
 
                     {{-- KPI 4: Cumulative Interest Paid --}}
                     <div class="p-3.5 rounded-xl bg-white border border-slate-200/90 shadow-2xs space-y-1">
                         <span class="text-[9.5px] font-extrabold uppercase tracking-wider text-slate-500 block">Interest Paid</span>
-                        <div class="text-sm sm:text-base font-black text-amber-700 font-mono tracking-tight" x-text="'₹' + formatCurrency(selectedLoan?.cumulative_interest_paid || 0)"></div>
+                        <div class="text-sm sm:text-base font-black text-amber-700 font-mono tracking-tight inline-block cursor-help hover:underline decoration-dotted underline-offset-4"
+                             :data-amt-words="selectedLoan?.cumulative_interest_paid ?? 0"
+                             x-text="'₹' + formatCurrency(selectedLoan?.cumulative_interest_paid || 0)"></div>
                         <p class="text-[9px] text-slate-400 font-medium">Total Interest Serviced</p>
                     </div>
                 </div>
@@ -785,7 +808,9 @@
                         </div>
                         <div class="space-y-1">
                             <span class="text-slate-400 text-[10px] font-bold uppercase tracking-wider block">Base Monthly EMI</span>
-                            <span class="font-black font-mono text-slate-900 block" x-text="'₹' + formatCurrency(selectedLoan?.base_emi || 0)"></span>
+                            <span class="font-black font-mono text-slate-900 inline-block cursor-help hover:underline decoration-dotted underline-offset-2"
+                                  :data-amt-words="selectedLoan?.base_emi ?? 0"
+                                  x-text="'₹' + formatCurrency(selectedLoan?.base_emi || 0)"></span>
                         </div>
                         <div class="space-y-1 sm:col-span-2">
                             <span class="text-slate-400 text-[10px] font-bold uppercase tracking-wider block">Loan Principal Liability Ledger</span>
@@ -817,15 +842,21 @@
                         </div>
                         <div>
                             <span class="text-[9px] font-bold uppercase text-slate-400 block">Total Due EMI</span>
-                            <span class="font-black font-mono text-slate-900 text-xs" x-text="'₹' + formatCurrency(selectedLoan?.current_emi || 0)"></span>
+                            <span class="font-black font-mono text-slate-900 text-xs inline-block cursor-help hover:underline decoration-dotted underline-offset-2"
+                                  :data-amt-words="selectedLoan?.current_emi ?? 0"
+                                  x-text="'₹' + formatCurrency(selectedLoan?.current_emi || 0)"></span>
                         </div>
                         <div>
                             <span class="text-[9px] font-bold uppercase text-slate-400 block">Principal Component</span>
-                            <span class="font-mono font-bold text-slate-700 text-xs" x-text="'₹' + formatCurrency(selectedLoan?.principal_component || 0)"></span>
+                            <span class="font-mono font-bold text-slate-700 text-xs inline-block cursor-help hover:underline decoration-dotted underline-offset-2"
+                                  :data-amt-words="selectedLoan?.principal_component ?? 0"
+                                  x-text="'₹' + formatCurrency(selectedLoan?.principal_component || 0)"></span>
                         </div>
                         <div>
                             <span class="text-[9px] font-bold uppercase text-slate-400 block">Interest Component</span>
-                            <span class="font-mono font-bold text-slate-700 text-xs" x-text="'₹' + formatCurrency(selectedLoan?.interest_component || 0)"></span>
+                            <span class="font-mono font-bold text-slate-700 text-xs inline-block cursor-help hover:underline decoration-dotted underline-offset-2"
+                                  :data-amt-words="selectedLoan?.interest_component ?? 0"
+                                  x-text="'₹' + formatCurrency(selectedLoan?.interest_component || 0)"></span>
                         </div>
                     </div>
                 </div>
@@ -914,15 +945,21 @@
                             </div>
                             <div class="space-y-0.5">
                                 <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Sanctioned Principal</span>
-                                <span class="text-xs font-mono font-black text-slate-800 block" x-text="activePayoffLoan ? '₹' + Number(activePayoffLoan.principal_amount).toLocaleString('en-IN', {minimumFractionDigits: 2}) : '—'"></span>
+                                <span class="text-xs font-mono font-black text-slate-800 inline-block cursor-help hover:underline decoration-dotted underline-offset-2"
+                                      :data-amt-words="activePayoffLoan ? activePayoffLoan.principal_amount : ''"
+                                      x-text="activePayoffLoan ? '₹' + Number(activePayoffLoan.principal_amount).toLocaleString('en-IN', {minimumFractionDigits: 2}) : '—'"></span>
                             </div>
                             <div class="space-y-0.5">
                                 <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Current Outstanding</span>
-                                <span class="text-sm font-black font-mono text-rose-700 block" x-text="activePayoffLoan ? '₹' + Number(activePayoffLoan.outstanding_balance).toLocaleString('en-IN', {minimumFractionDigits: 2}) : '₹0.00'"></span>
+                                <span class="text-sm font-black font-mono text-rose-700 inline-block cursor-help hover:underline decoration-dotted underline-offset-2"
+                                      :data-amt-words="activePayoffLoan ? activePayoffLoan.outstanding_balance : 0"
+                                      x-text="activePayoffLoan ? '₹' + Number(activePayoffLoan.outstanding_balance).toLocaleString('en-IN', {minimumFractionDigits: 2}) : '₹0.00'"></span>
                             </div>
                             <div class="space-y-0.5">
                                 <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Total Net Payout</span>
-                                <span class="text-sm font-black font-mono text-[#a38c29] block" x-text="'₹' + Number(totalOutflow).toLocaleString('en-IN', {minimumFractionDigits: 2})"></span>
+                                <span class="text-sm font-black font-mono text-[#a38c29] inline-block cursor-help hover:underline decoration-dotted underline-offset-2"
+                                      :data-amt-words="totalOutflow ?? 0"
+                                      x-text="'₹' + Number(totalOutflow).toLocaleString('en-IN', {minimumFractionDigits: 2})"></span>
                             </div>
                         </div>
                     </div>
@@ -1017,7 +1054,9 @@
                                                     </div>
                                                     <div class="text-right font-mono">
                                                         <div class="text-[8px] text-slate-400 uppercase font-sans">Current Balance</div>
-                                                        <div class="font-bold text-slate-800 text-[11px]" x-text="'₹' + Number(acc.current_balance || 0).toLocaleString('en-IN', {minimumFractionDigits: 2})"></div>
+                                                        <div class="font-bold text-slate-800 text-[11px] cursor-help"
+                                                             :data-amt-words="acc.current_balance || 0"
+                                                             x-text="'₹' + Number(acc.current_balance || 0).toLocaleString('en-IN', {minimumFractionDigits: 2})"></div>
                                                     </div>
                                                 </div>
                                             </template>
@@ -1108,17 +1147,22 @@
                                     <span class="font-bold text-slate-600">
                                         Selected Bank Account Balance (<span x-text="selectedAccount?.bank_name || 'Bank'"></span>)
                                     </span>
-                                    <span class="font-mono font-extrabold text-blue-600 text-xs shrink-0" x-text="'₹' + Number(selectedAccount?.current_balance || 0).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})">₹0.00</span>
+                                    <span class="font-mono font-extrabold text-blue-600 text-xs shrink-0 cursor-help hover:underline decoration-dotted underline-offset-2"
+                                          :data-amt-words="selectedAccount?.current_balance || 0"
+                                          x-text="'₹' + Number(selectedAccount?.current_balance || 0).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})">₹0.00</span>
                                 </div>
                                 
                                 <div class="flex items-center justify-between gap-3">
                                     <span class="font-bold text-slate-600">Total Payout Outflow</span>
-                                    <span class="font-mono font-extrabold text-rose-600 text-xs shrink-0" x-text="'- ₹' + Number(totalOutflow).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})">- ₹0.00</span>
+                                    <span class="font-mono font-extrabold text-rose-600 text-xs shrink-0 cursor-help hover:underline decoration-dotted underline-offset-2"
+                                          :data-amt-words="totalOutflow || 0"
+                                          x-text="'- ₹' + Number(totalOutflow).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})">- ₹0.00</span>
                                 </div>
 
                                 <div class="pt-1.5 border-t border-slate-200/80 flex items-center justify-between gap-3">
                                     <span class="font-extrabold text-slate-900 uppercase tracking-wider text-[10px] pr-2">Bank Balance After Payment</span>
-                                    <span class="font-mono font-black text-sm shrink-0" 
+                                    <span class="font-mono font-black text-sm shrink-0 cursor-help hover:underline decoration-dotted underline-offset-2" 
+                                          :data-amt-words="Number(selectedAccount?.current_balance || 0) - Number(totalOutflow)"
                                           :class="(Number(selectedAccount?.current_balance || 0) - Number(totalOutflow)) < 0 ? 'text-rose-600' : 'text-slate-900'"
                                           x-text="'₹' + Number(Number(selectedAccount?.current_balance || 0) - Number(totalOutflow)).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})">₹0.00</span>
                                 </div>
@@ -1143,7 +1187,7 @@
     </div>    {{-- Prepayment Logs Modal --}}
     <div x-show="logsModalOpen" class="fixed inset-0 flex items-center justify-center p-4" style="display: none; z-index: 99999; background-color: rgba(15, 23, 42, 0.45); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px);" x-transition.opacity>
         <div class="fixed inset-0" @click="logsModalOpen = false"></div>
-        <div class="relative w-full max-w-2xl bg-slate-900 rounded-2xl shadow-2xl overflow-hidden animate-fade-in-up border-0 ring-0 outline-none z-10">
+        <div class="relative w-full max-w-2xl bg-slate-900 rounded-2xl shadow-2xl overflow-hidden border-0 ring-0 outline-none z-10">
             <div class="relative overflow-hidden bg-gradient-to-br from-slate-900 to-slate-800 px-6 py-4">
                 <div class="absolute -top-12 -right-12 w-48 h-48 bg-[#a38c29]/15 rounded-full blur-3xl pointer-events-none"></div>
                 <div class="relative z-10 flex items-center justify-between">
@@ -1168,9 +1212,9 @@
                         <template x-for="log in activeLogs" :key="log.id">
                             <tr>
                                 <td class="px-4 py-3 border font-mono text-slate-600" x-text="new Date(log.prepayment_date).toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'})"></td>
-                                <td class="px-4 py-3 border font-mono text-emerald-800" x-text="'₹' + Number(log.prepayment_amount).toLocaleString('en-IN', {minimumFractionDigits: 2})"></td>
-                                <td class="px-4 py-3 border font-mono text-slate-550" x-text="'₹' + Number(log.previous_outstanding).toLocaleString('en-IN', {minimumFractionDigits: 2})"></td>
-                                <td class="px-4 py-3 border font-mono text-rose-700" x-text="'₹' + Number(log.new_outstanding).toLocaleString('en-IN', {minimumFractionDigits: 2})"></td>
+                                <td class="px-4 py-3 border font-mono text-emerald-800"><span class="cursor-help hover:underline decoration-dotted underline-offset-2" :data-amt-words="log.prepayment_amount" x-text="'₹' + Number(log.prepayment_amount).toLocaleString('en-IN', {minimumFractionDigits: 2})"></span></td>
+                                <td class="px-4 py-3 border font-mono text-slate-550"><span class="cursor-help hover:underline decoration-dotted underline-offset-2" :data-amt-words="log.previous_outstanding" x-text="'₹' + Number(log.previous_outstanding).toLocaleString('en-IN', {minimumFractionDigits: 2})"></span></td>
+                                <td class="px-4 py-3 border font-mono text-rose-700"><span class="cursor-help hover:underline decoration-dotted underline-offset-2" :data-amt-words="log.new_outstanding" x-text="'₹' + Number(log.new_outstanding).toLocaleString('en-IN', {minimumFractionDigits: 2})"></span></td>
                                 <td class="px-4 py-3 border text-slate-600 uppercase text-[10px]" x-text="log.reschedule_option === 'reduce_emi' ? 'Reduce EMI' : 'Reduce Tenure'"></td>
                             </tr>
                         </template>
@@ -1345,19 +1389,27 @@
                         <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
                             <div class="space-y-1">
                                 <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Principal Component</span>
-                                <span class="text-xs font-mono font-black text-slate-800 block" x-text="activeInst ? '₹' + Number(activeInst.principal_component).toLocaleString('en-IN', {minimumFractionDigits: 2}) : '—'"></span>
+                                <span class="text-xs font-mono font-black text-slate-800 inline-block cursor-help hover:underline decoration-dotted underline-offset-2"
+                                      :data-amt-words="activeInst ? activeInst.principal_component : ''"
+                                      x-text="activeInst ? '₹' + Number(activeInst.principal_component).toLocaleString('en-IN', {minimumFractionDigits: 2}) : '—'"></span>
                             </div>
                             <div class="space-y-1">
                                 <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Interest Component</span>
-                                <span class="text-xs font-mono font-black text-slate-800 block" x-text="activeInst ? '₹' + Number(activeInst.interest_component).toLocaleString('en-IN', {minimumFractionDigits: 2}) : '—'"></span>
+                                <span class="text-xs font-mono font-black text-slate-800 inline-block cursor-help hover:underline decoration-dotted underline-offset-2"
+                                      :data-amt-words="activeInst ? activeInst.interest_component : ''"
+                                      x-text="activeInst ? '₹' + Number(activeInst.interest_component).toLocaleString('en-IN', {minimumFractionDigits: 2}) : '—'"></span>
                             </div>
                             <div class="space-y-1">
                                 <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Total Scheduled EMI</span>
-                                <span class="text-xs font-mono font-black text-slate-900 block" x-text="activeInst ? '₹' + Number(activeInst.emi_amount).toLocaleString('en-IN', {minimumFractionDigits: 2}) : '—'"></span>
+                                <span class="text-xs font-mono font-black text-slate-900 inline-block cursor-help hover:underline decoration-dotted underline-offset-2"
+                                      :data-amt-words="activeInst ? activeInst.emi_amount : ''"
+                                      x-text="activeInst ? '₹' + Number(activeInst.emi_amount).toLocaleString('en-IN', {minimumFractionDigits: 2}) : '—'"></span>
                             </div>
                             <div class="space-y-1">
                                 <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Total Payment Release</span>
-                                <span class="text-base font-black font-mono text-[#a38c29] block" x-text="'₹' + Number(totalOutflow).toLocaleString('en-IN', {minimumFractionDigits: 2})"></span>
+                                <span class="text-base font-black font-mono text-[#a38c29] inline-block cursor-help hover:underline decoration-dotted underline-offset-2"
+                                      :data-amt-words="totalOutflow || 0"
+                                      x-text="'₹' + Number(totalOutflow).toLocaleString('en-IN', {minimumFractionDigits: 2})"></span>
                             </div>
                         </div>
                     </div>
@@ -1430,7 +1482,9 @@
                                                     </div>
                                                     <div class="text-right font-mono">
                                                         <div class="text-[9px] text-slate-400 uppercase font-sans">Current Balance</div>
-                                                        <div class="font-bold text-slate-800" x-text="'₹' + Number(acc.current_balance || 0).toLocaleString('en-IN', {minimumFractionDigits: 2})"></div>
+                                                        <div class="font-bold text-slate-800 cursor-help"
+                                                             :data-amt-words="acc.current_balance || 0"
+                                                             x-text="'₹' + Number(acc.current_balance || 0).toLocaleString('en-IN', {minimumFractionDigits: 2})"></div>
                                                     </div>
                                                 </div>
                                             </template>
@@ -1516,17 +1570,22 @@
                                     <span class="font-bold text-slate-600">
                                         Selected Bank Account Balance (<span x-text="selectedAccount?.bank_name || 'Bank'"></span>)
                                     </span>
-                                    <span class="font-mono font-extrabold text-blue-600 text-sm shrink-0" x-text="'₹' + Number(selectedAccount?.current_balance || 0).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})">₹0.00</span>
+                                    <span class="font-mono font-extrabold text-blue-600 text-sm shrink-0 cursor-help hover:underline decoration-dotted underline-offset-2"
+                                          :data-amt-words="selectedAccount?.current_balance || 0"
+                                          x-text="'₹' + Number(selectedAccount?.current_balance || 0).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})">₹0.00</span>
                                 </div>
                                 
                                 <div class="flex items-center justify-between gap-3 text-xs">
                                     <span class="font-bold text-slate-600">EMI Payment Amount</span>
-                                    <span class="font-mono font-extrabold text-rose-600 text-sm shrink-0" x-text="'- ₹' + Number(totalOutflow).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})">- ₹0.00</span>
+                                    <span class="font-mono font-extrabold text-rose-600 text-sm shrink-0 cursor-help hover:underline decoration-dotted underline-offset-2"
+                                          :data-amt-words="totalOutflow || 0"
+                                          x-text="'- ₹' + Number(totalOutflow).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})">- ₹0.00</span>
                                 </div>
 
                                 <div class="pt-2 border-t border-slate-200/80 flex items-center justify-between gap-3 text-xs">
                                     <span class="font-extrabold text-slate-900 uppercase tracking-wider pr-2">Bank Balance After Payment</span>
-                                    <span class="font-mono font-black text-base shrink-0" 
+                                    <span class="font-mono font-black text-base shrink-0 cursor-help hover:underline decoration-dotted underline-offset-2" 
+                                          :data-amt-words="Number(selectedAccount?.current_balance || 0) - Number(totalOutflow)"
                                           :class="(Number(selectedAccount?.current_balance || 0) - Number(totalOutflow)) < 0 ? 'text-rose-600' : 'text-slate-900'"
                                           x-text="'₹' + Number(Number(selectedAccount?.current_balance || 0) - Number(totalOutflow)).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})">₹0.00</span>
                                 </div>
@@ -1553,7 +1612,7 @@
     {{-- Create Loan Modal --}}
     <div x-show="addModalOpen" class="fixed inset-0 flex items-center justify-center p-4" style="display: none; z-index: 99999; background-color: rgba(15, 23, 42, 0.45); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px);" x-transition.opacity>
         <div class="fixed inset-0" @click="addModalOpen = false"></div>
-        <div class="relative w-full max-w-2xl bg-slate-900 rounded-2xl shadow-2xl overflow-hidden animate-fade-in-up border-0 ring-0 outline-none z-10">
+        <div class="relative w-full max-w-2xl bg-slate-900 rounded-2xl shadow-2xl overflow-hidden border-0 ring-0 outline-none z-10">
             {{-- Dark Header --}}
             <div class="relative overflow-hidden bg-gradient-to-br from-slate-900 to-slate-800 px-6 py-5 flex-shrink-0">
                 <div class="absolute -top-10 -right-10 w-40 h-40 bg-[#a38c29]/20 rounded-full blur-3xl pointer-events-none"></div>
@@ -1570,16 +1629,86 @@
 
             <form @submit.prevent="submitAddForm($event)" class="bg-white rounded-b-2xl" novalidate>
                 <div class="p-6 grid grid-cols-2 gap-4 max-h-[70vh] overflow-y-auto">
-                    <div class="col-span-2">
+                    <div class="col-span-2"
+                         x-data="{
+                            open: false,
+                            search: '',
+                            popStyle: '',
+                            toggle() {
+                                this.open = !this.open;
+                                if (this.open) {
+                                    this.updatePos();
+                                    this.$nextTick(() => this.$refs.loanAddProjSearch?.focus({ preventScroll: true }));
+                                }
+                            },
+                            updatePos() {
+                                const rect = this.$refs.loanAddProjTrigger.getBoundingClientRect();
+                                const spaceBelow = window.innerHeight - rect.bottom - 12;
+                                const maxH = Math.max(140, Math.min(240, spaceBelow));
+                                this.popStyle = `position: fixed; top: ${rect.bottom + 4}px; left: ${rect.left}px; width: ${rect.width}px; max-height: ${maxH}px; margin-top: 0; z-index: 100010;`;
+                            },
+                            getLabel() {
+                                if (!addForm.project_id) return 'Select Project...';
+                                const p = (projectsList || []).find(x => String(x.id) === String(addForm.project_id));
+                                return p ? p.name : 'Select Project...';
+                            },
+                            getList() {
+                                const q = (this.search || '').trim().toLowerCase();
+                                if (!q) return projectsList || [];
+                                return (projectsList || []).filter(p => (p.name || '').toLowerCase().includes(q));
+                            },
+                            choose(id) {
+                                addForm.project_id = id ? String(id) : '';
+                                this.open = false;
+                                this.search = '';
+                            }
+                         }"
+                         @click.outside="open = false"
+                         @loan-add-modal-state.window="open = false; search = ''"
+                         @keydown.escape.window="open = false">
                         <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Associated Project <span class="text-rose-500">*</span></label>
-                        <select x-model="addForm.project_id" required
-                                :class="errors.project_id ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/30' : 'border-slate-200 bg-slate-50'"
-                                class="w-full px-3 py-2 border focus:bg-white focus:ring-2 focus:ring-[#a38c29]/20 rounded-xl text-xs text-slate-800 focus:outline-none transition-all">
-                            <option value="">Select Project...</option>
-                            @foreach($projects as $p)
-                                <option value="{{ $p->id }}">{{ $p->name }}</option>
-                            @endforeach
-                        </select>
+                        <button type="button"
+                                x-ref="loanAddProjTrigger"
+                                @click="toggle()"
+                                class="erp-dropdown-trigger w-full"
+                                :class="[
+                                    open ? 'active' : '',
+                                    errors.project_id ? '!border-rose-500 !ring-2 !ring-rose-500/20 !bg-rose-50/30' : ''
+                                ]">
+                            <span class="truncate text-xs font-bold"
+                                  :class="addForm.project_id ? 'text-slate-800' : 'text-slate-400 font-medium'"
+                                  x-text="getLabel()">Select Project...</span>
+                            <svg class="w-3.5 h-3.5 transition-transform duration-200 text-[#a38c29] shrink-0 ml-2" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                        </button>
+                        <div x-show="open" x-cloak :style="popStyle" class="erp-dropdown-popover" style="display: none;">
+                            <div class="p-2 bg-slate-50 border-b border-slate-100 sticky top-0 z-10">
+                                <div class="relative">
+                                    <svg class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                                    <input type="text" x-model="search" x-ref="loanAddProjSearch" placeholder="Search project..."
+                                           class="w-full pl-8 pr-7 py-1.5 bg-white border border-slate-200 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/10 rounded-xl text-xs focus:outline-none transition-all placeholder:text-slate-400 font-medium"
+                                           @keydown.escape="open = false">
+                                    <template x-if="search">
+                                        <button type="button" @click="search = ''; $refs.loanAddProjSearch?.focus()" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">✕</button>
+                                    </template>
+                                </div>
+                            </div>
+                            <div class="overflow-y-auto flex-1 divide-y divide-slate-100">
+                                <div @click="choose('')"
+                                     class="erp-dropdown-option text-slate-500"
+                                     :class="!addForm.project_id ? 'bg-[#a38c29]/10 text-[#8a7522] font-bold' : ''">
+                                    <span>Select Project...</span>
+                                </div>
+                                <template x-for="proj in getList()" :key="proj.id">
+                                    <div @click="choose(proj.id)"
+                                         class="erp-dropdown-option"
+                                         :class="String(addForm.project_id) === String(proj.id) ? 'selected' : ''">
+                                        <span class="truncate" x-text="proj.name"></span>
+                                        <span x-show="proj.is_active" class="text-[9px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold uppercase shrink-0 ml-2">Active</span>
+                                    </div>
+                                </template>
+                                <div x-show="getList().length === 0" class="py-3 text-center text-xs text-slate-400">No projects found</div>
+                            </div>
+                        </div>
                         <template x-if="errors.project_id"><p class="text-[10px] text-rose-600 font-semibold mt-1" x-text="Array.isArray(errors.project_id) ? errors.project_id[0] : errors.project_id"></p></template>
                     </div>
 
@@ -1591,16 +1720,79 @@
                         <template x-if="errors.loan_account_no"><p class="text-[10px] text-rose-600 font-semibold mt-1" x-text="Array.isArray(errors.loan_account_no) ? errors.loan_account_no[0] : errors.loan_account_no"></p></template>
                     </div>
 
-                    <div>
+                    <div x-data="{
+                            open: false,
+                            search: '',
+                            popStyle: '',
+                            toggle() {
+                                this.open = !this.open;
+                                if (this.open) {
+                                    this.updatePos();
+                                    this.$nextTick(() => this.$refs.loanAddBankSearch?.focus({ preventScroll: true }));
+                                }
+                            },
+                            updatePos() {
+                                const rect = this.$refs.loanAddBankTrigger.getBoundingClientRect();
+                                const spaceBelow = window.innerHeight - rect.bottom - 12;
+                                const maxH = Math.max(140, Math.min(240, spaceBelow));
+                                this.popStyle = `position: fixed; top: ${rect.bottom + 4}px; left: ${rect.left}px; width: ${rect.width}px; max-height: ${maxH}px; margin-top: 0; z-index: 100010;`;
+                            },
+                            getList() {
+                                const q = (this.search || '').trim().toLowerCase();
+                                if (!q) return banksList || [];
+                                return (banksList || []).filter(b => (b.name || '').toLowerCase().includes(q) || (b.ifsc || '').toLowerCase().includes(q));
+                            },
+                            choose(name) {
+                                addForm.lender_name = name || '';
+                                this.open = false;
+                                this.search = '';
+                            }
+                         }"
+                         @click.outside="open = false"
+                         @loan-add-modal-state.window="open = false; search = ''"
+                         @keydown.escape.window="open = false">
                         <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Lending Bank <span class="text-rose-500">*</span></label>
-                        <select x-model="addForm.lender_name" required
-                                :class="errors.lender_name ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/30' : 'border-slate-200 bg-slate-50'"
-                                class="w-full px-3 py-2 border focus:bg-white focus:ring-2 focus:ring-[#a38c29]/20 rounded-xl text-xs text-slate-800 focus:outline-none transition-all cursor-pointer">
-                            <option value="">Select Lending Bank...</option>
-                            @foreach($banks as $b)
-                                <option value="{{ $b->bank_name }}">{{ $b->bank_name }}</option>
-                            @endforeach
-                        </select>
+                        <button type="button"
+                                x-ref="loanAddBankTrigger"
+                                @click="toggle()"
+                                class="erp-dropdown-trigger w-full"
+                                :class="[
+                                    open ? 'active' : '',
+                                    errors.lender_name ? '!border-rose-500 !ring-2 !ring-rose-500/20 !bg-rose-50/30' : ''
+                                ]">
+                            <span class="truncate text-xs font-bold"
+                                  :class="addForm.lender_name ? 'text-slate-800' : 'text-slate-400 font-medium'"
+                                  x-text="addForm.lender_name || 'Select Lending Bank...'">Select Lending Bank...</span>
+                            <svg class="w-3.5 h-3.5 transition-transform duration-200 text-[#a38c29] shrink-0 ml-2" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                        </button>
+                        <div x-show="open" x-cloak :style="popStyle" class="erp-dropdown-popover" style="display: none;">
+                            <div class="p-2 bg-slate-50 border-b border-slate-100 sticky top-0 z-10">
+                                <div class="relative">
+                                    <svg class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                                    <input type="text" x-model="search" x-ref="loanAddBankSearch" placeholder="Search lending bank..."
+                                           class="w-full pl-8 pr-7 py-1.5 bg-white border border-slate-200 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/10 rounded-xl text-xs focus:outline-none transition-all placeholder:text-slate-400 font-medium"
+                                           @keydown.escape="open = false">
+                                    <template x-if="search">
+                                        <button type="button" @click="search = ''; $refs.loanAddBankSearch?.focus()" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">✕</button>
+                                    </template>
+                                </div>
+                            </div>
+                            <div class="overflow-y-auto flex-1 divide-y divide-slate-100">
+                                <div @click="choose('')"
+                                     class="erp-dropdown-option text-slate-500"
+                                     :class="!addForm.lender_name ? 'bg-[#a38c29]/10 text-[#8a7522] font-bold' : ''">
+                                    <span>Select Lending Bank...</span>
+                                </div>
+                                <template x-for="b in getList()" :key="b.name">
+                                    <div @click="choose(b.name)"
+                                         class="erp-dropdown-option"
+                                         :class="addForm.lender_name === b.name ? 'selected' : ''">
+                                        <span class="truncate" x-text="b.name"></span>
+                                    </div>
+                                </template>
+                                <div x-show="getList().length === 0" class="py-3 text-center text-xs text-slate-400">No banks found</div>
+                            </div>
+                        </div>
                         <template x-if="errors.lender_name"><p class="text-[10px] text-rose-600 font-semibold mt-1" x-text="Array.isArray(errors.lender_name) ? errors.lender_name[0] : errors.lender_name"></p></template>
                     </div>
 
@@ -1620,14 +1812,56 @@
                                    class="w-full px-3 py-2 border focus:bg-white focus:ring-2 focus:ring-[#a38c29]/20 rounded-xl text-xs text-slate-800 focus:outline-none transition-all">
                             <template x-if="errors.interest_rate"><p class="text-[10px] text-rose-600 font-semibold mt-1" x-text="Array.isArray(errors.interest_rate) ? errors.interest_rate[0] : errors.interest_rate"></p></template>
                         </div>
-                        <div>
+                        <div x-data="{
+                                open: false,
+                                popStyle: '',
+                                options: [
+                                    { value: 'annual', label: 'Per Annum (Yearly)' },
+                                    { value: 'monthly', label: 'Per Month (Monthly)' }
+                                ],
+                                toggle() {
+                                    this.open = !this.open;
+                                    if (this.open) this.updatePos();
+                                },
+                                updatePos() {
+                                    const rect = this.$refs.loanAddPeriodTrigger.getBoundingClientRect();
+                                    this.popStyle = `position: fixed; top: ${rect.bottom + 4}px; left: ${rect.left}px; width: ${rect.width}px; margin-top: 0; z-index: 100010;`;
+                                },
+                                getLabel() {
+                                    const found = this.options.find(o => o.value === addForm.interest_period);
+                                    return found ? found.label : 'Per Annum (Yearly)';
+                                },
+                                choose(val) {
+                                    addForm.interest_period = val;
+                                    this.open = false;
+                                }
+                             }"
+                             @click.outside="open = false"
+                             @loan-add-modal-state.window="open = false"
+                             @keydown.escape.window="open = false">
                             <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Interest Period <span class="text-rose-500">*</span></label>
-                            <select x-model="addForm.interest_period" required
-                                    :class="errors.interest_period ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/30' : 'border-slate-200 bg-slate-50'"
-                                    class="w-full px-3 py-2 border focus:bg-white focus:ring-2 focus:ring-[#a38c29]/20 rounded-xl text-xs text-slate-800 focus:outline-none transition-all cursor-pointer">
-                                <option value="annual">Per Annum (Yearly)</option>
-                                <option value="monthly">Per Month (Monthly)</option>
-                            </select>
+                            <button type="button"
+                                    x-ref="loanAddPeriodTrigger"
+                                    @click="toggle()"
+                                    class="erp-dropdown-trigger w-full"
+                                    :class="[
+                                        open ? 'active' : '',
+                                        errors.interest_period ? '!border-rose-500 !ring-2 !ring-rose-500/20 !bg-rose-50/30' : ''
+                                    ]">
+                                <span class="truncate text-xs font-bold text-slate-800" x-text="getLabel()">Per Annum (Yearly)</span>
+                                <svg class="w-3.5 h-3.5 transition-transform duration-200 text-[#a38c29] shrink-0 ml-2" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                            </button>
+                            <div x-show="open" x-cloak :style="popStyle" class="erp-dropdown-popover" style="display: none;">
+                                <div class="overflow-y-auto divide-y divide-slate-100">
+                                    <template x-for="opt in options" :key="opt.value">
+                                        <div @click="choose(opt.value)"
+                                             class="erp-dropdown-option"
+                                             :class="addForm.interest_period === opt.value ? 'selected' : ''">
+                                            <span class="truncate" x-text="opt.label"></span>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
                             <template x-if="errors.interest_period"><p class="text-[10px] text-rose-600 font-semibold mt-1" x-text="Array.isArray(errors.interest_period) ? errors.interest_period[0] : errors.interest_period"></p></template>
                         </div>
                     </div>
@@ -1648,30 +1882,144 @@
                         <template x-if="errors.start_date"><p class="text-[10px] text-rose-600 font-semibold mt-1" x-text="Array.isArray(errors.start_date) ? errors.start_date[0] : errors.start_date"></p></template>
                     </div>
 
-                    <div>
+                    <div x-data="{
+                            open: false,
+                            popStyle: '',
+                            options: [
+                                { value: 'reducing_balance', label: 'Reducing Balance' },
+                                { value: 'flat', label: 'Flat Rate' }
+                            ],
+                            toggle() {
+                                this.open = !this.open;
+                                if (this.open) this.updatePos();
+                            },
+                            updatePos() {
+                                const rect = this.$refs.loanAddSchedTrigger.getBoundingClientRect();
+                                const spaceBelow = window.innerHeight - rect.bottom - 12;
+                                const flipAbove = spaceBelow < 100;
+                                this.popStyle = flipAbove
+                                    ? `position: fixed; top: ${rect.top - 4}px; left: ${rect.left}px; width: ${rect.width}px; transform: translateY(-100%); margin-top: 0; z-index: 100010;`
+                                    : `position: fixed; top: ${rect.bottom + 4}px; left: ${rect.left}px; width: ${rect.width}px; margin-top: 0; z-index: 100010;`;
+                            },
+                            getLabel() {
+                                const found = this.options.find(o => o.value === addForm.schedule_type);
+                                return found ? found.label : 'Reducing Balance';
+                            },
+                            choose(val) {
+                                addForm.schedule_type = val;
+                                this.open = false;
+                            }
+                         }"
+                         @click.outside="open = false"
+                         @loan-add-modal-state.window="open = false"
+                         @keydown.escape.window="open = false">
                         <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Schedule Type <span class="text-rose-500">*</span></label>
-                        <select x-model="addForm.schedule_type" required
-                                :class="errors.schedule_type ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/30' : 'border-slate-200 bg-slate-50'"
-                                class="w-full px-3 py-2 border focus:bg-white focus:ring-2 focus:ring-[#a38c29]/20 rounded-xl text-xs text-slate-800 focus:outline-none transition-all">
-                            <option value="reducing_balance">Reducing Balance</option>
-                            <option value="flat">Flat Rate</option>
-                        </select>
+                        <button type="button"
+                                x-ref="loanAddSchedTrigger"
+                                @click="toggle()"
+                                class="erp-dropdown-trigger w-full"
+                                :class="[
+                                    open ? 'active' : '',
+                                    errors.schedule_type ? '!border-rose-500 !ring-2 !ring-rose-500/20 !bg-rose-50/30' : ''
+                                ]">
+                            <span class="truncate text-xs font-bold text-slate-800" x-text="getLabel()">Reducing Balance</span>
+                            <svg class="w-3.5 h-3.5 transition-transform duration-200 text-[#a38c29] shrink-0 ml-2" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                        </button>
+                        <div x-show="open" x-cloak :style="popStyle" class="erp-dropdown-popover" style="display: none;">
+                            <div class="overflow-y-auto divide-y divide-slate-100">
+                                <template x-for="opt in options" :key="opt.value">
+                                    <div @click="choose(opt.value)"
+                                         class="erp-dropdown-option"
+                                         :class="addForm.schedule_type === opt.value ? 'selected' : ''">
+                                        <span class="truncate" x-text="opt.label"></span>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
                         <template x-if="errors.schedule_type"><p class="text-[10px] text-rose-600 font-semibold mt-1" x-text="Array.isArray(errors.schedule_type) ? errors.schedule_type[0] : errors.schedule_type"></p></template>
                     </div>
 
-
-
-                    <div>
+                    <div x-data="{
+                            open: false,
+                            search: '',
+                            popStyle: '',
+                            toggle() {
+                                this.open = !this.open;
+                                if (this.open) {
+                                    this.updatePos();
+                                    this.$nextTick(() => this.$refs.loanAddAccSearch?.focus({ preventScroll: true }));
+                                }
+                            },
+                            updatePos() {
+                                const rect = this.$refs.loanAddAccTrigger.getBoundingClientRect();
+                                const spaceBelow = window.innerHeight - rect.bottom - 12;
+                                const flipAbove = spaceBelow < 160;
+                                const maxH = Math.max(140, Math.min(220, flipAbove ? rect.top - 16 : spaceBelow));
+                                this.popStyle = flipAbove
+                                    ? `position: fixed; top: ${rect.top - 4}px; left: ${rect.left}px; width: ${rect.width}px; max-height: ${maxH}px; transform: translateY(-100%); margin-top: 0; z-index: 100010;`
+                                    : `position: fixed; top: ${rect.bottom + 4}px; left: ${rect.left}px; width: ${rect.width}px; max-height: ${maxH}px; margin-top: 0; z-index: 100010;`;
+                            },
+                            getLabel() {
+                                if (!addForm.interest_account_id) return 'Leave empty to auto-create generic interest account...';
+                                const acc = (accountsList || []).find(x => String(x.id) === String(addForm.interest_account_id));
+                                return acc ? `${acc.name} (${acc.type})` : 'Leave empty to auto-create generic interest account...';
+                            },
+                            getList() {
+                                const q = (this.search || '').trim().toLowerCase();
+                                if (!q) return accountsList || [];
+                                return (accountsList || []).filter(a => (a.name || '').toLowerCase().includes(q) || (a.type || '').toLowerCase().includes(q));
+                            },
+                            choose(id) {
+                                addForm.interest_account_id = id ? String(id) : '';
+                                this.open = false;
+                                this.search = '';
+                            }
+                         }"
+                         @click.outside="open = false"
+                         @loan-add-modal-state.window="open = false; search = ''"
+                         @keydown.escape.window="open = false">
                         <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 flex justify-between">
                             <span>Interest Expense Account</span>
                             <span class="text-[9px] text-slate-400 font-normal normal-case tracking-normal">(Optional)</span>
                         </label>
-                        <select x-model="addForm.interest_account_id" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 focus:bg-white focus:ring-2 focus:ring-[#a38c29]/20 rounded-xl text-xs text-slate-800 focus:outline-none transition-all cursor-pointer">
-                            <option value="">Leave empty to auto-create generic interest account...</option>
-                            @foreach($accounts as $acc)
-                                <option value="{{ $acc->id }}">{{ $acc->name }} ({{ strtoupper($acc->type) }})</option>
-                            @endforeach
-                        </select>
+                        <button type="button"
+                                x-ref="loanAddAccTrigger"
+                                @click="toggle()"
+                                class="erp-dropdown-trigger w-full"
+                                :class="open ? 'active' : ''">
+                            <span class="truncate text-xs"
+                                  :class="addForm.interest_account_id ? 'font-bold text-slate-800' : 'font-medium text-slate-400'"
+                                  x-text="getLabel()">Leave empty to auto-create generic interest account...</span>
+                            <svg class="w-3.5 h-3.5 transition-transform duration-200 text-[#a38c29] shrink-0 ml-2" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                        </button>
+                        <div x-show="open" x-cloak :style="popStyle" class="erp-dropdown-popover" style="display: none;">
+                            <div class="p-2 bg-slate-50 border-b border-slate-100 sticky top-0 z-10">
+                                <div class="relative">
+                                    <svg class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                                    <input type="text" x-model="search" x-ref="loanAddAccSearch" placeholder="Search account..."
+                                           class="w-full pl-8 pr-7 py-1.5 bg-white border border-slate-200 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/10 rounded-xl text-xs focus:outline-none transition-all placeholder:text-slate-400 font-medium"
+                                           @keydown.escape="open = false">
+                                    <template x-if="search">
+                                        <button type="button" @click="search = ''; $refs.loanAddAccSearch?.focus()" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">✕</button>
+                                    </template>
+                                </div>
+                            </div>
+                            <div class="overflow-y-auto flex-1 divide-y divide-slate-100">
+                                <div @click="choose('')"
+                                     class="erp-dropdown-option text-slate-500"
+                                     :class="!addForm.interest_account_id ? 'bg-[#a38c29]/10 text-[#8a7522] font-bold' : ''">
+                                    <span class="truncate">Leave empty to auto-create generic interest account...</span>
+                                </div>
+                                <template x-for="acc in getList()" :key="acc.id">
+                                    <div @click="choose(acc.id)"
+                                         class="erp-dropdown-option"
+                                         :class="String(addForm.interest_account_id) === String(acc.id) ? 'selected' : ''">
+                                        <span class="truncate" x-text="`${acc.name} (${acc.type})`"></span>
+                                    </div>
+                                </template>
+                                <div x-show="getList().length === 0" class="py-3 text-center text-xs text-slate-400">No accounts found</div>
+                            </div>
+                        </div>
                     </div>
                 </div>
                 <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
@@ -1690,9 +2038,10 @@ function loanApp() {
     return {
         allLoans: @js($loansListData),
         banksList: @js($banks->map(fn($b) => ['name' => $b->bank_name, 'ifsc' => $b->ifsc_code ?? ''])->values()),
-        projectsList: @js($projects->map(fn($p) => ['id' => $p->id, 'name' => $p->name])->values()),
+        projectsList: @js($projects->map(fn($p) => ['id' => $p->id, 'name' => $p->name, 'is_active' => (bool)$p->is_active])->values()),
+        accountsList: @js($accounts->map(fn($a) => ['id' => $a->id, 'name' => $a->name, 'type' => strtoupper($a->type)])->values()),
         
-        defaultProjectId: @js($projects->first()?->id ?? ''),
+        defaultProjectId: @js(($projects->firstWhere('is_active', true) ?? $projects->first())?->id ?? ''),
         
         // Filter states
         filters: {
@@ -2045,8 +2394,9 @@ function loanApp() {
         },
         openAddModal() {
             this.errors = {};
+            const activeProjId = '{{ request('project_id') }}' || String(this.defaultProjectId || '');
             this.addForm = {
-                project_id: '{{ request('project_id') ?? ($projects->first()->id ?? '') }}',
+                project_id: activeProjId,
                 loan_account_no: '',
                 lender_name: '',
                 principal_amount: '',
@@ -2058,6 +2408,7 @@ function loanApp() {
                 ledger_account_id: '',
                 interest_account_id: ''
             };
+            window.dispatchEvent(new CustomEvent('loan-add-modal-state'));
             this.addModalOpen = true;
         },
         interestLogsModalOpen: false,
@@ -2182,4 +2533,5 @@ function loanApp() {
     }
 }
 </script>
+@include('partials.amount-words-tooltip')
 </x-erp-layout>
