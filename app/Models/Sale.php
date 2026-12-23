@@ -126,6 +126,44 @@ class Sale extends Model
     {
         return (float) $this->saleUnits->sum('brokerage_amount');
     }
+
+    /**
+     * Overdue days count based on unpaid past-due installments (or due/agreement date for lump-sum sales).
+     */
+    public function getOverdueDaysAttribute(): int
+    {
+        if (strtolower((string) ($this->status ?? 'active')) !== 'active') {
+            return 0;
+        }
+
+        if ((float) ($this->remaining_balance ?? 0) <= 0.01) {
+            return 0;
+        }
+
+        $today = \Carbon\Carbon::now('Asia/Kolkata')->startOfDay();
+        $installments = $this->relationLoaded('customerInstallments')
+            ? $this->customerInstallments
+            : $this->customerInstallments()->get();
+
+        if ($installments->isNotEmpty()) {
+            return (int) ($installments->max('overdue_days') ?? 0);
+        }
+
+        $dueRef = $this->first_installment_date ?? $this->agreement_date ?? $this->sale_date;
+        if ($dueRef) {
+            $refDueDate = \Carbon\Carbon::createFromFormat(
+                'Y-m-d',
+                \Carbon\Carbon::parse($dueRef)->format('Y-m-d'),
+                'Asia/Kolkata'
+            )->startOfDay();
+
+            if ($today->gt($refDueDate)) {
+                return (int) $refDueDate->diffInDays($today);
+            }
+        }
+
+        return 0;
+    }
     
     public function getTransferredEquityAttribute(): float
     {

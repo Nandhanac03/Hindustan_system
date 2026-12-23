@@ -69,6 +69,7 @@
                 'total_received_cheque' => 0,
                 'cheque_due' => 0,
                 'profit_loss' => 0,
+                'overdue_sales' => 0,
             ];
             $globalRowCounter = 0;
 
@@ -90,37 +91,38 @@
                     <th colspan="7" style="background-color: #334155;">1. UNIT &amp; CUSTOMER INFORMATION</th>
                     <th colspan="4" style="background-color: #0E7490;">2. PRICING &amp; RATE VARIANCE</th>
                     <th colspan="5" style="background-color: #334155;">3. TAXES &amp; ADD-ONS</th>
-                    <th colspan="7" style="background-color: #047857;">4. CHEQUE VALUE</th>
+                    <th colspan="8" style="background-color: #047857;">4. CHEQUE VALUE</th>
                 </tr>
-                {{-- Main 23 Column Headers --}}
+                {{-- Main 24 Column Headers --}}
                 <tr class="col-row">
                     {{-- Section 1 --}}
-                    <th width="2.4%" style="background-color: #334155;">SL NO</th>
-                    <th width="7.2%" style="background-color: #334155;">CUSTOMER NAME</th>
-                    <th width="4.4%" style="background-color: #334155;">BOOKING DATE</th>
-                    <th width="2.8%" style="background-color: #334155;">FLOOR</th>
+                    <th width="2.3%" style="background-color: #334155;">SL NO</th>
+                    <th width="6.9%" style="background-color: #334155;">CUSTOMER NAME</th>
+                    <th width="4.2%" style="background-color: #334155;">BOOKING DATE</th>
+                    <th width="2.7%" style="background-color: #334155;">FLOOR</th>
                     <th width="4.2%" style="background-color: #334155;">UNIT TYPE</th>
-                    <th width="4.4%" style="background-color: #334155;">AGREEMENT DATE</th>
-                    <th width="3.6%" style="background-color: #334155;">AREA (SQFT)</th>
+                    <th width="4.2%" style="background-color: #334155;">AGREEMENT DATE</th>
+                    <th width="3.5%" style="background-color: #334155;">AREA (SQFT)</th>
                     {{-- Section 2 --}}
-                    <th width="4.2%" style="background-color: #0E7490;">EXPECTED RATE / SQFT</th>
-                    <th width="4.2%" style="background-color: #0E7490;">ACTUAL RATE / SQFT</th>
-                    <th width="4.8%" style="background-color: #0E7490;">BASE TOTAL AMOUNT</th>
-                    <th width="5.2%" style="background-color: #0E7490;">RATE VARIANCE (DISCOUNT / LOSS)</th>
+                    <th width="4.0%" style="background-color: #0E7490;">EXPECTED RATE / SQFT</th>
+                    <th width="4.0%" style="background-color: #0E7490;">ACTUAL RATE / SQFT</th>
+                    <th width="4.6%" style="background-color: #0E7490;">BASE TOTAL AMOUNT</th>
+                    <th width="5.0%" style="background-color: #0E7490;">RATE VARIANCE (DISCOUNT / LOSS)</th>
                     {{-- Section 3 --}}
-                    <th width="3.0%" style="background-color: #334155;">GST %</th>
-                    <th width="4.4%" style="background-color: #334155;">GST AMOUNT</th>
-                    <th width="4.2%" style="background-color: #334155;">PARKING CHARGES</th>
-                    <th width="4.2%" style="background-color: #334155;">ADDITIONAL WORK</th>
-                    <th width="5.4%" style="background-color: #334155;">TOTAL AMOUNT INCLUDING GST /PARKING/ADDITIONAL</th>
+                    <th width="2.8%" style="background-color: #334155;">GST %</th>
+                    <th width="4.2%" style="background-color: #334155;">GST AMOUNT</th>
+                    <th width="4.1%" style="background-color: #334155;">PARKING CHARGES</th>
+                    <th width="4.1%" style="background-color: #334155;">ADDITIONAL WORK</th>
+                    <th width="5.2%" style="background-color: #334155;">TOTAL AMOUNT INCLUDING GST /PARKING/ADDITIONAL</th>
                     {{-- Section 4 --}}
-                    <th width="5.0%" style="background-color: #047857;">TOTAL CHEQUE VALUE</th>
-                    <th width="5.0%" style="background-color: #047857;">TOTAL RECEIVED CHEQUE</th>
-                    <th width="4.4%" style="background-color: #047857;">CHEQUE RECEIPT DATE</th>
-                    <th width="4.8%" style="background-color: #047857;">CHEQUE BALANCE DUE</th>
+                    <th width="4.8%" style="background-color: #047857;">TOTAL CHEQUE VALUE</th>
+                    <th width="4.8%" style="background-color: #047857;">TOTAL RECEIVED CHEQUE</th>
+                    <th width="4.2%" style="background-color: #047857;">CHEQUE RECEIPT DATE</th>
+                    <th width="4.6%" style="background-color: #047857;">CHEQUE BALANCE DUE</th>
                     <th width="3.2%" style="background-color: #047857;">INSTALMENT</th>
-                    <th width="4.6%" style="background-color: #047857;">CHEQUE COLLECTION %</th>
-                    <th width="4.8%" style="background-color: #047857;">PROFIT / LOSS</th>
+                    <th width="4.4%" style="background-color: #047857;">CHEQUE COLLECTION %</th>
+                    <th width="4.5%" style="background-color: #047857;">PROFIT / LOSS</th>
+                    <th width="3.5%" style="background-color: #047857;">OVERDUE (DAYS)</th>
                 </tr>
             </thead>
             <tbody>
@@ -157,6 +159,11 @@
                         $totals['additional'] += $additionalWork_;
                         $totals['profit_loss'] += $profitLoss_;
 
+                        $overdueDays_ = $sale->overdue_days;
+                        if ($overdueDays_ > 0) {
+                            $totals['overdue_sales']++;
+                        }
+
                         $unitsToRender_ = ($sale->saleUnits && $sale->saleUnits->isNotEmpty())
                             ? $sale->saleUnits->values()
                             : collect([null]);
@@ -172,6 +179,9 @@
                         $plStyle_ = $profitLoss_ < 0
                             ? 'color: #991B1B; font-weight: bold;'
                             : ($profitLoss_ > 0 ? 'color: #166534; font-weight: bold;' : '');
+                        $overdueStyle_ = $overdueDays_ > 0
+                            ? 'background-color: #FEE2E2; color: #991B1B; font-weight: bold;'
+                            : 'color: #166534; font-weight: bold;';
                     @endphp
 
                     @foreach($unitsToRender_ as $suIdx => $su)
@@ -252,6 +262,7 @@
                             <td>{{ $isFirst_ ? $installmentsCount_ : '' }}</td>
                             <td style="font-weight: bold; {{ $isFirst_ ? $pctStyle_ : '' }}">{{ $isFirst_ ? number_format($collectionPct_, 2) . '%' : '' }}</td>
                             <td style="{{ $isFirst_ ? $plStyle_ : '' }}">{{ $isFirst_ ? ($profitLoss_ != 0 ? number_format(abs($profitLoss_), 0) : '0') : '' }}</td>
+                            <td style="{{ $isFirst_ ? $overdueStyle_ : '' }}">{{ $isFirst_ ? $overdueDays_ : '' }}</td>
                         </tr>
                     @endforeach
                 @endforeach
@@ -278,6 +289,7 @@
                     <td></td>
                     <td>{{ number_format($overallCollectionPct, 2) }}%</td>
                     <td style="color: {{ $profitLossTotalColor }};">{{ number_format($totals['profit_loss'], 0) }}</td>
+                    <td style="font-size: 7.2pt;">{{ $totals['overdue_sales'] }} Overdue</td>
                 </tr>
             </tbody>
         </table>
