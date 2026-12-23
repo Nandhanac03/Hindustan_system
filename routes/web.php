@@ -464,8 +464,10 @@ Route::middleware(['auth', 'system.active', 'module.permission'])->group(functio
     // Brokerage & Commission Management
     Route::get('/brokers', [\App\Http\Controllers\BrokerController::class, 'index'])->name('brokers.index');
     Route::get('/brokers/commission-ledger', [\App\Http\Controllers\BrokerController::class, 'commissionLedger'])->name('brokers.commission-ledger');
+    Route::post('/brokers/commission-ledger/export-pdf', [\App\Http\Controllers\BrokerController::class, 'exportCommissionLedgerPdf'])->name('brokers.commission-ledger.export-pdf');
     Route::post('/brokers', [\App\Http\Controllers\BrokerController::class, 'store'])->name('brokers.store');
     Route::get('/brokers/payable-report', [\App\Http\Controllers\BrokerController::class, 'payableReport'])->name('brokers.payable-report');
+    Route::post('/brokers/payable-report/export-pdf', [\App\Http\Controllers\BrokerController::class, 'exportPayableReportPdf'])->name('brokers.payable-report.export-pdf');
     Route::post('/brokers/payout', [\App\Http\Controllers\BrokerController::class, 'recordPayout'])->name('brokers.payout');
     Route::match(['put', 'post'], '/brokers/{broker}', [\App\Http\Controllers\BrokerController::class, 'update'])->name('brokers.update');
     Route::match(['get', 'post', 'delete'], '/brokers/{broker}', [\App\Http\Controllers\BrokerController::class, 'destroy'])->name('brokers.destroy');

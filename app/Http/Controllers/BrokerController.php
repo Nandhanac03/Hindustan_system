@@ -17,9 +17,11 @@ use App\Models\JournalVoucher;
 use App\Models\JournalEntry;
 use App\Models\VoucherType;
 use App\Models\ChartOfAccount;
+use App\Services\PdfExportService;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
@@ -195,6 +197,66 @@ class BrokerController extends Controller
 
         return redirect()->back()
             ->with('status', "Broker '{$brokerName}' deleted successfully.");
+    }
+
+    public function exportCommissionLedgerPdf(Request $request, PdfExportService $pdf): Response
+    {
+        $rawPayload = (string) $request->input('payload', '{}');
+        $payload = json_decode($rawPayload, true);
+        if (!is_array($payload)) {
+            $payload = [];
+        }
+
+        $filters = is_array($payload['filters'] ?? null) ? $payload['filters'] : [];
+        $projectId = trim((string) ($filters['project_id'] ?? ''));
+        $project = ($projectId !== '' && $projectId !== 'all')
+            ? Project::find($projectId)
+            : null;
+
+        $projectName = (string) ($filters['project_name'] ?? $project?->name ?? 'All Projects');
+        if ($projectName === '') {
+            $projectName = 'All Projects';
+        }
+        $brokerName = (string) ($filters['broker_name'] ?? 'All Brokers');
+        $statusLabel = (string) ($filters['status_label'] ?? 'All Statuses');
+        $periodLabel = (string) ($filters['period_label'] ?? 'All Dates');
+
+        $deals = is_array($payload['deals'] ?? null) ? $payload['deals'] : [];
+        $totals = is_array($payload['totals'] ?? null) ? $payload['totals'] : [];
+
+        $isBrokerFiltered = $brokerName !== '' && $brokerName !== 'All Brokers';
+        $reportTitle = $isBrokerFiltered
+            ? strtoupper($brokerName) . ' - COMMISSION LEDGER'
+            : 'BROKER COMMISSION LEDGER';
+
+        $filterSummary = implode('  |  ', [
+            'Broker: ' . $brokerName,
+            'Status: ' . $statusLabel,
+            'Period: ' . $periodLabel,
+            'Deals: ' . count($deals),
+        ]);
+
+        $slugBase = $isBrokerFiltered
+            ? (preg_replace('/[^A-Za-z0-9]+/', '_', $brokerName) . '_Commission_Ledger')
+            : (preg_replace('/[^A-Za-z0-9]+/', '_', $projectName) . '_Broker_Commission_Ledger');
+        $slugBase = trim((string) $slugBase, '_') ?: 'Broker_Commission_Ledger';
+        $filename = $slugBase . '_' . now('Asia/Kolkata')->format('Y-m-d') . '.pdf';
+
+        return $pdf->streamView('pdf.broker_commission_ledger', [
+            'deals' => $deals,
+            'totals' => $totals,
+            'project' => $project,
+            'projectName' => $projectName,
+            'reportTitle' => $reportTitle,
+            'filterSummary' => $filterSummary,
+        ], $filename, [
+            'format' => 'A4-L',
+            'margin_left' => 8,
+            'margin_right' => 8,
+            'margin_top' => 34,
+            'margin_bottom' => 13,
+            'download' => $request->boolean('download'),
+        ]);
     }
 
     public function commissionLedger(Request $request): View
@@ -443,6 +505,56 @@ class BrokerController extends Controller
             'totalDisbursementsReleased',
             'totalOutstandingBalance'
         ));
+    }
+
+    public function exportPayableReportPdf(Request $request, PdfExportService $pdf): Response
+    {
+        $rawPayload = (string) $request->input('payload', '{}');
+        $payload = json_decode($rawPayload, true);
+        if (!is_array($payload)) {
+            $payload = [];
+        }
+
+        $filters = is_array($payload['filters'] ?? null) ? $payload['filters'] : [];
+        $projectId = trim((string) ($filters['project_id'] ?? ''));
+        $project = ($projectId !== '' && $projectId !== 'all')
+            ? Project::find($projectId)
+            : null;
+
+        $projectName = (string) ($filters['project_name'] ?? $project?->name ?? 'All Projects');
+        if ($projectName === '') {
+            $projectName = 'All Projects';
+        }
+        $brokerName = (string) ($filters['broker_name'] ?? 'All Brokers');
+
+        $entries = is_array($payload['entries'] ?? null) ? $payload['entries'] : [];
+        $totals = is_array($payload['totals'] ?? null) ? $payload['totals'] : [];
+
+        $isBrokerFiltered = $brokerName !== '' && $brokerName !== 'All Brokers';
+        $reportTitle = $isBrokerFiltered
+            ? strtoupper($brokerName) . ' - BROKER STATEMENT'
+            : 'BROKER STATEMENT & PAYABLE REPORT';
+
+        $slugBase = $isBrokerFiltered
+            ? (preg_replace('/[^A-Za-z0-9]+/', '_', $brokerName) . '_Broker_Statement')
+            : (preg_replace('/[^A-Za-z0-9]+/', '_', $projectName) . '_Broker_Payable_Report');
+        $slugBase = trim((string) $slugBase, '_') ?: 'Broker_Payable_Report';
+        $filename = $slugBase . '_' . now('Asia/Kolkata')->format('Y-m-d') . '.pdf';
+
+        return $pdf->streamView('pdf.broker_payable_report', [
+            'entries' => $entries,
+            'totals' => $totals,
+            'project' => $project,
+            'projectName' => $projectName,
+            'reportTitle' => $reportTitle,
+        ], $filename, [
+            'format' => 'A4-L',
+            'margin_left' => 8,
+            'margin_right' => 8,
+            'margin_top' => 34,
+            'margin_bottom' => 13,
+            'download' => $request->boolean('download'),
+        ]);
     }
 
     public function payableReport(Request $request): View

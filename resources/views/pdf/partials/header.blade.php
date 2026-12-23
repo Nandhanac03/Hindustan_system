@@ -11,11 +11,6 @@
                 <div style="font-size: 11.5pt; font-weight: bold; color: #17365D; letter-spacing: 0.4px; text-transform: uppercase;">
                     {{ strtoupper($projectName ?: ($activeProjectName ?? 'All Projects')) }} - {{ strtoupper($reportTitle) }}
                 </div>
-                @if(!empty($filterSummary))
-                    <div style="font-size: 7.5pt; font-weight: bold; color: #334155; margin-top: 2px;">
-                        {{ $filterSummary }}
-                    </div>
-                @endif
                 @if(!empty($projectAddress))
                     <div style="font-size: 7.2pt; color: #475569; margin-top: 2px;">
                         {{ $projectAddress }}

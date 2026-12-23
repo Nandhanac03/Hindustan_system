@@ -222,7 +222,9 @@
                     </div>
                 </div>
                 <div class="relative z-10 mt-1">
-                    <span class="text-2xl font-black text-emerald-600 font-mono tracking-tight block group-hover:text-emerald-700 transition-colors duration-300" x-text="formatCurrency(totalCredit)">
+                    <span class="text-2xl font-black text-emerald-600 font-mono tracking-tight inline-block group-hover:text-emerald-700 transition-colors duration-300 cursor-help"
+                          :data-amt-words="totalCredit"
+                          x-text="formatCurrency(totalCredit)">
                         Rs. {{ number_format($totalAccrued + $totalPayable + $totalPaid, 0) }}
                     </span>
                     <p class="text-[10px] text-slate-400 mt-1.5 font-medium">Total broker commission allocated to date</p>
@@ -240,7 +242,9 @@
                     </div>
                 </div>
                 <div class="relative z-10 mt-1">
-                    <span class="text-2xl font-black text-rose-600 font-mono tracking-tight block group-hover:text-rose-700 transition-colors duration-300" x-text="formatCurrency(totalDebit)">
+                    <span class="text-2xl font-black text-rose-600 font-mono tracking-tight inline-block group-hover:text-rose-700 transition-colors duration-300 cursor-help"
+                          :data-amt-words="totalDebit"
+                          x-text="formatCurrency(totalDebit)">
                         Rs. {{ number_format($totalPaid, 0) }}
                     </span>
                     <p class="text-[10px] text-slate-400 mt-1.5 font-medium">Total commission payouts released to date</p>
@@ -258,7 +262,9 @@
                     </div>
                 </div>
                 <div class="relative z-10 mt-1">
-                    <span class="text-2xl font-black text-[#a38c29] font-mono tracking-tight block group-hover:text-[#8e7a23] transition-colors duration-300" x-text="formatCurrency(totalRunningBalance)">
+                    <span class="text-2xl font-black text-[#a38c29] font-mono tracking-tight inline-block group-hover:text-[#8e7a23] transition-colors duration-300 cursor-help"
+                          :data-amt-words="totalRunningBalance"
+                          x-text="formatCurrency(totalRunningBalance)">
                         Rs. {{ number_format($totalAccrued + $totalPayable, 0) }}
                     </span>
                     <p class="text-[10px] text-slate-400 mt-1.5 font-medium">Earned Commission Share - Payouts Released</p>
@@ -581,8 +587,13 @@
                     </button>
                     <button type="button" @click.stop.prevent="exportToPdf()" 
                             class="h-[36px] px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold rounded-xl transition-all shadow hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer active:scale-[0.98]"
-                            title="Export / Print Broker Statement to PDF">
-                        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                            title="Export Filtered Broker Statement to PDF (mPDF)">
+                        <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                            <polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                            <rect x="3" y="11.5" width="18" height="7.5" rx="1.5" fill="currentColor"/>
+                            <text x="12" y="17" text-anchor="middle" font-size="5.8" font-weight="900" font-family="Arial, Helvetica, sans-serif" fill="#e11d48">PDF</text>
+                        </svg>
                         <span>EXPORT PDF</span>
                     </button>
                 </div>
@@ -624,9 +635,15 @@
                                         </template>
                                     </div>
                                 </td>
-                                <td class="px-5 py-3.5 text-right font-mono font-bold text-emerald-600 border-r border-slate-100 whitespace-nowrap" x-text="formatCurrency(entry.credit)"></td>
-                                <td class="px-5 py-3.5 text-right font-mono font-bold text-rose-600 border-r border-slate-100 whitespace-nowrap" x-text="formatCurrency(entry.debit)"></td>
-                                <td class="px-5 py-3.5 text-right font-mono font-black text-slate-900 border-r border-slate-100 whitespace-nowrap" x-text="formatCurrency(entry.running_balance)"></td>
+                                <td class="px-5 py-3.5 text-right font-mono font-bold text-emerald-600 border-r border-slate-100 whitespace-nowrap">
+                                    <span :class="Number(entry.credit || 0) > 0 ? 'inline-block cursor-help' : ''" :data-amt-words="Number(entry.credit || 0) > 0 ? entry.credit : ''" x-text="formatCurrency(entry.credit)"></span>
+                                </td>
+                                <td class="px-5 py-3.5 text-right font-mono font-bold text-rose-600 border-r border-slate-100 whitespace-nowrap">
+                                    <span :class="Number(entry.debit || 0) > 0 ? 'inline-block cursor-help' : ''" :data-amt-words="Number(entry.debit || 0) > 0 ? entry.debit : ''" x-text="formatCurrency(entry.debit)"></span>
+                                </td>
+                                <td class="px-5 py-3.5 text-right font-mono font-black text-slate-900 border-r border-slate-100 whitespace-nowrap">
+                                    <span class="inline-block cursor-help" :data-amt-words="entry.running_balance" x-text="formatCurrency(entry.running_balance)"></span>
+                                </td>
                                 <td class="px-4 py-3.5 text-center whitespace-nowrap" @click.stop>
                                     <div class="inline-flex items-center justify-center gap-1.5">
                                     
@@ -665,9 +682,15 @@
                     <tfoot>
                         <tr class="bg-[#a38c29]/10 font-black text-slate-900 border-t-2 border-[#a38c29]/30">
                             <td colspan="4" class="px-5 py-3.5 uppercase tracking-wider text-slate-900 border-r border-slate-200">TOTALS</td>
-                            <td class="px-5 py-3.5 text-right font-mono text-emerald-600 border-r border-slate-200 whitespace-nowrap" x-text="formatCurrency(totalCredit)"></td>
-                            <td class="px-5 py-3.5 text-right font-mono text-rose-600 border-r border-slate-200 whitespace-nowrap" x-text="formatCurrency(totalDebit)"></td>
-                            <td class="px-5 py-3.5 text-right font-mono text-slate-900 font-black text-sm border-r border-slate-200 whitespace-nowrap" x-text="formatCurrency(totalRunningBalance)"></td>
+                            <td class="px-5 py-3.5 text-right font-mono text-emerald-600 border-r border-slate-200 whitespace-nowrap">
+                                <span class="inline-block cursor-help" :data-amt-words="totalCredit" x-text="formatCurrency(totalCredit)"></span>
+                            </td>
+                            <td class="px-5 py-3.5 text-right font-mono text-rose-600 border-r border-slate-200 whitespace-nowrap">
+                                <span class="inline-block cursor-help" :data-amt-words="totalDebit" x-text="formatCurrency(totalDebit)"></span>
+                            </td>
+                            <td class="px-5 py-3.5 text-right font-mono text-slate-900 font-black text-sm border-r border-slate-200 whitespace-nowrap">
+                                <span class="inline-block cursor-help" :data-amt-words="totalRunningBalance" x-text="formatCurrency(totalRunningBalance)"></span>
+                            </td>
                             <td></td>
                         </tr>
                     </tfoot>
@@ -712,7 +735,7 @@
          class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm text-left"
          style="display: none; background-color: rgba(15, 23, 42, 0.65) !important; backdrop-filter: blur(4px) !important; -webkit-backdrop-filter: blur(4px) !important;" 
          x-transition.opacity>
-        <div class="w-full max-w-4xl bg-white rounded-2xl shadow-2xl overflow-hidden transform transition-all" @click.away="payoutModalOpen = false">
+        <div class="w-full max-w-4xl bg-white rounded-2xl shadow-2xl overflow-hidden" @click.away="payoutModalOpen = false">
             {{-- Header --}}
             <div class="bg-[#2a2415] px-6 py-4 text-white flex items-center justify-between relative overflow-hidden border-b border-[#a38c29]/30">
                 <div>
@@ -995,21 +1018,59 @@
                 {{-- Row 3: Payment Mode & Payment Date --}}
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {{-- Payment Mode --}}
-                    <div class="space-y-1.5">
+                    <div class="space-y-1.5"
+                         x-data="{
+                            open: false,
+                            popStyle: '',
+                            get options() {
+                                if (paymentModes && paymentModes.length > 0) {
+                                    return paymentModes.map(pm => pm.name);
+                                }
+                                return ['Bank Transfer (NEFT / RTGS / IMPS)', 'Cheque', 'UPI / Online Payment', 'Cash'];
+                            },
+                            toggle() {
+                                this.open = !this.open;
+                                if (this.open) this.updatePos();
+                            },
+                            updatePos() {
+                                const rect = this.$refs.payoutModeTrigger.getBoundingClientRect();
+                                const spaceBelow = window.innerHeight - rect.bottom - 12;
+                                const flipAbove = spaceBelow < 150;
+                                const maxH = Math.max(120, Math.min(220, flipAbove ? rect.top - 16 : spaceBelow));
+                                this.popStyle = flipAbove
+                                    ? `position: fixed; top: ${rect.top - 4}px; left: ${rect.left}px; width: ${rect.width}px; max-height: ${maxH}px; transform: translateY(-100%); margin-top: 0; z-index: 9999;`
+                                    : `position: fixed; top: ${rect.bottom + 4}px; left: ${rect.left}px; width: ${rect.width}px; max-height: ${maxH}px; margin-top: 0; z-index: 9999;`;
+                            },
+                            choose(modeName) {
+                                modalData.payment_mode = modeName;
+                                delete modalErrors.payment_mode;
+                                this.open = false;
+                            }
+                         }"
+                         @click.outside="open = false"
+                         @broker-payout-modal-state.window="open = false"
+                         @keydown.escape.window="open = false">
                         <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-700">PAYMENT MODE <span class="text-rose-500">*</span></label>
-                        <select name="payment_mode" x-model="modalData.payment_mode" @change="delete modalErrors.payment_mode"
-                                class="w-full pl-3.5 pr-8 py-2 bg-white border border-slate-300 hover:border-[#a38c29]/60 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/20 rounded-xl text-xs font-bold text-slate-800 cursor-pointer focus:outline-none transition-all shadow-2xs">
-                            @if(isset($paymentModes) && count($paymentModes) > 0)
-                                @foreach($paymentModes as $pm)
-                                    <option value="{{ $pm->name }}">{{ $pm->name }}</option>
-                                @endforeach
-                            @else
-                                <option value="Bank Transfer (NEFT / RTGS / IMPS)">Bank Transfer (NEFT / RTGS / IMPS)</option>
-                                <option value="Cheque">Cheque</option>
-                                <option value="UPI / Online Payment">UPI / Online Payment</option>
-                                <option value="Cash">Cash</option>
-                            @endif
-                        </select>
+                        <input type="hidden" name="payment_mode" :value="modalData.payment_mode">
+                        <button type="button"
+                                x-ref="payoutModeTrigger"
+                                @click="toggle()"
+                                class="erp-dropdown-trigger w-full"
+                                :class="open ? 'active' : ''">
+                            <span class="truncate text-xs font-bold text-slate-800" x-text="modalData.payment_mode || 'Select Payment Mode'">Select Payment Mode</span>
+                            <svg class="w-3.5 h-3.5 transition-transform duration-200 text-[#a38c29] shrink-0 ml-2" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                        </button>
+                        <div x-show="open" x-cloak :style="popStyle" class="erp-dropdown-popover" style="display: none;">
+                            <div class="overflow-y-auto divide-y divide-slate-100">
+                                <template x-for="modeName in options" :key="modeName">
+                                    <div @click="choose(modeName)"
+                                         class="erp-dropdown-option"
+                                         :class="modalData.payment_mode === modeName ? 'selected' : ''">
+                                        <span class="truncate" x-text="modeName"></span>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
                     </div>
 
                     {{-- Payment Date --}}
@@ -1089,13 +1150,14 @@
                             <div class="space-y-2 text-xs">
                                 <div class="flex items-center justify-between gap-2">
                                     <span class="text-[10.5px] font-bold text-slate-500">Current Ledger Balance:</span>
-                                    <span class="font-mono font-black text-slate-900 text-xs shrink-0" x-text="formatCurrency(modalSelectedBankBalance)"></span>
+                                    <span class="font-mono font-black text-slate-900 text-xs shrink-0 inline-block cursor-help" :data-amt-words="modalSelectedBankBalance" x-text="formatCurrency(modalSelectedBankBalance)"></span>
                                 </div>
                                 
                                 <div class="flex items-center justify-between gap-2">
                                     <span class="text-[10.5px] font-bold text-slate-500">Post-Payout Projected:</span>
-                                    <span class="font-mono font-black text-xs shrink-0" 
+                                    <span class="font-mono font-black text-xs shrink-0 inline-block cursor-help" 
                                           :class="modalBankBalanceAfterPayout < 0 ? 'text-rose-600 font-black' : 'text-emerald-700'" 
+                                          :data-amt-words="modalBankBalanceAfterPayout"
                                           x-text="formatCurrency(modalBankBalanceAfterPayout)"></span>
                                 </div>
 
@@ -1135,17 +1197,18 @@
                         <div class="space-y-2 text-xs">
                             <div class="flex items-center justify-between gap-2">
                                 <span class="text-[10.5px] font-bold text-slate-500" x-text="modalSelectedSale ? 'Available Sale Liability:' : 'Available Payable Bal:'"></span>
-                                <span class="font-mono font-bold text-emerald-700 text-xs shrink-0" x-text="formatCurrency(modalMaxPayable)"></span>
+                                <span class="font-mono font-bold text-emerald-700 text-xs shrink-0 inline-block cursor-help" :data-amt-words="modalMaxPayable" x-text="formatCurrency(modalMaxPayable)"></span>
                             </div>
 
                             <div class="flex items-center justify-between gap-2">
                                 <span class="text-[10.5px] font-bold text-slate-500">Payout Outflow Amount:</span>
-                                <span class="font-mono font-bold text-rose-600 text-xs shrink-0" x-text="'- ' + formatCurrency(modalPayoutAmount)"></span>
+                                <span class="font-mono font-bold text-rose-600 text-xs shrink-0 inline-block cursor-help" :data-amt-words="modalPayoutAmount > 0 ? modalPayoutAmount : ''" x-text="'- ' + formatCurrency(modalPayoutAmount)"></span>
                             </div>
 
                             <div class="pt-1.5 border-t border-slate-100 flex items-center justify-between gap-2">
                                 <span class="text-[10.5px] font-black text-slate-900 uppercase tracking-tight" x-text="modalSelectedSale ? 'Sale Bal After Payout:' : 'Broker Bal After Payout:'"></span>
-                                <span class="font-mono font-black text-slate-900 text-xs shrink-0 px-2 py-0.5 rounded bg-slate-100 border border-slate-200/90" 
+                                <span class="font-mono font-black text-slate-900 text-xs shrink-0 px-2 py-0.5 rounded bg-slate-100 border border-slate-200/90 inline-block cursor-help" 
+                                      :data-amt-words="modalBalanceAfterPayout"
                                       x-text="formatCurrency(modalBalanceAfterPayout)"></span>
                             </div>
                         </div>
@@ -1245,8 +1308,9 @@
                                     <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block leading-tight"
                                           x-text="(selectedLedgerEntry?.credit > 0) ? 'Commission Amount' : 'Disbursed Payout'">
                                     </span>
-                                    <span class="text-xs font-bold font-mono truncate block mt-0.5"
+                                    <span class="text-xs font-bold font-mono truncate inline-block mt-0.5 cursor-help"
                                           :class="(selectedLedgerEntry?.credit > 0) ? 'text-emerald-700 font-extrabold' : 'text-rose-700 font-extrabold'"
+                                          :data-amt-words="selectedLedgerEntry?.credit > 0 ? selectedLedgerEntry.credit : (selectedLedgerEntry?.debit || 0)"
                                           x-text="formatCurrency(selectedLedgerEntry?.credit > 0 ? selectedLedgerEntry.credit : selectedLedgerEntry?.debit)">
                                     </span>
                                     <span class="text-[9px] text-slate-500 font-medium block truncate"
@@ -1298,7 +1362,8 @@
                                 </div>
                                 <div class="min-w-0 flex-1">
                                     <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block leading-tight">Payable Balance</span>
-                                    <span class="text-xs font-extrabold font-mono text-[#a38c29] truncate block mt-0.5"
+                                    <span class="text-xs font-extrabold font-mono text-[#a38c29] truncate inline-block mt-0.5 cursor-help"
+                                          :data-amt-words="selectedLedgerEntry?.running_balance ?? 0"
                                           x-text="formatCurrency(selectedLedgerEntry?.running_balance)">
                                     </span>
                                     <span class="text-[9px] text-slate-500 font-medium block truncate">Balance Owed After Entry</span>
@@ -1758,6 +1823,7 @@ function brokerPayoutApp() {
             };
 
             this.modalData.amount = selectedBroker ? this.modalMaxPayable : 0;
+            window.dispatchEvent(new CustomEvent('broker-payout-modal-state'));
             this.payoutModalOpen = true;
         },
 
@@ -2318,15 +2384,70 @@ function brokerPayoutApp() {
         },
 
         exportToPdf() {
-            this.isPrinting = true;
-            this.$nextTick(() => {
-                setTimeout(() => {
-                    window.print();
-                    setTimeout(() => {
-                        this.isPrinting = false;
-                    }, 800);
-                }, 150);
-            });
+            try {
+                const list = this.filteredLedger;
+                if (!list || list.length === 0) {
+                    alert('No transactions available to export for the current filters.');
+                    return;
+                }
+
+                const entriesPayload = list.map((entry) => ({
+                    date_formatted: entry.date ? this.formatDate(entry.date) : '—',
+                    broker_name: entry.broker_name || '—',
+                    ref_no: entry.ref_no || '—',
+                    description: entry.description || '—',
+                    payment_mode: entry.payment_mode || '—',
+                    credit: parseFloat(entry.credit) || 0,
+                    debit: parseFloat(entry.debit) || 0,
+                    running_balance: parseFloat(entry.running_balance) || 0,
+                    status: entry.status || 'pending'
+                }));
+
+                const selectedProjName = (this.filters.project_id && this.selectedFilterProjectName !== 'All Projects')
+                    ? this.selectedFilterProjectName
+                    : 'All Projects';
+                const selectedBrkName = this.filters.broker_id ? this.selectedFilterBrokerName : 'All Brokers';
+
+                const payload = {
+                    filters: {
+                        project_id: this.filters.project_id || '',
+                        project_name: selectedProjName,
+                        broker_name: selectedBrkName
+                    },
+                    totals: {
+                        brokersCount: this.filteredBrokersCount || 0,
+                        credit: this.totalCredit || 0,
+                        debit: this.totalDebit || 0,
+                        netBalance: this.totalRunningBalance || 0
+                    },
+                    entries: entriesPayload
+                };
+
+                const form = document.createElement('form');
+                form.method = 'POST';
+                form.action = '{{ route('brokers.payable-report.export-pdf') }}';
+                form.target = '_blank';
+                form.style.display = 'none';
+
+                const tokenInput = document.createElement('input');
+                tokenInput.type = 'hidden';
+                tokenInput.name = '_token';
+                tokenInput.value = document.getElementsByName('csrf-token')[0]?.getAttribute('content') || '{{ csrf_token() }}';
+                form.appendChild(tokenInput);
+
+                const payloadInput = document.createElement('input');
+                payloadInput.type = 'hidden';
+                payloadInput.name = 'payload';
+                payloadInput.value = JSON.stringify(payload);
+                form.appendChild(payloadInput);
+
+                document.body.appendChild(form);
+                form.submit();
+                document.body.removeChild(form);
+            } catch (err) {
+                console.error('Export PDF Error:', err);
+                alert('An error occurred while generating the PDF report: ' + err.message);
+            }
         },
 
         async exportToExcel() {
@@ -2612,4 +2733,5 @@ window.exportBrokerStatementPdf = function() {
 };
 </script>
 
+@include('partials.amount-words-tooltip')
 </x-erp-layout>

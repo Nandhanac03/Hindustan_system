@@ -373,7 +373,9 @@
                     </div>
                 </div>
                 <div>
-                    <div class="text-xl font-mono font-black text-blue-900 tracking-tight group-hover:text-blue-800 transition-colors" x-text="'₹' + numberFormat(getLedgerTotals().netClaimed)"></div>
+                    <div class="text-xl font-mono font-black text-blue-900 tracking-tight group-hover:text-blue-800 transition-colors inline-block cursor-help"
+                         :data-amt-words="getLedgerTotals().netClaimed"
+                         x-text="'₹' + numberFormat(getLedgerTotals().netClaimed)"></div>
                     <div class="text-[10px] text-slate-400 font-bold mt-1.5 pt-1.5 ">Verified Brokerage Liability</div>
                 </div>
             </div>
@@ -387,7 +389,9 @@
                     </div>
                 </div>
                 <div>
-                    <div class="text-xl font-mono font-black text-emerald-800 tracking-tight group-hover:text-emerald-700 transition-colors" x-text="'₹' + numberFormat(getLedgerTotals().paid)"></div>
+                    <div class="text-xl font-mono font-black text-emerald-800 tracking-tight group-hover:text-emerald-700 transition-colors inline-block cursor-help"
+                         :data-amt-words="getLedgerTotals().paid"
+                         x-text="'₹' + numberFormat(getLedgerTotals().paid)"></div>
                     <div class="text-[10px] text-slate-400 font-bold mt-1.5 pt-1.5 ">Paid Outflow via Treasury</div>
                 </div>
             </div>
@@ -401,7 +405,9 @@
                     </div>
                 </div>
                 <div>
-                    <div class="text-xl font-mono font-black text-rose-800 tracking-tight group-hover:text-rose-700 transition-colors" x-text="'₹' + numberFormat(getLedgerTotals().balance)"></div>
+                    <div class="text-xl font-mono font-black text-rose-800 tracking-tight group-hover:text-rose-700 transition-colors inline-block cursor-help"
+                         :data-amt-words="getLedgerTotals().balance"
+                         x-text="'₹' + numberFormat(getLedgerTotals().balance)"></div>
                     <div class="text-[10px] text-slate-400 font-bold mt-1.5 pt-1.5 ">Payable Remaining</div>
                 </div>
             </div>
@@ -753,8 +759,13 @@
                 </button>
                 <button type="button" @click.stop.prevent="printLedger()" 
                         class="h-[36px] px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold rounded-xl transition-all shadow hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer active:scale-[0.98]"
-                        title="Export / Print Broker Commission Ledger to PDF">
-                    <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                        title="Export Broker Commission Ledger to PDF (mPDF)">
+                    <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                        <polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                        <rect x="3" y="11.5" width="18" height="7.5" rx="1.5" fill="currentColor"/>
+                        <text x="12" y="17" text-anchor="middle" font-size="5.8" font-weight="900" font-family="Arial, Helvetica, sans-serif" fill="#e11d48">PDF</text>
+                    </svg>
                     <span>EXPORT PDF</span>
                 </button>
                 <span class="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider ml-1">Filtered Deals:</span>
@@ -809,13 +820,13 @@
 
                             <!-- 4. Net Sale Value -->
                             <td class="px-4 py-3.5 font-mono font-black text-slate-900 text-xs border-r border-slate-200/50 align-middle whitespace-nowrap">
-                                <span x-text="'₹' + numberFormat(deal.net_sale_value)"></span>
+                                <span class="inline-block cursor-help" :data-amt-words="deal.net_sale_value" x-text="'₹' + numberFormat(deal.net_sale_value)"></span>
                             </td>
 
                             <!-- 5. Sale EMI Progress -->
                             <td class="px-4 py-3.5 border-r border-slate-200/50 align-middle min-w-[170px]">
                                 <div class="text-[11px] font-semibold text-slate-600 mb-1">
-                                    <span>Pending </span><span class="text-rose-700 font-mono font-black" x-text="'₹' + numberFormat(deal.sale_remaining_balance)"></span> <span class="text-slate-400">Bal.</span>
+                                    <span>Pending </span><span class="text-rose-700 font-mono font-black inline-block cursor-help" :data-amt-words="deal.sale_remaining_balance" x-text="'₹' + numberFormat(deal.sale_remaining_balance)"></span> <span class="text-slate-400">Bal.</span>
                                 </div>
                                 <div class="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
                                     <div class="bg-[#a38c29] h-1.5 rounded-full transition-all duration-500" :style="'width: ' + deal.sale_collected_pct + '%'"></div>
@@ -825,7 +836,7 @@
 
                             <!-- 6. Commission -->
                             <td class="px-4 py-3.5 border-r border-slate-200/50 align-middle whitespace-nowrap">
-                                <div class="font-mono font-black text-slate-900 text-sm" x-text="'₹' + numberFormat(deal.commission_amount)"></div>
+                                <div class="font-mono font-black text-slate-900 text-sm inline-block cursor-help" :data-amt-words="deal.commission_amount" x-text="'₹' + numberFormat(deal.commission_amount)"></div>
                                 <div class="text-[10px] text-slate-500 font-bold uppercase mt-0.5" x-text="'@ ' + numberFormat(deal.commission_percent) + '% OF SALE'"></div>
                             </td>
 
@@ -853,15 +864,15 @@
                                     <template x-if="deal.status === 'paid'">
                                         <div class="text-[10px] font-bold text-emerald-700 mt-0.5 flex items-center gap-1">
                                             <span>✓ Fully settled</span>
-                                            <span class="font-mono" x-text="'₹' + numberFormat(deal.paid_amount)"></span>
+                                            <span class="font-mono inline-block cursor-help" :data-amt-words="deal.paid_amount" x-text="'₹' + numberFormat(deal.paid_amount)"></span>
                                         </div>
                                     </template>
 
                                     <template x-if="deal.status !== 'paid'">
                                         <div class="w-full">
                                             <div class="text-[10px] font-semibold text-slate-700 mb-1 flex items-center justify-between gap-1 text-center">
-                                                <span>Paid: <strong class="font-mono font-black text-slate-900" x-text="'₹' + numberFormat(deal.paid_amount)"></strong></span>
-                                                <span>Bal: <strong class="font-mono font-black text-rose-700" x-text="'₹' + numberFormat(deal.balance_due)"></strong></span>
+                                                <span>Paid: <strong class="font-mono font-black text-slate-900 inline-block cursor-help" :data-amt-words="deal.paid_amount" x-text="'₹' + numberFormat(deal.paid_amount)"></strong></span>
+                                                <span>Bal: <strong class="font-mono font-black text-rose-700 inline-block cursor-help" :data-amt-words="deal.balance_due" x-text="'₹' + numberFormat(deal.balance_due)"></strong></span>
                                             </div>
                                             <div class="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
                                                 <div class="bg-[#a38c29] h-1.5 rounded-full transition-all duration-500" :style="'width: ' + deal.payout_pct + '%'"></div>
@@ -921,11 +932,15 @@
                                                                 <div class="text-[11px] font-bold text-slate-800 leading-snug mb-1" x-text="entry.particulars"></div>
                                                                 <div class="text-[9px] text-slate-500 font-semibold" x-text="entry.project_name + (entry.unit_name ? ' — ' + entry.unit_name : '') + (entry.customer_name ? ' — ' + entry.customer_name : '')"></div>
                                                             </td>
-                                                            <td class="px-4 py-3 text-right font-mono text-[11px] text-blue-700 font-bold border-r border-slate-200/50 align-top" x-text="entry.net_approved > 0 ? '₹' + numberFormat(entry.net_approved) : '—'"></td>
-                                                            <td class="px-4 py-3 text-right font-mono text-[11px] text-emerald-700 font-bold border-r border-slate-200/50 align-top" x-text="entry.paid_amount > 0 ? '₹' + numberFormat(entry.paid_amount) : '—'"></td>
+                                                            <td class="px-4 py-3 text-right font-mono text-[11px] text-blue-700 font-bold border-r border-slate-200/50 align-top">
+                                                                <span :class="entry.net_approved > 0 ? 'inline-block cursor-help' : ''" :data-amt-words="entry.net_approved > 0 ? entry.net_approved : ''" x-text="entry.net_approved > 0 ? '₹' + numberFormat(entry.net_approved) : '—'"></span>
+                                                            </td>
+                                                            <td class="px-4 py-3 text-right font-mono text-[11px] text-emerald-700 font-bold border-r border-slate-200/50 align-top">
+                                                                <span :class="entry.paid_amount > 0 ? 'inline-block cursor-help' : ''" :data-amt-words="entry.paid_amount > 0 ? entry.paid_amount : ''" x-text="entry.paid_amount > 0 ? '₹' + numberFormat(entry.paid_amount) : '—'"></span>
+                                                            </td>
                                                             <td class="px-4 py-3 text-right font-mono text-[11px] font-black border-r border-slate-200/50 align-top" :class="entry.running_balance > 0 ? 'text-rose-700' : 'text-emerald-700'">
                                                                 <div class="flex flex-col items-end">
-                                                                    <span x-text="'₹' + numberFormat(Math.abs(entry.running_balance))"></span>
+                                                                    <span class="inline-block cursor-help" :data-amt-words="Math.abs(entry.running_balance)" x-text="'₹' + numberFormat(Math.abs(entry.running_balance))"></span>
                                                                     <span class="text-[8px] font-bold uppercase text-slate-400 mt-0.5">CR</span>
                                                                 </div>
                                                             </td>
@@ -963,19 +978,19 @@
                         <td colspan="3" class="py-3 px-4 text-right uppercase tracking-wider text-[10px] text-slate-700 font-bold border-r border-slate-200/40">
                             Grand Totals for Filtered Deals:
                         </td>
-                        <td class="py-3 px-4 text-left font-mono text-xs text-slate-900 whitespace-nowrap font-black border-r border-slate-200/40"
-                            x-text="'₹' + numberFormat(getTotals().saleValue)">
+                        <td class="py-3 px-4 text-left font-mono text-xs text-slate-900 whitespace-nowrap font-black border-r border-slate-200/40">
+                            <span class="inline-block cursor-help" :data-amt-words="getTotals().saleValue" x-text="'₹' + numberFormat(getTotals().saleValue)"></span>
                         </td>
-                        <td class="py-3 px-4 text-left font-mono text-xs text-rose-800 whitespace-nowrap font-bold border-r border-slate-200/40"
-                            x-text="'₹' + numberFormat(getTotals().emiPending) + ' Bal.'">
+                        <td class="py-3 px-4 text-left font-mono text-xs text-rose-800 whitespace-nowrap font-bold border-r border-slate-200/40">
+                            <span class="inline-block cursor-help" :data-amt-words="getTotals().emiPending" x-text="'₹' + numberFormat(getTotals().emiPending) + ' Bal.'"></span>
                         </td>
-                        <td class="py-3 px-4 text-left font-mono text-xs text-blue-900 whitespace-nowrap font-black border-r border-slate-200/40"
-                            x-text="'₹' + numberFormat(getTotals().commissionAccrued)">
+                        <td class="py-3 px-4 text-left font-mono text-xs text-blue-900 whitespace-nowrap font-black border-r border-slate-200/40">
+                            <span class="inline-block cursor-help" :data-amt-words="getTotals().commissionAccrued" x-text="'₹' + numberFormat(getTotals().commissionAccrued)"></span>
                         </td>
                         <td class="py-3 px-4 text-center font-mono text-xs whitespace-nowrap font-black border-r border-slate-200/40">
-                            <span class="text-emerald-700" x-text="'Paid: ₹' + numberFormat(getTotals().commissionPaid)"></span>
+                            <span class="text-emerald-700 inline-block cursor-help" :data-amt-words="getTotals().commissionPaid" x-text="'Paid: ₹' + numberFormat(getTotals().commissionPaid)"></span>
                             <span class="text-slate-400 mx-1">|</span>
-                            <span class="text-rose-700" x-text="'Bal: ₹' + numberFormat(getTotals().balanceDue)"></span>
+                            <span class="text-rose-700 inline-block cursor-help" :data-amt-words="getTotals().balanceDue" x-text="'Bal: ₹' + numberFormat(getTotals().balanceDue)"></span>
                         </td>
                         <td class="col-action print:hidden"></td>
                     </tr>
@@ -1061,7 +1076,7 @@
                             <span class="text-[9px] font-extrabold uppercase tracking-wider text-slate-500">Deal Value</span>
                             <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
                         </div>
-                        <span class="text-sm sm:text-base font-black font-mono text-slate-900 block leading-tight" x-text="'₹' + numberFormat(selectedLedgerEntry?.deal_value || selectedLedgerEntry?.net_sale_value || 0)"></span>
+                        <span class="text-sm sm:text-base font-black font-mono text-slate-900 inline-block leading-tight cursor-help" :data-amt-words="selectedLedgerEntry?.deal_value || selectedLedgerEntry?.net_sale_value || 0" x-text="'₹' + numberFormat(selectedLedgerEntry?.deal_value || selectedLedgerEntry?.net_sale_value || 0)"></span>
                         <span class="text-[9px] text-slate-400 font-medium">Net Sales Value</span>
                     </div>
 
@@ -1081,8 +1096,9 @@
                             <span class="text-[9px] font-extrabold uppercase tracking-wider text-slate-500" x-text="selectedLedgerEntry?.type === 'DISBURSEMENT' ? 'Paid Amount' : 'Commission'"></span>
                             <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                         </div>
-                        <span class="text-sm sm:text-base font-black font-mono block leading-tight" 
+                        <span class="text-sm sm:text-base font-black font-mono inline-block leading-tight cursor-help" 
                               :class="selectedLedgerEntry?.type === 'DISBURSEMENT' ? 'text-emerald-700' : 'text-blue-900'"
+                              :data-amt-words="selectedLedgerEntry?.type === 'DISBURSEMENT' ? (selectedLedgerEntry?.paid_amount || 0) : (selectedLedgerEntry?.net_approved || selectedLedgerEntry?.commission_amount || 0)"
                               x-text="selectedLedgerEntry?.type === 'DISBURSEMENT' ? ('₹' + numberFormat(selectedLedgerEntry?.paid_amount || 0)) : ('₹' + numberFormat(selectedLedgerEntry?.net_approved || selectedLedgerEntry?.commission_amount || 0))"></span>
                         <span class="text-[9px] text-slate-400 font-medium" x-text="selectedLedgerEntry?.type === 'DISBURSEMENT' ? 'Released' : 'Total Allocated'"></span>
                     </div>
@@ -1095,8 +1111,9 @@
                                   :class="(selectedLedgerEntry?.running_balance || selectedLedgerEntry?.balance_due || 0) > 0 ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'"
                                   x-text="(selectedLedgerEntry?.running_balance || selectedLedgerEntry?.balance_due || 0) > 0 ? 'Payable' : 'Settled'"></span>
                         </div>
-                        <span class="text-sm sm:text-base font-black font-mono block leading-tight"
+                        <span class="text-sm sm:text-base font-black font-mono inline-block leading-tight cursor-help"
                               :class="(selectedLedgerEntry?.running_balance || selectedLedgerEntry?.balance_due || 0) > 0 ? 'text-rose-700' : 'text-emerald-700'"
+                              :data-amt-words="Math.abs(selectedLedgerEntry?.running_balance || selectedLedgerEntry?.balance_due || 0)"
                               x-text="'₹' + numberFormat(Math.abs(selectedLedgerEntry?.running_balance || selectedLedgerEntry?.balance_due || 0))"></span>
                         <span class="text-[9px] text-slate-400 font-medium">Resulting Status</span>
                     </div>
@@ -1256,7 +1273,109 @@ function brokerCommissionLedger() {
         },
 
         printLedger() {
-            window.print();
+            try {
+                const list = this.filteredDeals();
+                if (!list || list.length === 0) {
+                    alert('No deals available to export for the current filters.');
+                    return;
+                }
+
+                let periodLabel = 'All Dates';
+                if (this.selectedFinancialYear && this.selectedFinancialYear !== 'All' && this.selectedFinancialYear !== 'Custom') {
+                    periodLabel = 'FY ' + this.selectedFinancialYear;
+                } else if (this.fromDate || this.toDate) {
+                    periodLabel = (this.fromDate || 'Start') + ' to ' + (this.toDate || 'Present');
+                }
+
+                const statusMap = { pending: 'Pending', partial: 'Partially Paid', paid: 'Fully Paid' };
+                const statusLabel = this.selectedStatus ? (statusMap[this.selectedStatus] || this.selectedStatus) : 'All Statuses';
+
+                let totalSale = 0, totalComm = 0, totalPaid = 0, totalBal = 0;
+                const dealsPayload = list.map((deal) => {
+                    const saleVal = parseFloat(deal.net_sale_value) || 0;
+                    const commVal = parseFloat(deal.commission_amount) || 0;
+                    const paidVal = parseFloat(deal.paid_amount) || 0;
+                    const balVal = parseFloat(deal.balance_due) || 0;
+                    totalSale += saleVal;
+                    totalComm += commVal;
+                    totalPaid += paidVal;
+                    totalBal += balVal;
+
+                    const entries = (Array.isArray(deal.entries) ? deal.entries : []).map((eItem) => {
+                        let cleanParticulars = eItem.particulars || '—';
+                        if (deal.project_name) {
+                            cleanParticulars = cleanParticulars.replace(new RegExp(deal.project_name + '\\s*[-–—]\\s*', 'gi'), '');
+                        }
+                        return {
+                            type: eItem.type || 'CLAIM',
+                            date_formatted: eItem.date_formatted || eItem.date || '—',
+                            ref_no: eItem.ref_no || '—',
+                            particulars_clean: cleanParticulars,
+                            company_bank_account_name: eItem.company_bank_account_name || '—',
+                            net_approved: parseFloat(eItem.net_approved) || 0,
+                            paid_amount: parseFloat(eItem.paid_amount) || 0,
+                            running_balance: parseFloat(eItem.running_balance) || 0,
+                            payment_mode: eItem.payment_mode || (eItem.type === 'CLAIM' ? 'Commission Credit' : 'Payment')
+                        };
+                    });
+
+                    return {
+                        sale_number: deal.sale_number || '',
+                        sale_date_formatted: deal.sale_date_formatted || deal.sale_date || '—',
+                        broker_name: deal.broker_name || '',
+                        customer_name: deal.customer_name || '—',
+                        unit_name: deal.unit_name || '',
+                        net_sale_value: saleVal,
+                        commission_amount: commVal,
+                        paid_amount: paidVal,
+                        balance_due: balVal,
+                        status: deal.status || 'pending',
+                        entries
+                    };
+                });
+
+                const payload = {
+                    filters: {
+                        project_id: this.selectedProjectId || '',
+                        project_name: this.getSelectedProjectName(),
+                        broker_name: this.getSelectedBrokerName(),
+                        status_label: statusLabel,
+                        period_label: periodLabel
+                    },
+                    totals: {
+                        saleValue: totalSale,
+                        commission: totalComm,
+                        paid: totalPaid,
+                        balance: totalBal
+                    },
+                    deals: dealsPayload
+                };
+
+                const form = document.createElement('form');
+                form.method = 'POST';
+                form.action = '{{ route('brokers.commission-ledger.export-pdf') }}';
+                form.target = '_blank';
+                form.style.display = 'none';
+
+                const tokenInput = document.createElement('input');
+                tokenInput.type = 'hidden';
+                tokenInput.name = '_token';
+                tokenInput.value = document.getElementsByName('csrf-token')[0]?.getAttribute('content') || '{{ csrf_token() }}';
+                form.appendChild(tokenInput);
+
+                const payloadInput = document.createElement('input');
+                payloadInput.type = 'hidden';
+                payloadInput.name = 'payload';
+                payloadInput.value = JSON.stringify(payload);
+                form.appendChild(payloadInput);
+
+                document.body.appendChild(form);
+                form.submit();
+                document.body.removeChild(form);
+            } catch (err) {
+                console.error('Export PDF Error:', err);
+                alert('An error occurred during PDF export: ' + err.message);
+            }
         },
 
         resetFilters() {
@@ -1863,4 +1982,5 @@ function brokerCommissionLedger() {
     };
 }
 </script>
+@include('partials.amount-words-tooltip')
 @endsection
