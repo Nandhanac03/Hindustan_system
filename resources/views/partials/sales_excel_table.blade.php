@@ -27,11 +27,12 @@
         <col width="110" style="width: 83pt;" />   {{-- INSTALMENT --}}
         <col width="160" style="width: 120pt;" />  {{-- CHEQUE COLLECTION % --}}
         <col width="160" style="width: 120pt;" />  {{-- PROFIT / LOSS --}}
+        <col width="120" style="width: 90pt;" />   {{-- OVERDUE (DAYS) --}}
     </colgroup>
     <thead>
         {{-- Title Header Row (Exact A3 print layout friendly combined 1 row title) --}}
         <tr height="45" style="height: 45pt;">
-            <th colspan="23" bgcolor="#17365D" style="background-color: #17365D; color: #ffffff; font-weight: bold; font-size: 14pt; text-align: center; vertical-align: middle; border: 1px solid #475569; padding: 12px 0; font-family: 'Calibri', 'Aptos', sans-serif;">
+            <th colspan="24" bgcolor="#17365D" style="background-color: #17365D; color: #ffffff; font-weight: bold; font-size: 14pt; text-align: center; vertical-align: middle; border: 1px solid #475569; padding: 12px 0; font-family: 'Calibri', 'Aptos', sans-serif;">
                 {{ strtoupper($project->name ?? 'PROJECT') }} - SALE REPORT
             </th>
         </tr>
@@ -40,7 +41,7 @@
             <th colspan="7" bgcolor="#334155" style="background-color: #334155; color: #ffffff; font-weight: bold; font-size: 10pt; text-align: center; vertical-align: middle; border: 1px solid #475569; padding: 6px 0; font-family: 'Calibri', 'Aptos', sans-serif;">1. UNIT & CUSTOMER INFORMATION</th>
             <th colspan="4" bgcolor="#0e7490" style="background-color: #0e7490; color: #ffffff; font-weight: bold; font-size: 10pt; text-align: center; vertical-align: middle; border: 1px solid #475569; padding: 6px 0; font-family: 'Calibri', 'Aptos', sans-serif;">2. PRICING & RATE VARIANCE</th>
             <th colspan="5" bgcolor="#334155" style="background-color: #334155; color: #ffffff; font-weight: bold; font-size: 10pt; text-align: center; vertical-align: middle; border: 1px solid #475569; padding: 6px 0; font-family: 'Calibri', 'Aptos', sans-serif;">3. TAXES & ADD-ONS</th>
-            <th colspan="7" bgcolor="#047857" style="background-color: #047857; color: #ffffff; font-weight: bold; font-size: 10pt; text-align: center; vertical-align: middle; border: 1px solid #475569; padding: 6px 0; font-family: 'Calibri', 'Aptos', sans-serif;">4. CHEQUE VALUE</th>
+            <th colspan="8" bgcolor="#047857" style="background-color: #047857; color: #ffffff; font-weight: bold; font-size: 10pt; text-align: center; vertical-align: middle; border: 1px solid #475569; padding: 6px 0; font-family: 'Calibri', 'Aptos', sans-serif;">4. CHEQUE VALUE</th>
         </tr>
         {{-- Main Column Headers --}}
         <tr height="40" style="height: 40pt;">
@@ -71,6 +72,7 @@
             <th width="110" bgcolor="#047857" x:autofilter="all" style="background-color: #047857; color: #ffffff; font-weight: bold; font-size: 8.5pt; text-align: center; vertical-align: middle; border: 1px solid #475569; padding: 8px 4px; font-family: 'Calibri', 'Aptos', sans-serif; white-space: normal; mso-wrap-text: true; width: 83pt;">INSTALMENT</th>
             <th width="160" bgcolor="#047857" x:autofilter="all" style="background-color: #047857; color: #ffffff; font-weight: bold; font-size: 8.5pt; text-align: center; vertical-align: middle; border: 1px solid #475569; padding: 8px 4px; font-family: 'Calibri', 'Aptos', sans-serif; white-space: normal; mso-wrap-text: true; width: 120pt;">CHEQUE COLLECTION %</th>
             <th width="160" bgcolor="#047857" x:autofilter="all" style="background-color: #047857; color: #ffffff; font-weight: bold; font-size: 8.5pt; text-align: center; vertical-align: middle; border: 1px solid #475569; padding: 8px 4px; font-family: 'Calibri', 'Aptos', sans-serif; white-space: normal; mso-wrap-text: true; width: 120pt;">PROFIT / LOSS</th>
+            <th width="120" bgcolor="#047857" x:autofilter="all" style="background-color: #047857; color: #ffffff; font-weight: bold; font-size: 8.5pt; text-align: center; vertical-align: middle; border: 1px solid #475569; padding: 8px 4px; font-family: 'Calibri', 'Aptos', sans-serif; white-space: normal; mso-wrap-text: true; width: 90pt;">OVERDUE (DAYS)</th>
         </tr>
     </thead>
     <tbody>
@@ -88,6 +90,7 @@
                 'total_received_cheque' => 0,
                 'cheque_due'          => 0,
                 'profit_loss'         => 0,
+                'overdue_sales'       => 0,
             ];
             $globalRowCounter = 0;
             $salesListSafe = isset($salesList) ? $salesList : collect();
@@ -137,6 +140,11 @@
                 $totals['additional']            += $additionalWork_;
                 $totals['profit_loss']           += $profitLoss_;
 
+                $overdueDays_ = $sale->overdue_days;
+                if ($overdueDays_ > 0) {
+                    $totals['overdue_sales']++;
+                }
+
                 // Units to iterate (fall back to null for sales with no saleUnits)
                 $unitsToRender_ = ($sale->saleUnits && $sale->saleUnits->isNotEmpty())
                     ? $sale->saleUnits->values()
@@ -150,6 +158,7 @@
                 elseif ($collectionPct_ >= 50)  { $pctStyle_ = 'background-color: #fef9c3; color: #854d0e; font-weight: bold;'; }
                 else                             { $pctStyle_ = 'background-color: #fee2e2; color: #991b1b; font-weight: bold;'; }
                 $plStyle_ = $profitLoss_ < 0 ? 'color: #991b1b; font-weight: bold;' : ($profitLoss_ > 0 ? 'color: #166534; font-weight: bold;' : '');
+                $overdueStyle_ = $overdueDays_ > 0 ? 'background-color: #fee2e2; color: #991b1b; font-weight: bold;' : 'color: #166534; font-weight: bold;';
             @endphp
 
             @foreach($unitsToRender_ as $suIdx => $su)
@@ -234,6 +243,7 @@
                     <td style="border: 0.5pt solid #cbd5e1; text-align: center; font-family: 'Calibri', 'Aptos', sans-serif; mso-number-format: '\@';">{{ $isFirst_ ? $installmentsCount_ : '' }}</td>
                     <td style="border: 0.5pt solid #cbd5e1; font-weight: bold; text-align: center; {{ $isFirst_ ? $pctStyle_ : '' }} font-family: 'Calibri', 'Aptos', sans-serif;">{{ $isFirst_ ? number_format($collectionPct_, 2) . '%' : '' }}</td>
                     <td style="border: 0.5pt solid #cbd5e1; text-align: center; {{ $isFirst_ ? $plStyle_ : '' }} font-family: 'Calibri', 'Aptos', sans-serif; mso-number-format: '\#\,\#\#0';">{{ $isFirst_ ? ($profitLoss_ != 0 ? abs($profitLoss_) : '0') : '' }}</td>
+                    <td style="border: 0.5pt solid #cbd5e1; text-align: center; {{ $isFirst_ ? $overdueStyle_ : '' }} font-family: 'Calibri', 'Aptos', sans-serif; mso-number-format: '\#\,\#\#0';">{{ $isFirst_ ? $overdueDays_ : '' }}</td>
                 </tr>
             @endforeach
         @endforeach
@@ -264,6 +274,7 @@
             @endphp
             <td bgcolor="#17365D" style="background-color: #17365D; color: #ffffff; text-align: center; border: 0.5pt solid #475569; font-size: 13pt; font-weight: bold; font-family: 'Calibri', 'Aptos', sans-serif;">{{ number_format($overallCollectionPct, 2) }}%</td>
             <td bgcolor="#17365D" style="background-color: #17365D; {{ $profitLossTotalStyle }} text-align: center; border: 0.5pt solid #475569; font-size: 13pt; font-weight: bold; font-family: 'Calibri', 'Aptos', sans-serif; mso-number-format: '\#\,\#\#0';">{{ $totals['profit_loss'] }}</td>
+            <td bgcolor="#17365D" style="background-color: #17365D; color: #ffffff; text-align: center; border: 0.5pt solid #475569; font-size: 12pt; font-weight: bold; font-family: 'Calibri', 'Aptos', sans-serif;">{{ $totals['overdue_sales'] }} Overdue</td>
           </tr>
     </tbody>
 </table>

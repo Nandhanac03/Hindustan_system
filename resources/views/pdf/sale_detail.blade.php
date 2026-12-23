@@ -44,17 +44,17 @@
     table.kpi-strip td {
         border: 0.6pt solid #CBD5E1;
         background-color: #F8FAFC;
-        padding: 6px 7px;
+        padding: 5px 4px;
         text-align: center;
     }
     .kpi-lbl {
-        font-size: 6.3pt;
+        font-size: 6pt;
         font-weight: bold;
         color: #64748B;
         text-transform: uppercase;
     }
     .kpi-val {
-        font-size: 8.8pt;
+        font-size: 8pt;
         font-weight: bold;
         color: #0F172A;
         margin-top: 2px;
@@ -70,6 +70,7 @@
         $balanceDue = (float) ($sale->remaining_balance ?? 0);
         $collectionPct = $totalDeal > 0 ? ($totalReceived / $totalDeal) * 100 : 0.0;
         $statusKey = strtolower((string) ($sale->status ?? 'active'));
+        $saleOverdueDays = $sale->overdue_days;
         $badgeClass = match ($statusKey) {
             'active' => 'badge-active',
             'cancelled', 'returned' => 'badge-cancelled',
@@ -126,29 +127,33 @@
 
     <table class="kpi-strip">
         <tr>
-            <td width="16.6%">
-                <div class="kpi-lbl">Base / Sale Amount</div>
+            <td width="14%">
+                <div class="kpi-lbl">Base / Sale Amt</div>
                 <div class="kpi-val">₹{{ number_format((float) ($sale->sale_amount ?? 0), 2) }}</div>
             </td>
-            <td width="16.6%">
+            <td width="13%">
                 <div class="kpi-lbl">GST Amount</div>
                 <div class="kpi-val">₹{{ number_format((float) ($sale->gst_amount ?? 0), 2) }}</div>
             </td>
-            <td width="16.6%">
+            <td width="13%">
                 <div class="kpi-lbl">Additional Work</div>
                 <div class="kpi-val">₹{{ number_format($extraWorkTotal, 2) }}</div>
             </td>
-            <td width="16.6%">
+            <td width="16%">
                 <div class="kpi-lbl">Total Deal Value</div>
                 <div class="kpi-val" style="color: #17365D;">₹{{ number_format($totalDeal, 2) }}</div>
             </td>
-            <td width="16.6%">
+            <td width="16%">
                 <div class="kpi-lbl">Received ({{ number_format($collectionPct, 1) }}%)</div>
                 <div class="kpi-val" style="color: #047857;">₹{{ number_format($totalReceived, 2) }}</div>
             </td>
-            <td width="17%">
+            <td width="16%">
                 <div class="kpi-lbl">Balance Due</div>
                 <div class="kpi-val" style="color: {{ $balanceDue > 0 ? '#B91C1C' : '#047857' }};">₹{{ number_format($balanceDue, 2) }}</div>
+            </td>
+            <td width="12%" style="background-color: {{ $saleOverdueDays > 0 ? '#FEF2F2' : '#F8FAFC' }};">
+                <div class="kpi-lbl">Overdue (Days)</div>
+                <div class="kpi-val" style="color: {{ $saleOverdueDays > 0 ? '#B91C1C' : '#047857' }};">{{ $saleOverdueDays }} {{ $saleOverdueDays === 1 ? 'Day' : 'Days' }}</div>
             </td>
         </tr>
     </table>
@@ -299,22 +304,43 @@
         <table class="erp-pdf-table">
             <thead>
                 <tr>
-                    <th width="7%">#</th>
-                    <th width="27%">MILESTONE / LABEL</th>
-                    <th width="15%">DUE DATE</th>
-                    <th width="15%">SCHEDULED (₹)</th>
-                    <th width="15%">PAID (₹)</th>
-                    <th width="13%">BALANCE (₹)</th>
-                    <th width="8%">STATUS</th>
+                    <th width="5%">#</th>
+                    <th width="24%">MILESTONE / LABEL</th>
+                    <th width="13%">DUE DATE</th>
+                    <th width="14%">SCHEDULED (₹)</th>
+                    <th width="14%">PAID (₹)</th>
+                    <th width="12%">BALANCE (₹)</th>
+                    <th width="9%">STATUS</th>
+                    <th width="9%">OVERDUE (DAYS)</th>
                 </tr>
             </thead>
             <tbody>
+                @php
+                    $instSchedSum = 0.0;
+                    $instPaidSum = 0.0;
+                    $instBalSum = 0.0;
+                    $overdueInstCount = 0;
+                    $maxInstOverdueDays = 0;
+                @endphp
                 @foreach($sale->customerInstallments as $inst)
                     @php
                         $instAmt = (float) $inst->amount;
                         $instPaid = (float) ($inst->paid_amount ?? 0);
                         $instBal = max(0.0, $instAmt - $instPaid);
-                        $instStatus = strtoupper((string) ($inst->status ?? 'pending'));
+                        $instOverdueDays = ($statusKey === 'active' && $balanceDue > 0.01) ? $inst->overdue_days : 0;
+                        $instStatus = $instOverdueDays > 0 && strtolower((string) ($inst->status ?? 'pending')) === 'pending'
+                            ? 'OVERDUE'
+                            : strtoupper((string) ($inst->status ?? 'pending'));
+
+                        $instSchedSum += $instAmt;
+                        $instPaidSum += $instPaid;
+                        $instBalSum += $instBal;
+                        if ($instOverdueDays > 0) {
+                            $overdueInstCount++;
+                            if ($instOverdueDays > $maxInstOverdueDays) {
+                                $maxInstOverdueDays = $instOverdueDays;
+                            }
+                        }
                     @endphp
                     <tr class="{{ $loop->even ? 'alt-row' : '' }}">
                         <td class="text-center font-bold">{{ $inst->installment_no }}</td>
@@ -323,9 +349,18 @@
                         <td class="text-right">{{ number_format($instAmt, 2) }}</td>
                         <td class="text-right" style="color: #047857;">{{ number_format($instPaid, 2) }}</td>
                         <td class="text-right font-bold" style="color: {{ $instBal > 0 ? '#B91C1C' : '#334155' }};">{{ number_format($instBal, 2) }}</td>
-                        <td class="text-center">{{ $instStatus }}</td>
+                        <td class="text-center font-bold" style="color: {{ $instStatus === 'PAID' ? '#047857' : ($instStatus === 'OVERDUE' ? '#B91C1C' : '#334155') }};">{{ $instStatus }}</td>
+                        <td class="text-center font-bold" style="background-color: {{ $instOverdueDays > 0 ? '#FEE2E2' : 'transparent' }}; color: {{ $instOverdueDays > 0 ? '#B91C1C' : '#047857' }};">{{ $instOverdueDays }}</td>
                     </tr>
                 @endforeach
+                <tr class="totals-row">
+                    <td colspan="3" class="text-center">SCHEDULE SUMMARY</td>
+                    <td class="text-right">₹{{ number_format($instSchedSum, 2) }}</td>
+                    <td class="text-right">₹{{ number_format($instPaidSum, 2) }}</td>
+                    <td class="text-right">₹{{ number_format($instBalSum, 2) }}</td>
+                    <td class="text-center">—</td>
+                    <td class="text-center">{{ $overdueInstCount > 0 ? ($overdueInstCount . ' Overdue') : '0' }}</td>
+                </tr>
             </tbody>
         </table>
     @endif

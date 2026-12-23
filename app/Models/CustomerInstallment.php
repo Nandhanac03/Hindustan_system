@@ -43,6 +43,27 @@ class CustomerInstallment extends Model
         return $this->status !== 'paid' && $this->due_date && $this->due_date->isPast();
     }
 
+    public function getOverdueDaysAttribute(): int
+    {
+        $instAmount = (float) ($this->amount ?? 0);
+        $instPaid = (float) ($this->paid_amount ?? 0);
+        $isPaid = strtolower((string) ($this->status ?? '')) === 'paid'
+            || round($instAmount - $instPaid, 2) <= 0.01;
+
+        if ($isPaid || !$this->due_date) {
+            return 0;
+        }
+
+        $today = Carbon::now('Asia/Kolkata')->startOfDay();
+        $dueDate = Carbon::createFromFormat(
+            'Y-m-d',
+            Carbon::parse($this->due_date)->format('Y-m-d'),
+            'Asia/Kolkata'
+        )->startOfDay();
+
+        return $today->gt($dueDate) ? (int) $dueDate->diffInDays($today) : 0;
+    }
+
     public static function allocatePaymentStatusForSale($saleId)
     {
         $sale = \App\Models\Sale::find($saleId);
