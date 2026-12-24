@@ -275,6 +275,7 @@ Route::middleware(['auth', 'system.active', 'module.permission'])->group(functio
     Route::post('/rate-revision', [UnitController::class, 'storeRateRevision'])->name('rate-revision.store');
 
     Route::get('/units', [UnitController::class, 'index'])->name('units.index');
+    Route::post('/units/export-pdf', [UnitController::class, 'exportPdf'])->name('units.export-pdf');
     Route::get('/units-matrix', [\App\Http\Controllers\UnitMatrixController::class, 'index'])->name('unit-matrix.index');
     Route::get('/units-matrix-alias', [\App\Http\Controllers\UnitMatrixController::class, 'index'])->name('units-matrix');
     Route::post('/units', [UnitController::class, 'store'])->name('units.store');

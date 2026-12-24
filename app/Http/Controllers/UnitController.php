@@ -10,12 +10,14 @@ use App\Models\Receipt;
 use App\Models\Sale;
 use App\Models\Unit;
 use App\Models\UnitType;
+use App\Services\PdfExportService;
 use App\Services\RealizedCollectionService;
 use App\Services\UnitRateService;
 use App\Services\UnitStatusService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
@@ -274,6 +276,162 @@ class UnitController extends Controller
         $initialRealizedCollections = $this->resolveRealizedCollections($request, $scopeProjectId, $selectedCustomerIds);
 
         return view('units.index', compact('project', 'floors', 'unitTypes', 'projects', 'defaultProjectId', 'isAllProjects', 'floorMatrix', 'parkingRows', 'matrixColumns', 'salesList', 'customers', 'initialRealizedCollections'));
+    }
+
+    /**
+     * Export filtered Unit Report to PDF using mPDF.
+     */
+    public function exportPdf(Request $request, PdfExportService $pdf): Response
+    {
+        $rawPayload = (string) $request->input('payload', '{}');
+        $payload = json_decode($rawPayload, true);
+        if (!is_array($payload)) {
+            $payload = [];
+        }
+
+        $filters = is_array($payload['filters'] ?? null) ? $payload['filters'] : [];
+        $rawProjectId = trim((string) ($filters['project_id'] ?? $request->input('project_id', '')));
+        $isAllProjects = ($rawProjectId === 'all');
+        $project = (!$isAllProjects && $rawProjectId !== '') ? Project::find($rawProjectId) : null;
+        if (!$isAllProjects && !$project) {
+            $project = Project::where('is_active', true)->first() ?? Project::first();
+        }
+
+        $projectName = trim((string) ($filters['project_name'] ?? ($isAllProjects ? 'All Projects' : ($project?->name ?? 'All Projects'))));
+        if ($projectName === '') {
+            $projectName = 'All Projects';
+        }
+
+        $customerSuffix = trim((string) ($filters['customer_suffix'] ?? ''));
+        $rows = is_array($payload['rows'] ?? null) ? $payload['rows'] : null;
+        $totals = is_array($payload['totals'] ?? null) ? $payload['totals'] : null;
+
+        if ($rows === null) {
+            $table = (new Unit)->getTable();
+            $query = Unit::with(['floor.project', 'project', 'unitType', 'sale.customer', 'saleUnits.sale.customer'])
+                ->join('floors', "{$table}.floor_id", '=', 'floors.id')
+                ->when(!$isAllProjects && $project, fn($q) => $q->where("{$table}.project_id", $project->id))
+                ->select("{$table}.*");
+
+            if (!empty($filters['search']) || $request->filled('search')) {
+                $s = (string) ($filters['search'] ?? $request->input('search'));
+                $query->where("{$table}.door_no", 'like', '%' . $s . '%');
+            }
+            if (!empty($filters['floor_id']) || $request->filled('floor_id')) {
+                $fid = $filters['floor_id'] ?? $request->input('floor_id');
+                $query->where("{$table}.floor_id", $fid);
+            }
+            if (!empty($filters['unit_type_id']) || $request->filled('unit_type_id')) {
+                $tid = $filters['unit_type_id'] ?? $request->input('unit_type_id');
+                $query->where("{$table}.unit_type_id", $tid);
+            }
+            if (!empty($filters['status']) || $request->filled('status')) {
+                $st = (string) ($filters['status'] ?? $request->input('status'));
+                if ($st !== 'recently_added') {
+                    $query->where("{$table}.status", $st);
+                }
+            }
+
+            $units = $query->orderBy('floors.floor_number', 'asc')->orderBy("{$table}.door_no")->get();
+            $fmtArea = fn($v) => ($v !== null && $v !== '') ? number_format((float) $v, 0) . ' Sq Ft' : 'N/A';
+            $fmtMoney = function ($v) {
+                if ($v === null || $v === '') return 'N/A';
+                $n = (float) $v;
+                return $n < 0 ? ('₹ -' . number_format(abs($n), 0)) : ('₹' . number_format($n, 0));
+            };
+
+            $rows = [];
+            $buaSum = 0.0;
+            $carpetSum = 0.0;
+            $expSaleSum = 0.0;
+            $saleAmtSum = 0.0;
+            $diffSum = 0.0;
+
+            foreach ($units as $u) {
+                $typeName = (string) ($u->unitType?->name ?? '');
+                $typeCat = (string) ($u->unitType?->category ?? '');
+                $isPark = stripos($typeName, 'parking') !== false || stripos($typeCat, 'parking') !== false;
+                $isSold = strtolower((string) ($u->status ?? '')) === 'sold';
+
+                $activeSale = $u->sale;
+                if (!$activeSale && $u->saleUnits && $u->saleUnits->isNotEmpty()) {
+                    $asu = $u->saleUnits->first(fn($su) => $su->sale && $su->sale->status === 'active');
+                    $activeSale = $asu?->sale;
+                }
+
+                $unitSaleVal = $u->sale_amount;
+                if ($isPark) {
+                    if ((!$unitSaleVal || (float) $unitSaleVal <= 0) && $u->saleUnits && $u->saleUnits->isNotEmpty()) {
+                        $su = $u->saleUnits->first(fn($s) => $activeSale && $s->sale_id === $activeSale->id);
+                        if ($su && $su->line_total) {
+                            $unitSaleVal = $su->line_total;
+                        }
+                    }
+                } elseif ($isSold && $activeSale && $activeSale->total_amount !== null) {
+                    $unitSaleVal = $activeSale->total_amount;
+                }
+
+                $diffVal = ($isSold && $u->expected_sale_amount !== null && $unitSaleVal !== null)
+                    ? ((float) $u->expected_sale_amount - (float) $unitSaleVal)
+                    : $u->difference;
+
+                if (!$isPark) {
+                    $buaSum += (float) ($u->built_up_area ?? 0);
+                    $carpetSum += (float) ($u->carpet_area ?? 0);
+                }
+                $expSaleSum += (float) ($u->expected_sale_amount ?? 0);
+                $saleAmtSum += (float) ($unitSaleVal ?? 0);
+                if ($diffVal !== null) {
+                    $diffSum += (float) $diffVal;
+                }
+
+                $rows[] = [
+                    'floor_group' => (string) ($u->floor_id ?? $u->floor?->name ?? ''),
+                    'floor_no' => $u->floor?->name ?? 'Ground Floor',
+                    'type' => $typeName,
+                    'door_no' => $u->door_no ?? '',
+                    'built_up_area' => $fmtArea($u->built_up_area),
+                    'carpet_area' => $fmtArea($u->carpet_area),
+                    'expected_rate' => $isPark ? 'N/A' : $fmtMoney($u->expected_rate_per_sqft),
+                    'expected_sale' => $fmtMoney($u->expected_sale_amount),
+                    'sale_rate' => $isPark ? 'N/A' : ($u->sale_rate_per_sqft ? $fmtMoney($u->sale_rate_per_sqft) : 'N/A'),
+                    'sale_amount' => $unitSaleVal ? $fmtMoney($unitSaleVal) : 'N/A',
+                    'customer_name' => ($isSold && $activeSale?->customer?->name) ? $activeSale->customer->name : '',
+                    'difference' => $fmtMoney($diffVal),
+                    'diff_numeric' => $diffVal !== null ? (float) $diffVal : null,
+                    'status' => $u->status ?? 'available',
+                ];
+            }
+
+            $totals = [
+                'count' => count($rows),
+                'bua' => $buaSum,
+                'carpet' => $carpetSum,
+                'expected_sale' => $expSaleSum,
+                'sale_amount' => $saleAmtSum,
+                'difference' => $diffSum,
+            ];
+        }
+
+        $reportTitle = $customerSuffix !== '' ? ('UNIT REPORT ' . $customerSuffix) : 'UNIT REPORT';
+        $projSlug = preg_replace('/[^A-Za-z0-9]+/', '_', $projectName);
+        $projSlug = trim((string) $projSlug, '_') ?: 'Units';
+        $filename = "{$projSlug}_Unit_Report_" . now('Asia/Kolkata')->format('Y-m-d') . '.pdf';
+
+        return $pdf->streamView('pdf.units_report', [
+            'rows' => $rows,
+            'totals' => $totals ?? ['count' => count($rows)],
+            'project' => $project,
+            'projectName' => $projectName,
+            'reportTitle' => $reportTitle,
+        ], $filename, [
+            'format' => 'A4-L',
+            'margin_left' => 7,
+            'margin_right' => 7,
+            'margin_top' => 34,
+            'margin_bottom' => 13,
+            'download' => $request->boolean('download'),
+        ]);
     }
 
     /**

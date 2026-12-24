@@ -213,12 +213,14 @@
                                         <svg class="w-3 h-3 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M7 11l5-5m0 0l5 5m-5-5v12"/></svg>
                                         Total Payouts Received
                                     </p>
-                                    <p class="text-base font-black text-emerald-800 font-mono">₹{{ number_format($partner->total_allocated, 2) }}</p>
+                                    <p class="text-base font-black text-emerald-800 font-mono">
+                                        <span class="inline-block cursor-help" data-amt-words="{{ (float) $partner->total_allocated }}">₹{{ number_format($partner->total_allocated, 2) }}</span>
+                                    </p>
                                 </div>
 
                                 <div class="flex items-center justify-between px-3 py-2 bg-slate-50/80 rounded-xl border border-slate-100 text-[10px]">
                                     <span class="font-bold text-slate-500 uppercase tracking-wide">Capital Contributed</span>
-                                    <span class="font-black font-mono text-slate-800">₹{{ number_format($partner->total_contributed, 2) }}</span>
+                                    <span class="font-black font-mono text-slate-800 cursor-help" data-amt-words="{{ (float) $partner->total_contributed }}">₹{{ number_format($partner->total_contributed, 2) }}</span>
                                 </div>
                             </div>
                             
@@ -284,11 +286,11 @@
                             <div class="grid grid-cols-3 gap-3">
                                 <div class="p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-200/60 text-center">
                                     <span class="text-[9px] font-bold text-emerald-800 uppercase block tracking-wider">Total Disbursed</span>
-                                    <span class="text-xs font-bold font-mono text-emerald-900 mt-1 block">₹{{ number_format($partner->total_allocated, 2) }}</span>
+                                    <span class="text-xs font-bold font-mono text-emerald-900 mt-1 inline-block cursor-help" data-amt-words="{{ (float) $partner->total_allocated }}">₹{{ number_format($partner->total_allocated, 2) }}</span>
                                 </div>
                                 <div class="p-3.5 rounded-xl bg-amber-50/60 border border-amber-200/60 text-center">
                                     <span class="text-[9px] font-bold text-amber-800 uppercase block tracking-wider">Capital Invested</span>
-                                    <span class="text-xs font-bold font-mono text-amber-900 mt-1 block">₹{{ number_format($partner->total_contributed, 2) }}</span>
+                                    <span class="text-xs font-bold font-mono text-amber-900 mt-1 inline-block cursor-help" data-amt-words="{{ (float) $partner->total_contributed }}">₹{{ number_format($partner->total_contributed, 2) }}</span>
                                 </div>
                                 <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-center">
                                     <span class="text-[9px] font-bold text-slate-700 uppercase block tracking-wider">Equity Share</span>
@@ -662,7 +664,7 @@
                                             </div>
                                             <div class="text-right font-mono shrink-0">
                                                 <div class="text-[8px] text-slate-400 uppercase font-sans font-bold tracking-wider">Current Balance</div>
-                                                <div class="font-bold text-slate-800 text-[11px]" x-text="formatCurrency(acc.current_balance !== null && acc.current_balance !== undefined ? acc.current_balance : (acc.opening_balance || 0))"></div>
+                                                <div class="font-bold text-slate-800 text-[11px] cursor-help" :data-amt-words="acc.current_balance !== null && acc.current_balance !== undefined ? acc.current_balance : (acc.opening_balance || 0)" x-text="formatCurrency(acc.current_balance !== null && acc.current_balance !== undefined ? acc.current_balance : (acc.opening_balance || 0))"></div>
                                             </div>
                                         </div>
                                     </template>
@@ -735,17 +737,18 @@
                             <div class="space-y-1.5 text-xs">
                                 <div class="flex items-center justify-between gap-2">
                                     <span class="text-slate-600 font-semibold text-[11px]">Current Bank Balance:</span>
-                                    <span class="font-mono font-bold text-blue-600 text-xs" x-text="formatCurrency(modalSelectedBankBalance)">Rs. 0</span>
+                                    <span class="font-mono font-bold text-blue-600 text-xs cursor-help" :data-amt-words="modalSelectedBankBalance" x-text="formatCurrency(modalSelectedBankBalance)">Rs. 0</span>
                                 </div>
                                 <div class="flex items-center justify-between gap-2">
                                     <span class="text-slate-600 font-semibold text-[11px]">Payout Deduction:</span>
-                                    <span class="font-mono font-bold text-xs" 
+                                    <span class="font-mono font-bold text-xs cursor-help" 
+                                          :data-amt-words="modalPayoutAmount"
                                           :class="modalData.is_historical ? 'line-through opacity-50 text-slate-400' : 'text-rose-500'" 
                                           x-text="formatCurrency(modalPayoutAmount)">Rs. 0</span>
                                 </div>
                                 <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/80">
                                     <span class="font-black text-slate-900 uppercase text-[10px] tracking-wider">Bank Balance After:</span>
-                                    <span class="font-mono font-black text-xs" :class="modalBankBalanceAfterPayout < 0 ? 'text-rose-600 font-black' : 'text-slate-900'" x-text="formatCurrency(modalBankBalanceAfterPayout)">Rs. 0</span>
+                                    <span class="font-mono font-black text-xs cursor-help" :data-amt-words="modalBankBalanceAfterPayout" :class="modalBankBalanceAfterPayout < 0 ? 'text-rose-600 font-black' : 'text-slate-900'" x-text="formatCurrency(modalBankBalanceAfterPayout)">Rs. 0</span>
                                 </div>
                             </div>
                         </div>
@@ -759,15 +762,15 @@
                             <div class="space-y-1.5 text-xs">
                                 <div class="flex items-center justify-between gap-2">
                                     <span class="text-slate-600 font-semibold text-[11px]">Available Partner Balance:</span>
-                                    <span class="font-mono font-bold text-emerald-600 text-xs" x-text="formatCurrency(modalSelectedPartnerBalance)">Rs. 0</span>
+                                    <span class="font-mono font-bold text-emerald-600 text-xs cursor-help" :data-amt-words="modalSelectedPartnerBalance" x-text="formatCurrency(modalSelectedPartnerBalance)">Rs. 0</span>
                                 </div>
                                 <div class="flex items-center justify-between gap-2">
                                     <span class="text-slate-600 font-semibold text-[11px]">Payout Released:</span>
-                                    <span class="font-mono font-bold text-rose-500 text-xs" x-text="formatCurrency(modalPayoutAmount)">Rs. 0</span>
+                                    <span class="font-mono font-bold text-rose-500 text-xs cursor-help" :data-amt-words="modalPayoutAmount" x-text="formatCurrency(modalPayoutAmount)">Rs. 0</span>
                                 </div>
                                 <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/80">
                                     <span class="font-black text-slate-900 uppercase text-[10px] tracking-wider">Partner Balance After:</span>
-                                    <span class="font-mono font-black text-slate-900 text-xs" x-text="formatCurrency(modalBalanceAfterPayout)">Rs. 0</span>
+                                    <span class="font-mono font-black text-slate-900 text-xs cursor-help" :data-amt-words="modalBalanceAfterPayout" x-text="formatCurrency(modalBalanceAfterPayout)">Rs. 0</span>
                                 </div>
                             </div>
                         </div>
@@ -1114,7 +1117,7 @@
                                         </div>
                                     </div>
                                     <div class="text-right flex flex-col items-end gap-1">
-                                        <span class="font-mono font-bold text-slate-900 text-xs">₹{{ number_format($alert->amount, 2) }}</span>
+                                        <span class="font-mono font-bold text-slate-900 text-xs cursor-help" data-amt-words="{{ (float) $alert->amount }}">₹{{ number_format($alert->amount, 2) }}</span>
                                         <a href="{{ $alert->loan_id ? route('loans.schedule', $alert->loan_id) : route('loans.index') }}" class="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 text-[9px] font-bold uppercase rounded border border-amber-250 transition tracking-wider">
                                             Pay Now
                                         </a>
@@ -1616,11 +1619,11 @@
                                                     <div class="col-span-2 border-t border-slate-200/60 pt-2 grid grid-cols-2 gap-4">
                                                         <div>
                                                             <span class="text-slate-455 font-medium block">Expected Rate</span>
-                                                            <strong class="text-slate-850" x-text="unit ? '₹' + Number(unit.expected_rate_per_sqft || 0).toLocaleString('en-US') : ''"></strong>
+                                                            <strong class="text-slate-850 inline-block cursor-help" :data-amt-words="unit ? (unit.expected_rate_per_sqft || 0) : ''" x-text="unit ? '₹' + Number(unit.expected_rate_per_sqft || 0).toLocaleString('en-US') : ''"></strong>
                                                         </div>
                                                         <div>
                                                             <span class="text-slate-455 font-medium block">Expected Sale</span>
-                                                            <strong class="text-emerald-700" x-text="unit ? '₹' + Number(unit.expected_sale_amount || 0).toLocaleString('en-US') : ''"></strong>
+                                                            <strong class="text-emerald-700 inline-block cursor-help" :data-amt-words="unit ? (unit.expected_sale_amount || 0) : ''" x-text="unit ? '₹' + Number(unit.expected_sale_amount || 0).toLocaleString('en-US') : ''"></strong>
                                                         </div>
                                                     </div>
                                                 </div>
@@ -1647,31 +1650,31 @@
                                                     </div>
                                                     <div>
                                                         <span class="text-emerald-650 block font-medium">Expected Rate / Sq Ft</span>
-                                                        <strong class="text-slate-850 font-extrabold" x-text="unit ? '₹' + Number(unit.expected_rate_per_sqft || 0).toLocaleString('en-US') : ''"></strong>
+                                                        <strong class="text-slate-850 font-extrabold inline-block cursor-help" :data-amt-words="unit ? (unit.expected_rate_per_sqft || 0) : ''" x-text="unit ? '₹' + Number(unit.expected_rate_per_sqft || 0).toLocaleString('en-US') : ''"></strong>
                                                     </div>
                                                     <div>
                                                         <span class="text-emerald-650 block font-medium">Sale Rate / Sq Ft</span>
-                                                        <strong class="text-slate-800 font-extrabold" x-text="unit ? '₹' + Number(unit.sale_rate_per_sqft || (unit.sale ? unit.sale.rate_per_sqft : 0)).toLocaleString('en-US') : ''"></strong>
+                                                        <strong class="text-slate-800 font-extrabold inline-block cursor-help" :data-amt-words="unit ? (unit.sale_rate_per_sqft || (unit.sale ? unit.sale.rate_per_sqft : 0)) : ''" x-text="unit ? '₹' + Number(unit.sale_rate_per_sqft || (unit.sale ? unit.sale.rate_per_sqft : 0)).toLocaleString('en-US') : ''"></strong>
                                                     </div>
                                                     <div>
                                                         <span class="text-emerald-650 block font-medium">Expected Price</span>
-                                                        <strong class="text-slate-850 font-extrabold" x-text="unit ? '₹' + Number(unit.expected_sale_amount || 0).toLocaleString('en-US') : ''"></strong>
+                                                        <strong class="text-slate-850 font-extrabold inline-block cursor-help" :data-amt-words="unit ? (unit.expected_sale_amount || 0) : ''" x-text="unit ? '₹' + Number(unit.expected_sale_amount || 0).toLocaleString('en-US') : ''"></strong>
                                                     </div>
                                                     <div>
                                                         <span class="text-emerald-650 block font-medium">Actual Sale Price</span>
-                                                        <strong class="text-emerald-800 font-extrabold" x-text="unit ? '₹' + Number(unit.sale_amount || (unit.sale ? unit.sale.sale_amount : 0)).toLocaleString('en-US') : ''"></strong>
+                                                        <strong class="text-emerald-800 font-extrabold inline-block cursor-help" :data-amt-words="unit ? (unit.sale_amount || (unit.sale ? unit.sale.sale_amount : 0)) : ''" x-text="unit ? '₹' + Number(unit.sale_amount || (unit.sale ? unit.sale.sale_amount : 0)).toLocaleString('en-US') : ''"></strong>
                                                     </div>
                                                     <div class="col-span-2 bg-rose-50 border border-rose-100 rounded-lg p-2.5">
                                                         <span class="text-rose-600 block font-bold text-[9px] uppercase tracking-wider">Shortfall / Difference</span>
-                                                        <strong class="text-rose-750 font-extrabold text-sm" x-text="unit ? '₹' + Number(unit.difference || 0).toLocaleString('en-US') : ''"></strong>
+                                                        <strong class="text-rose-750 font-extrabold text-sm inline-block cursor-help" :data-amt-words="unit ? (unit.difference || 0) : ''" x-text="unit ? '₹' + Number(unit.difference || 0).toLocaleString('en-US') : ''"></strong>
                                                     </div>
                                                     <div x-show="unit?.sale">
                                                         <span class="text-emerald-650 block font-medium">Total Amount (Tax Inc.)</span>
-                                                        <strong class="text-emerald-850 font-extrabold" x-text="unit?.sale ? '₹' + Number(unit.sale.total_amount || 0).toLocaleString('en-US') : ''"></strong>
+                                                        <strong class="text-emerald-850 font-extrabold inline-block cursor-help" :data-amt-words="unit?.sale ? (unit.sale.total_amount || 0) : ''" x-text="unit?.sale ? '₹' + Number(unit.sale.total_amount || 0).toLocaleString('en-US') : ''"></strong>
                                                     </div>
                                                     <div x-show="unit?.sale">
                                                         <span class="text-emerald-650 block font-medium">Remaining Bal.</span>
-                                                        <strong class="text-rose-750 font-extrabold" x-text="unit?.sale ? '₹' + Number(unit.sale.remaining_balance || 0).toLocaleString('en-US') : ''"></strong>
+                                                        <strong class="text-rose-750 font-extrabold inline-block cursor-help" :data-amt-words="unit?.sale ? (unit.sale.remaining_balance || 0) : ''" x-text="unit?.sale ? '₹' + Number(unit.sale.remaining_balance || 0).toLocaleString('en-US') : ''"></strong>
                                                     </div>
                                                 </div>
                                             </div>
@@ -1693,7 +1696,7 @@
                                                     </div>
                                                     <div>
                                                         <span class="text-blue-650 block font-medium">Booking Amount</span>
-                                                        <strong class="text-blue-850 font-extrabold" x-text="unit?.booking ? '₹' + Number(unit.booking.amount || 0).toLocaleString('en-US') : ''"></strong>
+                                                        <strong class="text-blue-850 font-extrabold inline-block cursor-help" :data-amt-words="unit?.booking ? (unit.booking.amount || 0) : ''" x-text="unit?.booking ? '₹' + Number(unit.booking.amount || 0).toLocaleString('en-US') : ''"></strong>
                                                     </div>
                                                 </div>
                                             </div>
@@ -1711,7 +1714,7 @@
                                                         </span>
                                                         <div class="text-xs">
                                                             <div class="flex items-center justify-between font-semibold text-slate-900">
-                                                                <span x-text="'₹' + Number(log.rate).toLocaleString('en-US')"></span>
+                                                                <span class="cursor-help" :data-amt-words="log.rate || 0" x-text="'₹' + Number(log.rate).toLocaleString('en-US')"></span>
                                                                 <span class="text-[10px] text-slate-400 font-medium" x-text="log.effective_from ? new Date(log.effective_from).toLocaleDateString() : 'N/A'"></span>
                                                             </div>
                                                             <p class="text-slate-500 font-medium mt-1" x-text="log.reason ?? 'No reason provided'"></p>
@@ -2088,5 +2091,6 @@
             };
         }
     </script>
+@include('partials.amount-words-tooltip')
 
 </x-erp-layout>

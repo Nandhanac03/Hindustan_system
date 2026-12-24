@@ -329,6 +329,18 @@
                     </svg>
                     Unit Report
                 </button>
+
+                <button @click="exportUnitsPdf()" type="button"
+                        title="Export Filtered Unit Report to PDF (mPDF)"
+                        class="h-[42px] px-4 py-2 bg-rose-600 hover:bg-rose-700 active:scale-98 text-white text-xs font-bold rounded-xl transition shadow hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer">
+                    <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                        <polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                        <rect x="3" y="11.5" width="18" height="7.5" rx="1.5" fill="currentColor"/>
+                        <text x="12" y="17" text-anchor="middle" font-size="5.8" font-weight="900" font-family="Arial, Helvetica, sans-serif" fill="#e11d48">PDF</text>
+                    </svg>
+                    <span>Export PDF</span>
+                </button>
             </div>
         </form>
     </div>
@@ -801,7 +813,7 @@
                         <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Unsold Inventory Value (Est.)</span>
                         <span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 whitespace-nowrap">Future Revenue</span>
                     </div>
-                    <span id="summaryUnsoldInventory" class="text-slate-900 font-black text-xl font-mono mt-0.5 block">{{ $fmtInrCurrency($unsoldInventoryValue) }}</span>
+                    <span id="summaryUnsoldInventory" class="text-slate-900 font-black text-xl font-mono mt-0.5 inline-block cursor-help" data-amt-words="{{ (float) $unsoldInventoryValue }}">{{ $fmtInrCurrency($unsoldInventoryValue) }}</span>
                     <div id="summaryUnsoldSubtext" class="font-semibold text-slate-500 mt-0.5" style="font-size: 11px;">
                         Est. value of {{ $availableCount }} available units
                     </div>
@@ -819,7 +831,7 @@
                         <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Total Booked Revenue</span>
                         <span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-sky-50 text-sky-700 border border-sky-200 whitespace-nowrap">Sales Pipeline</span>
                     </div>
-                    <span id="summaryTotalBookedRevenue" class="text-slate-900 font-black text-xl font-mono mt-0.5 block">{{ $fmtInrCurrency($totalBookedRevenue) }}</span>
+                    <span id="summaryTotalBookedRevenue" class="text-slate-900 font-black text-xl font-mono mt-0.5 inline-block cursor-help" data-amt-words="{{ (float) $totalBookedRevenue }}">{{ $fmtInrCurrency($totalBookedRevenue) }}</span>
                     <div id="summaryBookedSubtext" class="font-semibold text-slate-500 mt-0.5" style="font-size: 11px;">
                         From {{ $soldCount }} sold units (Avg {{ $fmtCompactInr($avgPerSoldUnit) }} / unit)
                     </div>
@@ -834,7 +846,7 @@
                         <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Cash Collected (Bank/Cash)</span>
                         <span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-600 text-white whitespace-nowrap">✓ Received In Books</span>
                     </div>
-                    <span id="summaryCashCollected" class="text-emerald-700 font-black text-xl font-mono mt-0.5 block">{{ $fmtInrCurrency($totalCashCollected) }}</span>
+                    <span id="summaryCashCollected" class="text-emerald-700 font-black text-xl font-mono mt-0.5 inline-block cursor-help" data-amt-words="{{ (float) $totalCashCollected }}">{{ $fmtInrCurrency($totalCashCollected) }}</span>
                     <div id="summaryCollectedPctText" class="font-semibold text-emerald-700 mt-0.5" style="font-size: 11px;">
                         {{ number_format($collectedPct, 1) }}% of Booked Revenue Collected
                     </div>
@@ -849,7 +861,7 @@
                         <span class="block text-[9px] text-slate-500 font-bold uppercase tracking-wider">Receivables (Pending Collection)</span>
                         <span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">⚠ Collection Pending</span>
                     </div>
-                    <span id="summaryReceivables" class="text-amber-700 font-black text-xl font-mono mt-0.5 block">{{ $fmtInrCurrency($totalReceivables) }}</span>
+                    <span id="summaryReceivables" class="text-amber-700 font-black text-xl font-mono mt-0.5 inline-block cursor-help" data-amt-words="{{ (float) $totalReceivables }}">{{ $fmtInrCurrency($totalReceivables) }}</span>
                     <div id="summaryReceivablesPctText" class="font-semibold text-amber-700 mt-0.5" style="font-size: 11px;">
                         {{ number_format($receivablesPct, 1) }}% Outstanding from Buyers
                     </div>
@@ -901,15 +913,18 @@
                         <th class="px-1 py-3.5 border sticky top-0 shadow-sm text-center sales-desk-table-header" style="width: 10%;">Actions</th>
                     </tr>
                 </thead>
-                <tbody id="units-tbody" x-effect="renderUnitsTable()">
+                <tbody id="units-tbody" x-effect="renderUnitsTable(); renderFloorMatrix()">
                 </tbody>
             </table>
         </div>
     </div>
 
         <!-- FLOOR MATRIX GRID -->
-        <div class="bg-gradient-to-br from-white to-slate-50/80 border border-slate-200/80 rounded-3xl p-6 shadow-md shadow-slate-200/30 space-y-6 relative"
+        <div id="floorMatrixContainer"
+             class="bg-gradient-to-br from-white to-slate-50/80 border border-slate-200/80 rounded-3xl p-6 shadow-md shadow-slate-200/30 space-y-6 relative"
              @mousemove="mouseX = $event.clientX; mouseY = $event.clientY"
+             @floor-matrix-open-unit.window="fetchUnit($event.detail)"
+             @floor-matrix-hover-unit.window="hoveredUnit = $event.detail"
              x-data="{
                  panelOpen: false,
                  unit: null,
@@ -978,45 +993,44 @@
                 }
             @endphp
 
-            @if(empty($matrixColumns) && empty($parkingRows))
-                <!-- Empty State -->
-                <div class="flex flex-col items-center justify-center py-16 text-center">
-                    <div class="w-14 h-14 rounded-2xl bg-slate-100 flex items-center justify-center mb-4">
-                        <svg class="w-7 h-7 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
-                    </div>
-                    <p class="text-xs font-bold text-slate-500 uppercase tracking-wider">No unit data available</p>
-                    <p class="text-[10px] text-slate-400 mt-1">Add floors and units to see the property matrix.</p>
+            <!-- Filtered Empty State (Controlled Dynamically) -->
+            <div id="floor-matrix-empty" class="flex flex-col items-center justify-center py-16 text-center {{ (empty($matrixColumns) && empty($parkingRows)) ? '' : 'hidden' }}">
+                <div class="w-14 h-14 rounded-2xl bg-slate-100 flex items-center justify-center mb-4">
+                    <svg class="w-7 h-7 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
                 </div>
-            @else
-                <!-- Calculate Max Columns needed -->
-                @php
-                    $maxFloorUnits = 0;
-                    foreach ($floorMatrix as $row) {
-                        $count = collect($row['columns'])->filter()->count();
-                        if ($count > $maxFloorUnits) $maxFloorUnits = $count;
-                    }
-                    $maxParkingUnits = empty($parkingRows) ? 0 : collect($parkingRows)->max(fn($p) => $p['units']->count());
-                    $totalGridCols = max($maxFloorUnits, $maxParkingUnits);
-                @endphp
+                <p class="text-xs font-bold text-slate-500 uppercase tracking-wider">No unit data available</p>
+                <p class="text-[10px] text-slate-400 mt-1">Adjust filters or add floors and units to see the property matrix.</p>
+            </div>
 
-                <!-- Table Matrix Container -->
-                <div class="overflow-x-auto relative rounded-2xl border border-slate-200/80 shadow-[0_2px_12px_-4px_rgba(0,0,0,0.05)] bg-white">
-                    <table class="border-collapse w-full" style="min-width: max-content;">
-                        <thead>
-                            <tr class="border-b border-[#a38c29]/30 bg-[#a38c29] text-[10px] font-black text-white uppercase tracking-widest shadow-[0_1px_2px_0_rgba(0,0,0,0.02)]">
-                                <!-- Floor label column -->
-                                <th class="p-3.5 text-left sticky left-0 bg-[#a38c29] backdrop-blur-md z-10 min-w-[130px] border-r border-[#a38c29]/30 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.05)]">
-                                    Floor / Unit
+            <!-- Calculate Max Columns needed -->
+            @php
+                $maxFloorUnits = 0;
+                foreach ($floorMatrix as $row) {
+                    $count = collect($row['columns'])->filter()->count();
+                    if ($count > $maxFloorUnits) $maxFloorUnits = $count;
+                }
+                $maxParkingUnits = empty($parkingRows) ? 0 : collect($parkingRows)->max(fn($p) => $p['units']->count());
+                $totalGridCols = max($maxFloorUnits, $maxParkingUnits);
+            @endphp
+
+            <!-- Table Matrix Container -->
+            <div id="floor-matrix-table-wrap" class="overflow-x-auto relative rounded-2xl border border-slate-200/80 shadow-[0_2px_12px_-4px_rgba(0,0,0,0.05)] bg-white {{ (empty($matrixColumns) && empty($parkingRows)) ? 'hidden' : '' }}">
+                <table class="border-collapse w-full" style="min-width: max-content;">
+                    <thead>
+                        <tr id="floor-matrix-thead-row" class="border-b border-[#a38c29]/30 bg-[#a38c29] text-[10px] font-black text-white uppercase tracking-widest shadow-[0_1px_2px_0_rgba(0,0,0,0.02)]">
+                            <!-- Floor label column -->
+                            <th class="p-3.5 text-left sticky left-0 bg-[#a38c29] backdrop-blur-md z-10 min-w-[130px] border-r border-[#a38c29]/30 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.05)]">
+                                Floor / Unit
+                            </th>
+                            <!-- Dynamic Unit Column Headers -->
+                            @for($i = 1; $i <= $totalGridCols; $i++)
+                                <th class="p-3.5 text-center min-w-[90px]">
+                                    <span class="block text-white/90">{{ $i }}</span>
                                 </th>
-                                <!-- Dynamic Unit Column Headers -->
-                                @for($i = 1; $i <= $totalGridCols; $i++)
-                                    <th class="p-3.5 text-center min-w-[90px]">
-                                        <span class="block text-white/90">{{ $i }}</span>
-                                    </th>
-                                @endfor
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-100 bg-white/40">
+                            @endfor
+                        </tr>
+                    </thead>
+                    <tbody id="floor-matrix-tbody" class="divide-y divide-slate-100 bg-white/40">
                             @php
                                 $reversedFloors = array_reverse($floorMatrix);
                                 $combinedFloors = [];
@@ -1210,7 +1224,6 @@
                         </div>
                     </div>
                 </div>
-            @endif
             
             <!-- Dynamic Drawer Slide-Over Panel -->
             <div x-show="panelOpen" 
@@ -1313,11 +1326,11 @@
                                                     <div class="col-span-2 border-t border-slate-200/60 pt-2 grid grid-cols-2 gap-4">
                                                         <div>
                                                             <span class="text-slate-455 font-medium block">Expected Rate</span>
-                                                            <strong class="text-slate-850" x-text="unit ? '₹' + Number(unit.expected_rate_per_sqft || 0).toLocaleString('en-US') : ''"></strong>
+                                                            <strong class="text-slate-850 cursor-help inline-block" :data-amt-words="Number(unit?.expected_rate_per_sqft || 0)" x-text="unit ? '₹' + Number(unit.expected_rate_per_sqft || 0).toLocaleString('en-US') : ''"></strong>
                                                         </div>
                                                         <div>
                                                             <span class="text-slate-455 font-medium block">Expected Sale</span>
-                                                            <strong class="text-emerald-700" x-text="unit ? '₹' + Number(unit.expected_sale_amount || 0).toLocaleString('en-US') : ''"></strong>
+                                                            <strong class="text-emerald-700 cursor-help inline-block" :data-amt-words="Number(unit?.expected_sale_amount || 0)" x-text="unit ? '₹' + Number(unit.expected_sale_amount || 0).toLocaleString('en-US') : ''"></strong>
                                                         </div>
                                                     </div>
                                                 </div>
@@ -1344,31 +1357,31 @@
                                                     </div>
                                                     <div>
                                                         <span class="text-emerald-650 block font-medium">Expected Rate / Sq Ft</span>
-                                                        <strong class="text-slate-850 font-extrabold" x-text="unit ? '₹' + Number(unit.expected_rate_per_sqft || 0).toLocaleString('en-US') : ''"></strong>
+                                                        <strong class="text-slate-850 font-extrabold cursor-help inline-block" :data-amt-words="Number(unit?.expected_rate_per_sqft || 0)" x-text="unit ? '₹' + Number(unit.expected_rate_per_sqft || 0).toLocaleString('en-US') : ''"></strong>
                                                     </div>
                                                     <div>
                                                         <span class="text-emerald-650 block font-medium">Sale Rate / Sq Ft</span>
-                                                        <strong class="text-slate-800 font-extrabold" x-text="unit ? '₹' + Number(unit.sale_rate_per_sqft || (getUnitActiveSale(unit) ? getUnitActiveSale(unit).rate_per_sqft : 0)).toLocaleString('en-US') : ''"></strong>
+                                                        <strong class="text-slate-800 font-extrabold cursor-help inline-block" :data-amt-words="Number(unit ? (unit.sale_rate_per_sqft || (getUnitActiveSale(unit) ? getUnitActiveSale(unit).rate_per_sqft : 0)) : 0)" x-text="unit ? '₹' + Number(unit.sale_rate_per_sqft || (getUnitActiveSale(unit) ? getUnitActiveSale(unit).rate_per_sqft : 0)).toLocaleString('en-US') : ''"></strong>
                                                     </div>
                                                     <div>
                                                         <span class="text-emerald-650 block font-medium">Expected Price</span>
-                                                        <strong class="text-slate-850 font-extrabold" x-text="unit ? '₹' + Number(unit.expected_sale_amount || 0).toLocaleString('en-US') : ''"></strong>
+                                                        <strong class="text-slate-850 font-extrabold cursor-help inline-block" :data-amt-words="Number(unit?.expected_sale_amount || 0)" x-text="unit ? '₹' + Number(unit.expected_sale_amount || 0).toLocaleString('en-US') : ''"></strong>
                                                     </div>
                                                     <div>
                                                         <span class="text-emerald-650 block font-medium">Actual Sale Price</span>
-                                                        <strong class="text-emerald-800 font-extrabold" x-text="unit ? '₹' + Number(((!isParking(unit) && getUnitActiveSale(unit) && getUnitActiveSale(unit).total_amount != null) ? getUnitActiveSale(unit).total_amount : unit.sale_amount) || 0).toLocaleString('en-US') : ''"></strong>
+                                                        <strong class="text-emerald-800 font-extrabold cursor-help inline-block" :data-amt-words="Number(unit ? (((!isParking(unit) && getUnitActiveSale(unit) && getUnitActiveSale(unit).total_amount != null) ? getUnitActiveSale(unit).total_amount : unit.sale_amount) || 0) : 0)" x-text="unit ? '₹' + Number(((!isParking(unit) && getUnitActiveSale(unit) && getUnitActiveSale(unit).total_amount != null) ? getUnitActiveSale(unit).total_amount : unit.sale_amount) || 0).toLocaleString('en-US') : ''"></strong>
                                                     </div>
                                                     <div class="col-span-2 bg-rose-50 border border-rose-100 rounded-lg p-2.5">
                                                         <span class="text-rose-600 block font-bold text-[9px] uppercase tracking-wider">Shortfall / Difference</span>
-                                                        <strong class="text-rose-750 font-extrabold text-sm" x-text="unit ? '₹' + Number((!isParking(unit) && unit.expected_sale_amount != null && getUnitActiveSale(unit) && getUnitActiveSale(unit).total_amount != null) ? (Number(unit.expected_sale_amount) - Number(getUnitActiveSale(unit).total_amount)) : (unit.difference || 0)).toLocaleString('en-US') : ''"></strong>
+                                                        <strong class="text-rose-750 font-extrabold text-sm cursor-help inline-block" :data-amt-words="Number(unit ? ((!isParking(unit) && unit.expected_sale_amount != null && getUnitActiveSale(unit) && getUnitActiveSale(unit).total_amount != null) ? (Number(unit.expected_sale_amount) - Number(getUnitActiveSale(unit).total_amount)) : (unit.difference || 0)) : 0)" x-text="unit ? '₹' + Number((!isParking(unit) && unit.expected_sale_amount != null && getUnitActiveSale(unit) && getUnitActiveSale(unit).total_amount != null) ? (Number(unit.expected_sale_amount) - Number(getUnitActiveSale(unit).total_amount)) : (unit.difference || 0)).toLocaleString('en-US') : ''"></strong>
                                                     </div>
                                                     <div x-show="getUnitActiveSale(unit)">
                                                         <span class="text-emerald-650 block font-medium">Total Amount (Tax Inc.)</span>
-                                                        <strong class="text-emerald-850 font-extrabold" x-text="getUnitActiveSale(unit) ? '₹' + Number(getUnitActiveSale(unit).total_amount || 0).toLocaleString('en-US') : ''"></strong>
+                                                        <strong class="text-emerald-850 font-extrabold cursor-help inline-block" :data-amt-words="Number(getUnitActiveSale(unit)?.total_amount || 0)" x-text="getUnitActiveSale(unit) ? '₹' + Number(getUnitActiveSale(unit).total_amount || 0).toLocaleString('en-US') : ''"></strong>
                                                     </div>
                                                     <div x-show="getUnitActiveSale(unit)">
                                                         <span class="text-emerald-650 block font-medium">Remaining Bal.</span>
-                                                        <strong class="text-rose-750 font-extrabold" x-text="getUnitActiveSale(unit) ? '₹' + Number(getUnitActiveSale(unit).remaining_balance || 0).toLocaleString('en-US') : ''"></strong>
+                                                        <strong class="text-rose-750 font-extrabold cursor-help inline-block" :data-amt-words="Number(getUnitActiveSale(unit)?.remaining_balance || 0)" x-text="getUnitActiveSale(unit) ? '₹' + Number(getUnitActiveSale(unit).remaining_balance || 0).toLocaleString('en-US') : ''"></strong>
                                                     </div>
                                                 </div>
                                             </div>
@@ -1390,7 +1403,7 @@
                                                     </div>
                                                     <div>
                                                         <span class="text-blue-650 block font-medium">Booking Amount</span>
-                                                        <strong class="text-blue-850 font-extrabold" x-text="unit?.booking ? '₹' + Number(unit.booking.amount || 0).toLocaleString('en-US') : ''"></strong>
+                                                        <strong class="text-blue-850 font-extrabold cursor-help inline-block" :data-amt-words="Number(unit?.booking?.amount || 0)" x-text="unit?.booking ? '₹' + Number(unit.booking.amount || 0).toLocaleString('en-US') : ''"></strong>
                                                     </div>
                                                 </div>
                                             </div>
@@ -1699,27 +1712,27 @@
                                         <template x-if="!isParking(forms.edit.unit_type_id)">
                                             <div>
                                                 <span class="text-[9px] text-slate-400 uppercase tracking-wider block">Expected Rate</span>
-                                                <strong class="text-slate-800 text-xs" x-text="activeUnit.expected_rate_per_sqft ? '₹' + Number(activeUnit.expected_rate_per_sqft).toLocaleString() : 'N/A'"></strong>
+                                                <strong class="text-slate-800 text-xs inline-block" :class="activeUnit.expected_rate_per_sqft != null ? 'cursor-help' : ''" :data-amt-words="activeUnit.expected_rate_per_sqft != null ? Number(activeUnit.expected_rate_per_sqft) : ''" x-text="activeUnit.expected_rate_per_sqft ? '₹' + Number(activeUnit.expected_rate_per_sqft).toLocaleString() : 'N/A'"></strong>
                                             </div>
                                         </template>
                                         <div>
                                             <span class="text-[9px] text-slate-400 uppercase tracking-wider block">Expected Sale</span>
-                                            <strong class="text-emerald-700 text-xs" x-text="editPreviewExpectedSale() !== null ? '₹' + Number(editPreviewExpectedSale()).toLocaleString() : 'N/A'"></strong>
+                                            <strong class="text-emerald-700 text-xs inline-block" :class="editPreviewExpectedSale() !== null ? 'cursor-help' : ''" :data-amt-words="editPreviewExpectedSale() !== null ? Number(editPreviewExpectedSale()) : ''" x-text="editPreviewExpectedSale() !== null ? '₹' + Number(editPreviewExpectedSale()).toLocaleString() : 'N/A'"></strong>
                                         </div>
                                     </div>
                                     <template x-if="activeUnit.sale_rate_per_sqft">
                                         <div class="grid grid-cols-2 gap-3 text-xs border-t border-slate-200 pt-3">
                                             <div>
                                                 <span class="text-[9px] text-slate-400 uppercase tracking-wider block">Sale Rate</span>
-                                                <strong class="text-slate-900 text-xs" x-text="'₹' + Number(activeUnit.sale_rate_per_sqft).toLocaleString()"></strong>
+                                                <strong class="text-slate-900 text-xs inline-block cursor-help" :data-amt-words="Number(activeUnit.sale_rate_per_sqft || 0)" x-text="'₹' + Number(activeUnit.sale_rate_per_sqft).toLocaleString()"></strong>
                                             </div>
                                             <div>
                                                 <span class="text-[9px] text-slate-400 uppercase tracking-wider block">Sale Amount</span>
-                                                <strong class="text-emerald-700 text-xs" x-text="'₹' + Number(activeUnit.sale_amount).toLocaleString()"></strong>
+                                                <strong class="text-emerald-700 text-xs inline-block cursor-help" :data-amt-words="Number(activeUnit.sale_amount || 0)" x-text="'₹' + Number(activeUnit.sale_amount).toLocaleString()"></strong>
                                             </div>
                                             <div class="col-span-2 border-t border-slate-200 pt-2">
                                                 <span class="text-[9px] text-slate-400 uppercase tracking-wider block">Difference</span>
-                                                <strong class="text-rose-600 text-xs" x-text="'₹' + Number((editPreviewExpectedSale() ?? activeUnit.expected_sale_amount ?? 0) - (activeUnit.sale_amount ?? 0)).toLocaleString()"></strong>
+                                                <strong class="text-rose-600 text-xs inline-block cursor-help" :data-amt-words="Number((editPreviewExpectedSale() ?? activeUnit.expected_sale_amount ?? 0) - (activeUnit.sale_amount ?? 0))" x-text="'₹' + Number((editPreviewExpectedSale() ?? activeUnit.expected_sale_amount ?? 0) - (activeUnit.sale_amount ?? 0)).toLocaleString()"></strong>
                                             </div>
                                         </div>
                                     </template>
@@ -1740,8 +1753,8 @@
                                 <div><p class="text-slate-450 font-bold uppercase text-[9px] tracking-wider">Type</p><p class="text-slate-900" x-text="activeUnit.unit_type ? activeUnit.unit_type.name : ''"></p></div>
                                 <div><p class="text-slate-450 font-bold uppercase text-[9px] tracking-wider">Built Up Area</p><p class="text-slate-900" x-text="activeUnit.built_up_area + ' Sq Ft'"></p></div>
                                 <div><p class="text-slate-450 font-bold uppercase text-[9px] tracking-wider">Carpet Area</p><p class="text-slate-900" x-text="activeUnit.carpet_area ? activeUnit.carpet_area + ' Sq Ft' : 'N/A'"></p></div>
-                                <div><p class="text-slate-450 font-bold uppercase text-[9px] tracking-wider">Expected Rate</p><p class="text-slate-900" x-text="'₹' + Number(activeUnit.expected_rate_per_sqft).toLocaleString()"></p></div>
-                                <div><p class="text-slate-450 font-bold uppercase text-[9px] tracking-wider">Expected Sale</p><p class="text-slate-900" x-text="'₹' + Number(activeUnit.expected_sale_amount).toLocaleString()"></p></div>
+                                <div><p class="text-slate-450 font-bold uppercase text-[9px] tracking-wider">Expected Rate</p><p class="text-slate-900 inline-block cursor-help" :data-amt-words="Number(activeUnit.expected_rate_per_sqft || 0)" x-text="'₹' + Number(activeUnit.expected_rate_per_sqft).toLocaleString()"></p></div>
+                                <div><p class="text-slate-450 font-bold uppercase text-[9px] tracking-wider">Expected Sale</p><p class="text-slate-900 inline-block cursor-help" :data-amt-words="Number(activeUnit.expected_sale_amount || 0)" x-text="'₹' + Number(activeUnit.expected_sale_amount).toLocaleString()"></p></div>
                             </div>
                         </div>
                     </template>
@@ -2266,11 +2279,17 @@
                 <div class="grid grid-cols-2 gap-3">
                     <div class="p-3 rounded-xl border border-slate-200/80 bg-white shadow-2xs">
                         <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Expected Rate / Sq Ft</span>
-                        <span class="text-xs font-bold text-slate-800 mt-0.5 block font-mono" x-text="(viewTarget?.unit_type?.name?.toLowerCase() === 'parking' || viewTarget?.unit_type?.category?.toLowerCase() === 'parking') ? 'N/A' : (viewTarget?.expected_rate_per_sqft != null ? '₹' + Number(viewTarget.expected_rate_per_sqft).toLocaleString() : 'N/A')"></span>
+                        <span class="text-xs font-bold text-slate-800 mt-0.5 inline-block font-mono"
+                              :class="(viewTarget?.unit_type?.name?.toLowerCase() !== 'parking' && viewTarget?.unit_type?.category?.toLowerCase() !== 'parking' && viewTarget?.expected_rate_per_sqft != null) ? 'cursor-help' : ''"
+                              :data-amt-words="(viewTarget?.unit_type?.name?.toLowerCase() !== 'parking' && viewTarget?.unit_type?.category?.toLowerCase() !== 'parking' && viewTarget?.expected_rate_per_sqft != null) ? Number(viewTarget.expected_rate_per_sqft) : ''"
+                              x-text="(viewTarget?.unit_type?.name?.toLowerCase() === 'parking' || viewTarget?.unit_type?.category?.toLowerCase() === 'parking') ? 'N/A' : (viewTarget?.expected_rate_per_sqft != null ? '₹' + Number(viewTarget.expected_rate_per_sqft).toLocaleString() : 'N/A')"></span>
                     </div>
                     <div class="p-3 rounded-xl border border-slate-200/80 bg-white shadow-2xs">
                         <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Expected Sale Amount</span>
-                        <span class="text-xs font-bold text-emerald-700 mt-0.5 block font-mono" x-text="viewTarget?.expected_sale_amount != null ? '₹' + Number(viewTarget.expected_sale_amount).toLocaleString() : 'N/A'"></span>
+                        <span class="text-xs font-bold text-emerald-700 mt-0.5 inline-block font-mono"
+                              :class="viewTarget?.expected_sale_amount != null ? 'cursor-help' : ''"
+                              :data-amt-words="viewTarget?.expected_sale_amount != null ? Number(viewTarget.expected_sale_amount) : ''"
+                              x-text="viewTarget?.expected_sale_amount != null ? '₹' + Number(viewTarget.expected_sale_amount).toLocaleString() : 'N/A'"></span>
                     </div>
                 </div>
 
@@ -2285,15 +2304,21 @@
                         <div class="grid grid-cols-2 gap-2 text-xs">
                             <div>
                                 <span class="text-[9px] text-slate-400 uppercase tracking-wider block font-bold">Sale Rate / Sq Ft</span>
-                                <strong class="text-slate-800 font-mono" x-text="(viewTarget?.unit_type?.name?.toLowerCase() === 'parking' || viewTarget?.unit_type?.category?.toLowerCase() === 'parking') ? 'N/A' : (viewTarget?.sale_rate_per_sqft ? '₹' + Number(viewTarget.sale_rate_per_sqft).toLocaleString() : 'N/A')"></strong>
+                                <strong class="text-slate-800 font-mono inline-block"
+                                        :class="(viewTarget?.unit_type?.name?.toLowerCase() !== 'parking' && viewTarget?.unit_type?.category?.toLowerCase() !== 'parking' && viewTarget?.sale_rate_per_sqft) ? 'cursor-help' : ''"
+                                        :data-amt-words="(viewTarget?.unit_type?.name?.toLowerCase() !== 'parking' && viewTarget?.unit_type?.category?.toLowerCase() !== 'parking' && viewTarget?.sale_rate_per_sqft) ? Number(viewTarget.sale_rate_per_sqft) : ''"
+                                        x-text="(viewTarget?.unit_type?.name?.toLowerCase() === 'parking' || viewTarget?.unit_type?.category?.toLowerCase() === 'parking') ? 'N/A' : (viewTarget?.sale_rate_per_sqft ? '₹' + Number(viewTarget.sale_rate_per_sqft).toLocaleString() : 'N/A')"></strong>
                             </div>
                             <div>
                                 <span class="text-[9px] text-slate-400 uppercase tracking-wider block font-bold">Total Sale Value</span>
-                                <strong class="text-emerald-700 font-mono" x-text="viewTarget?.sale_amount ? '₹' + Number(viewTarget.sale_amount).toLocaleString() : 'N/A'"></strong>
+                                <strong class="text-emerald-700 font-mono inline-block"
+                                        :class="viewTarget?.sale_amount ? 'cursor-help' : ''"
+                                        :data-amt-words="viewTarget?.sale_amount ? Number(viewTarget.sale_amount) : ''"
+                                        x-text="viewTarget?.sale_amount ? '₹' + Number(viewTarget.sale_amount).toLocaleString() : 'N/A'"></strong>
                             </div>
                             <div class="col-span-2 pt-1 border-t border-amber-200/50 flex justify-between items-center" x-show="viewTarget?.gst_behavior !== 'none'">
                                 <span class="text-[9px] text-slate-500 font-bold uppercase tracking-wider">GST Amount Payable (18%)</span>
-                                <strong class="text-indigo-700 font-mono text-xs" x-text="viewTarget?.gst_amount ? '₹' + Number(viewTarget.gst_amount).toLocaleString() : '₹0.00'"></strong>
+                                <strong class="text-indigo-700 font-mono text-xs cursor-help" :data-amt-words="Number(viewTarget?.gst_amount || 0)" x-text="viewTarget?.gst_amount ? '₹' + Number(viewTarget.gst_amount).toLocaleString() : '₹0.00'"></strong>
                             </div>
                         </div>
                     </div>
@@ -2439,19 +2464,20 @@
                                                 <span x-text="formatDate(log)"></span>
                                             </div>
                                         </td>
-                                        <td class="px-4 py-3 text-right font-mono font-medium text-slate-500 whitespace-nowrap"
-                                            x-text="log.previous_rate !== undefined && log.previous_rate !== null ? '₹' + Number(log.previous_rate).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2}) : '₹0.00'">
+                                        <td class="px-4 py-3 text-right font-mono font-medium text-slate-500 whitespace-nowrap">
+                                            <span class="cursor-help" :data-amt-words="log.previous_rate !== undefined && log.previous_rate !== null ? Number(log.previous_rate) : 0" x-text="log.previous_rate !== undefined && log.previous_rate !== null ? '₹' + Number(log.previous_rate).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2}) : '₹0.00'"></span>
                                         </td>
                                         <td class="px-4 py-3 text-right font-mono font-extrabold text-slate-900 whitespace-nowrap">
                                             <div class="inline-flex items-center gap-1.5">
-                                                <span x-text="'₹' + Number(log.rate).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})"></span>
+                                                <span class="cursor-help" :data-amt-words="Number(log.rate || 0)" x-text="'₹' + Number(log.rate).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})"></span>
                                                 <template x-if="index === 0">
                                                     <span class="px-1.5 py-0.5 rounded text-[8px] font-extrabold uppercase bg-emerald-100 text-emerald-800">Current</span>
                                                 </template>
                                             </div>
                                         </td>
                                         <td class="px-4 py-3 text-right whitespace-nowrap font-mono font-extrabold">
-                                            <span class="px-2 py-0.5 rounded-md text-[11px]"
+                                            <span class="px-2 py-0.5 rounded-md text-[11px] cursor-help"
+                                                  :data-amt-words="Number(log.rate) - Number(log.previous_rate || 0)"
                                                   :class="(Number(log.rate) - Number(log.previous_rate || 0)) >= 0 ? 'bg-emerald-50 text-emerald-700 border border-emerald-100' : 'bg-rose-50 text-rose-700 border border-rose-100'"
                                                   x-text="((Number(log.rate) - Number(log.previous_rate || 0)) >= 0 ? '+₹' : '-₹') + Math.abs(Number(log.rate) - Number(log.previous_rate || 0)).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})">
                                             </span>
@@ -2562,9 +2588,9 @@
                                         <td class="py-2 px-2 font-bold text-indigo-700" x-text="su.unit ? su.unit.door_no : '—'"></td>
                                         <td class="py-2 px-2" x-text="su.unit && su.unit.floor ? su.unit.floor.name : '—'"></td>
                                         <td class="py-2 px-2 font-mono" x-text="Number(su.area_sqft).toLocaleString()"></td>
-                                        <td class="py-2 px-2 font-mono" x-text="'₹' + Number(su.rate_per_sqft).toLocaleString()"></td>
-                                        <td class="py-2 px-2 whitespace-nowrap" x-text="su.gst_type !== 'none' ? '₹' + Number(su.gst_amount).toLocaleString() + ' (' + su.gst_type + ')' : 'None'"></td>
-                                        <td class="py-2 px-2 text-right font-mono text-slate-900" x-text="'₹' + Number(su.line_total).toLocaleString()"></td>
+                                        <td class="py-2 px-2 font-mono"><span class="cursor-help" :data-amt-words="Number(su.rate_per_sqft || 0)" x-text="'₹' + Number(su.rate_per_sqft).toLocaleString()"></span></td>
+                                        <td class="py-2 px-2 whitespace-nowrap"><span :class="su.gst_type !== 'none' ? 'cursor-help' : ''" :data-amt-words="su.gst_type !== 'none' ? Number(su.gst_amount || 0) : ''" x-text="su.gst_type !== 'none' ? '₹' + Number(su.gst_amount).toLocaleString() + ' (' + su.gst_type + ')' : 'None'"></span></td>
+                                        <td class="py-2 px-2 text-right font-mono text-slate-900"><span class="cursor-help" :data-amt-words="Number(su.line_total || 0)" x-text="'₹' + Number(su.line_total).toLocaleString()"></span></td>
                                     </tr>
                                 </template>
                             </tbody>
@@ -2593,11 +2619,11 @@
                                     <template x-for="ew in activeSale.extra_works" :key="ew.id">
                                         <tr class="hover:bg-slate-55/40 transition-colors">
                                             <td class="px-4 py-3 font-bold text-slate-900" x-text="ew.description"></td>
-                                            <td class="px-4 py-3 text-right font-mono" x-text="'₹' + Number(ew.amount).toLocaleString()"></td>
+                                            <td class="px-4 py-3 text-right font-mono"><span class="cursor-help" :data-amt-words="Number(ew.amount || 0)" x-text="'₹' + Number(ew.amount).toLocaleString()"></span></td>
                                             <td class="px-4 py-3 uppercase" x-text="ew.gst_type"></td>
                                             <td class="px-4 py-3" x-text="ew.gst_percentage + '%'"></td>
-                                            <td class="px-4 py-3 text-right font-mono" x-text="'₹' + Number(ew.gst_amount).toLocaleString()"></td>
-                                            <td class="px-4 py-3 text-right font-mono text-emerald-800 font-bold" x-text="'₹' + Number(ew.line_total).toLocaleString()"></td>
+                                            <td class="px-4 py-3 text-right font-mono"><span class="cursor-help" :data-amt-words="Number(ew.gst_amount || 0)" x-text="'₹' + Number(ew.gst_amount).toLocaleString()"></span></td>
+                                            <td class="px-4 py-3 text-right font-mono text-emerald-800 font-bold"><span class="cursor-help" :data-amt-words="Number(ew.line_total || 0)" x-text="'₹' + Number(ew.line_total).toLocaleString()"></span></td>
                                         </tr>
                                     </template>
                                 </tbody>
@@ -2611,19 +2637,19 @@
                     <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
                         <div>
                             <span class="text-[9px] text-slate-400 font-bold uppercase block tracking-wider">Agreed Rate / Sqft</span>
-                            <span class="font-extrabold text-slate-850 text-sm mt-1 block font-mono" x-text="activeSale.rate_per_sqft > 0 ? '₹' + Number(activeSale.rate_per_sqft).toLocaleString() : '₹0 (Flat Price)'"></span>
+                            <span class="font-extrabold text-slate-850 text-sm mt-1 inline-block font-mono cursor-help" :data-amt-words="Number(activeSale.rate_per_sqft || 0)" x-text="activeSale.rate_per_sqft > 0 ? '₹' + Number(activeSale.rate_per_sqft).toLocaleString() : '₹0 (Flat Price)'"></span>
                         </div>
                         <div>
                             <span class="text-[9px] text-slate-400 font-bold uppercase block tracking-wider">Total Base Amount</span>
-                            <span class="font-bold text-slate-800 text-sm mt-1 block font-mono" x-text="activeSale.base_amount ? '₹' + Number(activeSale.base_amount).toLocaleString() : '—'"></span>
+                            <span class="font-bold text-slate-800 text-sm mt-1 inline-block font-mono" :class="activeSale.base_amount ? 'cursor-help' : ''" :data-amt-words="activeSale.base_amount ? Number(activeSale.base_amount) : ''" x-text="activeSale.base_amount ? '₹' + Number(activeSale.base_amount).toLocaleString() : '—'"></span>
                         </div>
                         <div>
                             <span class="text-[9px] text-slate-400 font-bold uppercase block tracking-wider">Total GST Amount</span>
-                            <span class="font-bold text-slate-800 text-sm mt-1 block" x-text="activeSale.gst_amount > 0 ? '₹' + Number(activeSale.gst_amount || 0).toLocaleString() : 'None / Excluded'"></span>
+                            <span class="font-bold text-slate-800 text-sm mt-1 inline-block" :class="activeSale.gst_amount > 0 ? 'cursor-help' : ''" :data-amt-words="activeSale.gst_amount > 0 ? Number(activeSale.gst_amount) : ''" x-text="activeSale.gst_amount > 0 ? '₹' + Number(activeSale.gst_amount || 0).toLocaleString() : 'None / Excluded'"></span>
                         </div>
                         <div>
                             <span class="text-[9px] text-slate-400 font-bold uppercase block tracking-wider">Total Contract Value</span>
-                            <span class="font-extrabold text-[#a38c29] text-base mt-1 block font-mono" x-text="'₹' + Number(activeSale.total_amount || 0).toLocaleString()"></span>
+                            <span class="font-extrabold text-[#a38c29] text-base mt-1 inline-block font-mono cursor-help" :data-amt-words="Number(activeSale.total_amount || 0)" x-text="'₹' + Number(activeSale.total_amount || 0).toLocaleString()"></span>
                         </div>
                     </div>
                     <div class="grid grid-cols-2 md:grid-cols-4 gap-4 pt-4 border-t border-slate-100 bg-slate-50/50 -mx-5 -mb-5 p-5 rounded-b-xl">
@@ -2641,7 +2667,7 @@
                         </div>
                         <div>
                             <span class="text-[9px] text-slate-455 font-bold uppercase block tracking-wider">Remaining Balance</span>
-                            <span class="font-extrabold text-sm mt-1 block font-mono" :class="activeSale.remaining_balance > 0 ? 'text-rose-600' : 'text-emerald-700'" x-text="'₹' + Number(activeSale.remaining_balance || 0).toLocaleString()"></span>
+                            <span class="font-extrabold text-sm mt-1 inline-block font-mono cursor-help" :data-amt-words="Number(activeSale.remaining_balance || 0)" :class="activeSale.remaining_balance > 0 ? 'text-rose-600' : 'text-emerald-700'" x-text="'₹' + Number(activeSale.remaining_balance || 0).toLocaleString()"></span>
                         </div>
                     </div>
                 </div>
@@ -2666,7 +2692,7 @@
                                         <td class="px-4 py-3 font-bold text-slate-900" x-text="'REC-' + String(r.id).padStart(5, '0') + (r.reference_no ? ' (' + r.reference_no + ')' : '')"></td>
                                         <td class="px-4 py-3 text-slate-500" x-text="formatSaleDate(r.receipt_date)"></td>
                                         <td class="px-4 py-3 text-slate-500 uppercase" x-text="r.payment_mode"></td>
-                                        <td class="px-4 py-3 text-right font-extrabold text-emerald-700 font-mono" x-text="'₹' + Number(r.amount).toLocaleString()"></td>
+                                        <td class="px-4 py-3 text-right font-extrabold text-emerald-700 font-mono"><span class="cursor-help" :data-amt-words="Number(r.amount || 0)" x-text="'₹' + Number(r.amount).toLocaleString()"></span></td>
                                     </tr>
                                 </template>
                                 <template x-if="!activeSale.receipts || activeSale.receipts.length === 0">
@@ -2693,7 +2719,7 @@
                         <div>
                             <span class="text-[9px] text-slate-455 font-bold uppercase block tracking-wider">Payout Amount / Status</span>
                             <div class="flex items-center gap-1.5 mt-1">
-                                <span class="font-extrabold text-slate-900 font-mono" x-text="activeSale.brokerage ? '₹' + Number(activeSale.brokerage.commission_amount).toLocaleString() : '—'"></span>
+                                <span class="font-extrabold text-slate-900 font-mono" :class="activeSale.brokerage ? 'cursor-help' : ''" :data-amt-words="activeSale.brokerage ? Number(activeSale.brokerage.commission_amount || 0) : ''" x-text="activeSale.brokerage ? '₹' + Number(activeSale.brokerage.commission_amount).toLocaleString() : '—'"></span>
                                 <span class="px-2 py-0.5 rounded-full text-[8px] font-bold uppercase tracking-wider inline-block"
                                       :class="activeSale.brokerage && activeSale.brokerage.status === 'paid' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'"
                                       x-text="activeSale.brokerage ? activeSale.brokerage.status : ''"></span>
@@ -2751,15 +2777,15 @@
                                                 <div class="grid grid-cols-3 gap-1 bg-slate-50 p-1.5 rounded-md text-center font-mono">
                                                     <div>
                                                         <span class="text-[7px] text-slate-400 font-bold uppercase block">Contract Value</span>
-                                                        <span class="font-bold text-slate-800" x-text="log.snapshot_data.old_sale ? fmtSale(log.snapshot_data.old_sale.total_amount) : '₹0'"></span>
+                                                        <span class="font-bold text-slate-800 inline-block cursor-help" :data-amt-words="Number(log.snapshot_data.old_sale ? log.snapshot_data.old_sale.total_amount : 0)" x-text="log.snapshot_data.old_sale ? fmtSale(log.snapshot_data.old_sale.total_amount) : '₹0'"></span>
                                                     </div>
                                                     <div>
                                                         <span class="text-[7px] text-slate-400 font-bold uppercase block">Total Paid</span>
-                                                        <span class="font-bold text-emerald-700" x-text="log.snapshot_data.old_sale ? fmtSale(log.snapshot_data.old_sale.total_paid) : '₹0'"></span>
+                                                        <span class="font-bold text-emerald-700 inline-block cursor-help" :data-amt-words="Number(log.snapshot_data.old_sale ? log.snapshot_data.old_sale.total_paid : 0)" x-text="log.snapshot_data.old_sale ? fmtSale(log.snapshot_data.old_sale.total_paid) : '₹0'"></span>
                                                     </div>
                                                     <div>
                                                         <span class="text-[7px] text-slate-400 font-bold uppercase block">Balance</span>
-                                                        <span class="font-bold text-slate-700" x-text="log.snapshot_data.old_sale ? fmtSale(log.snapshot_data.old_sale.remaining_balance) : '₹0'"></span>
+                                                        <span class="font-bold text-slate-700 inline-block cursor-help" :data-amt-words="Number(log.snapshot_data.old_sale ? log.snapshot_data.old_sale.remaining_balance : 0)" x-text="log.snapshot_data.old_sale ? fmtSale(log.snapshot_data.old_sale.remaining_balance) : '₹0'"></span>
                                                     </div>
                                                 </div>
 
@@ -3129,13 +3155,19 @@ function unitsApp() {
                     : { maximumFractionDigits: 0 });
                 return (neg ? '₹-' : '₹') + formatted;
             };
-            setText('summaryTotalBookedRevenue', fmtCurrency(totalBookedRevenue));
+            const setAmt = (id, numVal) => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.textContent = fmtCurrency(numVal);
+                el.setAttribute('data-amt-words', String(Number(numVal || 0)));
+            };
+            setAmt('summaryTotalBookedRevenue', totalBookedRevenue);
             setText('summaryBookedSubtext', `From ${soldUnitsCount} sold units (Avg ${fmtCompact(avgPerSold)} / unit)`);
-            setText('summaryCashCollected', fmtCurrency(cashCollected));
+            setAmt('summaryCashCollected', cashCollected);
             setText('summaryCollectedPctText', `${collectedPct}% of Booked Revenue Collected`);
-            setText('summaryReceivables', fmtCurrency(receivables));
+            setAmt('summaryReceivables', receivables);
             setText('summaryReceivablesPctText', `${receivablesPct}% Outstanding from Buyers`);
-            setText('summaryUnsoldInventory', fmtCurrency(unsoldInventory));
+            setAmt('summaryUnsoldInventory', unsoldInventory);
             setText('summaryUnsoldSubtext', `Est. value of ${availableCount} available units`);
         },
 
@@ -3236,6 +3268,12 @@ function unitsApp() {
                 }
                 return '₹' + num.toLocaleString('en-IN');
             };
+            const fmtMoneyTip = (v) => {
+                if (v == null || v === '') return 'N/A';
+                const num = Number(v);
+                if (isNaN(num)) return fmtMoney(v);
+                return `<span class="cursor-help" data-amt-words="${num}">${fmtMoney(v)}</span>`;
+            };
             const fmtArea = (v) => v != null && v !== '' ? Number(v).toLocaleString() + ' Sq Ft' : 'N/A';
             const statusBadge = (s) => {
                 const cls = {
@@ -3275,10 +3313,10 @@ function unitsApp() {
                         html += `<td rowspan="${group.units.length}" class="border text-slate-900 font-extrabold text-xs uppercase bg-[#a38c29]/10 select-none" style="writing-mode:vertical-rl;text-orientation:mixed;transform:rotate(180deg);width:62px;min-width:62px;max-width:62px;padding:12px 6px;text-align:center;vertical-align:middle;letter-spacing:0.18em;">${group.floor_name}</td>`;
                     }
                     const isParkingUnit = unit.unit_type && (unit.unit_type.name.toLowerCase() === 'parking' || (unit.unit_type.category || '').toLowerCase() === 'parking');
-                    const expRateDisp = isParkingUnit ? 'N/A' : fmtMoney(unit.expected_rate_per_sqft);
-                    const saleRateDisp = isParkingUnit ? 'N/A' : fmtMoney(unit.sale_rate_per_sqft);
+                    const expRateDisp = isParkingUnit ? 'N/A' : fmtMoneyTip(unit.expected_rate_per_sqft);
+                    const saleRateDisp = isParkingUnit ? 'N/A' : fmtMoneyTip(unit.sale_rate_per_sqft);
 
-                    let saleAmountDisp = fmtMoney(unit.sale_amount);
+                    let saleAmountDisp = fmtMoneyTip(unit.sale_amount);
                     let unitDifference = unit.difference;
                     let saleCellAttrs = 'class="px-1.5 py-3.5 border font-bold"';
                     if (unit.status === 'sold') {
@@ -3295,7 +3333,7 @@ function unitsApp() {
                                 unitSaleVal = (activeSale.total_amount != null && Number(activeSale.total_amount) > 0) ? activeSale.total_amount : unit.sale_amount;
                             }
                             const totalContractVal = unitSaleVal;
-                            saleAmountDisp = fmtMoney(totalContractVal);
+                            saleAmountDisp = fmtMoneyTip(totalContractVal);
                             if (unit.expected_sale_amount != null && totalContractVal != null) {
                                 unitDifference = Number(unit.expected_sale_amount) - Number(totalContractVal);
                             }
@@ -3312,10 +3350,10 @@ function unitsApp() {
                         <td class="px-1.5 py-3.5 border">${fmtArea(unit.built_up_area)}</td>
                         <td class="px-1.5 py-3.5 border">${fmtArea(unit.carpet_area)}</td>
                         <td class="px-1.5 py-3.5 border font-bold text-slate-900">${expRateDisp}</td>
-                        <td class="px-1.5 py-3.5 border font-bold text-emerald-700">${fmtMoney(unit.expected_sale_amount)}</td>
+                        <td class="px-1.5 py-3.5 border font-bold text-emerald-700">${fmtMoneyTip(unit.expected_sale_amount)}</td>
                         <td class="px-1.5 py-3.5 border font-bold text-slate-900">${saleRateDisp}</td>
                         <td ${saleCellAttrs}>${saleAmountDisp}</td>
-                        <td class="px-1.5 py-3.5 border font-bold">${fmtMoney(unitDifference)}</td>
+                        <td class="px-1.5 py-3.5 border font-bold">${fmtMoneyTip(unitDifference)}</td>
                         <td class="px-1.5 py-3.5 border">${statusBadge(unit.status)}</td>
                         <td class="px-1.5 py-3.5 border text-right">${actionsBtns(unit)}</td>
                     </tr>`;
@@ -3351,6 +3389,209 @@ function unitsApp() {
                     self.openViewSaleModal(this.dataset.saleId);
                 });
             });
+        },
+
+        renderFloorMatrix() {
+            const emptyEl = document.getElementById('floor-matrix-empty');
+            const wrapEl = document.getElementById('floor-matrix-table-wrap');
+            const theadRow = document.getElementById('floor-matrix-thead-row');
+            const tbody = document.getElementById('floor-matrix-tbody');
+            if (!emptyEl || !wrapEl || !theadRow || !tbody) return;
+
+            const unitsList = Array.isArray(this.units) ? this.units : [];
+            if (unitsList.length === 0) {
+                emptyEl.classList.remove('hidden');
+                wrapEl.classList.add('hidden');
+                tbody.innerHTML = '';
+                window.dispatchEvent(new CustomEvent('floor-matrix-hover-unit', { detail: null }));
+                return;
+            }
+
+            const esc = (str) => String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+
+            const floorMap = new Map();
+            unitsList.forEach(u => {
+                const floorObj = u.floor || {};
+                const floorId = floorObj.id ?? ('unassigned_' + (u.project_id || 0));
+                if (!floorMap.has(floorId)) {
+                    floorMap.set(floorId, {
+                        floorId,
+                        floorName: floorObj.name || '-',
+                        floorNumber: Number(floorObj.floor_number ?? 0),
+                        projectId: Number(u.project_id ?? floorObj.project_id ?? 0),
+                        units: []
+                    });
+                }
+                floorMap.get(floorId).units.push(u);
+            });
+
+            const regularRows = [];
+            const parkingRows = [];
+
+            floorMap.forEach(row => {
+                const fnameLower = row.floorName.toLowerCase();
+                const isFloorParkingName = fnameLower.includes('parking') || fnameLower.includes('basement');
+                const allUnitsParking = row.units.length > 0 && row.units.every(u => this.isParking(u));
+                if (isFloorParkingName || allUnitsParking) {
+                    row.isParkingRow = true;
+                    row.units.sort((a, b) => String(a.door_no || '').localeCompare(String(b.door_no || ''), undefined, { numeric: true, sensitivity: 'base' }));
+                    parkingRows.push(row);
+                } else {
+                    row.isParkingRow = false;
+                    regularRows.push(row);
+                }
+            });
+
+            regularRows.sort((a, b) => (a.projectId - b.projectId) || (a.floorNumber - b.floorNumber));
+            parkingRows.sort((a, b) => (a.projectId - b.projectId) || (a.floorNumber - b.floorNumber));
+
+            const combinedRows = [];
+            let parkingInserted = false;
+            regularRows.forEach(r => {
+                combinedRows.push(r);
+                if (!parkingInserted && r.floorName.trim().toLowerCase() === 'floor 3') {
+                    parkingRows.forEach(pr => combinedRows.push(pr));
+                    parkingInserted = true;
+                }
+            });
+            if (!parkingInserted && parkingRows.length > 0) {
+                parkingRows.forEach(pr => combinedRows.push(pr));
+            }
+
+            let totalGridCols = 0;
+            combinedRows.forEach(r => {
+                if (r.units.length > totalGridCols) totalGridCols = r.units.length;
+            });
+
+            let theadHtml = `<th class="p-3.5 text-left sticky left-0 bg-[#a38c29] backdrop-blur-md z-10 min-w-[130px] border-r border-[#a38c29]/30 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.05)]">Floor / Unit</th>`;
+            for (let i = 1; i <= totalGridCols; i++) {
+                theadHtml += `<th class="p-3.5 text-center min-w-[90px]"><span class="block text-white/90">${i}</span></th>`;
+            }
+            theadRow.innerHTML = theadHtml;
+
+            const parkingIconSvg = `<svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16a2 2 0 11-4 0 2 2 0 014 0zm12 0a2 2 0 11-4 0 2 2 0 014 0zM4 16h-.5A1.5 1.5 0 012 14.5v-2c0-.5.2-1 .5-1.3l2-3.4A3 3 0 017 6.5h10a3 3 0 012.5 1.3l2 3.4c.3.3.5.8.5 1.3v2a1.5 1.5 0 01-1.5 1.5H20m-4-10v3m-8-3v3m12 1.5H4" /></svg>`;
+            const buildingIconSvg = `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>`;
+
+            const hoverMetaMap = {};
+            let tbodyHtml = '';
+
+            combinedRows.forEach(row => {
+                const firstUnit = row.units[0] || null;
+                const isParkingFloor = row.isParkingRow || (firstUnit && (this.isParking(firstUnit) || String(firstUnit.door_no || '').toUpperCase().startsWith('P')));
+                const unitWord = row.isParkingRow ? 'Slot(s)' : 'Unit(s)';
+
+                tbodyHtml += `<tr class="hover:bg-[#a38c29]/5 transition-colors duration-200 group">`;
+                tbodyHtml += `
+                    <td class="p-3.5 sticky left-0 bg-white/95 group-hover:bg-[#FAF8F2] backdrop-blur-md z-10 border-l-2 border-l-[#a38c29] border-r-2 border-r-[#a38c29] border-b-2 border-b-[#a38c29]/20 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.05)] transition-colors duration-200">
+                        <div class="flex items-center gap-3">
+                            <div class="w-8 h-8 rounded-xl bg-[#a38c29]/15 text-[#a38c29] flex items-center justify-center shrink-0 border border-[#a38c29]/20">
+                                ${isParkingFloor ? parkingIconSvg : buildingIconSvg}
+                            </div>
+                            <div>
+                                <span class="block text-[10px] font-black text-slate-800 uppercase tracking-wide">${esc(row.floorName)}</span>
+                                <span class="block text-[9px] text-slate-400 font-bold mt-0.5">${row.units.length} ${unitWord}</span>
+                            </div>
+                        </div>
+                    </td>`;
+
+                for (let i = 0; i < totalGridCols; i++) {
+                    if (i < row.units.length) {
+                        const unit = row.units[i];
+                        const status = String(unit.status || 'available').toLowerCase();
+                        const isSold = status === 'sold';
+                        const isBlocked = status === 'blocked';
+                        const isParkingUnit = row.isParkingRow || this.isParking(unit) || String(unit.door_no || '').toUpperCase().startsWith('P');
+
+                        let custName = '';
+                        if (isSold) {
+                            const activeSale = this.getUnitActiveSale(unit);
+                            if (activeSale && activeSale.customer && activeSale.customer.name) {
+                                custName = activeSale.customer.name;
+                            }
+                        }
+
+                        const rawExpPrice = row.isParkingRow
+                            ? Number(unit.expected_sale_amount ?? 300000)
+                            : Number(unit.expected_sale_amount ?? 0);
+                        hoverMetaMap[unit.id] = {
+                            door_no: unit.door_no || '',
+                            floor: row.floorName,
+                            area: row.isParkingRow ? 'Car Parking Space' : (unit.built_up_area ? `${unit.built_up_area} sq.ft` : 'N/A'),
+                            status: status.charAt(0).toUpperCase() + status.slice(1),
+                            price: '₹' + rawExpPrice.toLocaleString('en-IN'),
+                            customer: custName
+                        };
+
+                        let cardColors = '';
+                        if (isSold) {
+                            cardColors = 'bg-rose-600 text-white shadow-rose-200/50 hover:shadow-rose-300/50 hover:border-rose-400';
+                        } else if (isBlocked) {
+                            cardColors = 'bg-amber-500 text-white shadow-amber-200/50 hover:shadow-amber-300/50 hover:border-amber-400';
+                        } else if (isParkingUnit) {
+                            cardColors = 'bg-[#0B1E36] text-white shadow-slate-300/50 hover:shadow-slate-400/50 hover:border-slate-500';
+                        } else {
+                            cardColors = 'bg-emerald-500 text-white shadow-emerald-200/50 hover:shadow-emerald-300/50 hover:border-emerald-400';
+                        }
+
+                        const typeLabelRaw = row.isParkingRow
+                            ? 'Parking'
+                            : (unit.unit_type && unit.unit_type.name
+                                ? (unit.unit_type.name.toLowerCase() === 'flat' ? 'Apartment' : unit.unit_type.name.charAt(0).toUpperCase() + unit.unit_type.name.slice(1))
+                                : 'N/A');
+
+                        tbodyHtml += `
+                            <td class="p-2.5">
+                                <div data-matrix-unit-id="${unit.id}"
+                                     class="matrix-unit-card w-full min-w-[85px] py-2 px-2 flex flex-col items-center justify-center rounded-xl shadow-[0_2px_6px_-2px_rgba(0,0,0,0.1)] border border-transparent transition-all hover:-translate-y-1 hover:shadow-lg cursor-pointer duration-200 ${cardColors}">
+                                    <span class="text-[11px] font-black uppercase font-sans tracking-wide leading-tight drop-shadow-sm">${esc(unit.door_no)}</span>
+                                    <span class="text-[8.5px] font-bold mt-1 font-mono leading-none opacity-90 drop-shadow-sm">${esc(typeLabelRaw)}</span>
+                                </div>
+                            </td>`;
+                    } else {
+                        tbodyHtml += `
+                            <td class="p-2.5">
+                                <div class="w-full min-w-[85px] h-12 border-2 border-dashed border-slate-100/80 rounded-xl bg-slate-50/30"></div>
+                            </td>`;
+                    }
+                }
+                tbodyHtml += `</tr>`;
+            });
+
+            emptyEl.classList.add('hidden');
+            wrapEl.classList.remove('hidden');
+            tbody.innerHTML = tbodyHtml;
+            tbody._matrixHoverMap = hoverMetaMap;
+
+            if (!tbody._matrixEventsBound) {
+                tbody._matrixEventsBound = true;
+                tbody.addEventListener('click', (e) => {
+                    const card = e.target.closest('[data-matrix-unit-id]');
+                    if (!card) return;
+                    const unitId = parseInt(card.dataset.matrixUnitId, 10);
+                    if (!isNaN(unitId)) {
+                        window.dispatchEvent(new CustomEvent('floor-matrix-open-unit', { detail: unitId }));
+                    }
+                });
+                tbody.addEventListener('mouseover', (e) => {
+                    const card = e.target.closest('[data-matrix-unit-id]');
+                    if (!card) return;
+                    const unitId = card.dataset.matrixUnitId;
+                    const meta = (tbody._matrixHoverMap || {})[unitId] || null;
+                    window.dispatchEvent(new CustomEvent('floor-matrix-hover-unit', { detail: meta }));
+                });
+                tbody.addEventListener('mouseout', (e) => {
+                    const card = e.target.closest('[data-matrix-unit-id]');
+                    if (!card) return;
+                    const rel = e.relatedTarget;
+                    if (rel && card.contains(rel)) return;
+                    window.dispatchEvent(new CustomEvent('floor-matrix-hover-unit', { detail: null }));
+                });
+            }
         },
 
         // Helper Status Colors
@@ -4856,11 +5097,162 @@ function unitsApp() {
         });
     }
 
+    function exportUnitsPdf() {
+        try {
+            let appData = null;
+            try {
+                const rootEl = document.querySelector('[x-data*="unitsApp"]');
+                if (rootEl && window.Alpine) {
+                    appData = window.Alpine.$data(rootEl);
+                }
+            } catch (e) {
+                console.warn('Alpine $data retrieval:', e);
+            }
+
+            const units = (appData && Array.isArray(appData.units) && appData.units.length > 0) ? appData.units : [];
+            if (units.length === 0) {
+                alert('No units available to export for the current filters.');
+                return;
+            }
+
+            const fmtMoney = (v) => {
+                if (v == null || v === '') return 'N/A';
+                const num = Number(v);
+                if (isNaN(num)) return v;
+                if (num < 0) return '₹ -' + Math.abs(num).toLocaleString('en-IN');
+                return '₹' + num.toLocaleString('en-IN');
+            };
+            const fmtArea = (v) => v != null && v !== '' ? Number(v).toLocaleString('en-IN') + ' Sq Ft' : 'N/A';
+
+            let customerSuffix = '';
+            if (appData && Array.isArray(appData.selectedCustomers) && appData.selectedCustomers.length > 0) {
+                const names = appData.selectedCustomers.map(c => c.name).filter(Boolean);
+                if (names.length > 0) {
+                    customerSuffix = `— CUSTOMER: ${names.join(', ').toUpperCase()}`;
+                }
+            }
+
+            let buaSum = 0;
+            let carpetSum = 0;
+            let expSaleSum = 0;
+            let saleAmtSum = 0;
+            let diffSum = 0;
+
+            const rows = units.map((unit) => {
+                const isParkingUnit = unit.unit_type && (
+                    (unit.unit_type.name || '').toLowerCase() === 'parking' ||
+                    (unit.unit_type.category || '').toLowerCase() === 'parking'
+                );
+
+                const floorId = unit.floor ? unit.floor.id : (unit.floor_id || 'default');
+                const floorName = unit.floor ? unit.floor.name : (unit.floor_name || 'Ground Floor');
+                const unitTypeName = unit.unit_type ? unit.unit_type.name : '';
+
+                let activeSale = null;
+                if (appData && typeof appData.getUnitActiveSale === 'function') {
+                    activeSale = appData.getUnitActiveSale(unit);
+                } else if (unit.sale) {
+                    activeSale = unit.sale;
+                } else if (unit.sale_units && unit.sale_units.length > 0) {
+                    const asu = unit.sale_units.find(su => su.sale && su.sale.status === 'active');
+                    if (asu) activeSale = asu.sale;
+                }
+
+                let unitSaleVal = unit.sale_amount;
+                if (isParkingUnit) {
+                    if ((!unitSaleVal || Number(unitSaleVal) <= 0) && unit.sale_units && unit.sale_units.length > 0) {
+                        const su = unit.sale_units.find(s => activeSale && s.sale_id === activeSale.id);
+                        if (su && su.line_total) unitSaleVal = su.line_total;
+                    }
+                } else if ((unit.status || '').toLowerCase() === 'sold' && activeSale && activeSale.total_amount != null) {
+                    unitSaleVal = activeSale.total_amount;
+                }
+
+                const isSold = (unit.status || '').toLowerCase() === 'sold';
+                const diffVal = (isSold && unit.expected_sale_amount != null && unitSaleVal != null)
+                    ? (Number(unit.expected_sale_amount) - Number(unitSaleVal))
+                    : unit.difference;
+
+                if (!isParkingUnit) {
+                    buaSum += Number(unit.built_up_area || 0);
+                    carpetSum += Number(unit.carpet_area || 0);
+                }
+                expSaleSum += Number(unit.expected_sale_amount || 0);
+                saleAmtSum += Number(unitSaleVal || 0);
+                if (diffVal != null && !isNaN(Number(diffVal))) {
+                    diffSum += Number(diffVal);
+                }
+
+                return {
+                    floor_group: String(floorId),
+                    floor_no: floorName,
+                    type: unitTypeName,
+                    door_no: unit.door_no || '',
+                    built_up_area: fmtArea(unit.built_up_area),
+                    carpet_area: fmtArea(unit.carpet_area),
+                    expected_rate: isParkingUnit ? 'N/A' : fmtMoney(unit.expected_rate_per_sqft),
+                    expected_sale: fmtMoney(unit.expected_sale_amount),
+                    sale_rate: isParkingUnit ? 'N/A' : (unit.sale_rate_per_sqft ? fmtMoney(unit.sale_rate_per_sqft) : 'N/A'),
+                    sale_amount: unitSaleVal ? fmtMoney(unitSaleVal) : 'N/A',
+                    customer_name: (isSold && activeSale && activeSale.customer && activeSale.customer.name) ? activeSale.customer.name : '',
+                    difference: fmtMoney(diffVal),
+                    diff_numeric: (diffVal != null && !isNaN(Number(diffVal))) ? Number(diffVal) : null,
+                    status: (unit.status || 'available').toLowerCase()
+                };
+            });
+
+            const projId = appData ? (appData.filters?.project_id || appData.projectId || '') : '';
+            const payload = {
+                filters: {
+                    project_id: String(projId),
+                    project_name: "{{ addslashes($project->name ?? (($isAllProjects ?? false) ? 'All Projects' : 'All Projects')) }}",
+                    customer_suffix: customerSuffix
+                },
+                rows: rows,
+                totals: {
+                    count: rows.length,
+                    bua: buaSum,
+                    carpet: carpetSum,
+                    expected_sale: expSaleSum,
+                    sale_amount: saleAmtSum,
+                    difference: diffSum
+                }
+            };
+
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = '{{ route('units.export-pdf') }}';
+            form.target = '_blank';
+            form.style.display = 'none';
+
+            const tokenInput = document.createElement('input');
+            tokenInput.type = 'hidden';
+            tokenInput.name = '_token';
+            tokenInput.value = document.getElementsByName('csrf-token')[0]?.getAttribute('content') || '{{ csrf_token() }}';
+            form.appendChild(tokenInput);
+
+            const payloadInput = document.createElement('input');
+            payloadInput.type = 'hidden';
+            payloadInput.name = 'payload';
+            payloadInput.value = JSON.stringify(payload);
+            form.appendChild(payloadInput);
+
+            document.body.appendChild(form);
+            form.submit();
+            document.body.removeChild(form);
+        } catch (err) {
+            console.error('Export units PDF error:', err);
+            alert('Failed to export unit report PDF: ' + err.message);
+        }
+    }
+
     // Export aliases
     window.exportSalesReport = exportSalesReport;
     window.exportCurrentTable = exportSalesReport;
     window.exportUnitsExcel = exportUnitsExcel;
+    window.exportUnitsPdf = exportUnitsPdf;
 </script>
+@include('partials.amount-words-tooltip')
 
 </x-erp-layout>
 
