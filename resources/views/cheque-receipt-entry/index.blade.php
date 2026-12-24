@@ -169,9 +169,11 @@
                     </span>
                 </div>
                 <div class="relative z-10 mt-1">
-                    <span class="text-2xl font-black text-emerald-600 font-mono tracking-tight block group-hover:text-emerald-700 transition-colors duration-300"
-                          x-text="'₹' + Number(kpiRealizedAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })">
-                        ₹{{ number_format($totalCollectionAmount ?? 0, 2) }}
+                    <span class="text-2xl font-black text-emerald-600 font-mono tracking-tight block group-hover:text-emerald-700 transition-colors duration-300">
+                        <span class="inline-block cursor-help" :data-amt-words="Number(kpiRealizedAmount || 0)"
+                              x-text="'₹' + Number(kpiRealizedAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })">
+                            ₹{{ number_format($totalCollectionAmount ?? 0, 2) }}
+                        </span>
                     </span>
                     <p class="text-[9px] text-slate-400 mt-1.5 font-medium" x-text="kpiTotalReceiptsCount + ' total receipts registered'">{{ $totalReceiptsCount ?? 0 }} total receipts registered</p>
                 </div>
@@ -193,9 +195,11 @@
                     </span>
                 </div>
                 <div class="relative z-10 mt-1">
-                    <span class="text-2xl font-black text-amber-600 font-mono tracking-tight block group-hover:text-amber-700 transition-colors duration-300"
-                          x-text="'₹' + Number(kpiPendingAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })">
-                        ₹{{ number_format($pendingRealizationAmount ?? 0, 2) }}
+                    <span class="text-2xl font-black text-amber-600 font-mono tracking-tight block group-hover:text-amber-700 transition-colors duration-300">
+                        <span class="inline-block cursor-help" :data-amt-words="Number(kpiPendingAmount || 0)"
+                              x-text="'₹' + Number(kpiPendingAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })">
+                            ₹{{ number_format($pendingRealizationAmount ?? 0, 2) }}
+                        </span>
                     </span>
                     <p class="text-[9px] text-slate-400 mt-1.5 font-medium">Awaiting bank deposit & realization</p>
                 </div>
@@ -216,7 +220,7 @@
                 </div>
                 <div class="relative z-10 mt-1">
                     <span class="text-2xl font-black text-slate-900 font-mono tracking-tight block group-hover:text-[#a38c29] transition-colors duration-300">
-                        ₹{{ number_format($totalLiquidity ?? 0, 2) }}
+                        <span class="inline-block cursor-help" data-amt-words="{{ (float)($totalLiquidity ?? 0) }}">₹{{ number_format($totalLiquidity ?? 0, 2) }}</span>
                     </span>
                     <p class="text-[9px] text-slate-400 mt-1.5 font-medium">Liquid balances in active company banks</p>
                 </div>
@@ -238,9 +242,11 @@
                     </span>
                 </div>
                 <div class="relative z-10 mt-1">
-                    <span class="text-2xl font-black text-rose-600 font-mono tracking-tight block group-hover:text-rose-700 transition-colors duration-300"
-                          x-text="'₹' + Number(kpiBouncedAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })">
-                        ₹{{ number_format($bouncedAmount ?? 0, 2) }}
+                    <span class="text-2xl font-black text-rose-600 font-mono tracking-tight block group-hover:text-rose-700 transition-colors duration-300">
+                        <span class="inline-block cursor-help" :data-amt-words="Number(kpiBouncedAmount || 0)"
+                              x-text="'₹' + Number(kpiBouncedAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })">
+                            ₹{{ number_format($bouncedAmount ?? 0, 2) }}
+                        </span>
                     </span>
                     <p class="text-[9px] text-slate-400 mt-1.5 font-medium">Dishonored entries requiring follow-up</p>
                 </div>
@@ -586,8 +592,9 @@
                                     <span class="font-bold text-slate-700 text-[11px]" x-text="r.customer_bank || r.drawee_bank || '—'"></span>
                                 </td>
 
-                                <td class="px-3.5 py-3.5 text-right font-mono font-black text-slate-950 text-sm" 
-                                    x-text="'₹' + Number(r.amount).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})">
+                                <td class="px-3.5 py-3.5 text-right font-mono font-black text-slate-950 text-sm">
+                                    <span class="inline-block cursor-help" :data-amt-words="Number(r.amount || 0)"
+                                          x-text="'₹' + Number(r.amount).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})"></span>
                                 </td>
 
                                 <td class="px-3.5 py-3.5 text-center">
@@ -801,7 +808,7 @@
                                                 </div>
                                                 <div class="text-right shrink-0">
                                                     <span class="text-[9px] uppercase font-bold text-slate-400 block">Due Bal</span>
-                                                    <strong class="text-rose-600 font-mono font-bold text-xs" x-text="'₹' + Number(s.remaining_balance || 0).toLocaleString('en-IN')"></strong>
+                                                    <strong class="text-rose-600 font-mono font-bold text-xs inline-block cursor-help" :data-amt-words="Number(s.remaining_balance || 0)" x-text="'₹' + Number(s.remaining_balance || 0).toLocaleString('en-IN')"></strong>
                                                 </div>
                                             </div>
                                         </template>
@@ -823,11 +830,11 @@
                                     </div>
                                     <div class="bg-white/80 p-2.5 rounded-xl border border-amber-100">
                                         <span class="text-[10px] uppercase font-extrabold text-slate-400 block mb-0.5">Total Contract Value</span>
-                                        <strong class="text-slate-900 font-mono font-bold text-xs" x-text="'₹' + Number(form.total_amount).toLocaleString('en-IN')"></strong>
+                                        <strong class="text-slate-900 font-mono font-bold text-xs inline-block cursor-help" :data-amt-words="Number(form.total_amount || 0)" x-text="'₹' + Number(form.total_amount).toLocaleString('en-IN')"></strong>
                                     </div>
                                     <div class="bg-white/80 p-2.5 rounded-xl border border-rose-100">
                                         <span class="text-[10px] uppercase font-extrabold text-rose-500 block mb-0.5">Remaining Balance</span>
-                                        <strong class="text-rose-600 font-mono font-bold text-xs" x-text="'₹' + Number(form.outstanding).toLocaleString('en-IN')"></strong>
+                                        <strong class="text-rose-600 font-mono font-bold text-xs inline-block cursor-help" :data-amt-words="Number(form.outstanding || 0)" x-text="'₹' + Number(form.outstanding).toLocaleString('en-IN')"></strong>
                                     </div>
                                 </div>
                             </div>
@@ -988,7 +995,7 @@
                                     </div>
                                     <div class="sm:col-span-4 sm:border-l sm:border-slate-100 sm:pl-3">
                                         <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Receipt Amount</span>
-                                        <span class="text-base font-extrabold text-slate-900 font-mono mt-0.5 block" x-text="'₹' + Number(selectedReceipt?.amount || 0).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})"></span>
+                                        <span class="text-base font-extrabold text-slate-900 font-mono mt-0.5 block"><span class="inline-block cursor-help" :data-amt-words="Number(selectedReceipt?.amount || 0)" x-text="'₹' + Number(selectedReceipt?.amount || 0).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})"></span></span>
                                     </div>
                                     <div class="sm:col-span-3 sm:text-right sm:border-l sm:border-slate-100 sm:pl-3">
                                         <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Status</span>
@@ -2432,4 +2439,6 @@
         }
     };
     </script>
+
+    @include('partials.amount-words-tooltip')
 </x-erp-layout>

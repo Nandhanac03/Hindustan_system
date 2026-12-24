@@ -224,36 +224,77 @@ class CustomerController extends Controller
             if (!$uName && $sale->saleUnits && $sale->saleUnits->count() > 0) {
                 $uName = $sale->saleUnits->map(fn($su) => $su->unit?->formatted_name)->filter()->implode(', ');
             }
-            foreach ($sale->customerInstallments as $ci) {
-                $dueDate = $ci->due_date;
-                $label = $ci->label;
-                if (!$label) {
-                    $label = ($ci->installment_no == 0) ? 'Down Payment' : "EMI - {$ci->installment_no}";
-                } elseif (preg_match('/^EMI\s*(\d+)$/i', $label, $m)) {
-                    $label = "EMI - {$m[1]}";
-                }
+            if ($sale->customerInstallments->isNotEmpty()) {
+                foreach ($sale->customerInstallments as $ci) {
+                    $dueDate = $ci->due_date;
+                    $label = $ci->label;
+                    if (!$label) {
+                        $label = ($ci->installment_no == 0) ? 'Down Payment' : "EMI - {$ci->installment_no}";
+                    } elseif (preg_match('/^EMI\s*(\d+)$/i', $label, $m)) {
+                        $label = "EMI - {$m[1]}";
+                    }
 
-                // Only include paid/partially paid installments (omit unpaid pending)
-                $paidAmt = (float)($ci->paid_amount ?? 0);
-                $ciStatus = strtolower($ci->status ?? 'pending');
-                if ($paidAmt <= 0 && $ciStatus !== 'paid') {
-                    continue;
-                }
+                    // Only include paid/partially paid installments (omit unpaid pending)
+                    $paidAmt = (float)($ci->paid_amount ?? 0);
+                    $ciStatus = strtolower($ci->status ?? 'pending');
+                    if ($paidAmt <= 0 && $ciStatus !== 'paid') {
+                        continue;
+                    }
 
-                $installments[] = [
-                    'sale_id' => $sale->id,
-                    'sale_number' => $sale->sale_number ?? ('SL-' . $sale->id),
-                    'unit_name' => $uName ?: 'N/A',
-                    'installment_no' => $ci->installment_no,
-                    'label' => $label,
-                    'due_date' => $dueDate ? $dueDate->format('d/m/Y') : 'N/A',
-                    'due_date_raw' => $dueDate ? $dueDate->format('n/j/Y') : 'N/A',
-                    'timestamp' => $dueDate ? $dueDate->timestamp : 0,
-                    'amount' => (float)($ci->amount ?? 0),
-                    'paid_amount' => $paidAmt,
-                    'balance_amount' => max(0, (float)($ci->amount ?? 0) - $paidAmt),
-                    'status' => strtoupper($ci->status ?? 'PAID'),
-                ];
+                    $installments[] = [
+                        'sale_id' => $sale->id,
+                        'sale_number' => $sale->sale_number ?? ('SL-' . $sale->id),
+                        'unit_name' => $uName ?: 'N/A',
+                        'installment_no' => $ci->installment_no,
+                        'label' => $label,
+                        'due_date' => $dueDate ? $dueDate->format('d/m/Y') : 'N/A',
+                        'due_date_raw' => $dueDate ? $dueDate->format('n/j/Y') : 'N/A',
+                        'timestamp' => $dueDate ? $dueDate->timestamp : 0,
+                        'amount' => (float)($ci->amount ?? 0),
+                        'paid_amount' => $paidAmt,
+                        'balance_amount' => max(0, (float)($ci->amount ?? 0) - $paidAmt),
+                        'status' => strtoupper($ci->status ?? 'PAID'),
+                    ];
+                }
+            } else {
+                // Fallback for lump_sum / unscheduled sales: reflect realized receipts (e.g., Down Payment)
+                $saleReceipts = $customer->receipts
+                    ->where('sale_id', $sale->id)
+                    ->whereNull('partner_id')
+                    ->filter(function ($r) {
+                        $rst = strtolower($r->realization_status ?? 'realized');
+                        return ($rst === 'realized' || empty($r->realization_status)) && (float)($r->amount ?? 0) > 0;
+                    })
+                    ->sortBy(fn($r) => ($r->receipt_date ?? $r->created_at)?->timestamp ?? 0)
+                    ->values();
+
+                foreach ($saleReceipts as $rIdx => $r) {
+                    $rDate = $r->receipt_date ?? $r->created_at;
+                    $remarks = trim((string)($r->remarks ?? ''));
+                    if (stripos($remarks, 'initial payment') !== false) {
+                        $label = 'Down Payment';
+                    } elseif ($remarks !== '') {
+                        $label = $remarks;
+                    } else {
+                        $label = 'Payment - ' . ($rIdx + 1);
+                    }
+
+                    $amt = (float)($r->amount ?? 0);
+                    $installments[] = [
+                        'sale_id' => $sale->id,
+                        'sale_number' => $sale->sale_number ?? ('SL-' . $sale->id),
+                        'unit_name' => $uName ?: 'N/A',
+                        'installment_no' => $rIdx,
+                        'label' => $label,
+                        'due_date' => $rDate ? $rDate->format('d/m/Y') : 'N/A',
+                        'due_date_raw' => $rDate ? $rDate->format('n/j/Y') : 'N/A',
+                        'timestamp' => $rDate ? $rDate->timestamp : 0,
+                        'amount' => $amt,
+                        'paid_amount' => $amt,
+                        'balance_amount' => 0.0,
+                        'status' => 'PAID',
+                    ];
+                }
             }
         }
 

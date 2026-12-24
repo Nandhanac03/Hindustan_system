@@ -57,7 +57,7 @@
             {{-- Sale Amount --}}
             <div class="lg:col-span-1">
                 <span class="text-[9px] font-extrabold text-slate-400 uppercase tracking-widest block">Contract Value (incl. GST)</span>
-                <span class="text-sm font-black text-slate-900 font-mono mt-0.5 block tracking-tight">₹{{ number_format($sale->total_amount, 2) }}</span>
+                <span class="text-sm font-black text-slate-900 font-mono mt-0.5 block tracking-tight"><span class="inline-block cursor-help" data-amt-words="{{ (float)$sale->total_amount }}">₹{{ number_format($sale->total_amount, 2) }}</span></span>
                 <span class="text-[10px] text-slate-500 font-semibold mt-0.5 block">Agreement: {{ $sale->agreement_date?->format('d M Y') ?? '—' }}</span>
             </div>
 
@@ -80,12 +80,12 @@
                     $saleRateSqft = (float)($sale->rate_per_sqft ?? $sale->unit?->sale_rate_per_sqft ?? 0);
                     $effectiveRateDisplay = $loggedRate ?: $saleRateSqft;
                 @endphp
-                <span class="text-sm font-black text-[#a38c29] font-mono mt-0.5 block tracking-tight" x-text="'₹' + Number(adjustedRateSqft || {{ (float)$effectiveRateDisplay }}).toLocaleString('en-IN', {minimumFractionDigits: 2})">
+                <span class="text-sm font-black text-[#a38c29] font-mono mt-0.5 block tracking-tight"><span class="inline-block cursor-help" :data-amt-words="Number(adjustedRateSqft || {{ (float)$effectiveRateDisplay }})" x-text="'₹' + Number(adjustedRateSqft || {{ (float)$effectiveRateDisplay }}).toLocaleString('en-IN', {minimumFractionDigits: 2})">
                     ₹{{ number_format($effectiveRateDisplay, 2) }}
-                </span>
+                </span></span>
                 <span class="text-[10px] text-slate-500 font-semibold mt-0.5 block">
                     @if($loggedRate && $loggedRate != $saleRateSqft)
-                        Restructured Rate <span class="text-slate-400 font-normal">(Base: ₹{{ number_format($saleRateSqft, 0) }})</span>
+                        Restructured Rate <span class="text-slate-400 font-normal">(Base: <span class="inline-block cursor-help" data-amt-words="{{ (float)$saleRateSqft }}">₹{{ number_format($saleRateSqft, 0) }}</span>)</span>
                     @else
                         Per Sq.Ft (Sale Rate)
                     @endif
@@ -96,7 +96,7 @@
             <div class="lg:col-span-1 lg:text-right">
                 <span class="text-[9px] font-extrabold text-slate-400 uppercase tracking-widest block">Remaining Balance</span>
                 <div class="mt-0.5 inline-flex items-center gap-2">
-                    <span class="text-base font-black font-mono {{ $sale->status === 'exchanged' ? 'text-blue-600' : (in_array($sale->status, ['cancelled', 'returned', 'resale']) ? 'text-rose-600' : ($closingBalance > 0 ? 'text-rose-600' : 'text-emerald-600')) }}">
+                    <span class="inline-block cursor-help text-base font-black font-mono {{ $sale->status === 'exchanged' ? 'text-blue-600' : (in_array($sale->status, ['cancelled', 'returned', 'resale']) ? 'text-rose-600' : ($closingBalance > 0 ? 'text-rose-600' : 'text-emerald-600')) }}" data-amt-words="{{ (float)abs($closingBalance) }}">
                         ₹{{ number_format(abs($closingBalance), 2) }}
                     </span>
                     <span class="px-2 py-0.5 rounded-full text-[8.5px] font-extrabold uppercase tracking-wider border 
@@ -129,7 +129,7 @@
             </div>
             <div class="relative z-10 mt-1">
                 <span class="text-2xl font-black text-slate-900 font-mono tracking-tight block group-hover:text-[#a38c29] transition-colors duration-300">
-                    ₹{{ number_format($sale->total_amount, 2) }}
+                    <span class="inline-block cursor-help" data-amt-words="{{ (float)$sale->total_amount }}">₹{{ number_format($sale->total_amount, 2) }}</span>
                 </span>
                 <p class="text-[9px] text-slate-400 mt-1.5 font-medium">Agreed sale price + GST</p>
             </div>
@@ -150,7 +150,7 @@
             </div>
             <div class="relative z-10 mt-1">
                 <span class="text-2xl font-black text-rose-600 font-mono tracking-tight block group-hover:text-rose-700 transition-colors duration-300">
-                    ₹{{ number_format($totalDebits, 2) }}
+                    <span class="inline-block cursor-help" data-amt-words="{{ (float)$totalDebits }}">₹{{ number_format($totalDebits, 2) }}</span>
                 </span>
                 <p class="text-[9px] text-slate-400 mt-1.5 font-medium">Scheduled installments</p>
             </div>
@@ -171,7 +171,7 @@
             </div>
             <div class="relative z-10 mt-1">
                 <span class="text-2xl font-black text-emerald-600 font-mono tracking-tight block group-hover:text-emerald-700 transition-colors duration-300">
-                    ₹{{ number_format($totalCredits, 2) }}
+                    <span class="inline-block cursor-help" data-amt-words="{{ (float)$totalCredits }}">₹{{ number_format($totalCredits, 2) }}</span>
                 </span>
                 <p class="text-[9px] text-slate-400 mt-1.5 font-medium">Payments received</p>
             </div>
@@ -205,7 +205,7 @@
             <div class="relative z-10 mt-1">
                 <span class="text-2xl font-black font-mono tracking-tight block transition-colors duration-300 
                     {{ $sale->status === 'exchanged' ? 'text-blue-600' : ($closingBalance > 0 ? 'text-rose-600 group-hover:text-rose-700' : 'text-emerald-600 group-hover:text-emerald-700') }}">
-                    ₹{{ number_format(abs($closingBalance), 2) }}
+                    <span class="inline-block cursor-help" data-amt-words="{{ (float)abs($closingBalance) }}">₹{{ number_format(abs($closingBalance), 2) }}</span>
                 </span>
                 <p class="text-[9px] text-slate-400 mt-1.5 font-medium">
                     {{ in_array($sale->status, ['exchanged', 'cancelled', 'returned', 'resale']) ? ucfirst($sale->status) . ' (Archived)' : ($closingBalance > 0 ? 'Balance Due' : 'Fully Settled') }}
@@ -294,13 +294,17 @@
                             <div class="font-extrabold text-slate-900 text-xs">{{ $row['description'] }}</div>
                         </td>
                         <td class="px-4 py-2.5 text-right font-mono text-xs {{ $row['status'] === 'paid' ? 'text-emerald-600 font-extrabold' : 'text-rose-600 font-extrabold' }}">
-                            ₹{{ number_format($row['debit'], 2) }}
+                            <span class="inline-block cursor-help" data-amt-words="{{ (float)$row['debit'] }}">₹{{ number_format($row['debit'], 2) }}</span>
                         </td>
                         <td class="px-4 py-2.5 text-right font-mono text-xs {{ $row['credit'] > 0 ? 'text-emerald-600 font-extrabold' : 'text-slate-350' }}">
-                            {{ $row['credit'] > 0 ? '₹' . number_format($row['credit'], 2) : '—' }}
+                            @if($row['credit'] > 0)
+                                <span class="inline-block cursor-help" data-amt-words="{{ (float)$row['credit'] }}">₹{{ number_format($row['credit'], 2) }}</span>
+                            @else
+                                —
+                            @endif
                         </td>
                         <td class="px-4 py-2.5 text-right font-mono text-xs font-black">
-                            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg border {{ $row['status'] === 'paid' ? 'bg-emerald-50 text-emerald-700 border-emerald-100' : ($row['running_balance'] > 0 ? 'bg-rose-50 text-rose-700 border-rose-100' : 'bg-emerald-50 text-emerald-700 border-emerald-100') }}">
+                            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg border cursor-help {{ $row['status'] === 'paid' ? 'bg-emerald-50 text-emerald-700 border-emerald-100' : ($row['running_balance'] > 0 ? 'bg-rose-50 text-rose-700 border-rose-100' : 'bg-emerald-50 text-emerald-700 border-emerald-100') }}" data-amt-words="{{ (float)abs($row['running_balance']) }}">
                                 ₹{{ number_format(abs($row['running_balance']), 2) }}
                                 <span class="text-[8px] font-extrabold uppercase">{{ $row['running_balance'] > 0 ? 'DR' : 'CR' }}</span>
                             </span>
@@ -394,9 +398,9 @@
                 <tfoot>
                     <tr class="bg-white text-slate-900 font-extrabold text-xs border-t-2 border-[#a38c29]">
                         <td colspan="3" class="px-5 py-4 text-[10px] text-slate-800 uppercase tracking-widest">Closing Totals</td>
-                        <td class="px-5 py-4 text-right font-mono text-emerald-600">₹{{ number_format($totalCredits, 2) }}</td>
+                        <td class="px-5 py-4 text-right font-mono text-emerald-600"><span class="inline-block cursor-help" data-amt-words="{{ (float)$totalCredits }}">₹{{ number_format($totalCredits, 2) }}</span></td>
                         <td class="px-5 py-4 text-right font-mono {{ $closingBalance > 0 ? 'text-rose-600' : 'text-emerald-600' }}">
-                            ₹{{ number_format(abs($closingBalance), 2) }} <span class="text-[9px] font-extrabold uppercase text-slate-500">{{ $closingBalance > 0 ? 'DR' : 'CR' }}</span>
+                            <span class="inline-block cursor-help" data-amt-words="{{ (float)abs($closingBalance) }}">₹{{ number_format(abs($closingBalance), 2) }}</span> <span class="text-[9px] font-extrabold uppercase text-slate-500">{{ $closingBalance > 0 ? 'DR' : 'CR' }}</span>
                         </td>
                         <td></td>
                         <td></td>
@@ -430,7 +434,7 @@
                                         <span class="text-slate-400 font-mono font-semibold">{{ isset($r['receipt_date']) ? \Carbon\Carbon::parse($r['receipt_date'])->format('d M Y') : '—' }}</span>
                                         <span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 text-[8px] font-bold uppercase">{{ $r['payment_mode'] ?? '—' }}</span>
                                     </div>
-                                    <span class="font-bold text-emerald-700 font-mono">₹{{ number_format($r['amount'], 2) }}</span>
+                                    <span class="font-bold text-emerald-700 font-mono inline-block cursor-help" data-amt-words="{{ (float)$r['amount'] }}">₹{{ number_format($r['amount'], 2) }}</span>
                                 </div>
                                 @endif
                             @endforeach
@@ -470,7 +474,7 @@
                                         ">
                                             {{ $inst['status'] ?? 'pending' }}
                                         </span>
-                                        <span class="font-bold text-slate-800 font-mono">₹{{ number_format($inst['amount'], 2) }}</span>
+                                        <span class="font-bold text-slate-800 font-mono inline-block cursor-help" data-amt-words="{{ (float)$inst['amount'] }}">₹{{ number_format($inst['amount'], 2) }}</span>
                                     </div>
                                 </div>
                             @endforeach
@@ -752,7 +756,7 @@
                       </div>
                       <div class="text-right">
                           <span class="text-[9px] font-extrabold text-slate-400 uppercase">Remaining Balance</span>
-                          <div class="text-sm font-black font-mono text-rose-600">₹<span x-text="existingRemainingBalance().toLocaleString('en-IN', {minimumFractionDigits: 2})"></span></div>
+                          <div class="text-sm font-black font-mono text-rose-600"><span class="inline-block cursor-help" :data-amt-words="Number(existingRemainingBalance() || 0)">₹<span x-text="existingRemainingBalance().toLocaleString('en-IN', {minimumFractionDigits: 2})"></span></span></div>
                       </div>
                   </div>
 
@@ -778,8 +782,8 @@
                                  class="w-full px-2 py-1 bg-slate-100 border border-slate-200 text-slate-700 font-bold rounded-lg text-xs cursor-not-allowed">
                           <template x-if="loggedRate && loggedRate !== baseSaleRateSqft">
                               <div class="text-[9px] leading-tight break-words pt-0.5">
-                                  <span class="text-[#a38c29] font-bold block">Logged: ₹<span x-text="Number(loggedRate).toLocaleString('en-IN')"></span></span>
-                                  <span class="text-slate-400 font-semibold block">(Base Rate: ₹{{ number_format($saleRateSqft, 0) }})</span>
+                                  <span class="text-[#a38c29] font-bold block"><span class="inline-block cursor-help" :data-amt-words="Number(loggedRate || 0)">Logged: ₹<span x-text="Number(loggedRate).toLocaleString('en-IN')"></span></span></span>
+                                  <span class="text-slate-400 font-semibold block">(Base Rate: <span class="inline-block cursor-help" data-amt-words="{{ (float)$saleRateSqft }}">₹{{ number_format($saleRateSqft, 0) }}</span>)</span>
                               </div>
                           </template>
                           <template x-if="!loggedRate || loggedRate === baseSaleRateSqft">
@@ -817,21 +821,21 @@
                   <div class="p-2.5 bg-white/90 border border-amber-200/80 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs shadow-xs">
                       <div class="flex items-center gap-2 flex-wrap">
                           <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                          <span class="text-slate-600 font-medium">Customer Paid: <strong class="text-emerald-700 font-mono">₹<span x-text="calculateTotalPaid().toLocaleString('en-IN', {minimumFractionDigits: 2})"></span></strong></span>
+                          <span class="text-slate-600 font-medium">Customer Paid: <strong class="text-emerald-700 font-mono inline-block cursor-help" :data-amt-words="Number(calculateTotalPaid() || 0)">₹<span x-text="calculateTotalPaid().toLocaleString('en-IN', {minimumFractionDigits: 2})"></span></strong></span>
                           <template x-if="parseFloat(adjustmentForm.discount_amount) > 0">
                               <span class="inline-flex items-center gap-1">
                                   <span class="text-slate-300">|</span>
-                                  <span class="text-slate-600 font-medium">Discount: <strong class="text-emerald-600 font-mono">-₹<span x-text="Number(adjustmentForm.discount_amount).toLocaleString('en-IN', {minimumFractionDigits: 2})"></span></strong></span>
+                                  <span class="text-slate-600 font-medium">Discount: <strong class="text-emerald-600 font-mono inline-block cursor-help" :data-amt-words="Number(adjustmentForm.discount_amount || 0)">-₹<span x-text="Number(adjustmentForm.discount_amount).toLocaleString('en-IN', {minimumFractionDigits: 2})"></span></strong></span>
                               </span>
                           </template>
                           <template x-if="parseFloat(adjustmentForm.new_rate) > 0">
                               <span class="inline-flex items-center gap-1">
                                   <span class="text-slate-300">|</span>
-                                  <span class="text-slate-600 font-medium">New Rate: <strong class="text-[#a38c29] font-mono">₹<span x-text="Number(adjustmentForm.new_rate).toLocaleString('en-IN', {minimumFractionDigits: 2})"></span>/sqft</strong></span>
+                                  <span class="text-slate-600 font-medium">New Rate: <strong class="text-[#a38c29] font-mono inline-block cursor-help" :data-amt-words="Number(adjustmentForm.new_rate || 0)">₹<span x-text="Number(adjustmentForm.new_rate).toLocaleString('en-IN', {minimumFractionDigits: 2})"></span>/sqft</strong></span>
                               </span>
                           </template>
                           <span class="text-slate-300">|</span>
-                          <span class="text-slate-600 font-medium">Effective Balance: <strong class="text-rose-600 font-mono">₹<span x-text="unpaidBalanceToRestructure().toLocaleString('en-IN', {minimumFractionDigits: 2})"></span></strong></span>
+                          <span class="text-slate-600 font-medium">Effective Balance: <strong class="text-rose-600 font-mono inline-block cursor-help" :data-amt-words="Number(unpaidBalanceToRestructure() || 0)">₹<span x-text="unpaidBalanceToRestructure().toLocaleString('en-IN', {minimumFractionDigits: 2})"></span></strong></span>
                       </div>
                       <!-- <div class="text-[10px] text-slate-500 italic">
                           * Changes recalculate the schedule balance and record in logs without mutating base inventory unit rates.
@@ -900,8 +904,8 @@
                                           <tr>
                                               <td class="py-1 font-semibold text-slate-700" x-text="inst.label || ('EMI ' + inst.installment_no)"></td>
                                               <td class="py-1 text-slate-500 font-mono" x-text="inst.due_date || '—'"></td>
-                                              <td class="py-1 text-right font-mono font-bold text-slate-800" x-text="'₹' + Number(inst.amount).toLocaleString('en-IN', {minimumFractionDigits: 2})"></td>
-                                              <td class="py-1 text-right font-mono text-emerald-600 font-semibold" x-text="inst.paid_amount > 0 ? ('₹' + Number(inst.paid_amount).toLocaleString('en-IN', {minimumFractionDigits: 2})) : '—'"></td>
+                                              <td class="py-1 text-right font-mono font-bold text-slate-800"><span class="inline-block cursor-help" :data-amt-words="Number(inst.amount || 0)" x-text="'₹' + Number(inst.amount).toLocaleString('en-IN', {minimumFractionDigits: 2})"></span></td>
+                                              <td class="py-1 text-right font-mono text-emerald-600 font-semibold"><span class="inline-block cursor-help" :data-amt-words="inst.paid_amount > 0 ? Number(inst.paid_amount) : ''" x-text="inst.paid_amount > 0 ? ('₹' + Number(inst.paid_amount).toLocaleString('en-IN', {minimumFractionDigits: 2})) : '—'"></span></td>
                                               <td class="py-1 text-center">
                                                   <span class="px-1.5 py-0.5 text-[8px] uppercase font-bold rounded"
                                                         :class="inst.status === 'paid' ? 'bg-emerald-50 text-emerald-700 border border-emerald-100' : 'bg-slate-100 text-slate-600'"
@@ -921,16 +925,16 @@
                    <div class="grid grid-cols-3 gap-3 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 p-3.5 rounded-xl text-xs text-white border border-[#a38c29]/20">
                        <div>
                           <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Total Sale Amount</span>
-                          <strong class="text-white text-xs sm:text-sm font-mono mt-0.5 block">₹<span x-text="effectiveTotalAmount().toLocaleString('en-IN', {minimumFractionDigits: 2})"></span></strong>
+                          <strong class="text-white text-xs sm:text-sm font-mono mt-0.5 block"><span class="inline-block cursor-help" :data-amt-words="Number(effectiveTotalAmount() || 0)">₹<span x-text="effectiveTotalAmount().toLocaleString('en-IN', {minimumFractionDigits: 2})"></span></span></strong>
                           <template x-if="effectiveTotalAmount() !== baseSaleTotalAmount">
-                              <span class="text-[8px] text-slate-400 font-medium block mt-0.5 truncate" x-text="'(Base: ₹' + baseSaleTotalAmount.toLocaleString('en-IN', {minimumFractionDigits: 2}) + ')'"></span>
+                              <span class="text-[8px] text-slate-400 font-medium block mt-0.5 truncate"><span class="inline-block cursor-help" :data-amt-words="Number(baseSaleTotalAmount || 0)" x-text="'(Base: ₹' + baseSaleTotalAmount.toLocaleString('en-IN', {minimumFractionDigits: 2}) + ')'"></span></span>
                           </template>
                       </div>
                         <div>
                           <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Remaining Balance</span>
-                          <strong class="text-rose-400 text-xs sm:text-sm font-mono mt-0.5 block">₹<span x-text="unpaidBalanceToRestructure().toLocaleString('en-IN', {minimumFractionDigits: 2})"></span></strong>
+                          <strong class="text-rose-400 text-xs sm:text-sm font-mono mt-0.5 block"><span class="inline-block cursor-help" :data-amt-words="Number(unpaidBalanceToRestructure() || 0)">₹<span x-text="unpaidBalanceToRestructure().toLocaleString('en-IN', {minimumFractionDigits: 2})"></span></span></strong>
                           <template x-if="parseFloat(adjustmentForm.discount_amount) > 0">
-                              <span class="text-[8px] text-emerald-400 font-semibold block mt-0.5 truncate" x-text="'(-₹' + Number(adjustmentForm.discount_amount).toLocaleString('en-IN', {minimumFractionDigits: 2}) + ' Disc)'"></span>
+                              <span class="text-[8px] text-emerald-400 font-semibold block mt-0.5 truncate"><span class="inline-block cursor-help" :data-amt-words="Number(adjustmentForm.discount_amount || 0)" x-text="'(-₹' + Number(adjustmentForm.discount_amount).toLocaleString('en-IN', {minimumFractionDigits: 2}) + ' Disc)'"></span></span>
                           </template>
                         </div>
                         <div>
@@ -948,7 +952,7 @@
                                     <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Unallocated Balance</span>
                                     <div class="flex items-center gap-1.5 mt-0.5">
                                         <strong class="text-xs sm:text-sm font-mono" :class="Math.abs(calculateUnallocated()) <= 0.01 ? 'text-emerald-400' : 'text-rose-400'">
-                                            ₹<span x-text="calculateUnallocated().toLocaleString('en-IN', {minimumFractionDigits: 2})"></span>
+                                            <span class="inline-block cursor-help" :data-amt-words="Number(calculateUnallocated() || 0)">₹<span x-text="calculateUnallocated().toLocaleString('en-IN', {minimumFractionDigits: 2})"></span></span>
                                         </strong>
                                         <template x-if="Math.abs(calculateUnallocated()) > 0.01">
                                             <button type="button" @click="distributeRemaining()" class="px-1.5 py-0.5 bg-[#a38c29]/20 hover:bg-[#a38c29]/40 text-[#d9bf3b] text-[8px] font-bold uppercase rounded transition-colors border border-[#a38c29]/30 cursor-pointer" title="Auto-distribute difference across pending installments">
@@ -1062,7 +1066,7 @@
                           </div>
                           <div>
                               <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Amount Paid</span>
-                              <strong class="text-emerald-700 text-sm font-mono font-extrabold block mt-0.5">₹<span x-text="Number(viewReceiptData.amount).toLocaleString('en-IN', {minimumFractionDigits: 2})"></span></strong>
+                              <strong class="text-emerald-700 text-sm font-mono font-extrabold block mt-0.5"><span class="inline-block cursor-help" :data-amt-words="Number(viewReceiptData.amount || 0)">₹<span x-text="Number(viewReceiptData.amount).toLocaleString('en-IN', {minimumFractionDigits: 2})"></span></span></strong>
                           </div>
                           <div>
                               <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Payment Mode</span>
@@ -2035,5 +2039,7 @@ function ledgerApp() {
     };
 }
 </script>
+
+@include('partials.amount-words-tooltip')
 
 </x-erp-layout>

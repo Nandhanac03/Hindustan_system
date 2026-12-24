@@ -453,9 +453,13 @@
                             <td class="px-3 py-3 border text-center">
                                 <span class="inline-flex items-center justify-center px-2.5 py-1 rounded-md bg-slate-100 border border-slate-200 text-slate-700 font-bold text-[10px]" x-text="(customer.sales_count || 0) + ' Units'"></span>
                             </td>
-                            <td class="px-3 py-3 border text-right font-bold text-slate-800" x-text="'₹' + Number(customer.total_purchase || 0).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})"></td>
+                            <td class="px-3 py-3 border text-right font-bold text-slate-800">
+                                <span class="inline-block cursor-help" :data-amt-words="Number(customer.total_purchase || 0)" x-text="'₹' + Number(customer.total_purchase || 0).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})"></span>
+                            </td>
                             <td class="px-3 py-3 border text-right">
-                                <div class="font-bold text-emerald-600 leading-tight text-xs" x-text="'₹' + Number(customer.total_paid || 0).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})"></div>
+                                <div class="font-bold text-emerald-600 leading-tight text-xs">
+                                    <span class="inline-block cursor-help" :data-amt-words="Number(customer.total_paid || 0)" x-text="'₹' + Number(customer.total_paid || 0).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})"></span>
+                                </div>
                                 <template x-if="Number(customer.total_pending || 0) > 0">
                                     <div class="mt-1.5 flex justify-end">
                                         <a :href="'{{ route('cheque-realization.queue') }}?customer_id=' + customer.id" 
@@ -464,7 +468,7 @@
                                             <div class="inline-flex items-center gap-1 font-bold text-amber-950 text-[11px] leading-tight">
                                                 <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse shrink-0"></span>
                                                 <span class="text-[10px]">⏳</span>
-                                                <span x-text="'₹' + Number(customer.total_pending || 0).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})"></span>
+                                                <span class="cursor-help" :data-amt-words="Number(customer.total_pending || 0)" x-text="'₹' + Number(customer.total_pending || 0).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})"></span>
                                             </div>
                                             <div class="inline-flex items-center gap-1 text-[9px] font-extrabold uppercase tracking-wider text-amber-800 group-hover:text-amber-950 mt-0.5 leading-tight">
                                                 <span>Pending Realization</span>
@@ -474,7 +478,9 @@
                                     </div>
                                 </template>
                             </td>
-                            <td class="px-3 py-3 border text-right font-bold" :class="Number(customer.total_purchase || 0) - Number(customer.total_paid || 0) > 0 ? 'text-rose-600' : 'text-slate-500'" x-text="'₹' + Number(Math.max(0, (customer.total_purchase || 0) - (customer.total_paid || 0))).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})"></td>
+                            <td class="px-3 py-3 border text-right font-bold" :class="Number(customer.total_purchase || 0) - Number(customer.total_paid || 0) > 0 ? 'text-rose-600' : 'text-slate-500'">
+                                <span class="inline-block cursor-help" :data-amt-words="Math.max(0, Number(customer.total_purchase || 0) - Number(customer.total_paid || 0))" x-text="'₹' + Number(Math.max(0, (customer.total_purchase || 0) - (customer.total_paid || 0))).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})"></span>
+                            </td>
                             <td class="px-3 py-3 border text-center">
                                 <span class="badge-pill" :class="customer.is_active ? 'bg-emerald-50 text-emerald-700 border border-emerald-100' : 'bg-slate-100 text-slate-500 border border-slate-200'" x-text="customer.is_active ? 'Active' : 'Inactive'"></span>
                             </td>
@@ -1950,5 +1956,7 @@ function customersApp() {
     };
 }
 </script>
+
+@include('partials.amount-words-tooltip')
 
 </x-erp-layout>

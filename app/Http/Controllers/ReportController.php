@@ -898,7 +898,48 @@ class ReportController extends Controller
     {
         $lookups = $this->getCommonLookups($request);
         $activeTab = 'customer_ledger';
+        $dataset = $this->buildCustomerLedgerDataset($request, true);
 
+        return view('reports.customer-ledger', array_merge($lookups, ['activeTab' => $activeTab], $dataset));
+    }
+
+    public function exportCustomerLedgerPdf(Request $request, PdfExportService $pdf): Response
+    {
+        $dataset = $this->buildCustomerLedgerDataset($request, false);
+        $project = $request->filled('project_id') ? Project::find($request->project_id) : null;
+        $selectedCustomers = $dataset['selectedCustomers'] ?? collect();
+
+        $reportTitle = 'CUSTOMER LEDGER STATEMENT';
+        if ($selectedCustomers->count() === 1) {
+            $custSlug = preg_replace('/[^A-Za-z0-9_\-]/', '_', (string) $selectedCustomers->first()->name);
+            $filename = ($custSlug ?: 'Customer') . '_Ledger_Statement_' . date('Y-m-d') . '.pdf';
+        } elseif ($selectedCustomers->count() > 1) {
+            $filename = 'Selected_Customers_Ledger_Statement_' . date('Y-m-d') . '.pdf';
+        } else {
+            $prefix = $project?->name ? (preg_replace('/[^A-Za-z0-9_\-]/', '_', $project->name) . '_') : '';
+            $filename = $prefix . 'All_Customers_Ledger_Statement_' . date('Y-m-d') . '.pdf';
+            $reportTitle = 'CUSTOMER LEDGER & ACCOUNTS REPORT';
+        }
+
+        return $pdf->streamView(
+            'pdf.customer_ledger',
+            array_merge($dataset, [
+                'project' => $project,
+                'reportTitle' => $reportTitle,
+            ]),
+            $filename,
+            [
+                'format' => 'A4-L',
+                'margin_left' => 8,
+                'margin_right' => 8,
+                'margin_top' => 34,
+                'margin_bottom' => 13,
+            ]
+        );
+    }
+
+    private function buildCustomerLedgerDataset(Request $request, bool $paginate = true): array
+    {
         $selectedCustomer = null;
         $selectedCustomers = collect();
         $totalDebits = 0;
@@ -1384,24 +1425,26 @@ class ReportController extends Controller
 
             $customerSummaryList = $customerSummaryList->sortByDesc('sale_id')->values();
 
-            $perPage = 50;
-            $customerPage = LengthAwarePaginator::resolveCurrentPage('customer_page');
-            $customerSummaryList = new LengthAwarePaginator(
-                $customerSummaryList->forPage($customerPage, $perPage)->values(),
-                $customerSummaryList->count(),
-                $perPage,
-                $customerPage,
-                ['path' => LengthAwarePaginator::resolveCurrentPath(), 'query' => $request->query(), 'pageName' => 'customer_page']
-            );
+            if ($paginate) {
+                $perPage = 50;
+                $customerPage = LengthAwarePaginator::resolveCurrentPage('customer_page');
+                $customerSummaryList = new LengthAwarePaginator(
+                    $customerSummaryList->forPage($customerPage, $perPage)->values(),
+                    $customerSummaryList->count(),
+                    $perPage,
+                    $customerPage,
+                    ['path' => LengthAwarePaginator::resolveCurrentPath(), 'query' => $request->query(), 'pageName' => 'customer_page']
+                );
 
-            $ledgerPage = LengthAwarePaginator::resolveCurrentPage('ledger_page');
-            $ledgerEntries = new LengthAwarePaginator(
-                $ledgerEntries->forPage($ledgerPage, $perPage)->values(),
-                $ledgerEntries->count(),
-                $perPage,
-                $ledgerPage,
-                ['path' => LengthAwarePaginator::resolveCurrentPath(), 'query' => $request->query(), 'pageName' => 'ledger_page']
-            );
+                $ledgerPage = LengthAwarePaginator::resolveCurrentPage('ledger_page');
+                $ledgerEntries = new LengthAwarePaginator(
+                    $ledgerEntries->forPage($ledgerPage, $perPage)->values(),
+                    $ledgerEntries->count(),
+                    $perPage,
+                    $ledgerPage,
+                    ['path' => LengthAwarePaginator::resolveCurrentPath(), 'query' => $request->query(), 'pageName' => 'ledger_page']
+                );
+            }
         }
 
         $totalPendingCredits = $totalPendingCredits ?? 0.0;
@@ -1409,7 +1452,19 @@ class ReportController extends Controller
         $customerInstallmentsList = $customerInstallmentsList ?? collect();
         $refundDeductedTotal = $refundDeducted ?? ($refundDeductedAll ?? 0.0);
 
-        return view('reports.customer-ledger', array_merge($lookups, compact('activeTab', 'selectedCustomer', 'selectedCustomers', 'ledgerEntries', 'customerSummaryList', 'customerInstallmentsList', 'totalDebits', 'totalCredits', 'closingBalance', 'totalPendingCredits', 'projectedBalance', 'refundDeductedTotal')));
+        return compact(
+            'selectedCustomer',
+            'selectedCustomers',
+            'ledgerEntries',
+            'customerSummaryList',
+            'customerInstallmentsList',
+            'totalDebits',
+            'totalCredits',
+            'closingBalance',
+            'totalPendingCredits',
+            'projectedBalance',
+            'refundDeductedTotal'
+        );
     }
 
     public function cashBook(Request $request): View

@@ -21,7 +21,7 @@
             </div>
             
             <div class="relative z-10 mt-2">
-                <span class="text-2xl font-black text-slate-900 font-mono tracking-tight block group-hover:text-[#a38c29] transition-colors duration-300">₹{{ number_format($totalContractValue, 2) }}</span>
+                <span class="text-2xl font-black text-slate-900 font-mono tracking-tight block group-hover:text-[#a38c29] transition-colors duration-300"><span class="inline-block cursor-help" data-amt-words="{{ (float)$totalContractValue }}">₹{{ number_format($totalContractValue, 2) }}</span></span>
                 <p class="text-[9px] text-slate-400 mt-1.5 font-medium">Total sales value committed across active units</p>
             </div>
         </div>
@@ -41,10 +41,10 @@
             </div>
             
             <div class="relative z-10 mt-2">
-                <span class="text-2xl font-black text-emerald-600 font-mono tracking-tight block group-hover:text-emerald-700 transition-colors duration-300">₹{{ number_format($totalPaidSales, 2) }}</span>
+                <span class="text-2xl font-black text-emerald-600 font-mono tracking-tight block group-hover:text-emerald-700 transition-colors duration-300"><span class="inline-block cursor-help" data-amt-words="{{ (float)$totalPaidSales }}">₹{{ number_format($totalPaidSales, 2) }}</span></span>
                 <p class="text-[9px] text-slate-400 mt-1.5 font-medium">Realized Collections
                     @if($totalRefundsPaid > 0)
-                        <span class="text-rose-400">(After ₹{{ number_format($totalRefundsPaid, 2) }} Refund Deducted)</span>
+                        <span class="text-rose-400">(After <span class="inline-block cursor-help" data-amt-words="{{ (float)$totalRefundsPaid }}">₹{{ number_format($totalRefundsPaid, 2) }}</span> Refund Deducted)</span>
                     @endif
                 </p>
             </div>
@@ -65,7 +65,7 @@
             </div>
             
             <div class="relative z-10 mt-2">
-                <span class="text-2xl font-black text-rose-600 font-mono tracking-tight block group-hover:text-rose-700 transition-colors duration-300">₹{{ number_format($totalOutstanding, 2) }}</span>
+                <span class="text-2xl font-black text-rose-600 font-mono tracking-tight block group-hover:text-rose-700 transition-colors duration-300"><span class="inline-block cursor-help" data-amt-words="{{ (float)$totalOutstanding }}">₹{{ number_format($totalOutstanding, 2) }}</span></span>
                 <p class="text-[9px] text-slate-400 mt-1.5 font-medium">Pending balance across milestone & EMI schedules</p>
             </div>
         </div>
@@ -356,9 +356,9 @@
                                       x-text="'Unit: ' + sale.unit_text">
                                 </span>
                             </td>
-                            <td class="px-5 py-3.5 font-extrabold text-slate-900 font-mono text-right" x-text="'₹' + Number(sale.total_amount).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})"></td>
-                            <td class="px-5 py-3.5 font-extrabold text-emerald-600 font-mono text-right" x-text="'₹' + Number(sale.total_paid).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})"></td>
-                            <td class="px-5 py-3.5 font-extrabold text-rose-600 font-mono text-right" x-text="'₹' + Number(sale.remaining_balance).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})"></td>
+                            <td class="px-5 py-3.5 font-extrabold text-slate-900 font-mono text-right"><span class="inline-block cursor-help" :data-amt-words="Number(sale.total_amount || 0)" x-text="'₹' + Number(sale.total_amount).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})"></span></td>
+                            <td class="px-5 py-3.5 font-extrabold text-emerald-600 font-mono text-right"><span class="inline-block cursor-help" :data-amt-words="Number(sale.total_paid || 0)" x-text="'₹' + Number(sale.total_paid).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})"></span></td>
+                            <td class="px-5 py-3.5 font-extrabold text-rose-600 font-mono text-right"><span class="inline-block cursor-help" :data-amt-words="Number(sale.remaining_balance || 0)" x-text="'₹' + Number(sale.remaining_balance).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})"></span></td>
                             <td class="px-5 py-3.5 text-center" @click.stop>
                                 <div class="flex items-center justify-center gap-1.5">
                                     <button type="button"
@@ -396,7 +396,7 @@
                                                         <td class="px-4 py-2 text-slate-700" x-text="rc.payment_mode"></td>
                                                         <td class="px-4 py-2 text-slate-500 font-mono" x-text="rc.reference_no"></td>
                                                         <td class="px-4 py-2 text-slate-500" x-text="rc.bank_name"></td>
-                                                        <td class="px-4 py-2 text-emerald-600 font-extrabold font-mono text-right" x-text="'₹' + Number(rc.amount).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})"></td>
+                                                        <td class="px-4 py-2 text-emerald-600 font-extrabold font-mono text-right"><span class="inline-block cursor-help" :data-amt-words="Number(rc.amount || 0)" x-text="'₹' + Number(rc.amount).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})"></span></td>
                                                     </tr>
                                                 </template>
                                             </tbody>
@@ -589,7 +589,7 @@
                                             </div>
                                             <div class="text-right shrink-0">
                                                 <span class="text-[9px] uppercase font-bold text-slate-400 block">Due Bal</span>
-                                                <strong class="text-rose-600 font-mono font-bold text-xs" x-text="'₹' + Number(s.remaining_balance || 0).toLocaleString('en-IN')"></strong>
+                                                <strong class="text-rose-600 font-mono font-bold text-xs inline-block cursor-help" :data-amt-words="Number(s.remaining_balance || 0)" x-text="'₹' + Number(s.remaining_balance || 0).toLocaleString('en-IN')"></strong>
                                             </div>
                                         </div>
                                     </template>
@@ -611,11 +611,11 @@
                                 </div>
                                 <div class="bg-white/80 p-2.5 rounded-xl border border-amber-100">
                                     <span class="text-[10px] uppercase font-extrabold text-slate-400 block mb-0.5">Total Contract Value</span>
-                                    <strong class="text-slate-900 font-mono font-bold text-xs" x-text="'₹' + Number(form.total_amount).toLocaleString('en-IN')"></strong>
+                                    <strong class="text-slate-900 font-mono font-bold text-xs inline-block cursor-help" :data-amt-words="Number(form.total_amount || 0)" x-text="'₹' + Number(form.total_amount).toLocaleString('en-IN')"></strong>
                                 </div>
                                 <div class="bg-white/80 p-2.5 rounded-xl border border-rose-100">
                                     <span class="text-[10px] uppercase font-extrabold text-rose-500 block mb-0.5">Remaining Balance</span>
-                                    <strong class="text-rose-600 font-mono font-bold text-xs" x-text="'₹' + Number(form.outstanding).toLocaleString('en-IN')"></strong>
+                                    <strong class="text-rose-600 font-mono font-bold text-xs inline-block cursor-help" :data-amt-words="Number(form.outstanding || 0)" x-text="'₹' + Number(form.outstanding).toLocaleString('en-IN')"></strong>
                                 </div>
                             </div>
                         </div>
@@ -1186,5 +1186,7 @@ function emiApp() {
     };
 }
 </script>
+
+@include('partials.amount-words-tooltip')
 
 </x-erp-layout>
