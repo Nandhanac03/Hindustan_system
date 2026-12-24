@@ -798,16 +798,35 @@
                             <span>📋 Basic Information</span>
                         </p>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
-                            <div class="space-y-1.5">
+                            <div class="space-y-1.5 relative" x-data="{ open: false }" @click.outside="open = false">
                                 <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Project *</label>
-                                <select x-model="forms.add.project_id" @change="loadUnitsForProject('add')"
-                                        :class="errors.project_id ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/30' : 'border-slate-250 bg-slate-50'"
-                                        class="w-full h-9 px-3 py-1.5 border focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary rounded-xl text-xs focus:outline-none transition-all">
-                                    <option value="">Select Project...</option>
-                                    @foreach($projects as $project)
-                                        <option value="{{ $project->id }}">{{ $project->name }}</option>
-                                    @endforeach
-                                </select>
+                                <button type="button"
+                                        @click="open = !open"
+                                        class="erp-dropdown-trigger h-9"
+                                        :class="open ? 'active' : (errors.project_id ? 'ring-2 ring-rose-500/30 bg-rose-50/30' : '')">
+                                    <span class="truncate font-bold" :class="forms.add.project_id ? 'text-slate-800' : 'text-slate-400'" x-text="getAddProjectName()"></span>
+                                    <svg class="w-3.5 h-3.5 transition-transform duration-200 shrink-0 text-[#a38c29]" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                    </svg>
+                                </button>
+                                <div x-show="open" x-transition
+                                     class="erp-dropdown-popover z-50"
+                                     style="display: none; z-index: 70; min-width: 100%;">
+                                    <div class="overflow-y-auto divide-y divide-slate-100 max-h-48">
+                                        <div @click="forms.add.project_id = ''; loadUnitsForProject('add'); open = false"
+                                             class="erp-dropdown-option"
+                                             :class="!forms.add.project_id ? 'selected-all' : ''">
+                                            <span>Select Project...</span>
+                                        </div>
+                                        @foreach($projects as $project)
+                                            <div @click="forms.add.project_id = '{{ $project->id }}'; loadUnitsForProject('add'); open = false"
+                                                 class="erp-dropdown-option"
+                                                 :class="String(forms.add.project_id) === '{{ $project->id }}' ? 'selected' : ''">
+                                                <span>{{ $project->name }}</span>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                </div>
                                 <template x-if="errors.project_id"><p class="text-[10px] text-rose-600 font-semibold" x-text="Array.isArray(errors.project_id) ? errors.project_id[0] : errors.project_id"></p></template>
                             </div>
                             <div class="space-y-1.5 relative" x-data="{ open: false, search: '' }" @click.outside="open = false">
@@ -1118,13 +1137,33 @@
                                         </div>
                                     </div>
                                     <div class="grid grid-cols-1 sm:grid-cols-4 gap-4 items-end pt-2 border-t border-slate-200/50" x-show="forms.add.broker_involved && row.broker_involved">
-                                        <div class="space-y-1.5">
+                                        <div class="space-y-1.5 relative" x-data="{ open: false }" @click.outside="open = false">
                                             <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Brokerage Type</label>
-                                            <select x-model="row.brokerage_type" @change="recalculateRowBrokerage(index)"
-                                                    class="w-full px-2.5 py-1.5 bg-white border border-slate-250 focus:ring-2 focus:ring-primary/20 focus:border-primary rounded-xl text-xs focus:outline-none transition-all">
-                                                <option value="percentage">Percentage (%)</option>
-                                                <option value="fixed">Fixed (₹)</option>
-                                            </select>
+                                            <button type="button"
+                                                    @click="open = !open"
+                                                    class="erp-dropdown-trigger h-9"
+                                                    :class="open ? 'active' : ''">
+                                                <span class="truncate font-bold text-slate-800" x-text="row.brokerage_type === 'fixed' ? 'Fixed (₹)' : 'Percentage (%)'"></span>
+                                                <svg class="w-3.5 h-3.5 transition-transform duration-200 shrink-0 text-[#a38c29]" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                                </svg>
+                                            </button>
+                                            <div x-show="open" x-transition
+                                                 class="erp-dropdown-popover z-50"
+                                                 style="display: none; z-index: 70; min-width: 100%;">
+                                                <div class="overflow-y-auto divide-y divide-slate-100 max-h-48">
+                                                    <div @click="row.brokerage_type = 'percentage'; recalculateRowBrokerage(index); open = false"
+                                                         class="erp-dropdown-option"
+                                                         :class="row.brokerage_type === 'percentage' ? 'selected' : ''">
+                                                        <span>Percentage (%)</span>
+                                                    </div>
+                                                    <div @click="row.brokerage_type = 'fixed'; recalculateRowBrokerage(index); open = false"
+                                                         class="erp-dropdown-option"
+                                                         :class="row.brokerage_type === 'fixed' ? 'selected' : ''">
+                                                        <span>Fixed (₹)</span>
+                                                    </div>
+                                                </div>
+                                            </div>
                                         </div>
                                         <div class="space-y-1.5">
                                             <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Brokerage Value</label>
@@ -1155,14 +1194,41 @@
                                 <div class="space-y-1.5">
                                     <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Broker</label>
                                     <div class="flex gap-2">
-                                        <select x-model="forms.add.broker_id" @change="onBrokerSelect('add')"
-                                                :class="errors.broker_id ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/30' : 'border-slate-250 bg-slate-50'"
-                                                class="flex-1 min-w-0 w-full h-9 px-3 py-1.5 border focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary rounded-xl text-xs focus:outline-none transition-all shadow-sm">
-                                            <option value="">— Select Broker —</option>
-                                            <template x-for="b in brokerList" :key="b.id">
-                                                <option :value="b.id" x-text="b.name"></option>
-                                            </template>
-                                        </select>
+                                        <div class="relative flex-1 min-w-0" x-data="{ open: false, search: '' }" @click.outside="open = false">
+                                            <button type="button"
+                                                    @click="open = !open; if (open) { $nextTick(() => $refs.addBrokerSearch?.focus()); }"
+                                                    class="erp-dropdown-trigger h-9"
+                                                    :class="open ? 'active' : (errors.broker_id ? 'ring-2 ring-rose-500/30 bg-rose-50/30' : '')">
+                                                <span class="truncate font-bold" :class="forms.add.broker_id ? 'text-slate-800' : 'text-slate-400'" x-text="getAddBrokerName()"></span>
+                                                <svg class="w-3.5 h-3.5 transition-transform duration-200 shrink-0 text-[#a38c29]" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                                </svg>
+                                            </button>
+                                            <div x-show="open" x-transition
+                                                 class="erp-dropdown-popover z-50"
+                                                 style="display: none; z-index: 70; min-width: 100%;">
+                                                <div class="p-2 bg-slate-50 border-b border-slate-100 sticky top-0 z-10">
+                                                    <input type="text" x-model="search" x-ref="addBrokerSearch" placeholder="Search broker..."
+                                                           @keydown.escape="open = false"
+                                                           class="w-full px-2.5 py-1.5 bg-white border border-slate-200 focus:border-[#a38c29] rounded-lg text-xs focus:outline-none">
+                                                </div>
+                                                <div class="overflow-y-auto divide-y divide-slate-100 max-h-48">
+                                                    <div @click="forms.add.broker_id = ''; onBrokerSelect('add'); open = false; search = ''"
+                                                         x-show="!search"
+                                                         class="erp-dropdown-option"
+                                                         :class="!forms.add.broker_id ? 'selected-all' : ''">
+                                                        <span>— Select Broker —</span>
+                                                    </div>
+                                                    <template x-for="b in brokerList.filter(br => !search || (br.name || '').toLowerCase().includes(search.toLowerCase()))" :key="b.id">
+                                                        <div @click="forms.add.broker_id = b.id; onBrokerSelect('add'); open = false; search = ''"
+                                                             class="erp-dropdown-option"
+                                                             :class="String(forms.add.broker_id) === String(b.id) ? 'selected' : ''">
+                                                            <span x-text="b.name"></span>
+                                                        </div>
+                                                    </template>
+                                                </div>
+                                            </div>
+                                        </div>
                                         <button type="button" @click="openQuickAddBroker('add')"
                                                 title="Quick Add Broker"
                                                 class="flex-shrink-0 w-9 h-9 flex items-center justify-center border border-slate-300 rounded-xl text-slate-500 hover:border-primary hover:text-primary hover:bg-primary/5 transition shadow-xs">
@@ -1193,13 +1259,33 @@
                                     <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Brokerage Amount</p>
                                     <div class="w-full h-9 px-3 bg-slate-100/90 border border-slate-250 rounded-xl font-bold text-slate-900 font-mono text-xs flex items-center shadow-sm" x-text="'₹' + Number(forms.add.brokerage_amount || 0).toLocaleString()"></div>
                                 </div>
-                                <div class="space-y-1.5">
+                                <div class="space-y-1.5 relative" x-data="{ open: false }" @click.outside="open = false">
                                     <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Brokerage Status</label>
-                                    <select x-model="forms.add.brokerage_status"
-                                            class="w-full h-9 px-3 py-1.5 bg-slate-50 border border-slate-250 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary rounded-xl text-xs focus:outline-none transition-all shadow-sm">
-                                        <option value="pending">Pending</option>
-                                        <option value="paid">Paid</option>
-                                    </select>
+                                    <button type="button"
+                                            @click="open = !open"
+                                            class="erp-dropdown-trigger h-9"
+                                            :class="open ? 'active' : ''">
+                                        <span class="truncate font-bold text-slate-800" x-text="forms.add.brokerage_status === 'paid' ? 'Paid' : 'Pending'"></span>
+                                        <svg class="w-3.5 h-3.5 transition-transform duration-200 shrink-0 text-[#a38c29]" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                        </svg>
+                                    </button>
+                                    <div x-show="open" x-transition
+                                         class="erp-dropdown-popover z-50"
+                                         style="display: none; z-index: 70; min-width: 100%;">
+                                        <div class="overflow-y-auto divide-y divide-slate-100 max-h-48">
+                                            <div @click="forms.add.brokerage_status = 'pending'; open = false"
+                                                 class="erp-dropdown-option"
+                                                 :class="forms.add.brokerage_status === 'pending' ? 'selected' : ''">
+                                                <span>Pending</span>
+                                            </div>
+                                            <div @click="forms.add.brokerage_status = 'paid'; open = false"
+                                                 class="erp-dropdown-option"
+                                                 :class="forms.add.brokerage_status === 'paid' ? 'selected' : ''">
+                                                <span>Paid</span>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -1232,14 +1318,38 @@
                                             <input type="number" step="0.01" x-model="row.amount" @input="recalculateExtraWorkRowGst(index, 'add')" placeholder="Enter amount"
                                                    class="w-full px-2.5 py-1.5 bg-white border border-slate-250 focus:ring-2 focus:ring-primary/20 focus:border-primary rounded-xl text-xs focus:outline-none transition-all font-mono shadow-sm">
                                         </div>
-                                        <div class="space-y-1.5">
+                                        <div class="space-y-1.5 relative" x-data="{ open: false }" @click.outside="open = false">
                                             <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">GST Type</label>
-                                            <select x-model="row.gst_type" @change="recalculateExtraWorkRowGst(index, 'add')"
-                                                    class="w-full px-2.5 py-1.5 bg-white border border-slate-250 focus:ring-2 focus:ring-primary/20 focus:border-primary rounded-xl text-xs focus:outline-none transition-all shadow-sm">
-                                                <option value="none">None</option>
-                                                <option value="exclusive">Exclusive</option>
-                                                <option value="inclusive">Inclusive</option>
-                                            </select>
+                                            <button type="button"
+                                                    @click="open = !open"
+                                                    class="erp-dropdown-trigger h-9"
+                                                    :class="open ? 'active' : ''">
+                                                <span class="truncate font-bold text-slate-800" x-text="row.gst_type === 'exclusive' ? 'Exclusive' : (row.gst_type === 'inclusive' ? 'Inclusive' : 'None')"></span>
+                                                <svg class="w-3.5 h-3.5 transition-transform duration-200 shrink-0 text-[#a38c29]" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                                </svg>
+                                            </button>
+                                            <div x-show="open" x-transition
+                                                 class="erp-dropdown-popover z-50"
+                                                 style="display: none; z-index: 70; min-width: 100%;">
+                                                <div class="overflow-y-auto divide-y divide-slate-100 max-h-48">
+                                                    <div @click="row.gst_type = 'none'; recalculateExtraWorkRowGst(index, 'add'); open = false"
+                                                         class="erp-dropdown-option"
+                                                         :class="row.gst_type === 'none' ? 'selected' : ''">
+                                                        <span>None</span>
+                                                    </div>
+                                                    <div @click="row.gst_type = 'exclusive'; recalculateExtraWorkRowGst(index, 'add'); open = false"
+                                                         class="erp-dropdown-option"
+                                                         :class="row.gst_type === 'exclusive' ? 'selected' : ''">
+                                                        <span>Exclusive</span>
+                                                    </div>
+                                                    <div @click="row.gst_type = 'inclusive'; recalculateExtraWorkRowGst(index, 'add'); open = false"
+                                                         class="erp-dropdown-option"
+                                                         :class="row.gst_type === 'inclusive' ? 'selected' : ''">
+                                                        <span>Inclusive</span>
+                                                    </div>
+                                                </div>
+                                            </div>
                                         </div>
                                     </div>
                                     <div class="grid grid-cols-1 sm:grid-cols-4 gap-4 items-end pt-2 border-t border-slate-200/50">
@@ -1334,7 +1444,7 @@
                         </p>
                         
                         <div class="flex flex-col md:flex-row gap-5 items-start bg-slate-50/50 border border-slate-200/60 rounded-xl p-4 shadow-sm">
-                            <div class="space-y-1.5 flex-1 w-full">
+                            <div class="space-y-1.5 flex-1 w-full min-w-0">
                                 <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Initial Payment Amount & %</label>
                                 <div class="grid grid-cols-2 gap-3">
                                     <div>
@@ -1358,24 +1468,42 @@
                                     <span>Initial payment cannot exceed Total Contract Value. Please enter a lesser amount.</span>
                                 </p>
                             </div>
-                            <div class="space-y-1.5 w-full md:w-40">
+                            <div class="space-y-1.5 w-full md:w-40 shrink-0 relative" x-data="{ open: false }" @click.outside="open = false">
                                 <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Payment Mode</label>
-                                 <select x-model="forms.add.payment_mode"
-                                        class="w-full px-3 py-2 bg-white border border-slate-200 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary rounded-xl text-xs focus:outline-none transition-all shadow-sm">
-                                    @if(isset($paymentModes) && count($paymentModes) > 0)
-                                        @foreach($paymentModes as $pm)
-                                            <option value="{{ $pm->name }}">{{ $pm->name }}</option>
-                                        @endforeach
-                                    @else
-                                        <option value="Cash">Cash</option>
-                                        <option value="Bank Transfer">Bank Transfer</option>
-                                        <option value="Cheque">Cheque</option>
-                                        <option value="UPI">UPI</option>
-                                        <option value="Credit Card">Credit Card</option>
-                                    @endif
-                                </select>
+                                <button type="button"
+                                        @click="open = !open"
+                                        class="erp-dropdown-trigger h-9"
+                                        :class="open ? 'active' : ''">
+                                    <span class="truncate font-bold text-slate-800" x-text="forms.add.payment_mode || 'Select Mode'"></span>
+                                    <svg class="w-3.5 h-3.5 transition-transform duration-200 shrink-0 text-[#a38c29]" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                    </svg>
+                                </button>
+                                <div x-show="open" x-transition
+                                     class="erp-dropdown-popover z-50"
+                                     style="display: none; z-index: 70; min-width: 185px;">
+                                    <div class="overflow-y-auto divide-y divide-slate-100 max-h-48">
+                                        @if(isset($paymentModes) && count($paymentModes) > 0)
+                                            @foreach($paymentModes as $pm)
+                                                <div @click="forms.add.payment_mode = {{ \Illuminate\Support\Js::from($pm->name) }}; open = false"
+                                                     class="erp-dropdown-option"
+                                                     :class="forms.add.payment_mode === {{ \Illuminate\Support\Js::from($pm->name) }} ? 'selected' : ''">
+                                                    <span>{{ $pm->name }}</span>
+                                                </div>
+                                            @endforeach
+                                        @else
+                                            @foreach(['Cash', 'Bank Transfer', 'Cheque', 'UPI', 'Credit Card'] as $pmName)
+                                                <div @click="forms.add.payment_mode = '{{ $pmName }}'; open = false"
+                                                     class="erp-dropdown-option"
+                                                     :class="forms.add.payment_mode === '{{ $pmName }}' ? 'selected' : ''">
+                                                    <span>{{ $pmName }}</span>
+                                                </div>
+                                            @endforeach
+                                        @endif
+                                    </div>
+                                </div>
                             </div>
-                            <div class="space-y-1.5 w-full md:w-40">
+                            <div class="space-y-1.5 w-full md:w-40 shrink-0">
                                 <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Payment Date</label>
                                 <input type="date" x-model="forms.add.initial_payment_date"
                                        class="w-full px-3 py-2 bg-white border border-slate-200 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary rounded-xl text-xs focus:outline-none transition-all shadow-sm">
@@ -1388,15 +1516,35 @@
                                 <input type="text" x-model="forms.add.reference_no" :placeholder="forms.add.payment_mode === 'UPI' ? 'Enter UPI Number or Ref ID' : 'e.g. UTR / Cheque number'"
                                        class="w-full px-3 py-2 bg-white border border-slate-200 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary rounded-xl text-xs focus:outline-none transition-all shadow-sm">
                             </div>
-                            <div class="space-y-1.5">
+                            <div class="space-y-1.5 relative" x-data="{ open: false }" @click.outside="open = false">
                                 <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Bank Name</label>
-                                <select x-model="forms.add.bank_id"
-                                        class="w-full px-3 py-2 bg-white border border-slate-200 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary rounded-xl text-xs focus:outline-none transition-all shadow-sm">
-                                    <option value="">Select Bank Account</option>
-                                    <template x-for="bank in bankAccountsList" :key="bank.id">
-                                        <option :value="bank.id" x-text="bank.name"></option>
-                                    </template>
-                                </select>
+                                <button type="button"
+                                        @click="open = !open"
+                                        class="erp-dropdown-trigger h-9"
+                                        :class="open ? 'active' : ''">
+                                    <span class="truncate font-bold" :class="forms.add.bank_id ? 'text-slate-800' : 'text-slate-400'" x-text="getAddBankName()"></span>
+                                    <svg class="w-3.5 h-3.5 transition-transform duration-200 shrink-0 text-[#a38c29]" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                    </svg>
+                                </button>
+                                <div x-show="open" x-transition
+                                     class="erp-dropdown-popover z-50"
+                                     style="display: none; z-index: 70; min-width: 100%;">
+                                    <div class="overflow-y-auto divide-y divide-slate-100 max-h-48">
+                                        <div @click="forms.add.bank_id = ''; open = false"
+                                             class="erp-dropdown-option"
+                                             :class="!forms.add.bank_id ? 'selected-all' : ''">
+                                            <span>Select Bank Account</span>
+                                        </div>
+                                        <template x-for="bank in bankAccountsList" :key="bank.id">
+                                            <div @click="forms.add.bank_id = bank.id; open = false"
+                                                 class="erp-dropdown-option"
+                                                 :class="String(forms.add.bank_id) === String(bank.id) ? 'selected' : ''">
+                                                <span x-text="bank.name"></span>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -1431,12 +1579,28 @@
                                             <input type="number" x-model="forms.add.emi_installment_count" min="1" placeholder="e.g. 12"
                                                    class="w-full px-2.5 py-1.5 bg-white border border-slate-250 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary shadow-sm">
                                         </div>
-                                        <div class="space-y-1">
+                                        <div class="space-y-1 relative" x-data="{ open: false }" @click.outside="open = false">
                                             <label class="text-[9px] font-bold text-slate-400 uppercase block">Frequency</label>
-                                            <select x-model="forms.add.emi_frequency"
-                                                    class="w-full px-2.5 py-1.5 bg-white border border-slate-250 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary shadow-sm">
-                                                <option value="monthly">Monthly</option>
-                                            </select>
+                                            <button type="button"
+                                                    @click="open = !open"
+                                                    class="erp-dropdown-trigger h-8"
+                                                    :class="open ? 'active' : ''">
+                                                <span class="truncate font-bold text-slate-800" x-text="forms.add.emi_frequency ? (forms.add.emi_frequency.charAt(0).toUpperCase() + forms.add.emi_frequency.slice(1)) : 'Monthly'"></span>
+                                                <svg class="w-3.5 h-3.5 transition-transform duration-200 shrink-0 text-[#a38c29]" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                                </svg>
+                                            </button>
+                                            <div x-show="open" x-transition
+                                                 class="erp-dropdown-popover z-50"
+                                                 style="display: none; z-index: 70; min-width: 100%;">
+                                                <div class="overflow-y-auto divide-y divide-slate-100 max-h-48">
+                                                    <div @click="forms.add.emi_frequency = 'monthly'; open = false"
+                                                         class="erp-dropdown-option"
+                                                         :class="forms.add.emi_frequency === 'monthly' ? 'selected' : ''">
+                                                        <span>Monthly</span>
+                                                    </div>
+                                                </div>
+                                            </div>
                                         </div>
                                         <div class="space-y-1">
                                             <label class="text-[9px] font-bold text-slate-400 uppercase block">First Installment Date</label>
@@ -2055,7 +2219,7 @@
                         </p>
                         
                         <div class="flex flex-col md:flex-row gap-5 items-start bg-slate-50/50 border border-slate-200/60 rounded-xl p-4 shadow-sm">
-                            <div class="space-y-1.5 flex-1 w-full">
+                            <div class="space-y-1.5 flex-1 w-full min-w-0">
                                 <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Initial Payment Amount & %</label>
                                 <div class="grid grid-cols-2 gap-3">
                                     <div>
@@ -2096,7 +2260,7 @@
                                     @endif
                                 </select>
                             </div>
-                            <div class="space-y-1.5 w-full md:w-40">
+                            <div class="space-y-1.5 w-full md:w-40 shrink-0">
                                 <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Payment Date</label>
                                 <input type="date" x-model="forms.edit.initial_payment_date" :disabled="isEditFinanciallyRestricted"
                                        class="w-full px-3 py-2 bg-white border border-slate-200 focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary rounded-xl text-xs focus:outline-none transition-all shadow-sm disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed">
@@ -2733,6 +2897,21 @@ function salesApp() {
             if (!this.filters.status) return 'All Statuses';
             const map = { active: 'Active', cancelled: 'Cancelled', returned: 'Returned', exchanged: 'Exchanged', resale: 'Resale', inactive: 'Inactive' };
             return map[this.filters.status] || (this.filters.status.charAt(0).toUpperCase() + this.filters.status.slice(1));
+        },
+        getAddProjectName() {
+            if (!this.forms?.add?.project_id) return 'Select Project...';
+            const found = (this.projectsList || []).find(p => String(p.id) === String(this.forms.add.project_id));
+            return found ? found.name : 'Select Project...';
+        },
+        getAddBrokerName() {
+            if (!this.forms?.add?.broker_id) return '— Select Broker —';
+            const found = (this.brokerList || []).find(b => String(b.id) === String(this.forms.add.broker_id));
+            return found ? found.name : '— Select Broker —';
+        },
+        getAddBankName() {
+            if (!this.forms?.add?.bank_id) return 'Select Bank Account';
+            const found = (this.bankAccountsList || []).find(b => String(b.id) === String(this.forms.add.bank_id));
+            return found ? found.name : 'Select Bank Account';
         },
         modals: { add: { open: false }, edit: { open: false }, view: { open: false }, quickCustomer: { open: false }, quickBroker: { open: false } },
         confirmDeleteUnitModal: { open: false, index: null, mode: 'add', doorNo: '', hasEmis: false, hasReceipts: false, isEmiPlan: false },

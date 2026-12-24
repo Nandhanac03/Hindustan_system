@@ -1516,15 +1516,15 @@
                             <button type="button"
                                     @click="open = !open"
                                     class="erp-dropdown-trigger"
-                                    :class="open ? 'active' : (errors.floor_id ? '!border-rose-500 ring-2 ring-rose-500/20 !bg-rose-50/30' : '')">
+                                    :class="open ? 'active' : (errors.floor_id ? 'ring-2 ring-rose-500/30 bg-rose-50/30' : '')">
                                 <span class="truncate font-bold" :class="forms.add.floor_id ? 'text-slate-800' : 'text-slate-400'" x-text="getModalFloorName(forms.add.floor_id, 'Select Floor...')"></span>
                                 <svg class="w-3.5 h-3.5 transition-transform duration-200 shrink-0 text-[#a38c29]" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
                                 </svg>
                             </button>
                             <div x-show="open" x-transition
-                                 class="erp-dropdown-popover z-[70]"
-                                 style="display: none; min-width: 100%;">
+                                 class="erp-dropdown-popover z-50"
+                                 style="display: none; z-index: 70; min-width: 100%;">
                                 <div class="overflow-y-auto divide-y divide-slate-100 max-h-48">
                                     <div @click="forms.add.floor_id = ''; open = false"
                                          class="erp-dropdown-option"
@@ -1548,15 +1548,15 @@
                             <button type="button"
                                     @click="open = !open"
                                     class="erp-dropdown-trigger"
-                                    :class="open ? 'active' : (errors.unit_type_id ? '!border-rose-500 ring-2 ring-rose-500/20 !bg-rose-50/30' : '')">
+                                    :class="open ? 'active' : (errors.unit_type_id ? 'ring-2 ring-rose-500/30 bg-rose-50/30' : '')">
                                 <span class="truncate font-bold" :class="forms.add.unit_type_id ? 'text-slate-800' : 'text-slate-400'" x-text="getModalUnitTypeName(forms.add.unit_type_id, 'Select Type...')"></span>
                                 <svg class="w-3.5 h-3.5 transition-transform duration-200 shrink-0 text-[#a38c29]" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
                                 </svg>
                             </button>
                             <div x-show="open" x-transition
-                                 class="erp-dropdown-popover z-[70]"
-                                 style="display: none; min-width: 100%;">
+                                 class="erp-dropdown-popover z-50"
+                                 style="display: none; z-index: 70; min-width: 100%;">
                                 <div class="overflow-y-auto divide-y divide-slate-100 max-h-48">
                                     <div @click="forms.add.unit_type_id = ''; open = false"
                                          class="erp-dropdown-option"
@@ -1687,15 +1687,15 @@
                                         <button type="button"
                                                 @click="open = !open"
                                                 class="erp-dropdown-trigger"
-                                                :class="open ? 'active' : (errors.floor_id ? '!border-rose-500 ring-2 ring-rose-500/20 !bg-rose-50/30' : '')">
+                                                :class="open ? 'active' : (errors.floor_id ? 'ring-2 ring-rose-500/30 bg-rose-50/30' : '')">
                                             <span class="truncate font-bold text-slate-800" x-text="getModalFloorName(forms.edit.floor_id, 'Select Floor...')"></span>
                                             <svg class="w-3.5 h-3.5 transition-transform duration-200 shrink-0 text-[#a38c29]" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
                                             </svg>
                                         </button>
                                         <div x-show="open" x-transition
-                                             class="erp-dropdown-popover z-[70]"
-                                             style="display: none; min-width: 100%;">
+                                             class="erp-dropdown-popover z-50"
+                                             style="display: none; z-index: 70; min-width: 100%;">
                                             <div class="overflow-y-auto divide-y divide-slate-100 max-h-48">
                                                 @foreach($floors as $floor)
                                                     <div @click="forms.edit.floor_id = '{{ $floor->id }}'; open = false"
@@ -1713,15 +1713,15 @@
                                         <button type="button"
                                                 @click="open = !open"
                                                 class="erp-dropdown-trigger"
-                                                :class="open ? 'active' : (errors.unit_type_id ? '!border-rose-500 ring-2 ring-rose-500/20 !bg-rose-50/30' : '')">
+                                                :class="open ? 'active' : (errors.unit_type_id ? 'ring-2 ring-rose-500/30 bg-rose-50/30' : '')">
                                             <span class="truncate font-bold text-slate-800" x-text="getModalUnitTypeName(forms.edit.unit_type_id, 'Select Type...')"></span>
                                             <svg class="w-3.5 h-3.5 transition-transform duration-200 shrink-0 text-[#a38c29]" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
                                             </svg>
                                         </button>
                                         <div x-show="open" x-transition
-                                             class="erp-dropdown-popover z-[70]"
-                                             style="display: none; min-width: 100%;">
+                                             class="erp-dropdown-popover z-50"
+                                             style="display: none; z-index: 70; min-width: 100%;">
                                             <div class="overflow-y-auto divide-y divide-slate-100 max-h-48">
                                                 @foreach($unitTypes as $type)
                                                     <div @click="forms.edit.unit_type_id = '{{ $type->id }}'; open = false"
@@ -1980,15 +1980,15 @@
                             <button type="button"
                                     @click="open = !open"
                                     class="erp-dropdown-trigger"
-                                    :class="open ? 'active' : (errors.floor_id ? '!border-rose-500 ring-2 ring-rose-500/20 !bg-rose-50/30' : '')">
+                                    :class="open ? 'active' : (errors.floor_id ? 'ring-2 ring-rose-500/30 bg-rose-50/30' : '')">
                                 <span class="truncate font-bold" :class="forms.bulk.floor_id ? 'text-slate-800' : 'text-slate-400'" x-text="getModalFloorName(forms.bulk.floor_id, 'Select Floor...')"></span>
                                 <svg class="w-3.5 h-3.5 transition-transform duration-200 shrink-0 text-[#a38c29]" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
                                 </svg>
                             </button>
                             <div x-show="open" x-transition
-                                 class="erp-dropdown-popover z-[70]"
-                                 style="display: none; min-width: 100%;">
+                                 class="erp-dropdown-popover z-50"
+                                 style="display: none; z-index: 70; min-width: 100%;">
                                 <div class="overflow-y-auto divide-y divide-slate-100 max-h-48">
                                     <div @click="forms.bulk.floor_id = ''; open = false"
                                          class="erp-dropdown-option"
@@ -2012,15 +2012,15 @@
                             <button type="button"
                                     @click="open = !open"
                                     class="erp-dropdown-trigger"
-                                    :class="open ? 'active' : (errors.unit_type_id ? '!border-rose-500 ring-2 ring-rose-500/20 !bg-rose-50/30' : '')">
+                                    :class="open ? 'active' : (errors.unit_type_id ? 'ring-2 ring-rose-500/30 bg-rose-50/30' : '')">
                                 <span class="truncate font-bold" :class="forms.bulk.unit_type_id ? 'text-slate-800' : 'text-slate-400'" x-text="getModalUnitTypeName(forms.bulk.unit_type_id, 'Select Type...')"></span>
                                 <svg class="w-3.5 h-3.5 transition-transform duration-200 shrink-0 text-[#a38c29]" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
                                 </svg>
                             </button>
                             <div x-show="open" x-transition
-                                 class="erp-dropdown-popover z-[70]"
-                                 style="display: none; min-width: 100%;">
+                                 class="erp-dropdown-popover z-50"
+                                 style="display: none; z-index: 70; min-width: 100%;">
                                 <div class="overflow-y-auto divide-y divide-slate-100 max-h-48">
                                     <div @click="forms.bulk.unit_type_id = ''; open = false"
                                          class="erp-dropdown-option"
@@ -2239,8 +2239,8 @@
                                 </svg>
                             </button>
                             <div x-show="open" x-transition
-                                 class="erp-dropdown-popover z-[70]"
-                                 style="display: none; min-width: 100%;">
+                                 class="erp-dropdown-popover z-50"
+                                 style="display: none; z-index: 70; min-width: 100%;">
                                 <div class="overflow-y-auto divide-y divide-slate-100 max-h-48">
                                     @foreach(['planning' => 'Planning', 'ongoing' => 'Ongoing', 'completed' => 'Completed', 'on_hold' => 'On Hold'] as $value => $label)
                                         <div @click="val = '{{ $value }}'; open = false"
