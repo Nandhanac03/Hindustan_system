@@ -354,16 +354,18 @@
                                 <span class="inline-flex items-center justify-center px-2.5 py-1 rounded-md bg-slate-100 border border-slate-200 text-slate-700 font-bold text-[10px]"
                                       x-text="broker.total_deals + ' Deals'">
                                 </span>
-                                <span class="block text-[9px] text-slate-500 font-mono mt-0.5" x-text="'₹' + formatCurrency(broker.total_sale_value)"></span>
+                                <div class="mt-0.5">
+                                    <span class="inline-block text-[9px] text-slate-500 font-mono cursor-help" :data-amt-words="Number(broker.total_sale_value || 0)" x-text="'₹' + formatCurrency(broker.total_sale_value)"></span>
+                                </div>
                             </td>
-                            <td class="px-3 py-3 border text-right font-mono font-bold text-amber-700"
-                                x-text="'₹' + formatCurrency(broker.accrued_commission)">
+                            <td class="px-3 py-3 border text-right font-mono font-bold text-amber-700">
+                                <span class="cursor-help" :data-amt-words="Number(broker.accrued_commission || 0)" x-text="'₹' + formatCurrency(broker.accrued_commission)"></span>
                             </td>
-                            <td class="px-3 py-3 border text-right font-mono font-bold text-emerald-600"
-                                x-text="'₹' + formatCurrency(broker.payable_commission)">
+                            <td class="px-3 py-3 border text-right font-mono font-bold text-emerald-600">
+                                <span class="cursor-help" :data-amt-words="Number(broker.payable_commission || 0)" x-text="'₹' + formatCurrency(broker.payable_commission)"></span>
                             </td>
-                            <td class="px-3 py-3 border text-right font-mono font-bold text-indigo-600"
-                                x-text="'₹' + formatCurrency(broker.paid_commission)">
+                            <td class="px-3 py-3 border text-right font-mono font-bold text-indigo-600">
+                                <span class="cursor-help" :data-amt-words="Number(broker.paid_commission || 0)" x-text="'₹' + formatCurrency(broker.paid_commission)"></span>
                             </td>
                             <td class="px-3 py-3 border text-right">
                                 <div class="inline-flex items-center justify-end gap-1.5">
@@ -429,22 +431,22 @@
                      <div class="p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/50">
                          <span class="text-[9px] font-bold text-slate-500 uppercase tracking-wider block">Total Deals & Sales</span>
                          <span class="text-xs font-bold text-slate-800 mt-0.5 block" x-text="(selectedBroker?.total_deals || 0) + ' Closed Deal(s)'"></span>
-                         <span class="text-[9px] font-mono text-slate-500 block" x-text="'Value: ₹' + formatCurrency(selectedBroker?.total_sale_value)"></span>
+                         <span class="text-[9px] font-mono text-slate-500 inline-block cursor-help" :data-amt-words="Number(selectedBroker?.total_sale_value || 0)" x-text="'Value: ₹' + formatCurrency(selectedBroker?.total_sale_value)"></span>
                      </div>
                  </div>
 
                  <div class="grid grid-cols-3 gap-3">
                      <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-center">
                          <span class="text-[9px] font-bold text-amber-800 uppercase block">Accrued (Locked)</span>
-                         <span class="text-xs font-bold font-mono text-amber-900 mt-1 block" x-text="'₹' + formatCurrency(selectedBroker?.accrued_commission)"></span>
+                         <span class="text-xs font-bold font-mono text-amber-900 mt-1 inline-block cursor-help" :data-amt-words="Number(selectedBroker?.accrued_commission || 0)" x-text="'₹' + formatCurrency(selectedBroker?.accrued_commission)"></span>
                      </div>
                      <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-center">
                          <span class="text-[9px] font-bold text-emerald-800 uppercase block">Payable (Ready)</span>
-                         <span class="text-xs font-bold font-mono text-emerald-900 mt-1 block" x-text="'₹' + formatCurrency(selectedBroker?.payable_commission)"></span>
+                         <span class="text-xs font-bold font-mono text-emerald-900 mt-1 inline-block cursor-help" :data-amt-words="Number(selectedBroker?.payable_commission || 0)" x-text="'₹' + formatCurrency(selectedBroker?.payable_commission)"></span>
                      </div>
                      <div class="p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-center">
                          <span class="text-[9px] font-bold text-indigo-800 uppercase block">Total Paid Out</span>
-                         <span class="text-xs font-bold font-mono text-indigo-900 mt-1 block" x-text="'₹' + formatCurrency(selectedBroker?.paid_commission)"></span>
+                         <span class="text-xs font-bold font-mono text-indigo-900 mt-1 inline-block cursor-help" :data-amt-words="Number(selectedBroker?.paid_commission || 0)" x-text="'₹' + formatCurrency(selectedBroker?.paid_commission)"></span>
                      </div>
                  </div>
              </div>
@@ -742,5 +744,6 @@ function brokerMasterFilterApp() {
     };
 }
 </script>
+@include('partials.amount-words-tooltip')
 
 </x-erp-layout>
