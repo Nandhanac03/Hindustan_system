@@ -132,7 +132,7 @@
                 </div>
                 
                 <div class="relative z-10 mt-1">
-                    <span class="text-2xl font-black text-amber-600 font-mono tracking-tight block group-hover:text-amber-700 transition-colors duration-300">₹{{ number_format($totalBillsAmount ?? 0, 2) }}</span>
+                    <span class="text-2xl font-black text-amber-600 font-mono tracking-tight inline-block cursor-help group-hover:text-amber-700 transition-colors duration-300" data-amt-words="{{ (float)($totalBillsAmount ?? 0) }}">₹{{ number_format($totalBillsAmount ?? 0, 2) }}</span>
                     <p class="text-[10px] text-slate-400 mt-1.5 font-medium">RA Bills Approved</p>
                 </div>
             </div>
@@ -498,7 +498,7 @@
                                 <td class="px-3 py-3.5 text-center">
                                     <div class="inline-flex flex-col items-center justify-center px-2 py-1 bg-slate-50 border border-slate-200/80 rounded-lg">
                                         <span class="text-xs font-black text-slate-900 font-mono leading-tight">{{ $sup->ra_bills_count ?? 0 }} RA Bills</span>
-                                        <span class="text-[11px] font-mono font-bold text-[#8a741f] leading-tight mt-0.5">₹{{ number_format($sup->total_billed ?? 0, 2) }}</span>
+                                        <span class="text-[11px] font-mono font-bold text-[#8a741f] leading-tight mt-0.5 cursor-help" data-amt-words="{{ (float)($sup->total_billed ?? 0) }}">₹{{ number_format($sup->total_billed ?? 0, 2) }}</span>
                                     </div>
                                 </td>
                                 <td class="px-3 py-3.5 text-center whitespace-nowrap">
@@ -783,7 +783,8 @@
                             <div class="bg-slate-50 rounded-xl px-3.5 py-2.5">
                                 <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Total Billed Work</label>
                                 <div class="flex items-baseline gap-1.5">
-                                    <span class="text-xs font-mono font-bold text-slate-900" 
+                                    <span class="text-xs font-mono font-bold text-slate-900 cursor-help"
+                                          :data-amt-words="Number(viewContractor.total_billed || 0)"
                                           x-text="'₹' + Number(viewContractor.total_billed || 0).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})"></span>
                                     <span class="text-[10px] text-slate-500 font-medium" 
                                           x-text="'(' + (viewContractor.ra_bills_count || 0) + ' Bills)'"></span>
@@ -1130,4 +1131,5 @@
             };
         }
     </script>
+    @include('partials.amount-words-tooltip')
 </x-erp-layout>

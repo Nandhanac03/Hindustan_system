@@ -12,8 +12,10 @@ use App\Models\RaBill;
 use App\Models\RaBillPayment;
 use App\Models\Unit;
 use App\Services\ChequeRealizationService;
+use App\Services\PdfExportService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -46,6 +48,114 @@ class RaBillController extends Controller
     }
 
     /**
+     * Export filtered RA Bill Verification Register to PDF using mPDF.
+     */
+    public function exportVerificationPdf(Request $request, PdfExportService $pdf): Response
+    {
+        $rawPayload = (string) $request->input('payload', '{}');
+        $payload = json_decode($rawPayload, true);
+        if (!is_array($payload)) {
+            $payload = [];
+        }
+
+        $filters = is_array($payload['filters'] ?? null) ? $payload['filters'] : [];
+        $projectId = trim((string) ($filters['project_id'] ?? $request->input('project_id', '')));
+        $project = ($projectId !== '' && $projectId !== 'all')
+            ? Project::find($projectId)
+            : null;
+
+        $projectName = trim((string) ($filters['project_name'] ?? $project?->name ?? ''));
+        if ($projectName === '') {
+            $projectName = 'All Projects';
+        }
+
+        $bills = is_array($payload['bills'] ?? null) ? $payload['bills'] : null;
+        $totals = is_array($payload['totals'] ?? null) ? $payload['totals'] : null;
+
+        if ($bills === null) {
+            $data = $this->getCommonData();
+            $todayStart = \Carbon\Carbon::now('Asia/Kolkata')->startOfDay();
+            $filtered = $data['raBills']->filter(function ($bill) use ($projectId, $request) {
+                if ($projectId !== '' && $projectId !== 'all' && (string) $bill->project_id !== $projectId) {
+                    return false;
+                }
+                if ($request->filled('contractor_id') && (string) $bill->contractor_id !== (string) $request->input('contractor_id')) {
+                    return false;
+                }
+                if ($request->filled('status')) {
+                    $st = $bill->verified_date ? 'verified' : 'submitted';
+                    if ($st !== $request->input('status')) {
+                        return false;
+                    }
+                }
+                return true;
+            });
+
+            $bills = $filtered->map(function ($bill) use ($todayStart) {
+                $gross = (float) $bill->gross_amount;
+                $deduct = (float) $bill->correction_amount;
+                $afterCorr = max(0, $gross - $deduct);
+                $isCleared = ((float) $bill->balance_amount <= 0.001);
+                $dueStart = $bill->due_date
+                    ? \Carbon\Carbon::createFromFormat('Y-m-d', $bill->due_date->format('Y-m-d'), 'Asia/Kolkata')->startOfDay()
+                    : null;
+                $od = ($dueStart !== null && !$isCleared && $todayStart->gt($dueStart))
+                    ? (int) $dueStart->diffInDays($todayStart)
+                    : 0;
+                $bankName = $bill->payments->map(fn($p) => $p->companyBankAccount?->bank_name)->filter()->unique()->values()->implode(', ') ?: '—';
+
+                return [
+                    'ra_bill_number' => (string) $bill->ra_bill_number,
+                    'contractor_name' => strtoupper((string) ($bill->contractor_name ?: ($bill->contractor->name ?? 'General Contractor'))),
+                    'project_name' => strtoupper((string) ($bill->project->name ?? '—')),
+                    'submit_date' => $bill->submit_date ? $bill->submit_date->format('d-M-Y') : '—',
+                    'gross_amount' => $gross,
+                    'correction_amount' => $deduct,
+                    'after_correction' => $afterCorr,
+                    'additional_amount' => (float) $bill->additional_amount,
+                    'net_approved_amount' => (float) $bill->net_approved_amount,
+                    'due_date' => $bill->due_date ? $bill->due_date->format('d-M-Y') : '—',
+                    'verified_date' => $bill->verified_date ? $bill->verified_date->format('d-M-Y') : '—',
+                    'engineer_name' => $bill->engineer_name ?: ($bill->verified_date ? 'Site Engineer' : '—'),
+                    'bank_name' => $bankName,
+                    'status_label' => $bill->verified_date ? 'VERIFIED' : 'SUBMITTED',
+                    'overdue_days' => $od,
+                ];
+            })->values()->all();
+        }
+
+        if ($totals === null) {
+            $totals = [
+                'gross' => collect($bills)->sum(fn($b) => (float) ($b['gross_amount'] ?? 0)),
+                'deductions' => collect($bills)->sum(fn($b) => (float) ($b['correction_amount'] ?? 0)),
+                'afterCorrection' => collect($bills)->sum(fn($b) => (float) ($b['after_correction'] ?? 0)),
+                'additional' => collect($bills)->sum(fn($b) => (float) ($b['additional_amount'] ?? 0)),
+                'net' => collect($bills)->sum(fn($b) => (float) ($b['net_approved_amount'] ?? 0)),
+                'overdueCount' => collect($bills)->filter(fn($b) => (int) ($b['overdue_days'] ?? 0) > 0)->count(),
+            ];
+        }
+
+        $projSlug = preg_replace('/[^A-Za-z0-9]+/', '_', $projectName);
+        $projSlug = trim((string) $projSlug, '_') ?: 'All_Projects';
+        $filename = "{$projSlug}_RA_Bills_Verification_Report_" . now('Asia/Kolkata')->format('Y-m-d') . '.pdf';
+
+        return $pdf->streamView('pdf.ra_bills_verification', [
+            'bills' => $bills,
+            'totals' => $totals,
+            'project' => $project,
+            'projectName' => $projectName,
+            'reportTitle' => 'RA BILL VERIFICATION REGISTER',
+        ], $filename, [
+            'format' => 'A4-L',
+            'margin_left' => 8,
+            'margin_right' => 8,
+            'margin_top' => 34,
+            'margin_bottom' => 13,
+            'download' => $request->boolean('download'),
+        ]);
+    }
+
+    /**
      * Page 3: Dedicated Contractor Payment Release Page.
      */
     public function paymentRelease(): View
@@ -55,12 +165,338 @@ class RaBillController extends Controller
     }
 
     /**
+     * Export filtered Contractor Payment Release Register to PDF using mPDF.
+     */
+    public function exportPaymentReleasePdf(Request $request, PdfExportService $pdf): Response
+    {
+        $rawPayload = (string) $request->input('payload', '{}');
+        $payload = json_decode($rawPayload, true);
+        if (!is_array($payload)) {
+            $payload = [];
+        }
+
+        $filters = is_array($payload['filters'] ?? null) ? $payload['filters'] : [];
+        $projectId = trim((string) ($filters['project_id'] ?? $request->input('project_id', '')));
+        $project = ($projectId !== '' && $projectId !== 'all')
+            ? Project::find($projectId)
+            : null;
+
+        $projectName = trim((string) ($filters['project_name'] ?? $project?->name ?? ''));
+        if ($projectName === '') {
+            $projectName = 'All Projects';
+        }
+
+        $selectedContractor = trim((string) ($filters['contractor_name'] ?? 'All Contractors'));
+        $isContractorFiltered = (bool) ($filters['is_contractor_filtered'] ?? ($selectedContractor !== '' && $selectedContractor !== 'All Contractors'));
+
+        $rows = is_array($payload['rows'] ?? null) ? $payload['rows'] : null;
+        $totals = is_array($payload['totals'] ?? null) ? $payload['totals'] : null;
+
+        if ($rows === null) {
+            $data = $this->getCommonData();
+            $todayStart = \Carbon\Carbon::now('Asia/Kolkata')->startOfDay();
+            $contractorId = trim((string) ($filters['contractor_id'] ?? $request->input('contractor_id', '')));
+            $statusFilter = trim((string) ($filters['status'] ?? $request->input('status', '')));
+
+            $filtered = ($data['raBills'] ?? collect())->filter(function ($bill) use ($projectId, $contractorId, $statusFilter) {
+                if ($projectId !== '' && $projectId !== 'all' && (string) $bill->project_id !== $projectId) {
+                    return false;
+                }
+                if ($contractorId !== '' && (string) $bill->contractor_id !== $contractorId) {
+                    return false;
+                }
+                if ($statusFilter !== '') {
+                    $isVerified = !empty($bill->verified_date);
+                    $isCleared = ((float) $bill->balance_amount <= 0.001);
+                    $isPartial = ($isVerified && !$isCleared && (float) $bill->paid_amount > 0);
+                    $statusKey = !$isVerified ? 'unverified' : ($isCleared ? 'cleared' : ($isPartial ? 'partial' : 'pending'));
+                    if ($statusKey !== $statusFilter) {
+                        return false;
+                    }
+                }
+                return true;
+            })->values();
+
+            $rows = [];
+            $totalGross = 0.0;
+            $totalCorrection = 0.0;
+            $totalNet = 0.0;
+            $totalPaid = 0.0;
+            $totalBal = 0.0;
+            $overdueCount = 0;
+
+            foreach ($filtered as $idx => $bill) {
+                $gross = (float) $bill->gross_amount;
+                $correction = (float) $bill->correction_amount;
+                $net = (float) $bill->net_approved_amount;
+                $paid = (float) $bill->paid_amount;
+                $bal = (float) $bill->balance_amount;
+
+                $isCleared = ($bal <= 0.001);
+                $dueStart = $bill->due_date
+                    ? \Carbon\Carbon::createFromFormat('Y-m-d', $bill->due_date->format('Y-m-d'), 'Asia/Kolkata')->startOfDay()
+                    : null;
+                $od = ($dueStart !== null && !$isCleared && $todayStart->gt($dueStart))
+                    ? (int) $dueStart->diffInDays($todayStart)
+                    : 0;
+
+                $totalGross += $gross;
+                $totalCorrection += $correction;
+                $totalNet += $net;
+                $totalPaid += $paid;
+                $totalBal += $bal;
+                if ($od > 0) {
+                    $overdueCount++;
+                }
+
+                $payments = $bill->payments->values();
+                $defaultStatus = !$bill->verified_date
+                    ? 'Pending Verify'
+                    : ($isCleared ? 'Cleared' : ($paid > 0 ? 'Partially Paid' : 'Pending Release'));
+
+                $runningPaid = 0.0;
+                $firstDate = '—';
+                $firstChq = '—';
+                $firstPaid = 0.0;
+                $firstBal = $bal;
+                $firstStatus = $defaultStatus;
+
+                if ($payments->isNotEmpty()) {
+                    $p0 = $payments->first();
+                    $firstDate = $p0->payment_date ? $p0->payment_date->format('d-M-Y') : '—';
+                    $firstChq = $p0->reference_no ?: '—';
+                    $firstPaid = (float) $p0->paid_amount;
+                    $runningPaid += $firstPaid;
+                    $firstBal = max(0.0, round($net - $runningPaid, 2));
+                    if ($payments->count() === 1 && abs($firstBal - $bal) < 0.05) {
+                        $firstBal = $bal;
+                    }
+                    $firstStatus = $firstBal <= 0.001 ? 'Cleared' : ($runningPaid > 0 ? 'Partially Paid' : $defaultStatus);
+                }
+
+                $rows[] = [
+                    '_isSubRow' => false,
+                    'sl' => (string) ($idx + 1),
+                    'bill_no' => (string) $bill->ra_bill_number,
+                    'contractor' => strtoupper((string) ($bill->contractor_name ?: ($bill->contractor->name ?? 'General Contractor'))),
+                    'submit_date' => $bill->submit_date ? $bill->submit_date->format('d-M-Y') : '—',
+                    'gross' => $gross,
+                    'verified_date' => $bill->verified_date ? $bill->verified_date->format('d-M-Y') : '—',
+                    'correction' => $correction,
+                    'after_corr' => $net,
+                    'due_date' => $bill->due_date ? $bill->due_date->format('d-M-Y') : '—',
+                    'cheque_date' => $firstDate,
+                    'cheque_no' => $firstChq,
+                    'paid' => $firstPaid,
+                    'balance' => $firstBal,
+                    'status' => $firstStatus,
+                    'overdue' => $od,
+                ];
+
+                if ($payments->count() > 1) {
+                    for ($pIdx = 1; $pIdx < $payments->count(); $pIdx++) {
+                        $pay = $payments->get($pIdx);
+                        $subPaid = (float) $pay->paid_amount;
+                        $runningPaid += $subPaid;
+                        $subBal = max(0.0, round($net - $runningPaid, 2));
+                        if ($pIdx === $payments->count() - 1 && abs($subBal - $bal) < 0.05) {
+                            $subBal = $bal;
+                        }
+                        $subStatus = $subBal <= 0.001 ? 'Cleared' : ($runningPaid > 0 ? 'Partially Paid' : 'Pending Release');
+
+                        $rows[] = [
+                            '_isSubRow' => true,
+                            'sl' => '',
+                            'bill_no' => '',
+                            'contractor' => '',
+                            'submit_date' => '',
+                            'gross' => 0,
+                            'verified_date' => '',
+                            'correction' => 0,
+                            'after_corr' => 0,
+                            'due_date' => '',
+                            'cheque_date' => $pay->payment_date ? $pay->payment_date->format('d-M-Y') : '—',
+                            'cheque_no' => $pay->reference_no ?: '—',
+                            'paid' => $subPaid,
+                            'balance' => $subBal,
+                            'status' => $subStatus,
+                            'overdue' => null,
+                        ];
+                    }
+                }
+            }
+
+            $totals = [
+                'totalGross' => $totalGross,
+                'totalCorrection' => $totalCorrection,
+                'totalNet' => $totalNet,
+                'totalPaid' => $totalPaid,
+                'totalBal' => $totalBal,
+                'overdueCount' => $overdueCount,
+            ];
+        }
+
+        if ($totals === null) {
+            $mainRows = collect($rows)->filter(fn($r) => empty($r['_isSubRow']));
+            $totals = [
+                'totalGross' => $mainRows->sum(fn($r) => (float) ($r['gross'] ?? 0)),
+                'totalCorrection' => $mainRows->sum(fn($r) => (float) ($r['correction'] ?? 0)),
+                'totalNet' => $mainRows->sum(fn($r) => (float) ($r['after_corr'] ?? 0)),
+                'totalPaid' => collect($rows)->sum(fn($r) => (float) ($r['paid'] ?? 0)),
+                'totalBal' => $mainRows->sum(fn($r) => (float) ($r['balance'] ?? 0)),
+                'overdueCount' => $mainRows->filter(fn($r) => (int) ($r['overdue'] ?? 0) > 0)->count(),
+            ];
+        }
+
+        $reportTitle = $isContractorFiltered
+            ? strtoupper($selectedContractor) . ' - CONTRACTOR PAYMENT RELEASE STATEMENT'
+            : 'CONTRACTOR PAYMENT RELEASE REGISTER';
+
+        if ($isContractorFiltered) {
+            $slugBase = preg_replace('/[^A-Za-z0-9]+/', '_', $selectedContractor) . '_Payment_Release_Register';
+        } elseif ($projectName !== 'All Projects') {
+            $slugBase = preg_replace('/[^A-Za-z0-9]+/', '_', $projectName) . '_Payment_Release_Register';
+        } else {
+            $slugBase = 'Contractor_Payment_Release_Register';
+        }
+        $slugBase = trim((string) $slugBase, '_') ?: 'Contractor_Payment_Release_Register';
+        $filename = "{$slugBase}_" . now('Asia/Kolkata')->format('Y-m-d') . '.pdf';
+
+        return $pdf->streamView('pdf.ra_bills_payment_release', [
+            'rows' => $rows,
+            'totals' => $totals,
+            'project' => $project,
+            'projectName' => $projectName,
+            'reportTitle' => $reportTitle,
+        ], $filename, [
+            'format' => 'A4-L',
+            'margin_left' => 8,
+            'margin_right' => 8,
+            'margin_top' => 34,
+            'margin_bottom' => 13,
+            'download' => $request->boolean('download'),
+        ]);
+    }
+
+    /**
      * Page 4: Dedicated Contractor Ledger View Page.
      */
     public function ledger(): View
     {
         $data = $this->getCommonData();
         return view('expenses.ra-bills.ledger', $data);
+    }
+
+    /**
+     * Export filtered Contractor Account Statement Ledger to PDF using mPDF.
+     */
+    public function exportLedgerPdf(Request $request, PdfExportService $pdf): Response
+    {
+        $rawPayload = (string) $request->input('payload', '{}');
+        $payload = json_decode($rawPayload, true);
+        if (!is_array($payload)) {
+            $payload = [];
+        }
+
+        $filters = is_array($payload['filters'] ?? null) ? $payload['filters'] : [];
+        $projectId = trim((string) ($filters['project_id'] ?? $request->input('project_id', '')));
+        $project = ($projectId !== '' && $projectId !== 'all')
+            ? Project::find($projectId)
+            : null;
+
+        $projectName = trim((string) ($filters['project_name'] ?? $project?->name ?? ''));
+        if ($projectName === '') {
+            $projectName = 'All Projects';
+        }
+
+        $contractorTitle = trim((string) ($filters['contractor_name'] ?? 'All Contractors'));
+        $isContractorFiltered = (bool) ($filters['is_contractor_filtered'] ?? ($contractorTitle !== '' && $contractorTitle !== 'All Contractors'));
+
+        $rows = is_array($payload['rows'] ?? null) ? $payload['rows'] : null;
+        $totals = is_array($payload['totals'] ?? null) ? $payload['totals'] : null;
+
+        if ($rows === null) {
+            $data = $this->getCommonData();
+            $contractorId = trim((string) ($filters['contractor_id'] ?? $request->input('contractor_id', '')));
+            $txType = trim((string) ($filters['type'] ?? $request->input('type', '')));
+            $entries = ($data['allLedgerEntries'] ?? collect())->filter(function ($e) use ($projectId, $contractorId, $txType) {
+                if ($projectId !== '' && $projectId !== 'all' && (string) ($e['project_id'] ?? '') !== $projectId) {
+                    return false;
+                }
+                if ($contractorId !== '' && (string) ($e['contractor_id'] ?? '') !== $contractorId) {
+                    return false;
+                }
+                if ($txType !== '' && ($e['type'] ?? '') !== $txType) {
+                    return false;
+                }
+                return true;
+            });
+
+            $running = 0.0;
+            $rows = [];
+            foreach ($entries as $entry) {
+                $debit = (float) ($entry['net_approved'] ?? 0);
+                $credit = (float) ($entry['paid_amount'] ?? 0);
+                $running += ($debit - $credit);
+
+                $engName = trim((string) ($entry['engineer_name'] ?? ''));
+                if ($engName !== '' && preg_match('/^([^(]+)/', $engName, $m)) {
+                    $engName = trim($m[1]);
+                } elseif (($entry['type'] ?? '') === 'CLAIM' && ($entry['status'] ?? '') === 'Verified') {
+                    $engName = 'Site Engineer';
+                }
+
+                $rows[] = [
+                    'date' => (string) ($entry['date_formatted'] ?: ($entry['date'] ?: '—')),
+                    'contractor' => (string) ($entry['contractor_name'] ?? '—'),
+                    'type' => ($entry['type'] ?? '') === 'CLAIM' ? 'Verified Claim' : 'Payment Released',
+                    'ref' => (string) ($entry['ref_no'] ?? '—'),
+                    'verified_engineer' => $engName ?: '—',
+                    'debit' => $debit,
+                    'credit' => $credit,
+                    'balance' => $running,
+                ];
+            }
+        }
+
+        if ($totals === null) {
+            $sumDebit = collect($rows)->sum(fn($r) => (float) ($r['debit'] ?? 0));
+            $sumCredit = collect($rows)->sum(fn($r) => (float) ($r['credit'] ?? 0));
+            $totals = [
+                'debit' => $sumDebit,
+                'credit' => $sumCredit,
+                'balance' => $sumDebit - $sumCredit,
+            ];
+        }
+
+        $reportTitle = $isContractorFiltered
+            ? strtoupper($contractorTitle) . ' - CONTRACTOR STATEMENT LEDGER'
+            : 'CONTRACTOR LEDGER REPORT';
+
+        if ($isContractorFiltered) {
+            $slugBase = preg_replace('/[^A-Za-z0-9]+/', '_', $contractorTitle) . '_Ledger_Report';
+        } elseif ($projectName !== 'All Projects') {
+            $slugBase = preg_replace('/[^A-Za-z0-9]+/', '_', $projectName) . '_Contractor_Ledger_Report';
+        } else {
+            $slugBase = 'Contractor_Ledger_Report';
+        }
+        $slugBase = trim((string) $slugBase, '_') ?: 'Contractor_Ledger_Report';
+        $filename = "{$slugBase}_" . now('Asia/Kolkata')->format('Y-m-d') . '.pdf';
+
+        return $pdf->streamView('pdf.ra_bills_ledger', [
+            'rows' => $rows,
+            'totals' => $totals,
+            'project' => $project,
+            'projectName' => $projectName,
+            'reportTitle' => $reportTitle,
+        ], $filename, [
+            'format' => 'A4-L',
+            'margin_left' => 8,
+            'margin_right' => 8,
+            'margin_top' => 34,
+            'margin_bottom' => 13,
+            'download' => $request->boolean('download'),
+        ]);
     }
 
     /**

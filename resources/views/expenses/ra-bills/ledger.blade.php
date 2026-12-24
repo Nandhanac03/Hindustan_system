@@ -340,15 +340,15 @@
         <div class="flex items-center gap-2.5 shrink-0">
             <div class="px-3.5 py-2 bg-blue-50 border border-blue-200 rounded-xl text-left">
                 <span class="block text-[8px] font-black uppercase tracking-widest text-blue-700">Total Net Claims</span>
-                <span class="text-xs font-black text-blue-900 font-mono" x-text="'₹' + numberFormat(getLedgerTotals().netClaimed)"></span>
+                <span class="text-xs font-black text-blue-900 font-mono cursor-help inline-block" :data-amt-words="Number(getLedgerTotals().netClaimed || 0)" x-text="'₹' + numberFormat(getLedgerTotals().netClaimed)"></span>
             </div>
             <div class="px-3.5 py-2 bg-emerald-50 border border-emerald-200 rounded-xl text-left">
                 <span class="block text-[8px] font-black uppercase tracking-widest text-emerald-700">Total Disbursed</span>
-                <span class="text-xs font-black text-emerald-900 font-mono" x-text="'₹' + numberFormat(getLedgerTotals().paid)"></span>
+                <span class="text-xs font-black text-emerald-900 font-mono cursor-help inline-block" :data-amt-words="Number(getLedgerTotals().paid || 0)" x-text="'₹' + numberFormat(getLedgerTotals().paid)"></span>
             </div>
             <div class="px-3.5 py-2 bg-rose-50 border border-rose-200 rounded-xl text-left">
                 <span class="block text-[8px] font-black uppercase tracking-widest text-rose-700">Outstanding Balance</span>
-                <span class="text-xs font-black text-rose-900 font-mono" x-text="'₹' + numberFormat(getLedgerTotals().balance)"></span>
+                <span class="text-xs font-black text-rose-900 font-mono cursor-help inline-block" :data-amt-words="Math.abs(Number(getLedgerTotals().balance || 0))" x-text="'₹' + numberFormat(getLedgerTotals().balance)"></span>
             </div>
             <div class="px-3.5 py-2 bg-[#a38c29]/10 border border-[#a38c29]/25 rounded-xl text-left">
                 <span class="block text-[8px] font-black uppercase tracking-widest text-[#8a7522]">Master Payees</span>
@@ -671,7 +671,7 @@
                 </div>
             </div>
             <div>
-                <div class="text-xl font-mono font-black text-blue-900 tracking-tight group-hover:text-blue-800 transition-colors" x-text="'₹' + numberFormat(getLedgerTotals().netClaimed)"></div>
+                <div class="text-xl font-mono font-black text-blue-900 tracking-tight inline-block cursor-help group-hover:text-blue-800 transition-colors" :data-amt-words="Number(getLedgerTotals().netClaimed || 0)" x-text="'₹' + numberFormat(getLedgerTotals().netClaimed)"></div>
                 <div class="text-[10px] text-slate-400 font-bold mt-1.5 pt-1.5 ">Verified RA Bill Liability</div>
             </div>
         </div>
@@ -685,7 +685,7 @@
                 </div>
             </div>
             <div>
-                <div class="text-xl font-mono font-black text-emerald-800 tracking-tight group-hover:text-emerald-700 transition-colors" x-text="'₹' + numberFormat(getLedgerTotals().paid)"></div>
+                <div class="text-xl font-mono font-black text-emerald-800 tracking-tight inline-block cursor-help group-hover:text-emerald-700 transition-colors" :data-amt-words="Number(getLedgerTotals().paid || 0)" x-text="'₹' + numberFormat(getLedgerTotals().paid)"></div>
                 <div class="text-[10px] text-slate-400 font-bold mt-1.5 pt-1.5 ">Paid Outflow via Treasury</div>
             </div>
         </div>
@@ -699,7 +699,7 @@
                 </div>
             </div>
             <div>
-                <div class="text-xl font-mono font-black text-rose-800 tracking-tight group-hover:text-rose-700 transition-colors" x-text="'₹' + numberFormat(getLedgerTotals().balance)"></div>
+                <div class="text-xl font-mono font-black text-rose-800 tracking-tight inline-block cursor-help group-hover:text-rose-700 transition-colors" :data-amt-words="Math.abs(Number(getLedgerTotals().balance || 0))" x-text="'₹' + numberFormat(getLedgerTotals().balance)"></div>
                 <div class="text-[10px] text-slate-400 font-bold mt-1.5 pt-1.5 ">Payable Remaining</div>
             </div>
         </div>
@@ -764,7 +764,12 @@
                 <button type="button" @click.stop.prevent="exportToPdf()" 
                         class="h-[36px] px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold rounded-xl transition-all shadow hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer active:scale-[0.98]"
                         title="Export / Print Contractor Ledger to PDF">
-                    <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                    <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                        <polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                        <rect x="3" y="11.5" width="18" height="7.5" rx="1.5" fill="currentColor"/>
+                        <text x="12" y="17" text-anchor="middle" font-size="5.8" font-weight="900" font-family="Arial, Helvetica, sans-serif" fill="#e11d48">PDF</text>
+                    </svg>
                     <span>EXPORT PDF</span>
                 </button>
             </div>
@@ -801,11 +806,15 @@
                                     </div>
                                 </div>
                             </td>
-                            <td class="px-4 py-3 text-right font-mono text-xs text-blue-800 font-extrabold border-r border-slate-200/40 align-middle" x-text="group.netClaimed > 0 ? '₹' + numberFormat(group.netClaimed) : '—'"></td>
-                            <td class="px-4 py-3 text-right font-mono text-xs text-emerald-700 font-extrabold border-r border-slate-200/40 align-middle" x-text="group.paid > 0 ? '₹' + numberFormat(group.paid) : '—'"></td>
+                            <td class="px-4 py-3 text-right font-mono text-xs text-blue-800 font-extrabold border-r border-slate-200/40 align-middle">
+                                <span :class="group.netClaimed > 0 ? 'cursor-help' : ''" :data-amt-words="group.netClaimed > 0 ? Number(group.netClaimed) : ''" x-text="group.netClaimed > 0 ? '₹' + numberFormat(group.netClaimed) : '—'"></span>
+                            </td>
+                            <td class="px-4 py-3 text-right font-mono text-xs text-emerald-700 font-extrabold border-r border-slate-200/40 align-middle">
+                                <span :class="group.paid > 0 ? 'cursor-help' : ''" :data-amt-words="group.paid > 0 ? Number(group.paid) : ''" x-text="group.paid > 0 ? '₹' + numberFormat(group.paid) : '—'"></span>
+                            </td>
                             <td class="px-4 py-3 text-right font-mono text-xs font-black border-r border-slate-200/40 align-middle">
                                 <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border bg-rose-50 text-rose-700 border-rose-200">
-                                    <span x-text="'₹' + numberFormat(Math.abs(group.balance))"></span>
+                                    <span class="cursor-help" :data-amt-words="Math.abs(Number(group.balance || 0))" x-text="'₹' + numberFormat(Math.abs(group.balance))"></span>
                                     <span class="text-[10px] font-extrabold uppercase text-rose-500">CR</span>
                                 </span>
                             </td>
@@ -855,11 +864,15 @@
                                                                 <div class="text-xs font-bold text-slate-800 leading-snug mb-1" x-text="entry.particulars"></div>
                                                                 <div class="text-xs text-slate-500 font-semibold" x-text="entry.project_name + (entry.unit_name ? ' — Unit: ' + entry.unit_name : '')"></div>
                                                             </td>
-                                                            <td class="px-4 py-3 text-right font-mono text-xs text-blue-700 font-bold border-r border-slate-200/50 align-top" x-text="entry.net_approved > 0 ? '₹' + numberFormat(entry.net_approved) : '—'"></td>
-                                                            <td class="px-4 py-3 text-right font-mono text-xs text-emerald-700 font-bold border-r border-slate-200/50 align-top" x-text="entry.paid_amount > 0 ? '₹' + numberFormat(entry.paid_amount) : '—'"></td>
+                                                            <td class="px-4 py-3 text-right font-mono text-xs text-blue-700 font-bold border-r border-slate-200/50 align-top">
+                                                                <span :class="entry.net_approved > 0 ? 'cursor-help' : ''" :data-amt-words="entry.net_approved > 0 ? Number(entry.net_approved) : ''" x-text="entry.net_approved > 0 ? '₹' + numberFormat(entry.net_approved) : '—'"></span>
+                                                            </td>
+                                                            <td class="px-4 py-3 text-right font-mono text-xs text-emerald-700 font-bold border-r border-slate-200/50 align-top">
+                                                                <span :class="entry.paid_amount > 0 ? 'cursor-help' : ''" :data-amt-words="entry.paid_amount > 0 ? Number(entry.paid_amount) : ''" x-text="entry.paid_amount > 0 ? '₹' + numberFormat(entry.paid_amount) : '—'"></span>
+                                                            </td>
                                                             <td class="px-4 py-3 text-right font-mono text-xs font-black border-r border-slate-200/50 align-top" :class="entry.running_balance > 0 ? 'text-rose-700' : 'text-emerald-700'">
                                                                 <div class="flex flex-col items-end">
-                                                                    <span x-text="'₹' + numberFormat(Math.abs(entry.running_balance))"></span>
+                                                                    <span class="cursor-help" :data-amt-words="Math.abs(Number(entry.running_balance || 0))" x-text="'₹' + numberFormat(Math.abs(entry.running_balance))"></span>
                                                                     <span class="text-[10px] font-bold uppercase text-slate-400 mt-0.5">CR</span>
                                                                 </div>
                                                             </td>
@@ -913,14 +926,14 @@
                         <td colspan="2" class="py-3 px-4 text-right uppercase tracking-wider text-[10px] text-slate-700 font-bold border-r border-slate-200/40">
                             Grand Totals for Selected Range:
                         </td>
-                        <td class="py-3 px-4 text-right font-mono text-xs text-blue-900 whitespace-nowrap font-black border-r border-slate-200/40"
-                            x-text="getLedgerTotals().netClaimed > 0 ? '₹' + numberFormat(getLedgerTotals().netClaimed) : '—'">
+                        <td class="py-3 px-4 text-right font-mono text-xs text-blue-900 whitespace-nowrap font-black border-r border-slate-200/40">
+                            <span :class="getLedgerTotals().netClaimed > 0 ? 'cursor-help' : ''" :data-amt-words="getLedgerTotals().netClaimed > 0 ? Number(getLedgerTotals().netClaimed) : ''" x-text="getLedgerTotals().netClaimed > 0 ? '₹' + numberFormat(getLedgerTotals().netClaimed) : '—'"></span>
                         </td>
-                        <td class="py-3 px-4 text-right font-mono text-xs text-emerald-800 whitespace-nowrap font-black border-r border-slate-200/40"
-                            x-text="getLedgerTotals().paid > 0 ? '₹' + numberFormat(getLedgerTotals().paid) : '—'">
+                        <td class="py-3 px-4 text-right font-mono text-xs text-emerald-800 whitespace-nowrap font-black border-r border-slate-200/40">
+                            <span :class="getLedgerTotals().paid > 0 ? 'cursor-help' : ''" :data-amt-words="getLedgerTotals().paid > 0 ? Number(getLedgerTotals().paid) : ''" x-text="getLedgerTotals().paid > 0 ? '₹' + numberFormat(getLedgerTotals().paid) : '—'"></span>
                         </td>
-                        <td class="py-3 px-4 text-right font-mono text-xs text-rose-900 whitespace-nowrap font-black border-r border-slate-200/40"
-                            x-text="'₹' + numberFormat(Math.abs(getLedgerTotals().balance))">
+                        <td class="py-3 px-4 text-right font-mono text-xs text-rose-900 whitespace-nowrap font-black border-r border-slate-200/40">
+                            <span class="cursor-help" :data-amt-words="Math.abs(Number(getLedgerTotals().balance || 0))" x-text="'₹' + numberFormat(Math.abs(getLedgerTotals().balance))"></span>
                         </td>
                         <td class="col-action print:hidden"></td>
                     </tr>
@@ -995,28 +1008,28 @@
                     <!-- 1. Gross Claim Value -->
                     <div class="bg-white rounded-xl p-3.5 border border-slate-200/90 shadow-2xs space-y-1 border-l-4 border-l-slate-700">
                         <span class="text-[9px] font-black uppercase tracking-wider text-slate-400 block truncate">GROSS CLAIM VALUE</span>
-                        <span class="text-sm font-black font-mono text-slate-900 block truncate" x-text="'₹' + numberFormat(selectedContractorGroup?.totalGross || selectedContractorGroup?.netClaimed || 0)">₹0.00</span>
+                        <span class="text-sm font-black font-mono text-slate-900 inline-block max-w-full truncate cursor-help" :data-amt-words="Number(selectedContractorGroup?.totalGross || selectedContractorGroup?.netClaimed || 0)" x-text="'₹' + numberFormat(selectedContractorGroup?.totalGross || selectedContractorGroup?.netClaimed || 0)">₹0.00</span>
                         <span class="text-[9px] text-slate-400 font-medium block truncate">Total Inward Claims</span>
                     </div>
 
                     <!-- 2. Total Paid Amount -->
                     <div class="bg-white rounded-xl p-3.5 border border-slate-200/90 shadow-2xs space-y-1 border-l-4 border-l-emerald-500">
                         <span class="text-[9px] font-black uppercase tracking-wider text-emerald-700 block truncate">TOTAL PAID AMOUNT</span>
-                        <span class="text-sm font-black font-mono text-emerald-600 block truncate" x-text="'₹' + numberFormat(selectedContractorGroup?.paid || 0)">₹0.00</span>
+                        <span class="text-sm font-black font-mono text-emerald-600 inline-block max-w-full truncate cursor-help" :data-amt-words="Number(selectedContractorGroup?.paid || 0)" x-text="'₹' + numberFormat(selectedContractorGroup?.paid || 0)">₹0.00</span>
                         <span class="text-[9px] text-slate-400 font-medium block truncate" x-text="(selectedContractorGroup?.entries?.filter(e => e.type === 'DISBURSEMENT')?.length || 0) + ' Vouchers Paid'"></span>
                     </div>
 
                     <!-- 3. Deductions / Corrections -->
                     <div class="bg-white rounded-xl p-3.5 border border-slate-200/90 shadow-2xs space-y-1 border-l-4 border-l-rose-500">
                         <span class="text-[9px] font-black uppercase tracking-wider text-rose-700 block truncate">CORRECTIONS / DEDUCT</span>
-                        <span class="text-sm font-black font-mono text-rose-600 block truncate" x-text="'₹' + numberFormat(selectedContractorGroup?.totalCorrections || 0)">₹0.00</span>
+                        <span class="text-sm font-black font-mono text-rose-600 inline-block max-w-full truncate cursor-help" :data-amt-words="Number(selectedContractorGroup?.totalCorrections || 0)" x-text="'₹' + numberFormat(selectedContractorGroup?.totalCorrections || 0)">₹0.00</span>
                         <span class="text-[9px] text-slate-400 font-medium block truncate">Site Deductions</span>
                     </div>
 
                     <!-- 4. Approved Net Claim -->
                     <div class="bg-white rounded-xl p-3.5 border border-slate-200/90 shadow-2xs space-y-1 border-l-4 border-l-[#a38c29]">
                         <span class="text-[9px] font-black uppercase tracking-wider text-[#a38c29] block truncate">APPROVED NET CLAIM</span>
-                        <span class="text-sm font-black font-mono text-[#a38c29] block truncate" x-text="'₹' + numberFormat(selectedContractorGroup?.netClaimed || 0)">₹0.00</span>
+                        <span class="text-sm font-black font-mono text-[#a38c29] inline-block max-w-full truncate cursor-help" :data-amt-words="Number(selectedContractorGroup?.netClaimed || 0)" x-text="'₹' + numberFormat(selectedContractorGroup?.netClaimed || 0)">₹0.00</span>
                         <span class="text-[9px] text-slate-400 font-medium block truncate">Approved Liability</span>
                     </div>
 
@@ -1030,7 +1043,7 @@
                     <!-- 6. Pending Balance Due -->
                     <div class="bg-white rounded-xl p-3.5 border border-slate-200/90 shadow-2xs space-y-1 border-l-4 border-l-amber-500">
                         <span class="text-[9px] font-black uppercase tracking-wider text-amber-700 block truncate">PENDING BALANCE DUE</span>
-                        <span class="text-sm font-black font-mono text-amber-600 block truncate" x-text="'₹' + numberFormat(Math.abs(selectedContractorGroup?.balance || 0))">₹0.00</span>
+                        <span class="text-sm font-black font-mono text-amber-600 inline-block max-w-full truncate cursor-help" :data-amt-words="Math.abs(Number(selectedContractorGroup?.balance || 0))" x-text="'₹' + numberFormat(Math.abs(selectedContractorGroup?.balance || 0))">₹0.00</span>
                         <span class="text-[9px] text-slate-400 font-medium block truncate">Remaining Payable (CR)</span>
                     </div>
                 </div>
@@ -1078,13 +1091,15 @@
                                             <div class="font-bold text-slate-800 leading-snug" x-text="entry.particulars"></div>
                                             <div class="text-[11px] text-slate-500 font-medium mt-0.5" x-text="entry.project_name + (entry.unit_name ? ' — Unit: ' + entry.unit_name : '')"></div>
                                         </td>
-                                        <td class="py-2.5 px-3 text-right font-mono text-[11px] font-bold text-blue-700 border-r border-slate-100 align-top"
-                                            x-text="entry.net_approved > 0 ? '₹' + numberFormat(entry.net_approved) : '—'"></td>
-                                        <td class="py-2.5 px-3 text-right font-mono text-[11px] font-bold text-emerald-700 border-r border-slate-100 align-top"
-                                            x-text="entry.paid_amount > 0 ? '₹' + numberFormat(entry.paid_amount) : '—'"></td>
+                                        <td class="py-2.5 px-3 text-right font-mono text-[11px] font-bold text-blue-700 border-r border-slate-100 align-top">
+                                            <span :class="entry.net_approved > 0 ? 'cursor-help' : ''" :data-amt-words="entry.net_approved > 0 ? Number(entry.net_approved) : ''" x-text="entry.net_approved > 0 ? '₹' + numberFormat(entry.net_approved) : '—'"></span>
+                                        </td>
+                                        <td class="py-2.5 px-3 text-right font-mono text-[11px] font-bold text-emerald-700 border-r border-slate-100 align-top">
+                                            <span :class="entry.paid_amount > 0 ? 'cursor-help' : ''" :data-amt-words="entry.paid_amount > 0 ? Number(entry.paid_amount) : ''" x-text="entry.paid_amount > 0 ? '₹' + numberFormat(entry.paid_amount) : '—'"></span>
+                                        </td>
                                         <td class="py-2.5 px-3 text-right font-mono text-[11px] font-black align-top"
                                             :class="entry.running_balance > 0 ? 'text-rose-700' : 'text-emerald-700'">
-                                            <span x-text="'₹' + numberFormat(Math.abs(entry.running_balance))"></span>
+                                            <span class="cursor-help" :data-amt-words="Math.abs(Number(entry.running_balance || 0))" x-text="'₹' + numberFormat(Math.abs(entry.running_balance))"></span>
                                             <span class="text-[9px] font-bold uppercase text-slate-400 ml-0.5">CR</span>
                                         </td>
                                     </tr>
@@ -1098,9 +1113,15 @@
                             <tfoot x-show="selectedContractorGroup?.entries && selectedContractorGroup?.entries?.length > 0" class="bg-slate-50/80 border-t border-slate-200 text-xs font-bold">
                                 <tr>
                                     <td colspan="3" class="px-4 py-2.5 text-slate-700 uppercase text-[10px] tracking-wider text-right">TOTAL FOR CONTRACTOR</td>
-                                    <td class="px-4 py-2.5 text-right font-mono font-black text-blue-700 text-xs" x-text="'₹' + numberFormat(selectedContractorGroup?.netClaimed || 0)"></td>
-                                    <td class="px-4 py-2.5 text-right font-mono font-black text-emerald-700 text-xs" x-text="'₹' + numberFormat(selectedContractorGroup?.paid || 0)"></td>
-                                    <td class="px-4 py-2.5 text-right font-mono font-black text-rose-700 text-xs" x-text="'₹' + numberFormat(Math.abs(selectedContractorGroup?.balance || 0)) + ' CR'"></td>
+                                    <td class="px-4 py-2.5 text-right font-mono font-black text-blue-700 text-xs">
+                                        <span class="cursor-help" :data-amt-words="Number(selectedContractorGroup?.netClaimed || 0)" x-text="'₹' + numberFormat(selectedContractorGroup?.netClaimed || 0)"></span>
+                                    </td>
+                                    <td class="px-4 py-2.5 text-right font-mono font-black text-emerald-700 text-xs">
+                                        <span class="cursor-help" :data-amt-words="Number(selectedContractorGroup?.paid || 0)" x-text="'₹' + numberFormat(selectedContractorGroup?.paid || 0)"></span>
+                                    </td>
+                                    <td class="px-4 py-2.5 text-right font-mono font-black text-rose-700 text-xs">
+                                        <span class="cursor-help" :data-amt-words="Math.abs(Number(selectedContractorGroup?.balance || 0))" x-text="'₹' + numberFormat(Math.abs(selectedContractorGroup?.balance || 0)) + ' CR'"></span>
+                                    </td>
                                 </tr>
                             </tfoot>
                         </table>
@@ -1209,11 +1230,11 @@
                                 <h4 class="text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-2 border-b border-slate-100 pb-1.5">Claim Details</h4>
                                 <div class="flex justify-between items-center mb-1.5">
                                     <span class="text-[10px] font-semibold text-slate-500">Gross Claim Amount:</span>
-                                    <span class="text-xs font-mono font-black text-slate-800" x-text="'₹ ' + numberFormat(selectedLedgerEntry?.gross_amount || 0)"></span>
+                                    <span class="text-xs font-mono font-black text-slate-800 cursor-help" :data-amt-words="Number(selectedLedgerEntry?.gross_amount || 0)" x-text="'₹ ' + numberFormat(selectedLedgerEntry?.gross_amount || 0)"></span>
                                 </div>
                                 <div class="flex justify-between items-center" x-show="selectedLedgerEntry?.correction_amount > 0">
                                     <span class="text-[10px] font-semibold text-slate-500">Deductions:</span>
-                                    <span class="text-xs font-mono font-black text-rose-700" x-text="'-₹ ' + numberFormat(selectedLedgerEntry?.correction_amount || 0)"></span>
+                                    <span class="text-xs font-mono font-black text-rose-700 cursor-help" :data-amt-words="Number(selectedLedgerEntry?.correction_amount || 0)" x-text="'-₹ ' + numberFormat(selectedLedgerEntry?.correction_amount || 0)"></span>
                                 </div>
                             </div>
                         </template>
@@ -1226,7 +1247,7 @@
                             <template x-if="selectedLedgerEntry?.type === 'CLAIM'">
                                 <div class="flex justify-between items-center h-[26px]">
                                     <span class="text-[10px] font-semibold text-slate-600">Net Claim Accrued:</span>
-                                    <span class="text-sm font-mono font-black text-blue-800" x-text="'₹ ' + numberFormat(selectedLedgerEntry?.net_approved || 0)"></span>
+                                    <span class="text-sm font-mono font-black text-blue-800 cursor-help" :data-amt-words="Number(selectedLedgerEntry?.net_approved || 0)" x-text="'₹ ' + numberFormat(selectedLedgerEntry?.net_approved || 0)"></span>
                                 </div>
                             </template>
 
@@ -1234,7 +1255,7 @@
                             <template x-if="selectedLedgerEntry?.type === 'DISBURSEMENT'">
                                 <div class="flex justify-between items-center h-[26px]">
                                     <span class="text-[10px] font-semibold text-slate-600">Amount Released:</span>
-                                    <span class="text-sm font-mono font-black text-emerald-700" x-text="'₹ ' + numberFormat(selectedLedgerEntry?.paid_amount || 0)"></span>
+                                    <span class="text-sm font-mono font-black text-emerald-700 cursor-help" :data-amt-words="Number(selectedLedgerEntry?.paid_amount || 0)" x-text="'₹ ' + numberFormat(selectedLedgerEntry?.paid_amount || 0)"></span>
                                 </div>
                             </template>
                         </div>
@@ -1245,7 +1266,7 @@
                         <span class="text-[10px] font-black text-slate-600 uppercase tracking-widest shrink-0">Resulting Balance</span>
                         <div class="flex items-center justify-end gap-2 shrink-0">
                             <span class="px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider border shrink-0 bg-white" :class="(selectedLedgerEntry?.running_balance || 0) > 0 ? 'text-rose-700 border-rose-200' : 'text-emerald-700 border-emerald-200'" x-text="(selectedLedgerEntry?.running_balance || 0) > 0 ? 'Payable (CR)' : 'Settled'"></span>
-                            <div class="text-sm sm:text-base font-mono font-black whitespace-nowrap" :class="(selectedLedgerEntry?.running_balance || 0) > 0 ? 'text-rose-700' : 'text-emerald-700'" x-text="'₹ ' + numberFormat(Math.abs(selectedLedgerEntry?.running_balance || 0))"></div>
+                            <div class="text-sm sm:text-base font-mono font-black whitespace-nowrap cursor-help" :data-amt-words="Math.abs(Number(selectedLedgerEntry?.running_balance || 0))" :class="(selectedLedgerEntry?.running_balance || 0) > 0 ? 'text-rose-700' : 'text-emerald-700'" x-text="'₹ ' + numberFormat(Math.abs(selectedLedgerEntry?.running_balance || 0))"></div>
                         </div>
                     </div>
                 </div>
@@ -1339,22 +1360,15 @@ function raBillLedger() {
             }, 1200);
         },
 
-        async exportToPdf() {
+        exportToPdf() {
             try {
                 const groups = this.groupedLedger();
                 const totals = this.getLedgerTotals();
 
                 const rows = [];
-                let slNo = 1;
                 let dataTotalDebit = 0;
                 let dataTotalCredit = 0;
                 const entryProjects = [];
-
-                const fmtNum = (n) => {
-                    const num = parseFloat(n);
-                    if (isNaN(num)) return '0.00';
-                    return num.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                };
 
                 groups.forEach(group => {
                     (group.entries || []).forEach(entry => {
@@ -1377,28 +1391,20 @@ function raBillLedger() {
                         }
 
                         rows.push({
-                            sl: String(slNo),
                             date: String(entry.date_formatted || entry.date || '—'),
                             contractor: String(entry.contractor_name || group.contractor_name || '—'),
                             type: entry.type === 'CLAIM' ? 'Verified Claim' : 'Payment Released',
                             ref: String(entry.ref_no || '—'),
                             verified_engineer: engineerOnly || '—',
-                            debit: fmtNum(debitAmt),
-                            credit: fmtNum(creditAmt),
-                            balance: fmtNum(balanceAmt)
+                            debit: debitAmt,
+                            credit: creditAmt,
+                            balance: balanceAmt
                         });
-
-                        slNo++;
                     });
                 });
 
                 if (rows.length === 0) {
                     alert('No records available to export for the current filters.');
-                    return;
-                }
-
-                if (!window.ErpPdfReport || typeof window.ErpPdfReport.generate !== 'function') {
-                    alert('PDF generator is still loading. Please try again in a moment.');
                     return;
                 }
 
@@ -1412,65 +1418,47 @@ function raBillLedger() {
                     ? projectTitle
                     : (uniqueProjects.length === 1 ? uniqueProjects[0] : 'All Projects');
 
-                const pdfTitle = isContractorFiltered
-                    ? `${contractorTitle.toUpperCase()} — CONTRACTOR STATEMENT LEDGER`
-                    : 'CONTRACTOR LEDGER REPORT';
-
-                let baseFilename = 'contractor-ledger-report';
-                if (isContractorFiltered) {
-                    const safeContractor = contractorTitle.replace(/[/\\?%*:|"<>]/g, '').trim().replace(/\s+/g, '_');
-                    baseFilename = `${safeContractor}_Ledger_Report`;
-                } else if (headerProjectName && headerProjectName !== 'All Projects') {
-                    const safeProj = headerProjectName.replace(/[/\\?%*:|"<>]/g, '').trim().replace(/\s+/g, '_');
-                    baseFilename = `${safeProj}_Contractor_Ledger_Report`;
-                }
-
                 const summaryDebit = totals.netClaimed > 0 ? totals.netClaimed : dataTotalDebit;
                 const summaryCredit = totals.paid > 0 ? totals.paid : dataTotalCredit;
                 const summaryBalance = (totals.netClaimed - totals.paid) || (dataTotalDebit - dataTotalCredit);
 
-                await window.ErpPdfReport.generate({
-                    orientation: 'landscape',
-                    title: pdfTitle,
-                    projectName: headerProjectName,
-                    filename: baseFilename,
-                    fontSize: 7.2,
-                    headFontSize: 6.6,
-                    columns: [
-                        { header: 'SL NO',                 dataKey: 'sl',                align: 'center', width: 9 },
-                        { header: 'DATE',                  dataKey: 'date',              align: 'center', width: 18 },
-                        { header: 'CONTRACTOR',            dataKey: 'contractor',        align: 'left',   width: 34 },
-                        { header: 'TRANSACTION TYPE',      dataKey: 'type',              align: 'center', width: 22 },
-                        { header: 'REF / VOUCHER NO.',     dataKey: 'ref',               align: 'center', width: 24 },
-                        { header: 'VERIFIED ENGINEER',     dataKey: 'verified_engineer', align: 'center', width: 28 },
-                        { header: 'DEBIT / CLAIM (Rs.)',   dataKey: 'debit',             align: 'center', width: 24 },
-                        { header: 'CREDIT / PAID (Rs.)',   dataKey: 'credit',            align: 'center', width: 24 },
-                        { header: 'RUNNING BALANCE (Rs.)', dataKey: 'balance',           align: 'center', width: 24 }
-                    ],
-                    rows,
-                    summaryRow: [
-                        { content: 'TOTAL SUMMARY', colSpan: 6, styles: { halign: 'center', fontStyle: 'bold' } },
-                        { content: fmtNum(summaryDebit), styles: { halign: 'center', fontStyle: 'bold' } },
-                        { content: fmtNum(summaryCredit), styles: { halign: 'center', fontStyle: 'bold' } },
-                        { content: fmtNum(summaryBalance), styles: { halign: 'center', fontStyle: 'bold' } }
-                    ],
-                    didParseCell(cellData) {
-                        if (cellData.section !== 'body') return;
-                        const key = cellData.column.dataKey;
-                        if (key === 'sl' || key === 'contractor' || key === 'type') {
-                            cellData.cell.styles.fontStyle = 'bold';
-                        } else if (key === 'debit') {
-                            cellData.cell.styles.fontStyle = 'bold';
-                            cellData.cell.styles.textColor = [30, 64, 175];
-                        } else if (key === 'credit') {
-                            cellData.cell.styles.fontStyle = 'bold';
-                            cellData.cell.styles.textColor = [4, 120, 87];
-                        } else if (key === 'balance') {
-                            cellData.cell.styles.fontStyle = 'bold';
-                            cellData.cell.styles.textColor = [185, 28, 28];
-                        }
+                const payload = {
+                    filters: {
+                        project_id: this.selectedProjectId || '',
+                        project_name: headerProjectName,
+                        contractor_id: this.selectedLedgerContractorId || '',
+                        contractor_name: contractorTitle,
+                        is_contractor_filtered: isContractorFiltered
+                    },
+                    rows: rows,
+                    totals: {
+                        debit: summaryDebit,
+                        credit: summaryCredit,
+                        balance: summaryBalance
                     }
-                });
+                };
+
+                const form = document.createElement('form');
+                form.method = 'POST';
+                form.action = '{{ route('expenses.ra-bills.ledger.export-pdf') }}';
+                form.target = '_blank';
+                form.style.display = 'none';
+
+                const tokenInput = document.createElement('input');
+                tokenInput.type = 'hidden';
+                tokenInput.name = '_token';
+                tokenInput.value = document.getElementsByName('csrf-token')[0]?.getAttribute('content') || '{{ csrf_token() }}';
+                form.appendChild(tokenInput);
+
+                const payloadInput = document.createElement('input');
+                payloadInput.type = 'hidden';
+                payloadInput.name = 'payload';
+                payloadInput.value = JSON.stringify(payload);
+                form.appendChild(payloadInput);
+
+                document.body.appendChild(form);
+                form.submit();
+                document.body.removeChild(form);
             } catch (err) {
                 console.error('Export PDF Error:', err);
                 alert('An error occurred during PDF export: ' + err.message);
@@ -1922,5 +1910,5 @@ window.exportContractorLedgerPdf = function() {
     }
 };
 </script>
-@include('partials.common-pdf-report')
+@include('partials.amount-words-tooltip')
 @endsection

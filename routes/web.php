@@ -518,8 +518,11 @@ Route::middleware(['auth', 'system.active', 'module.permission'])->group(functio
     // Contractor Progress Billing (RA Bills) Module
     Route::get('/expenses/ra-bills', [\App\Http\Controllers\RaBillController::class, 'index'])->name('expenses.ra-bills.index');
     Route::get('/expenses/ra-bills/verification', [\App\Http\Controllers\RaBillController::class, 'verification'])->name('expenses.ra-bills.verification');
+    Route::post('/expenses/ra-bills/verification/export-pdf', [\App\Http\Controllers\RaBillController::class, 'exportVerificationPdf'])->name('expenses.ra-bills.verification.export-pdf');
     Route::get('/expenses/ra-bills/payment-release', [\App\Http\Controllers\RaBillController::class, 'paymentRelease'])->name('expenses.ra-bills.payment-release');
+    Route::post('/expenses/ra-bills/payment-release/export-pdf', [\App\Http\Controllers\RaBillController::class, 'exportPaymentReleasePdf'])->name('expenses.ra-bills.payment-release.export-pdf');
     Route::get('/expenses/ra-bills/ledger', [\App\Http\Controllers\RaBillController::class, 'ledger'])->name('expenses.ra-bills.ledger');
+    Route::post('/expenses/ra-bills/ledger/export-pdf', [\App\Http\Controllers\RaBillController::class, 'exportLedgerPdf'])->name('expenses.ra-bills.ledger.export-pdf');
     Route::post('/expenses/ra-bills', [\App\Http\Controllers\RaBillController::class, 'store'])->name('expenses.ra-bills.store');
     Route::post('/expenses/ra-bills/contractors', [\App\Http\Controllers\RaBillController::class, 'storeContractor'])->name('expenses.ra-bills.contractor.store');
     Route::match(['put', 'post'], '/expenses/ra-bills/{id}/verify', [\App\Http\Controllers\RaBillController::class, 'verify'])->name('expenses.ra-bills.verify');

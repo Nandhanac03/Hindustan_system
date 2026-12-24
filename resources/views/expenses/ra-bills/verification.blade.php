@@ -35,6 +35,7 @@
 
             <!-- Export PDF Button -->
             <button type="button" @click="exportPdf('classic')"
+                    title="Export Filtered RA Bills Verification Register to PDF (mPDF)"
                     class="inline-flex items-center gap-2 px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all shadow-sm hover:shadow-md cursor-pointer border border-rose-500/40">
                 <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none">
                     <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
@@ -89,7 +90,7 @@
             </div>
             
             <div class="relative z-10 mt-1">
-                <span class="text-2xl font-black text-slate-900 font-mono tracking-tight block group-hover:text-slate-800 transition-colors duration-300">₹{{ number_format((float) $totalGross, 2) }}</span>
+                <span class="text-2xl font-black text-slate-900 font-mono tracking-tight inline-block cursor-help group-hover:text-slate-800 transition-colors duration-300" data-amt-words="{{ (float) $totalGross }}">₹{{ number_format((float) $totalGross, 2) }}</span>
                 <p class="text-[10px] text-slate-400 mt-1.5 font-medium">{{ $raBills->count() }} Inward RA Progress Bills</p>
             </div>
         </div>
@@ -107,7 +108,7 @@
             </div>
             
             <div class="relative z-10 mt-1">
-                <span class="text-2xl font-black text-amber-600 font-mono tracking-tight block group-hover:text-amber-700 transition-colors duration-300">₹{{ number_format((float) $totalCorrections, 2) }}</span>
+                <span class="text-2xl font-black text-amber-600 font-mono tracking-tight inline-block cursor-help group-hover:text-amber-700 transition-colors duration-300" data-amt-words="{{ (float) $totalCorrections }}">₹{{ number_format((float) $totalCorrections, 2) }}</span>
                 <p class="text-[10px] text-slate-400 mt-1.5 font-medium">Total Corrections Applied</p>
             </div>
         </div>
@@ -125,7 +126,7 @@
             </div>
             
             <div class="relative z-10 mt-1">
-                <span class="text-2xl font-black text-blue-600 font-mono tracking-tight block group-hover:text-blue-700 transition-colors duration-300">₹{{ number_format((float) $totalNetApproved, 2) }}</span>
+                <span class="text-2xl font-black text-blue-600 font-mono tracking-tight inline-block cursor-help group-hover:text-blue-700 transition-colors duration-300" data-amt-words="{{ (float) $totalNetApproved }}">₹{{ number_format((float) $totalNetApproved, 2) }}</span>
                 <p class="text-[10px] text-slate-400 mt-1.5 font-medium">Verified Payable Claimed</p>
             </div>
         </div>
@@ -423,15 +424,15 @@
                             </td>
 
                             <td class="px-3 py-3.5 text-center font-mono font-bold text-slate-900 text-xs align-middle">
-                                ₹{{ number_format((float) $bill->gross_amount, 2) }}
+                                <span class="cursor-help" data-amt-words="{{ (float) $bill->gross_amount }}">₹{{ number_format((float) $bill->gross_amount, 2) }}</span>
                             </td>
 
                             <td class="px-3 py-3.5 text-center font-mono text-amber-700 font-bold text-xs align-middle">
-                                {{ (float)$bill->correction_amount > 0 ? '-₹' . number_format((float)$bill->correction_amount, 2) : '₹0.00' }}
+                                <span class="cursor-help" data-amt-words="{{ (float) $bill->correction_amount }}">{{ (float)$bill->correction_amount > 0 ? '-₹' . number_format((float)$bill->correction_amount, 2) : '₹0.00' }}</span>
                             </td>
 
                             <td class="px-3 py-3.5 text-center font-mono font-bold text-slate-800 text-xs bg-slate-50/50 align-middle">
-                                ₹{{ number_format(max(0, (float)$bill->gross_amount - (float)$bill->correction_amount), 2) }}
+                                <span class="cursor-help" data-amt-words="{{ max(0, (float)$bill->gross_amount - (float)$bill->correction_amount) }}">₹{{ number_format(max(0, (float)$bill->gross_amount - (float)$bill->correction_amount), 2) }}</span>
                             </td>
 
                             <td class="px-3 py-3.5 text-center font-mono align-middle">
@@ -442,7 +443,7 @@
                                     $formattedPct = ($pct == (int)$pct) ? (int)$pct : $pct;
                                 @endphp
                                 @if($addAmt > 0)
-                                    <div class="font-bold text-slate-900 text-xs">
+                                    <div class="font-bold text-slate-900 text-xs cursor-help inline-block" data-amt-words="{{ $addAmt }}">
                                         +₹{{ number_format($addAmt, 2) }}
                                     </div>
                                     <div class="text-[10px] font-black text-amber-700 mt-0.5 whitespace-nowrap">
@@ -454,7 +455,7 @@
                             </td>
 
                             <td class="px-3 py-3.5 text-center font-mono font-black text-blue-900 text-xs bg-blue-50/30 align-middle">
-                                ₹{{ number_format((float) $bill->net_approved_amount, 2) }}
+                                <span class="cursor-help" data-amt-words="{{ (float) $bill->net_approved_amount }}">₹{{ number_format((float) $bill->net_approved_amount, 2) }}</span>
                             </td>
 
                             <td class="px-3 py-3.5 text-center font-mono align-middle">
@@ -701,25 +702,25 @@
                                 <div class="space-y-2">
                                     <div class="flex justify-between items-center">
                                         <span class="text-[11px] font-semibold text-slate-500">Gross Claimed:</span>
-                                        <span class="text-xs font-mono font-bold text-slate-800" x-text="'₹ ' + numberFormat(viewBillDetails?.gross_amount || 0)"></span>
+                                        <span class="text-xs font-mono font-bold text-slate-800 cursor-help" :data-amt-words="Number(viewBillDetails?.gross_amount || 0)" x-text="'₹ ' + numberFormat(viewBillDetails?.gross_amount || 0)"></span>
                                     </div>
                                     <div class="flex justify-between items-center">
                                         <span class="text-[11px] font-semibold text-slate-500">Correction / Deduction:</span>
-                                        <span class="text-xs font-mono font-bold text-rose-600" x-text="(viewBillDetails?.correction_amount || 0) > 0 ? ('-₹ ' + numberFormat(viewBillDetails.correction_amount)) : '₹ 0.00'"></span>
+                                        <span class="text-xs font-mono font-bold text-rose-600 cursor-help" :data-amt-words="Number(viewBillDetails?.correction_amount || 0)" x-text="(viewBillDetails?.correction_amount || 0) > 0 ? ('-₹ ' + numberFormat(viewBillDetails.correction_amount)) : '₹ 0.00'"></span>
                                     </div>
                                     <div class="flex justify-between items-center">
                                         <span class="text-[11px] font-semibold text-slate-500">After Correction:</span>
-                                        <span class="text-xs font-mono font-bold text-slate-800" x-text="'₹ ' + numberFormat(viewBillDetails?.after_correction || 0)"></span>
+                                        <span class="text-xs font-mono font-bold text-slate-800 cursor-help" :data-amt-words="Number(viewBillDetails?.after_correction || 0)" x-text="'₹ ' + numberFormat(viewBillDetails?.after_correction || 0)"></span>
                                     </div>
                                     <div class="flex justify-between items-center">
                                         <span class="text-[11px] font-semibold text-slate-500" x-text="'Additional Work' + ((viewBillDetails?.additional_pct || 0) > 0 ? ' (' + viewBillDetails.additional_pct + '%)' : '') + ':'"></span>
-                                        <span class="text-xs font-mono font-bold text-amber-700" x-text="(viewBillDetails?.additional_amount || 0) > 0 ? ('+₹ ' + numberFormat(viewBillDetails.additional_amount)) : '₹ 0.00'"></span>
+                                        <span class="text-xs font-mono font-bold text-amber-700 cursor-help" :data-amt-words="Number(viewBillDetails?.additional_amount || 0)" x-text="(viewBillDetails?.additional_amount || 0) > 0 ? ('+₹ ' + numberFormat(viewBillDetails.additional_amount)) : '₹ 0.00'"></span>
                                     </div>
                                 </div>
                             </div>
                             <div class="flex justify-between items-center mt-3 px-2.5 py-2 rounded-lg bg-blue-50/70 border border-blue-100">
                                 <span class="text-[11px] font-extrabold text-slate-700">Net Approved Payable:</span>
-                                <span class="text-xs font-mono font-black text-blue-800" x-text="'₹ ' + numberFormat(viewBillDetails?.net_approved || 0)"></span>
+                                <span class="text-xs font-mono font-black text-blue-800 cursor-help" :data-amt-words="Number(viewBillDetails?.net_approved || 0)" x-text="'₹ ' + numberFormat(viewBillDetails?.net_approved || 0)"></span>
                             </div>
                         </div>
 
@@ -730,11 +731,11 @@
                                 <div class="space-y-2.5">
                                     <div class="flex justify-between items-center">
                                         <span class="text-[11px] font-semibold text-slate-600">Total Paid Amount:</span>
-                                        <span class="text-xs font-mono font-black text-emerald-700" x-text="'₹ ' + numberFormat(viewBillDetails?.paid_amount || 0)"></span>
+                                        <span class="text-xs font-mono font-black text-emerald-700 cursor-help" :data-amt-words="Number(viewBillDetails?.paid_amount || 0)" x-text="'₹ ' + numberFormat(viewBillDetails?.paid_amount || 0)"></span>
                                     </div>
                                     <div class="flex justify-between items-center">
                                         <span class="text-[11px] font-semibold text-slate-600">Balance Due:</span>
-                                        <span class="text-xs font-mono font-black" :class="(viewBillDetails?.balance_amount || 0) <= 0.001 ? 'text-slate-500' : 'text-rose-700'" x-text="'₹ ' + numberFormat(viewBillDetails?.balance_amount || 0)"></span>
+                                        <span class="text-xs font-mono font-black cursor-help" :data-amt-words="Number(viewBillDetails?.balance_amount || 0)" :class="(viewBillDetails?.balance_amount || 0) <= 0.001 ? 'text-slate-500' : 'text-rose-700'" x-text="'₹ ' + numberFormat(viewBillDetails?.balance_amount || 0)"></span>
                                     </div>
                                 </div>
                             </div>
@@ -795,7 +796,9 @@
                                                     <span class="text-slate-400 font-mono text-[10.5px]" x-text="pay.voucher_no"></span>
                                                 </template>
                                             </td>
-                                            <td class="px-3.5 py-2.5 text-right font-mono font-black text-emerald-700" x-text="'₹ ' + numberFormat(pay.amount)"></td>
+                                            <td class="px-3.5 py-2.5 text-right font-mono font-black text-emerald-700">
+                                                <span class="cursor-help" :data-amt-words="Number(pay.amount || 0)" x-text="'₹ ' + numberFormat(pay.amount)"></span>
+                                            </td>
                                         </tr>
                                     </template>
                                 </tbody>
@@ -1141,12 +1144,12 @@
 
                         <div class="border-l sm:border-l-0 sm:border-r border-slate-200 pl-3 sm:pl-0 sm:pr-3">
                             <span class="block text-[9px] font-bold text-slate-400 uppercase tracking-wider">GROSS CLAIMED</span>
-                            <span class="text-xs font-mono font-extrabold text-slate-900 truncate block mt-0.5" x-text="selectedBill ? '₹ ' + numberFormat(selectedBill.gross_amount) : '₹ 0.00'"></span>
+                            <span class="text-xs font-mono font-extrabold text-slate-900 truncate inline-block mt-0.5 cursor-help" :data-amt-words="Number(selectedBill ? selectedBill.gross_amount : 0)" x-text="selectedBill ? '₹ ' + numberFormat(selectedBill.gross_amount) : '₹ 0.00'"></span>
                         </div>
 
                         <div class="border-t sm:border-t-0 sm:border-r border-slate-200 pt-1 sm:pt-0 sm:pr-3">
                             <span class="block text-[9px] font-bold text-[#7a671b] uppercase tracking-wider">AFTER CORRECTION</span>
-                            <span class="text-xs font-mono font-extrabold text-[#a38c29] truncate block mt-0.5" x-text="'₹ ' + numberFormat(calculatedAfterCorrection)"></span>
+                            <span class="text-xs font-mono font-extrabold text-[#a38c29] truncate inline-block mt-0.5 cursor-help" :data-amt-words="Number(calculatedAfterCorrection || 0)" x-text="'₹ ' + numberFormat(calculatedAfterCorrection)"></span>
                         </div>
 
                         <div class="border-t sm:border-t-0 border-l sm:border-l-0 border-slate-200 pt-1 sm:pt-0 pl-3 sm:pl-0">
@@ -1266,7 +1269,7 @@
                             </label>
                             <div class="w-full h-[38px] pl-7 pr-3 bg-slate-100/90 border border-slate-200 rounded-xl text-xs font-mono font-bold text-slate-800 flex items-center shadow-2xs relative">
                                 <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400 text-xs font-extrabold">₹</span>
-                                <span x-text="numberFormat(calculatedAfterCorrection)"></span>
+                                <span class="cursor-help" :data-amt-words="Number(calculatedAfterCorrection || 0)" x-text="numberFormat(calculatedAfterCorrection)"></span>
                             </div>
                             <p class="mt-0.5 text-[9.5px] font-medium text-slate-400 h-3.5 flex items-center">Gross Claimed − Correction Deduction</p>
                             <div x-show="calculatedAfterCorrection > 0" class="text-[10px] text-amber-800 font-extrabold capitalize mt-1.5 px-2.5 py-1 rounded-lg bg-amber-50/90 border border-amber-200/80 tracking-wide transition-all leading-snug break-words block w-full shadow-xs" x-text="window.convertNumberToWords ? window.convertNumberToWords(calculatedAfterCorrection) : ''"></div>
@@ -1311,7 +1314,7 @@
 
                             <div class="w-full h-[38px] pl-7 pr-3 bg-gradient-to-r from-amber-50/60 via-white to-amber-50/40 border-2 border-[#a38c29] rounded-xl text-xs font-mono font-bold text-slate-900 flex items-center justify-between shadow-2xs relative">
                                 <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#a38c29] text-xs font-extrabold">₹</span>
-                                <span class="text-sm sm:text-[15px] font-mono font-black text-slate-900" x-text="numberFormat(calculatedNet)"></span>
+                                <span class="text-sm sm:text-[15px] font-mono font-black text-slate-900 cursor-help" :data-amt-words="Number(calculatedNet || 0)" x-text="numberFormat(calculatedNet)"></span>
                                 <span class="px-2 py-0.5 rounded text-[8.5px] font-extrabold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 shadow-2xs flex items-center gap-1">
                                     <svg class="w-2.5 h-2.5 text-emerald-600 stroke-[3]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
                                     Approved
@@ -1953,24 +1956,15 @@ function raBillVerification() {
             };
         },
 
-        async exportPdf(theme = 'classic') {
+        exportPdf(theme = 'classic') {
             try {
                 const list = this.getFilteredBills();
                 if (!list || list.length === 0) {
                     alert('No records available to export for the current filters.');
                     return;
                 }
-                if (!window.ErpPdfReport || typeof window.ErpPdfReport.generate !== 'function') {
-                    alert('PDF generator is still loading. Please try again in a moment.');
-                    return;
-                }
 
-                const { activeProjName, baseFilename } = this.resolveExportProjectAndTitle(list);
-
-                const fmtNum = (n) => (parseFloat(n) || 0).toLocaleString('en-IN', {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2
-                });
+                const { activeProjName } = this.resolveExportProjectAndTitle(list);
 
                 let totalGross = 0;
                 let totalCorr = 0;
@@ -1979,7 +1973,7 @@ function raBillVerification() {
                 let totalNet = 0;
                 let overdueCount = 0;
 
-                const rows = list.map((b, idx) => {
+                const billsPayload = list.map((b) => {
                     const g = parseFloat(b.gross_amount) || 0;
                     const c = parseFloat(b.correction_amount) || 0;
                     const ac = parseFloat(b.after_correction) || 0;
@@ -1995,82 +1989,63 @@ function raBillVerification() {
                     if (od > 0) overdueCount++;
 
                     return {
-                        sl: String(idx + 1),
-                        bill_no: b.ra_bill_number || '—',
-                        contractor: b.contractor_name || '—',
-                        project: b.project_name || '—',
+                        ra_bill_number: b.ra_bill_number || '—',
+                        contractor_name: b.contractor_name || '—',
+                        project_name: b.project_name || '—',
                         submit_date: b.submit_date || '—',
-                        gross: fmtNum(g),
-                        deduct: c > 0 ? ('-' + fmtNum(c)) : '0.00',
-                        after_corr: fmtNum(ac),
-                        addl: addl > 0 ? fmtNum(addl) : '0.00',
-                        net: fmtNum(net),
+                        gross_amount: g,
+                        correction_amount: c,
+                        after_correction: ac,
+                        additional_amount: addl,
+                        net_approved_amount: net,
                         due_date: b.due_date || '—',
                         verified_date: b.verified_date || '—',
-                        engineer: b.engineer_name || '—',
-                        bank: b.bank_name || '—',
-                        status: b.status_label || 'SUBMITTED',
-                        overdue: String(od)
+                        engineer_name: b.engineer_name || '—',
+                        bank_name: b.bank_name || '—',
+                        status_label: b.status_label || 'SUBMITTED',
+                        overdue_days: od
                     };
                 });
 
-                await window.ErpPdfReport.generate({
-                    orientation: 'landscape',
-                    organizationName: @js(config('app.name')),
-                    showHeaderEyebrow: false,
-                    title: 'CONTRACTOR RA PROGRESS BILLS & VERIFICATION REGISTER',
-                    projectName: activeProjName,
-                    filename: baseFilename,
-                    columns: [
-                        { header: 'SL NO',                     dataKey: 'sl',            align: 'center', width: 8 },
-                        { header: 'RA BILL NO',                dataKey: 'bill_no',       align: 'center', width: 11 },
-                        { header: 'CONTRACTOR NAME',           dataKey: 'contractor',    align: 'left',   width: 24 },
-                        { header: 'SITE PROJECT',              dataKey: 'project',       align: 'left',   width: 18.5 },
-                        { header: 'SUBMIT DATE',               dataKey: 'submit_date',   align: 'center', width: 17.5 },
-                        { header: 'RA BILL AMOUNT (Rs.)',      dataKey: 'gross',         align: 'center', width: 20 },
-                        { header: 'CORRECTION / DEDUCT. (Rs.)', dataKey: 'deduct',       align: 'center', width: 20 },
-                        { header: 'AFTER CORRECTION (Rs.)',    dataKey: 'after_corr',    align: 'center', width: 20 },
-                        { header: 'ADDITIONAL AMOUNT (Rs.)',   dataKey: 'addl',          align: 'center', width: 19 },
-                        { header: 'NET RA PAYABLE (Rs.)',      dataKey: 'net',           align: 'center', width: 20.5 },
-                        { header: 'DUE DATE',                  dataKey: 'due_date',      align: 'center', width: 17.5 },
-                        { header: 'VERIFIED DATE',             dataKey: 'verified_date', align: 'center', width: 17.5 },
-                        { header: 'VERIFYING ENGINEER',        dataKey: 'engineer',      align: 'center', width: 20.5 },
-                        { header: 'BANK',                      dataKey: 'bank',          align: 'center', width: 18 },
-                        { header: 'SIGN-OFF STATUS',           dataKey: 'status',        align: 'center', width: 15 },
-                        { header: 'OVERDUE (DAYS)',            dataKey: 'overdue',       align: 'center', width: 14 }
-                    ],
-                    rows,
-                    summaryRow: [
-                        { content: 'TOTAL SUMMARY', colSpan: 5, styles: { halign: 'center', fontStyle: 'bold' } },
-                        { content: fmtNum(totalGross), styles: { halign: 'center', fontStyle: 'bold' } },
-                        { content: totalCorr > 0 ? ('-' + fmtNum(totalCorr)) : '0.00', styles: { halign: 'center', fontStyle: 'bold', textColor: [254, 226, 226] } },
-                        { content: fmtNum(totalAfterCorr), styles: { halign: 'center', fontStyle: 'bold' } },
-                        { content: fmtNum(totalAddl), styles: { halign: 'center', fontStyle: 'bold' } },
-                        { content: fmtNum(totalNet), styles: { halign: 'center', fontStyle: 'bold' } },
-                        { content: '', colSpan: 5 },
-                        { content: `${overdueCount} Overdue`, styles: { halign: 'center', fontStyle: 'bold' } }
-                    ],
-                    didParseCell(data) {
-                        if (data.section !== 'body') return;
-                        const key = data.column.dataKey;
-                        if (key === 'gross' || key === 'after_corr') {
-                            data.cell.styles.fontStyle = 'bold';
-                        } else if (key === 'deduct' && String(data.cell.raw).startsWith('-')) {
-                            data.cell.styles.textColor = [185, 28, 28];
-                            data.cell.styles.fontStyle = 'bold';
-                        } else if (key === 'net') {
-                            data.cell.styles.textColor = [30, 58, 138];
-                            data.cell.styles.fontStyle = 'bold';
-                        } else if (key === 'status') {
-                            data.cell.styles.fontStyle = 'bold';
-                            data.cell.styles.textColor = data.cell.raw === 'VERIFIED' ? [4, 120, 87] : [180, 83, 9];
-                        } else if (key === 'overdue') {
-                            const odVal = parseInt(data.cell.raw, 10) || 0;
-                            data.cell.styles.fontStyle = 'bold';
-                            data.cell.styles.textColor = odVal > 0 ? [190, 18, 60] : [4, 120, 87];
-                        }
+                const payload = {
+                    filters: {
+                        project_id: this.filterProjectId || '',
+                        project_name: activeProjName,
+                        contractor_id: this.filterContractorId || '',
+                        status: this.filterStatus || ''
+                    },
+                    bills: billsPayload,
+                    totals: {
+                        gross: totalGross,
+                        deductions: totalCorr,
+                        afterCorrection: totalAfterCorr,
+                        additional: totalAddl,
+                        net: totalNet,
+                        overdueCount: overdueCount
                     }
-                });
+                };
+
+                const form = document.createElement('form');
+                form.method = 'POST';
+                form.action = '{{ route('expenses.ra-bills.verification.export-pdf') }}';
+                form.target = '_blank';
+                form.style.display = 'none';
+
+                const tokenInput = document.createElement('input');
+                tokenInput.type = 'hidden';
+                tokenInput.name = '_token';
+                tokenInput.value = document.getElementsByName('csrf-token')[0]?.getAttribute('content') || '{{ csrf_token() }}';
+                form.appendChild(tokenInput);
+
+                const payloadInput = document.createElement('input');
+                payloadInput.type = 'hidden';
+                payloadInput.name = 'payload';
+                payloadInput.value = JSON.stringify(payload);
+                form.appendChild(payloadInput);
+
+                document.body.appendChild(form);
+                form.submit();
+                document.body.removeChild(form);
             } catch (err) {
                 console.error('Export PDF Error:', err);
                 alert('An error occurred during PDF export: ' + err.message);
@@ -2569,6 +2544,6 @@ function raBillVerification() {
     </table>
 </div>
 
-@include('partials.common-pdf-report')
+@include('partials.amount-words-tooltip')
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 @endsection
