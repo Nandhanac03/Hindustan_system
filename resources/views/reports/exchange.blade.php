@@ -235,11 +235,11 @@
                     </div>
                     <div class="px-3.5 py-2 bg-emerald-50 border border-emerald-250/20 rounded-xl text-left">
                         <span class="block text-[8px] font-black uppercase tracking-widest text-emerald-700">Total Transferred Equity</span>
-                        <span class="text-xs font-black text-emerald-900 font-mono">₹{{ number_format($exchangeChartData['total_equity'] ?? 0, 2) }}</span>
+                        <span class="text-xs font-black text-emerald-900 font-mono inline-block cursor-help" data-amt-words="{{ (float) ($exchangeChartData['total_equity'] ?? 0) }}">₹{{ number_format($exchangeChartData['total_equity'] ?? 0, 2) }}</span>
                     </div>
                     <div class="px-3.5 py-2 bg-slate-100 border border-slate-200 rounded-xl text-left">
                         <span class="block text-[8px] font-black uppercase tracking-widest text-slate-600">Total Contract Value</span>
-                        <span class="text-xs font-black text-slate-800 font-mono">₹{{ number_format($exchangeChartData['total_contract'] ?? 0, 2) }}</span>
+                        <span class="text-xs font-black text-slate-800 font-mono inline-block cursor-help" data-amt-words="{{ (float) ($exchangeChartData['total_contract'] ?? 0) }}">₹{{ number_format($exchangeChartData['total_contract'] ?? 0, 2) }}</span>
                     </div>
                 </div>
             </div>
@@ -271,7 +271,7 @@
 
             {{-- Filter, Print & Export Bar directly above Table (Web Only) --}}
             <div class="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs relative z-50 print:hidden">
-                @include('reports.partials.filter-bar', ['formId' => 'exchangeFilterForm', 'actionRoute' => route('reports.exchange_report'), 'exportLabel' => 'Export Exchanges', 'showProject' => true])
+                @include('reports.partials.filter-bar', ['formId' => 'exchangeFilterForm', 'actionRoute' => route('reports.exchange_report'), 'exportLabel' => 'Export Exchanges', 'showProject' => true, 'pdfUrl' => route('reports.exchange_report.export_pdf')])
             </div>
 
             {{-- Exchange Ledger Table Card --}}
@@ -501,12 +501,12 @@
 
                                 {{-- Equity Applied (Paid) --}}
                                 <td class="px-3 py-3 text-right font-mono font-bold text-emerald-700 whitespace-nowrap">
-                                    ₹{{ number_format($row->equity_paid ?? $row->transferred_equity ?? 0, 2) }}
+                                    <span class="inline-block cursor-help" data-amt-words="{{ (float) ($row->equity_paid ?? $row->transferred_equity ?? 0) }}">₹{{ number_format($row->equity_paid ?? $row->transferred_equity ?? 0, 2) }}</span>
                                 </td>
 
                                 {{-- Contract Value --}}
                                 <td class="px-3 py-3 text-right font-mono font-bold text-slate-900 whitespace-nowrap">
-                                    ₹{{ number_format($row->new_unit_value ?? $row->total_amount ?? 0, 2) }}
+                                    <span class="inline-block cursor-help" data-amt-words="{{ (float) ($row->new_unit_value ?? $row->total_amount ?? 0) }}">₹{{ number_format($row->new_unit_value ?? $row->total_amount ?? 0, 2) }}</span>
                                 </td>
 
                                 {{-- Status --}}
@@ -643,11 +643,11 @@
                                 </div>
                                 <div>
                                     <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">ORIGINAL VALUE</span>
-                                    <span class="text-rose-600 font-extrabold font-mono text-xs block" x-text="fmtMoney(selectedExchangeSale?.old_unit?.original_value)"></span>
+                                    <span class="text-rose-600 font-extrabold font-mono text-xs inline-block cursor-help" :data-amt-words="selectedExchangeSale?.old_unit?.original_value || 0" x-text="fmtMoney(selectedExchangeSale?.old_unit?.original_value)"></span>
                                 </div>
                                 <div>
                                     <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">OLD CONTRACT PAID</span>
-                                    <span class="text-emerald-600 font-extrabold font-mono text-xs block" x-text="fmtMoney(selectedExchangeSale?.old_unit?.paid_amount)"></span>
+                                    <span class="text-emerald-600 font-extrabold font-mono text-xs inline-block cursor-help" :data-amt-words="selectedExchangeSale?.old_unit?.paid_amount || 0" x-text="fmtMoney(selectedExchangeSale?.old_unit?.paid_amount)"></span>
                                 </div>
                             </div>
                         </div>
@@ -669,11 +669,11 @@
                                 </div>
                                 <div>
                                     <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">NEW VALUE</span>
-                                    <span class="text-emerald-700 font-extrabold font-mono text-xs block" x-text="fmtMoney(selectedExchangeSale?.new_unit?.new_value)"></span>
+                                    <span class="text-emerald-700 font-extrabold font-mono text-xs inline-block cursor-help" :data-amt-words="selectedExchangeSale?.new_unit?.new_value || 0" x-text="fmtMoney(selectedExchangeSale?.new_unit?.new_value)"></span>
                                 </div>
                                 <div>
                                     <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">NEW CONTRACT PAID</span>
-                                    <span class="text-emerald-600 font-extrabold font-mono text-xs block" x-text="fmtMoney(selectedExchangeSale?.new_unit?.transferred_equity)"></span>
+                                    <span class="text-emerald-600 font-extrabold font-mono text-xs inline-block cursor-help" :data-amt-words="selectedExchangeSale?.new_unit?.transferred_equity || 0" x-text="fmtMoney(selectedExchangeSale?.new_unit?.transferred_equity)"></span>
                                 </div>
                             </div>
                         </div>
@@ -683,15 +683,15 @@
                     <div class="bg-white border border-slate-200/90 rounded-xl p-3 grid grid-cols-4 gap-3 divide-x divide-slate-100 shadow-2xs">
                         <div class="text-center">
                             <p class="text-[9px] font-bold text-slate-400 uppercase tracking-wider">OLD CONTRACT PAID</p>
-                            <p class="text-sm font-extrabold text-rose-600 font-mono mt-0.5" x-text="fmtMoney(selectedExchangeSale?.old_down_payment)"></p>
+                            <p class="text-sm font-extrabold text-rose-600 font-mono mt-0.5 inline-block cursor-help" :data-amt-words="selectedExchangeSale?.old_down_payment || 0" x-text="fmtMoney(selectedExchangeSale?.old_down_payment)"></p>
                         </div>
                         <div class="text-center px-2">
                             <p class="text-[9px] font-bold text-slate-400 uppercase tracking-wider">NEW CONTRACT PAID</p>
-                            <p class="text-sm font-extrabold text-blue-600 font-mono mt-0.5" x-text="fmtMoney(selectedExchangeSale?.new_down_payment)"></p>
+                            <p class="text-sm font-extrabold text-blue-600 font-mono mt-0.5 inline-block cursor-help" :data-amt-words="selectedExchangeSale?.new_down_payment || 0" x-text="fmtMoney(selectedExchangeSale?.new_down_payment)"></p>
                         </div>
                         <div class="text-center px-2">
                             <p class="text-[9px] font-bold text-slate-400 uppercase tracking-wider">TOTAL PAID</p>
-                            <p class="text-sm font-extrabold text-emerald-600 font-mono mt-0.5" x-text="fmtMoney(selectedExchangeSale?.paid_amount)"></p>
+                            <p class="text-sm font-extrabold text-emerald-600 font-mono mt-0.5 inline-block cursor-help" :data-amt-words="selectedExchangeSale?.paid_amount || 0" x-text="fmtMoney(selectedExchangeSale?.paid_amount)"></p>
                         </div>
                         <div class="text-center">
                             <p class="text-[9px] font-bold text-slate-400 uppercase tracking-wider">PAYABLE / REFUNDABLE</p>
@@ -736,7 +736,7 @@
                                         </div>
                                         <div>
                                             <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">OLD CONTRACT VALUE</span>
-                                            <span class="font-extrabold text-slate-900 font-mono text-xs block truncate" x-text="fmtMoney(selectedExchangeSale?.snapshot?.old_contract_value)"></span>
+                                            <span class="font-extrabold text-slate-900 font-mono text-xs inline-block truncate cursor-help" :data-amt-words="selectedExchangeSale?.snapshot?.old_contract_value || 0" x-text="fmtMoney(selectedExchangeSale?.snapshot?.old_contract_value)"></span>
                                         </div>
                                     </div>
                                 </div>
@@ -751,11 +751,11 @@
                                     <div class="grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs">
                                         <div>
                                             <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">OLD CONTRACT PAID</span>
-                                            <span class="font-extrabold text-rose-600 font-mono text-xs block truncate" x-text="fmtMoney(selectedExchangeSale?.old_down_payment)"></span>
+                                            <span class="font-extrabold text-rose-600 font-mono text-xs inline-block truncate cursor-help" :data-amt-words="selectedExchangeSale?.old_down_payment || 0" x-text="fmtMoney(selectedExchangeSale?.old_down_payment)"></span>
                                         </div>
                                         <div>
                                             <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">NEW CONTRACT PAID</span>
-                                            <span class="font-extrabold text-blue-600 font-mono text-xs block truncate" x-text="fmtMoney(selectedExchangeSale?.new_down_payment)"></span>
+                                            <span class="font-extrabold text-blue-600 font-mono text-xs inline-block truncate cursor-help" :data-amt-words="selectedExchangeSale?.new_down_payment || 0" x-text="fmtMoney(selectedExchangeSale?.new_down_payment)"></span>
                                         </div>
                                         <div>
                                             <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">CARRIED FORWARD</span>
@@ -842,7 +842,7 @@
                                                                     <span x-text="inst.status"></span>
                                                                 </span>
                                                             </td>
-                                                            <td class="py-2 px-3.5 text-right font-extrabold text-slate-900 font-mono text-xs" x-text="fmtMoney(inst.amount)"></td>
+                                                            <td class="py-2 px-3.5 text-right font-extrabold text-slate-900 font-mono text-xs"><span class="inline-block cursor-help" :data-amt-words="inst.amount" x-text="fmtMoney(inst.amount)"></span></td>
                                                         </tr>
                                                     </template>
                                                     <template x-if="!selectedExchangeSale?.snapshot?.installments || selectedExchangeSale?.snapshot?.installments?.length === 0">
@@ -884,7 +884,7 @@
                                                             <td class="py-2 px-3.5 font-bold text-slate-800" x-text="r.payment_mode || '—'"></td>
                                                             <td class="py-2 px-3.5 font-mono text-slate-600 text-[11px]" x-text="r.reference_no || '—'"></td>
                                                             <td class="py-2 px-3.5 text-slate-700" x-text="r.bank_name || '—'"></td>
-                                                            <td class="py-2 px-3.5 text-right font-extrabold text-emerald-600 font-mono text-xs" x-text="fmtMoney(r.amount)"></td>
+                                                            <td class="py-2 px-3.5 text-right font-extrabold text-emerald-600 font-mono text-xs"><span class="inline-block cursor-help" :data-amt-words="r.amount" x-text="fmtMoney(r.amount)"></span></td>
                                                         </tr>
                                                     </template>
                                                     <template x-if="!selectedExchangeSale?.snapshot?.receipts || selectedExchangeSale?.snapshot?.receipts?.length === 0">
@@ -1012,5 +1012,6 @@
 </div>
 
 @include('reports.partials.script')
+@include('partials.amount-words-tooltip')
 
 </x-erp-layout>

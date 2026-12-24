@@ -93,7 +93,7 @@
                 </span>
             </div>
             <div class="relative z-10 mt-1">
-                <span class="text-2xl font-black text-emerald-600 font-mono tracking-tight block group-hover:text-emerald-700 transition-colors duration-300" x-text="fmt(getReturnStats().returnAmount)">₹0.00</span>
+                <span class="text-2xl font-black text-emerald-600 font-mono tracking-tight inline-block cursor-help group-hover:text-emerald-700 transition-colors duration-300" :data-amt-words="getReturnStats().returnAmount" x-text="fmt(getReturnStats().returnAmount)">₹0.00</span>
                 <p class="text-[10px] text-slate-400 mt-1.5 font-normal">Gross value of cancelled bookings</p>
             </div>
         </div>
@@ -112,7 +112,7 @@
                 </span>
             </div>
             <div class="relative z-10 mt-1">
-                <span class="text-2xl font-black text-amber-600 font-mono tracking-tight block group-hover:text-amber-700 transition-colors duration-300" x-text="fmt(getReturnStats().payableToCustomer)">₹0.00</span>
+                <span class="text-2xl font-black text-amber-600 font-mono tracking-tight inline-block cursor-help group-hover:text-amber-700 transition-colors duration-300" :data-amt-words="getReturnStats().payableToCustomer" x-text="fmt(getReturnStats().payableToCustomer)">₹0.00</span>
                 <p class="text-[10px] text-slate-400 mt-1.5 font-normal">Pending refund payout to customer</p>
             </div>
         </div>
@@ -131,7 +131,7 @@
                 </span>
             </div>
             <div class="relative z-10 mt-1">
-                <span class="text-2xl font-black text-rose-600 font-mono tracking-tight block group-hover:text-rose-700 transition-colors duration-300" x-text="fmt(getReturnStats().receivableFromCustomer)">₹0.00</span>
+                <span class="text-2xl font-black text-rose-600 font-mono tracking-tight inline-block cursor-help group-hover:text-rose-700 transition-colors duration-300" :data-amt-words="getReturnStats().receivableFromCustomer" x-text="fmt(getReturnStats().receivableFromCustomer)">₹0.00</span>
                 <p class="text-[10px] text-slate-400 mt-1.5 font-normal">Pending fee & charges to be recovered</p>
             </div>
         </div>
@@ -322,20 +322,24 @@
                             <td class="px-3 py-2.5 text-left" x-text="formatSaleUnits(sale) || 'N/A'"></td>
                             <td class="px-3 py-2.5 text-left font-bold text-slate-900" x-text="sale.customer ? sale.customer.name : 'N/A'"></td>
                             <td class="px-3 py-2.5 text-left" x-text="sale.status === 'cancelled' ? 'Cancellation' : 'Return'"></td>
-                            <td class="px-3 py-2.5 text-right font-mono text-slate-900" x-text="fmt(sale.total_amount)"></td>
+                            <td class="px-3 py-2.5 text-right font-mono text-slate-900">
+                                <span class="inline-block cursor-help" :data-amt-words="sale.total_amount" x-text="fmt(sale.total_amount)"></span>
+                            </td>
                             <td class="px-3 py-2.5 text-left">
                                 <template x-if="sale.status === 'returned' || sale.status === 'cancelled'">
                                     <div>
                                         <template x-if="getRefundDue(sale) > 0">
                                             <div>
-                                                <span class="text-orange-600 font-bold block" x-text="'Payable (' + fmt(getRemainingRefund(sale)) + ')'"></span>
+                                                <span class="text-orange-600 font-bold inline-block cursor-help" :data-amt-words="getRemainingRefund(sale)" x-text="'Payable (' + fmt(getRemainingRefund(sale)) + ')'"></span>
                                                 <template x-if="getRefundPaid(sale) > 0">
-                                                    <span class="text-[9px] text-slate-400 font-semibold block" x-text="'Paid: ' + fmt(getRefundPaid(sale)) + ' / Total: ' + fmt(getRefundDue(sale))"></span>
+                                                    <span class="text-[9px] text-slate-400 font-semibold block">
+                                                        Paid: <span class="cursor-help" :data-amt-words="getRefundPaid(sale)" x-text="fmt(getRefundPaid(sale))"></span> / Total: <span class="cursor-help" :data-amt-words="getRefundDue(sale)" x-text="fmt(getRefundDue(sale))"></span>
+                                                    </span>
                                                 </template>
                                             </div>
                                         </template>
                                         <template x-if="getRefundDue(sale) <= 0">
-                                            <span class="text-teal-600 font-bold" x-text="'Receivable (' + fmt(Math.max(0, parseFloat(sale.cancellation_fee) - getPaidTillDate(sale))) + ')'"></span>
+                                            <span class="text-teal-600 font-bold inline-block cursor-help" :data-amt-words="Math.max(0, parseFloat(sale.cancellation_fee) - getPaidTillDate(sale))" x-text="'Receivable (' + fmt(Math.max(0, parseFloat(sale.cancellation_fee) - getPaidTillDate(sale))) + ')'"></span>
                                         </template>
                                     </div>
                                 </template>
@@ -501,19 +505,19 @@
                                 <div class="grid grid-cols-3 md:grid-cols-4 gap-4 border-t border-slate-100 pt-4">
                                     <div>
                                         <div class="text-[10px] font-bold text-slate-500 mb-1 uppercase tracking-wider">Total Paid</div>
-                                        <div class="text-sm font-extrabold text-slate-800 font-mono" x-text="selectedReturnSale ? fmt(getPaidTillDate(selectedReturnSale)) : '—'"></div>
+                                        <div class="text-sm font-extrabold text-slate-800 font-mono inline-block cursor-help" :data-amt-words="selectedReturnSale ? getPaidTillDate(selectedReturnSale) : ''" x-text="selectedReturnSale ? fmt(getPaidTillDate(selectedReturnSale)) : '—'"></div>
                                     </div>
                                     <div class="border-l border-slate-100 pl-4">
                                         <div class="text-[10px] font-bold text-slate-500 mb-1 uppercase tracking-wider">Cancellation Fee</div>
-                                        <div class="text-sm font-extrabold text-red-600 font-mono" x-text="selectedReturnSale && selectedReturnSale.cancellation_fee ? '- ' + fmt(selectedReturnSale.cancellation_fee) : '- ₹0.00'"></div>
+                                        <div class="text-sm font-extrabold text-red-600 font-mono inline-block cursor-help" :data-amt-words="selectedReturnSale && selectedReturnSale.cancellation_fee ? selectedReturnSale.cancellation_fee : 0" x-text="selectedReturnSale && selectedReturnSale.cancellation_fee ? '- ' + fmt(selectedReturnSale.cancellation_fee) : '- ₹0.00'"></div>
                                     </div>
                                     <div class="border-l border-slate-100 pl-4" x-show="selectedReturnSale && Number(selectedReturnSale.additional_refund_amount) > 0">
                                         <div class="text-[10px] font-bold text-slate-500 mb-1 uppercase tracking-wider">Additional Refund (Owner Approved)</div>
-                                        <div class="text-sm font-extrabold text-emerald-600 font-mono" x-text="selectedReturnSale ? ('+ ' + fmt(selectedReturnSale.additional_refund_amount || 0)) : ''"></div>
+                                        <div class="text-sm font-extrabold text-emerald-600 font-mono inline-block cursor-help" :data-amt-words="selectedReturnSale ? (selectedReturnSale.additional_refund_amount || 0) : 0" x-text="selectedReturnSale ? ('+ ' + fmt(selectedReturnSale.additional_refund_amount || 0)) : ''"></div>
                                     </div>
                                     <div class="border-l border-slate-100 pl-4">
                                         <div class="text-[10px] font-bold text-slate-500 mb-1 uppercase tracking-wider">Approved Refund Amount</div>
-                                        <div class="text-sm font-extrabold text-[#a38c29] font-mono" x-text="selectedReturnSale ? fmt(calculateApprovedRefund(selectedReturnSale)) : '—'"></div>
+                                        <div class="text-sm font-extrabold text-[#a38c29] font-mono inline-block cursor-help" :data-amt-words="selectedReturnSale ? calculateApprovedRefund(selectedReturnSale) : ''" x-text="selectedReturnSale ? fmt(calculateApprovedRefund(selectedReturnSale)) : '—'"></div>
                                     </div>
                                 </div>
                             </div>
@@ -545,7 +549,7 @@
                                 </div>
                                 <div>
                                     <div class="text-[10px] font-bold text-slate-500 mb-0.5 uppercase tracking-wider">Sale Amount</div>
-                                    <div class="text-xs font-bold text-slate-800 font-mono" x-text="selectedReturnSale ? fmt(selectedReturnSale.total_amount) : '—'"></div>
+                                    <div class="text-xs font-bold text-slate-800 font-mono inline-block cursor-help" :data-amt-words="selectedReturnSale ? selectedReturnSale.total_amount : ''" x-text="selectedReturnSale ? fmt(selectedReturnSale.total_amount) : '—'"></div>
                                 </div>
                                 <div>
                                     <div class="text-[10px] font-bold text-slate-500 mb-0.5 uppercase tracking-wider">Booked On</div>
@@ -605,7 +609,7 @@
                                 </div>
                                 <div>
                                     <div class="text-[10px] font-bold text-slate-500 mb-0.5 uppercase tracking-wider">Cancellation Fee Amount</div>
-                                    <div class="text-xs font-bold text-slate-800 font-mono" x-text="selectedReturnSale && selectedReturnSale.cancellation_fee ? fmt(selectedReturnSale.cancellation_fee) : '—'"></div>
+                                    <div class="text-xs font-bold text-slate-800 font-mono inline-block cursor-help" :data-amt-words="selectedReturnSale && selectedReturnSale.cancellation_fee ? selectedReturnSale.cancellation_fee : ''" x-text="selectedReturnSale && selectedReturnSale.cancellation_fee ? fmt(selectedReturnSale.cancellation_fee) : '—'"></div>
                                 </div>
                                 <div>
                                     <div class="text-[10px] font-bold text-slate-500 mb-0.5 uppercase tracking-wider">Deducted From Refund</div>
@@ -631,7 +635,7 @@
                                 </div>
                                 <div>
                                     <div class="text-[10px] font-bold text-slate-500 mb-0.5 uppercase tracking-wider">Refund Amount</div>
-                                    <div class="text-xs font-extrabold text-[#a38c29] font-mono" x-text="selectedReturnSale ? fmt(calculateApprovedRefund(selectedReturnSale)) : '—'"></div>
+                                    <div class="text-xs font-extrabold text-[#a38c29] font-mono inline-block cursor-help" :data-amt-words="selectedReturnSale ? calculateApprovedRefund(selectedReturnSale) : ''" x-text="selectedReturnSale ? fmt(calculateApprovedRefund(selectedReturnSale)) : '—'"></div>
                                 </div>
                                 <div>
                                     <div class="text-[10px] font-bold text-slate-500 mb-0.5 uppercase tracking-wider">Bank Name</div>
@@ -686,8 +690,8 @@
                                                     <td class="px-3 py-1.5 text-slate-500" x-text="row.sl"></td>
                                                     <td class="px-3 py-1.5 text-slate-700" x-text="formatDate(row.date)"></td>
                                                     <td class="px-3 py-1.5 text-slate-700" x-text="row.payment_mode || '—'"></td>
-                                                    <td class="px-3 py-1.5 text-right font-mono font-bold text-teal-600" x-text="fmt(row.amount)"></td>
-                                                    <td class="px-3 py-1.5 text-right font-mono text-amber-600" x-text="fmt(row.balance)"></td>
+                                                    <td class="px-3 py-1.5 text-right font-mono font-bold text-teal-600"><span class="inline-block cursor-help" :data-amt-words="row.amount" x-text="fmt(row.amount)"></span></td>
+                                                    <td class="px-3 py-1.5 text-right font-mono text-amber-600"><span class="inline-block cursor-help" :data-amt-words="row.balance" x-text="fmt(row.balance)"></span></td>
                                                 </tr>
                                             </template>
                                         </tbody>
@@ -813,7 +817,7 @@
                         <div class="absolute -top-12 -left-12 w-32 h-32 bg-purple-500/10 rounded-full blur-2xl pointer-events-none"></div>
                         <div class="relative z-10 border-b md:border-b-0 md:border-r border-slate-700/50 pb-3 md:pb-0 md:pr-4 flex flex-col justify-center">
                             <span class="text-[9px] text-slate-400 font-bold uppercase tracking-wider">Total Paid</span>
-                            <span class="font-extrabold text-white text-base mt-1 block font-mono" x-text="fmt(getPaidTillDate(selectedReturnSale))"></span>
+                            <span class="font-extrabold text-white text-base mt-1 inline-block font-mono cursor-help" :data-amt-words="selectedReturnSale ? getPaidTillDate(selectedReturnSale) : 0" x-text="fmt(getPaidTillDate(selectedReturnSale))"></span>
                         </div>
                         <div class="relative z-10 border-b md:border-b-0 md:border-r border-slate-700/50 pb-3 md:pb-0 md:pr-4 flex flex-col justify-center items-center">
                             <span class="text-[9px] text-slate-400 font-bold uppercase tracking-wider">Cancellation Fee</span>
@@ -833,7 +837,7 @@
                         </div>
                         <div class="relative z-10 flex flex-col justify-center">
                             <span class="text-[9px] text-slate-400 font-bold uppercase tracking-wider">Approved Refund Amount</span>
-                            <span class="font-extrabold text-[#d9bf3b] text-base mt-1 block font-mono" x-text="fmt(calculateApprovedRefund(selectedReturnSale))"></span>
+                            <span class="font-extrabold text-[#d9bf3b] text-base mt-1 inline-block font-mono cursor-help" :data-amt-words="selectedReturnSale ? calculateApprovedRefund(selectedReturnSale) : 0" x-text="fmt(calculateApprovedRefund(selectedReturnSale))"></span>
                         </div>
                     </div>
 
@@ -1013,7 +1017,7 @@
                                             <td class="px-4 py-3 whitespace-nowrap">
                                                 <span class="inline-block px-2.5 py-1 rounded-lg bg-slate-100/80 border border-slate-200/60 text-xs font-semibold text-slate-800" x-text="getUnitsDisplay(sale)"></span>
                                             </td>
-                                            <td class="px-4 py-3 text-right font-mono font-extrabold text-slate-900 whitespace-nowrap" x-text="fmtIndian(sale.total_amount)"></td>
+                                            <td class="px-4 py-3 text-right font-mono font-extrabold text-slate-900 whitespace-nowrap"><span class="inline-block cursor-help" :data-amt-words="sale.total_amount" x-text="fmtIndian(sale.total_amount)"></span></td>
                                             <td class="px-4 py-3 text-right text-slate-500 font-medium whitespace-nowrap" x-text="formatDate(sale.agreement_date || sale.created_at)"></td>
                                         </tr>
                                     </template>
@@ -1052,11 +1056,11 @@
                                 </div>
                                 <div>
                                     <span class="text-[11px] font-medium text-slate-400 block">Sale Amount</span>
-                                    <span class="font-bold font-mono text-slate-800 block mt-0.5" x-text="newReturnSale ? fmtIndian(newReturnSale.total_amount) : '₹0.00'"></span>
+                                    <span class="font-bold font-mono text-slate-800 inline-block mt-0.5 cursor-help" :data-amt-words="newReturnSale ? newReturnSale.total_amount : 0" x-text="newReturnSale ? fmtIndian(newReturnSale.total_amount) : '₹0.00'"></span>
                                 </div>
                                 <div>
                                     <span class="text-[11px] font-medium text-slate-400 block">Total Paid</span>
-                                    <span class="font-bold font-mono text-emerald-600 block mt-0.5" x-text="newReturnSale ? fmtIndian(getPaidTillDate(newReturnSale)) : '₹0.00'"></span>
+                                    <span class="font-bold font-mono text-emerald-600 inline-block mt-0.5 cursor-help" :data-amt-words="newReturnSale ? getPaidTillDate(newReturnSale) : 0" x-text="newReturnSale ? fmtIndian(getPaidTillDate(newReturnSale)) : '₹0.00'"></span>
                                 </div>
                                 <div class="col-span-3 pt-0.5">
                                     <span class="text-[11px] font-medium text-slate-400 block">Booked On</span>
@@ -1075,16 +1079,16 @@
                                 <div class="space-y-2.5 text-xs">
                                     <div class="flex justify-between items-center">
                                         <span class="text-slate-500 font-medium">Total Paid</span>
-                                        <span class="font-bold font-mono text-slate-800" x-text="newReturnSale ? fmtIndian(getPaidTillDate(newReturnSale)) : '₹0.00'"></span>
+                                        <span class="font-bold font-mono text-slate-800 cursor-help" :data-amt-words="newReturnSale ? getPaidTillDate(newReturnSale) : 0" x-text="newReturnSale ? fmtIndian(getPaidTillDate(newReturnSale)) : '₹0.00'"></span>
                                     </div>
                                     <div class="flex justify-between items-center">
                                         <span class="text-slate-500 font-medium">Cancellation Fee</span>
-                                        <span class="font-bold font-mono text-rose-600" x-text="'- ' + fmtIndian(Number(returnForm.cancellation_fee) || 0)"></span>
+                                        <span class="font-bold font-mono text-rose-600 cursor-help" :data-amt-words="Number(returnForm.cancellation_fee) || 0" x-text="'- ' + fmtIndian(Number(returnForm.cancellation_fee) || 0)"></span>
                                     </div>
                                     <template x-if="Number(returnForm.additional_refund_amount) > 0">
                                         <div class="flex justify-between items-center">
                                             <span class="text-slate-500 font-medium">Additional Refund (Owner Approved)</span>
-                                            <span class="font-bold font-mono text-emerald-600" x-text="'+ ' + fmtIndian(Number(returnForm.additional_refund_amount) || 0)"></span>
+                                            <span class="font-bold font-mono text-emerald-600 cursor-help" :data-amt-words="Number(returnForm.additional_refund_amount) || 0" x-text="'+ ' + fmtIndian(Number(returnForm.additional_refund_amount) || 0)"></span>
                                         </div>
                                     </template>
                                 </div>
@@ -1092,7 +1096,7 @@
 
                             <div class="pt-3.5 border-t border-slate-200/80 flex items-center justify-between">
                                 <span class="text-xs font-bold text-[#a38c29] uppercase tracking-wide">Amount to be Refunded</span>
-                                <span class="text-base md:text-lg font-black font-mono text-[#a38c29]" x-text="fmtIndian(calculateApprovedRefund(newReturnSale))"></span>
+                                <span class="text-base md:text-lg font-black font-mono text-[#a38c29] cursor-help" :data-amt-words="newReturnSale ? calculateApprovedRefund(newReturnSale) : 0" x-text="fmtIndian(calculateApprovedRefund(newReturnSale))"></span>
                             </div>
                         </div>
                     </div>
@@ -1165,7 +1169,7 @@
                             </div>
                             <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between">
                                 <span class="text-xs font-bold text-slate-600">Net Refund Payable:</span>
-                                <span class="text-base font-extrabold font-mono text-[#a38c29]" x-text="fmtIndian(calculateApprovedRefund(newReturnSale))"></span>
+                                <span class="text-base font-extrabold font-mono text-[#a38c29] cursor-help" :data-amt-words="newReturnSale ? calculateApprovedRefund(newReturnSale) : 0" x-text="fmtIndian(calculateApprovedRefund(newReturnSale))"></span>
                             </div>
                         </div>
 
@@ -1235,25 +1239,25 @@
                             </div>
                             <div class="p-3 rounded-xl bg-white border border-slate-200/80 shadow-2xs">
                                 <span class="text-[9px] font-bold text-slate-400 uppercase tracking-widest block">Sale Amount</span>
-                                <span class="text-xs font-extrabold font-mono text-slate-800 mt-1 block" x-text="newReturnSale ? fmtIndian(newReturnSale.total_amount) : ''"></span>
+                                <span class="text-xs font-extrabold font-mono text-slate-800 mt-1 inline-block cursor-help" :data-amt-words="newReturnSale ? newReturnSale.total_amount : 0" x-text="newReturnSale ? fmtIndian(newReturnSale.total_amount) : ''"></span>
                             </div>
                             <div class="p-3 rounded-xl bg-white border border-slate-200/80 shadow-2xs">
                                 <span class="text-[9px] font-bold text-slate-400 uppercase tracking-widest block">Total Paid</span>
-                                <span class="text-xs font-extrabold font-mono text-emerald-600 mt-1 block" x-text="newReturnSale ? fmtIndian(getPaidTillDate(newReturnSale)) : ''"></span>
+                                <span class="text-xs font-extrabold font-mono text-emerald-600 mt-1 inline-block cursor-help" :data-amt-words="newReturnSale ? getPaidTillDate(newReturnSale) : 0" x-text="newReturnSale ? fmtIndian(getPaidTillDate(newReturnSale)) : ''"></span>
                             </div>
 
                             {{-- Row 2: 3 boxes (Cancellation Fee, Additional Refund, Approved Refund) --}}
                             <div class="p-3 rounded-xl bg-rose-50/60 border border-rose-200/60 shadow-2xs">
                                 <span class="text-[9px] font-bold text-rose-600 uppercase tracking-widest block">Cancellation Fee</span>
-                                <span class="text-xs font-extrabold font-mono text-rose-700 mt-1 block" x-text="'- ' + fmtIndian(Number(returnForm.cancellation_fee) || 0)"></span>
+                                <span class="text-xs font-extrabold font-mono text-rose-700 mt-1 inline-block cursor-help" :data-amt-words="Number(returnForm.cancellation_fee) || 0" x-text="'- ' + fmtIndian(Number(returnForm.cancellation_fee) || 0)"></span>
                             </div>
                             <div class="p-3 rounded-xl bg-emerald-50/60 border border-emerald-200/60 shadow-2xs">
                                 <span class="text-[9px] font-bold text-emerald-600 uppercase tracking-widest block">Additional Refund</span>
-                                <span class="text-xs font-extrabold font-mono text-emerald-700 mt-1 block" x-text="Number(returnForm.additional_refund_amount) > 0 ? ('+ ' + fmtIndian(Number(returnForm.additional_refund_amount) || 0)) : '+ ₹0.00'"></span>
+                                <span class="text-xs font-extrabold font-mono text-emerald-700 mt-1 inline-block cursor-help" :data-amt-words="Number(returnForm.additional_refund_amount) || 0" x-text="Number(returnForm.additional_refund_amount) > 0 ? ('+ ' + fmtIndian(Number(returnForm.additional_refund_amount) || 0)) : '+ ₹0.00'"></span>
                             </div>
                             <div class="p-3 rounded-xl bg-[#a38c29]/15 border border-[#a38c29]/40 shadow-2xs">
                                 <span class="text-[9px] font-extrabold text-[#a38c29] uppercase tracking-widest block">Approved Refund</span>
-                                <span class="text-xs font-black font-mono text-slate-900 mt-1 block" x-text="fmtIndian(calculateApprovedRefund(newReturnSale))"></span>
+                                <span class="text-xs font-black font-mono text-slate-900 mt-1 inline-block cursor-help" :data-amt-words="newReturnSale ? calculateApprovedRefund(newReturnSale) : 0" x-text="fmtIndian(calculateApprovedRefund(newReturnSale))"></span>
                             </div>
                         </div>
                     </div>
@@ -1372,7 +1376,7 @@
                 </span>
             </div>
             <div class="relative z-10 mt-1">
-                <span class="text-2xl font-black text-emerald-600 font-mono tracking-tight block group-hover:text-emerald-700 transition-colors duration-300" x-text="fmt(getExchangeStats().totalDiff)">₹0.00</span>
+                <span class="text-2xl font-black text-emerald-600 font-mono tracking-tight inline-block cursor-help group-hover:text-emerald-700 transition-colors duration-300" :data-amt-words="getExchangeStats().totalDiff" x-text="fmt(getExchangeStats().totalDiff)">₹0.00</span>
                 <p class="text-[10px] text-slate-400 mt-1.5 font-normal">Cumulative contract differential</p>
             </div>
         </div>
@@ -1391,7 +1395,7 @@
                 </span>
             </div>
             <div class="relative z-10 mt-1">
-                <span class="text-2xl font-black text-amber-600 font-mono tracking-tight block group-hover:text-amber-700 transition-colors duration-300" x-text="fmt(getExchangeStats().payableByCustomer)">₹0.00</span>
+                <span class="text-2xl font-black text-amber-600 font-mono tracking-tight inline-block cursor-help group-hover:text-amber-700 transition-colors duration-300" :data-amt-words="getExchangeStats().payableByCustomer" x-text="fmt(getExchangeStats().payableByCustomer)">₹0.00</span>
                 <p class="text-[10px] text-slate-400 mt-1.5 font-normal">Additional payment required</p>
             </div>
         </div>
@@ -1410,7 +1414,7 @@
                 </span>
             </div>
             <div class="relative z-10 mt-1">
-                <span class="text-2xl font-black text-rose-600 font-mono tracking-tight block group-hover:text-rose-700 transition-colors duration-300" x-text="fmt(getExchangeStats().refundableToCustomer)">₹0.00</span>
+                <span class="text-2xl font-black text-rose-600 font-mono tracking-tight inline-block cursor-help group-hover:text-rose-700 transition-colors duration-300" :data-amt-words="getExchangeStats().refundableToCustomer" x-text="fmt(getExchangeStats().refundableToCustomer)">₹0.00</span>
                 <p class="text-[10px] text-slate-400 mt-1.5 font-normal">Downgrade equity to refund</p>
             </div>
         </div>
@@ -1664,8 +1668,10 @@
 
                             {{-- Difference Amount (Contract Value Difference) --}}
                             <td class="px-4 py-3 text-left font-mono font-bold text-slate-900 whitespace-nowrap min-w-[210px]">
-                                <span class="text-[12px] font-black tracking-tight" x-text="sale.status === 'exchanged' ? fmt(getDifferenceAmount(sale)) : '—'"></span>
-                                <div class="text-[9.5px] text-slate-500 font-medium font-sans mt-0.5 tracking-tight" x-show="sale.status === 'exchanged'" x-text="'Diff: Old: ' + fmt(getOldUnitValue(sale)) + ' - New: ' + fmt(getNewUnitValue(sale))"></div>
+                                <span class="text-[12px] font-black tracking-tight inline-block cursor-help" :data-amt-words="sale.status === 'exchanged' ? getDifferenceAmount(sale) : ''" x-text="sale.status === 'exchanged' ? fmt(getDifferenceAmount(sale)) : '—'"></span>
+                                <div class="text-[9.5px] text-slate-500 font-medium font-sans mt-0.5 tracking-tight" x-show="sale.status === 'exchanged'">
+                                    Diff: Old: <span class="cursor-help" :data-amt-words="getOldUnitValue(sale)" x-text="fmt(getOldUnitValue(sale))"></span> - New: <span class="cursor-help" :data-amt-words="getNewUnitValue(sale)" x-text="fmt(getNewUnitValue(sale))"></span>
+                                </div>
                             </td>
 
                             {{-- Payable / Refundable (Net Balance after all Paid Amounts) --}}
@@ -1674,7 +1680,9 @@
                                     <div>
                                         <span :class="getExchangeNetDue(sale) > 0 ? 'text-orange-600 font-bold' : (getExchangeNetDue(sale) < 0 ? 'text-teal-600 font-bold' : 'text-slate-600 font-bold')"
                                               x-text="getExchangeStatusText(sale)"></span>
-                                        <div class="text-[9.5px] font-mono text-slate-500 font-medium" x-show="getExchangeNetDue(sale) !== 0" x-text="'Net: ' + fmt(Math.abs(getExchangeNetDue(sale)))"></div>
+                                        <div class="text-[9.5px] font-mono text-slate-500 font-medium" x-show="getExchangeNetDue(sale) !== 0">
+                                            Net: <span class="cursor-help" :data-amt-words="Math.abs(getExchangeNetDue(sale))" x-text="fmt(Math.abs(getExchangeNetDue(sale)))"></span>
+                                        </div>
                                     </div>
                                 </template>
                                 <template x-if="sale.status !== 'exchanged'">
@@ -1911,19 +1919,19 @@
                 <div class="bg-white border border-blue-100 rounded-xl p-3 grid grid-cols-2 sm:grid-cols-4 gap-3 divide-x divide-slate-100">
                     <div class="text-center">
                         <p class="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Old Contract Value</p>
-                        <p class="text-xs font-extrabold text-slate-700 font-mono mt-0.5" x-text="selectedExchangeSale ? fmt(selectedExchangeSale.total_amount) : '₹0.00'"></p>
+                        <p class="text-xs font-extrabold text-slate-700 font-mono mt-0.5 inline-block cursor-help" :data-amt-words="selectedExchangeSale ? selectedExchangeSale.total_amount : 0" x-text="selectedExchangeSale ? fmt(selectedExchangeSale.total_amount) : '₹0.00'"></p>
                     </div>
                     <div class="text-center px-1">
                         <p class="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Paid Amount</p>
-                        <p class="text-xs font-extrabold text-emerald-700 font-mono mt-0.5" x-text="fmt(exchangeForm.equity_applied)"></p>
+                        <p class="text-xs font-extrabold text-emerald-700 font-mono mt-0.5 inline-block cursor-help" :data-amt-words="exchangeForm.equity_applied || 0" x-text="fmt(exchangeForm.equity_applied)"></p>
                     </div>
                     <div class="text-center px-1">
                         <p class="text-[9px] font-bold text-slate-400 uppercase tracking-wider">New Contract Value</p>
-                        <p class="text-xs font-extrabold text-slate-800 font-mono mt-0.5" x-text="fmt(exchangeForm.new_unit_value)"></p>
+                        <p class="text-xs font-extrabold text-slate-800 font-mono mt-0.5 inline-block cursor-help" :data-amt-words="exchangeForm.new_unit_value || 0" x-text="fmt(exchangeForm.new_unit_value)"></p>
                     </div>
                     <div class="text-center">
                         <p class="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Differential Due</p>
-                        <p class="text-xs font-extrabold text-blue-700 font-mono mt-0.5" x-text="fmt(calculateDifferentialDue())"></p>
+                        <p class="text-xs font-extrabold text-blue-700 font-mono mt-0.5 inline-block cursor-help" :data-amt-words="calculateDifferentialDue()" x-text="fmt(calculateDifferentialDue())"></p>
                     </div>
                 </div>
 
@@ -2153,7 +2161,7 @@
                                             <td class="px-4 py-3 whitespace-nowrap">
                                                 <span class="inline-block px-2.5 py-1 rounded-lg bg-slate-100/80 border border-slate-200/60 text-xs font-semibold text-slate-800" x-text="getUnitsDisplay(sale)"></span>
                                             </td>
-                                            <td class="px-4 py-3 text-right font-mono font-extrabold text-slate-900 whitespace-nowrap" x-text="fmtIndian(sale.total_amount)"></td>
+                                            <td class="px-4 py-3 text-right font-mono font-extrabold text-slate-900 whitespace-nowrap"><span class="inline-block cursor-help" :data-amt-words="sale.total_amount" x-text="fmtIndian(sale.total_amount)"></span></td>
                                             <td class="px-4 py-3 text-right text-slate-500 font-mono text-xs whitespace-nowrap" x-text="formatDate(sale.agreement_date || sale.created_at)"></td>
                                         </tr>
                                     </template>
@@ -2397,7 +2405,7 @@
                                     </div>
                                     <div class="space-y-1">
                                         <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Total Payable</label>
-                                        <div class="text-lg sm:text-xl font-black text-indigo-700 font-mono py-1.5" x-text="'₹' + Number(exchangeForm.new_unit_value || 0).toLocaleString()"></div>
+                                        <div class="text-lg sm:text-xl font-black text-indigo-700 font-mono py-1.5 inline-block cursor-help" :data-amt-words="exchangeForm.new_unit_value || 0" x-text="'₹' + Number(exchangeForm.new_unit_value || 0).toLocaleString()"></div>
                                     </div>
                                 </div>
                             </div>
@@ -2412,7 +2420,8 @@
                                         <span class="text-[9px] font-extrabold text-slate-500 uppercase tracking-wider">Old Contract Value</span>
                                         <span class="w-5 h-5 rounded-md bg-slate-100 text-slate-500 flex items-center justify-center text-[10px] font-bold">₹</span>
                                     </div>
-                                    <div class="text-sm sm:text-base font-black text-slate-800 font-mono tracking-tight"
+                                    <div class="text-sm sm:text-base font-black text-slate-800 font-mono tracking-tight inline-block cursor-help"
+                                         :data-amt-words="selectedExchangeSale.total_amount || selectedExchangeSale.sale_amount || 0"
                                          x-text="fmt(selectedExchangeSale.total_amount || selectedExchangeSale.sale_amount)"></div>
                                     <div class="text-[9px] text-slate-400 mt-1 font-medium">Original Agreement Value</div>
                                 </div>
@@ -2423,7 +2432,8 @@
                                         <span class="text-[9px] font-extrabold text-emerald-700 uppercase tracking-wider">Old Paid (Transferred)</span>
                                         <span class="w-5 h-5 rounded-md bg-emerald-100 text-emerald-700 flex items-center justify-center text-[10px] font-bold">✓</span>
                                     </div>
-                                    <div class="text-sm sm:text-base font-black text-emerald-700 font-mono tracking-tight"
+                                    <div class="text-sm sm:text-base font-black text-emerald-700 font-mono tracking-tight inline-block cursor-help"
+                                         :data-amt-words="exchangeForm.equity_applied || 0"
                                          x-text="fmt(exchangeForm.equity_applied)"></div>
                                     <div class="text-[9px] text-emerald-600 font-semibold mt-1">Carried Forward Equity</div>
                                 </div>
@@ -2434,7 +2444,8 @@
                                         <span class="text-[9px] font-extrabold text-slate-500 uppercase tracking-wider">New Contract Value</span>
                                         <span class="w-5 h-5 rounded-md bg-slate-100 text-slate-500 flex items-center justify-center text-[10px] font-bold">★</span>
                                     </div>
-                                    <div class="text-sm sm:text-base font-black text-slate-800 font-mono tracking-tight"
+                                    <div class="text-sm sm:text-base font-black text-slate-800 font-mono tracking-tight inline-block cursor-help"
+                                         :data-amt-words="exchangeForm.new_unit_value || 0"
                                          x-text="fmt(exchangeForm.new_unit_value)"></div>
                                     <div class="text-[9px] text-slate-400 mt-1 font-medium">New Total Agreement Value</div>
                                 </div>
@@ -2445,7 +2456,8 @@
                                         <span class="text-[9px] font-extrabold text-indigo-700 uppercase tracking-wider">Remaining Balance Due</span>
                                         <span class="w-5 h-5 rounded-md bg-indigo-100 text-indigo-700 flex items-center justify-center text-[10px] font-bold">⏳</span>
                                     </div>
-                                    <div class="text-sm sm:text-base font-black text-indigo-700 font-mono tracking-tight"
+                                    <div class="text-sm sm:text-base font-black text-indigo-700 font-mono tracking-tight inline-block cursor-help"
+                                         :data-amt-words="calculateDifferentialDue()"
                                          x-text="fmt(calculateDifferentialDue())"></div>
                                     <div class="text-[9px] text-indigo-600 font-semibold mt-1">Pending Net Differential</div>
                                 </div>
@@ -2457,7 +2469,7 @@
                                     <span>Formula: New Contract Value (<span class="font-bold text-slate-700" x-text="'₹' + Number(exchangeForm.new_unit_value || 0).toLocaleString()"></span>) − Old Paid Equity (<span class="font-bold text-emerald-700" x-text="'₹' + Number(exchangeForm.equity_applied || 0).toLocaleString()"></span>)</span>
                                 </span>
                                 <span class="font-extrabold text-indigo-700 font-mono bg-indigo-100/70 px-2.5 py-1 rounded-lg border border-indigo-200 text-xs">
-                                    Net Due: <span x-text="fmt(calculateDifferentialDue())"></span>
+                                    Net Due: <span class="cursor-help" :data-amt-words="calculateDifferentialDue()" x-text="fmt(calculateDifferentialDue())"></span>
                                 </span>
                             </div>
                         </div>
@@ -2771,11 +2783,11 @@
                                 </div>
                                 <div>
                                     <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">ORIGINAL VALUE</span>
-                                    <span class="text-rose-600 font-extrabold font-mono text-xs block" x-text="viewExchangeSale ? fmt(getOldUnitValue(viewExchangeSale)) : '—'"></span>
+                                    <span class="text-rose-600 font-extrabold font-mono text-xs inline-block cursor-help" :data-amt-words="viewExchangeSale ? getOldUnitValue(viewExchangeSale) : ''" x-text="viewExchangeSale ? fmt(getOldUnitValue(viewExchangeSale)) : '—'"></span>
                                 </div>
                                 <div>
                                     <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">OLD PAID (EQUITY)</span>
-                                    <span class="text-emerald-600 font-extrabold font-mono text-xs block" x-text="viewExchangeSale ? fmt(getOldUnitPaidAmount(viewExchangeSale)) : '—'"></span>
+                                    <span class="text-emerald-600 font-extrabold font-mono text-xs inline-block cursor-help" :data-amt-words="viewExchangeSale ? getOldUnitPaidAmount(viewExchangeSale) : ''" x-text="viewExchangeSale ? fmt(getOldUnitPaidAmount(viewExchangeSale)) : '—'"></span>
                                 </div>
                             </div>
                         </div>
@@ -2797,11 +2809,11 @@
                                 </div>
                                 <div>
                                     <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">NEW VALUE</span>
-                                    <span class="text-emerald-700 font-extrabold font-mono text-xs block" x-text="fmt(getNewUnitValue(viewExchangeSale))"></span>
+                                    <span class="text-emerald-700 font-extrabold font-mono text-xs inline-block cursor-help" :data-amt-words="getNewUnitValue(viewExchangeSale)" x-text="fmt(getNewUnitValue(viewExchangeSale))"></span>
                                 </div>
                                 <div>
                                     <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">NEW PAID (DOWN PMT)</span>
-                                    <span class="text-emerald-600 font-extrabold font-mono text-xs block" x-text="viewExchangeSale ? fmt(getNewUnitDirectPaidAmount(viewExchangeSale)) : '—'"></span>
+                                    <span class="text-emerald-600 font-extrabold font-mono text-xs inline-block cursor-help" :data-amt-words="viewExchangeSale ? getNewUnitDirectPaidAmount(viewExchangeSale) : ''" x-text="viewExchangeSale ? fmt(getNewUnitDirectPaidAmount(viewExchangeSale)) : '—'"></span>
                                 </div>
                             </div>
                         </div>
@@ -2811,22 +2823,22 @@
                     <div class="bg-white border border-slate-200/90 rounded-xl p-3 grid grid-cols-2 sm:grid-cols-4 gap-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-100 shadow-2xs">
                         <div class="text-center">
                             <p class="text-[9px] font-bold text-slate-400 uppercase tracking-wider">OLD PAID AMOUNT</p>
-                            <p class="text-sm font-extrabold text-amber-600 font-mono mt-0.5" x-text="viewExchangeSale ? fmt(getOldUnitPaidAmount(viewExchangeSale)) : '₹0.00'"></p>
-                            <span class="text-[8.5px] text-slate-400 font-medium">Carried Forward</span>
+                            <p class="text-sm font-extrabold text-amber-600 font-mono mt-0.5 inline-block cursor-help" :data-amt-words="viewExchangeSale ? getOldUnitPaidAmount(viewExchangeSale) : 0" x-text="viewExchangeSale ? fmt(getOldUnitPaidAmount(viewExchangeSale)) : '₹0.00'"></p>
+                            <span class="text-[8.5px] text-slate-400 font-medium block">Carried Forward</span>
                         </div>
                         <div class="text-center px-1">
                             <p class="text-[9px] font-bold text-slate-400 uppercase tracking-wider">NEW PAID AMOUNT</p>
-                            <p class="text-sm font-extrabold text-blue-600 font-mono mt-0.5" x-text="viewExchangeSale ? fmt(getNewUnitDirectPaidAmount(viewExchangeSale)) : '₹0.00'"></p>
-                            <span class="text-[8.5px] text-slate-400 font-medium">New Down Payment</span>
+                            <p class="text-sm font-extrabold text-blue-600 font-mono mt-0.5 inline-block cursor-help" :data-amt-words="viewExchangeSale ? getNewUnitDirectPaidAmount(viewExchangeSale) : 0" x-text="viewExchangeSale ? fmt(getNewUnitDirectPaidAmount(viewExchangeSale)) : '₹0.00'"></p>
+                            <span class="text-[8.5px] text-slate-400 font-medium block">New Down Payment</span>
                         </div>
                         <div class="text-center px-1">
                             <p class="text-[9px] font-bold text-slate-400 uppercase tracking-wider">TOTAL PAID AMOUNT</p>
-                            <p class="text-sm font-extrabold text-emerald-600 font-mono mt-0.5" x-text="viewExchangeSale ? fmt(getTotalExchangePaidAmount(viewExchangeSale)) : '₹0.00'"></p>
-                            <span class="text-[8.5px] text-emerald-600 font-bold" x-text="viewExchangeSale ? ('Old: ' + fmt(getOldUnitPaidAmount(viewExchangeSale)) + ' + New: ' + fmt(getNewUnitDirectPaidAmount(viewExchangeSale))) : ''"></span>
+                            <p class="text-sm font-extrabold text-emerald-600 font-mono mt-0.5 inline-block cursor-help" :data-amt-words="viewExchangeSale ? getTotalExchangePaidAmount(viewExchangeSale) : 0" x-text="viewExchangeSale ? fmt(getTotalExchangePaidAmount(viewExchangeSale)) : '₹0.00'"></p>
+                            <span class="text-[8.5px] text-emerald-600 font-bold block" x-text="viewExchangeSale ? ('Old: ' + fmt(getOldUnitPaidAmount(viewExchangeSale)) + ' + New: ' + fmt(getNewUnitDirectPaidAmount(viewExchangeSale))) : ''"></span>
                         </div>
                         <div class="text-center">
                             <p class="text-[9px] font-bold text-slate-400 uppercase tracking-wider">NET BALANCE DUE</p>
-                            <p class="text-sm font-extrabold text-slate-800 font-mono mt-0.5" x-text="viewExchangeSale ? fmt(Math.abs(getExchangeNetDue(viewExchangeSale))) : '₹0.00'"></p>
+                            <p class="text-sm font-extrabold text-slate-800 font-mono mt-0.5 inline-block cursor-help" :data-amt-words="viewExchangeSale ? Math.abs(getExchangeNetDue(viewExchangeSale)) : 0" x-text="viewExchangeSale ? fmt(Math.abs(getExchangeNetDue(viewExchangeSale))) : '₹0.00'"></p>
                             <p class="text-[9px] font-extrabold mt-0.5 uppercase" 
                                :class="viewExchangeSale && getExchangeNetDue(viewExchangeSale) > 0 ? 'text-orange-600' : (viewExchangeSale && getExchangeNetDue(viewExchangeSale) < 0 ? 'text-teal-600' : 'text-slate-600')"
                                 x-text="viewExchangeSale ? getExchangeStatusText(viewExchangeSale) : '—'"></p>
@@ -2883,7 +2895,7 @@
                                     <div class="grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs">
                                         <div>
                                             <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">TOTAL PAID AMOUNT</span>
-                                            <span class="font-extrabold text-emerald-600 font-mono text-xs block truncate" x-text="fmt(getExchangeSnapshot(viewExchangeSale).old_sale ? getExchangeSnapshot(viewExchangeSale).old_sale.total_paid : 0)"></span>
+                                            <span class="font-extrabold text-emerald-600 font-mono text-xs inline-block truncate cursor-help" :data-amt-words="getExchangeSnapshot(viewExchangeSale).old_sale ? getExchangeSnapshot(viewExchangeSale).old_sale.total_paid : 0" x-text="fmt(getExchangeSnapshot(viewExchangeSale).old_sale ? getExchangeSnapshot(viewExchangeSale).old_sale.total_paid : 0)"></span>
                                         </div>
                                         <div>
                                             <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">RECEIPTS COUNT</span>
@@ -2974,7 +2986,7 @@
                                                                     <span x-text="inst.status"></span>
                                                                 </span>
                                                             </td>
-                                                            <td class="py-2 px-3.5 text-right font-extrabold text-slate-900 font-mono text-xs" x-text="fmt(inst.amount)"></td>
+                                                            <td class="py-2 px-3.5 text-right font-extrabold text-slate-900 font-mono text-xs"><span class="inline-block cursor-help" :data-amt-words="inst.amount" x-text="fmt(inst.amount)"></span></td>
                                                         </tr>
                                                     </template>
                                                     <template x-if="!getExchangeSnapshot(viewExchangeSale).installments || getExchangeSnapshot(viewExchangeSale).installments.length === 0">
@@ -3012,7 +3024,7 @@
                                                             <td class="py-2 px-3.5 text-center">
                                                                 <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[9px] font-bold uppercase tracking-wider border border-slate-200" x-text="r.payment_mode"></span>
                                                             </td>
-                                                            <td class="py-2 px-3.5 text-right font-extrabold text-emerald-600 font-mono text-xs" x-text="fmt(r.amount)"></td>
+                                                            <td class="py-2 px-3.5 text-right font-extrabold text-emerald-600 font-mono text-xs"><span class="inline-block cursor-help" :data-amt-words="r.amount" x-text="fmt(r.amount)"></span></td>
                                                         </tr>
                                                     </template>
                                                     <template x-if="!getExchangeSnapshot(viewExchangeSale).receipts || getExchangeSnapshot(viewExchangeSale).receipts.length === 0">
@@ -3081,15 +3093,15 @@
                             <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
                                 <div>
                                     <span class="text-slate-400 text-[10px] uppercase font-bold tracking-wider block">Total Refund Amount</span>
-                                    <span class="font-extrabold text-slate-900 font-mono text-sm" x-text="fmt(getRefundDue(refundLedgerSale))"></span>
+                                    <span class="font-extrabold text-slate-900 font-mono text-sm inline-block cursor-help" :data-amt-words="getRefundDue(refundLedgerSale)" x-text="fmt(getRefundDue(refundLedgerSale))"></span>
                                 </div>
                                 <div>
                                     <span class="text-slate-400 text-[10px] uppercase font-bold tracking-wider block">Total Refunded</span>
-                                    <span class="font-extrabold text-teal-600 font-mono text-sm" x-text="fmt(getRefundPaid(refundLedgerSale))"></span>
+                                    <span class="font-extrabold text-teal-600 font-mono text-sm inline-block cursor-help" :data-amt-words="getRefundPaid(refundLedgerSale)" x-text="fmt(getRefundPaid(refundLedgerSale))"></span>
                                 </div>
                                 <div>
                                     <span class="text-slate-400 text-[10px] uppercase font-bold tracking-wider block">Balance Payable</span>
-                                    <span class="font-extrabold text-amber-600 font-mono text-sm" x-text="fmt(getRemainingRefund(refundLedgerSale))"></span>
+                                    <span class="font-extrabold text-amber-600 font-mono text-sm inline-block cursor-help" :data-amt-words="getRemainingRefund(refundLedgerSale)" x-text="fmt(getRemainingRefund(refundLedgerSale))"></span>
                                 </div>
                                 <div>
                                     <span class="text-slate-400 text-[10px] uppercase font-bold tracking-wider block">Status</span>
@@ -3129,9 +3141,9 @@
                                                 <span class="block text-slate-500 text-[10px] font-semibold mt-0.5" x-text="row.payment_mode || '—'"></span>
                                             </td>
                                             <td class="px-3 py-2.5 text-slate-800 font-semibold" x-text="row.bank_name || '—'"></td>
-                                            <td class="px-3 py-2.5 text-right font-mono font-bold text-emerald-600" x-text="fmt(row.amount)"></td>
-                                            <td class="px-3 py-2.5 text-right font-mono text-slate-700" x-text="fmt(row.cumulative)"></td>
-                                            <td class="px-3 py-2.5 text-right font-mono font-bold" :class="row.balance > 0 ? 'text-amber-600' : 'text-emerald-600'" x-text="fmt(row.balance)"></td>
+                                            <td class="px-3 py-2.5 text-right font-mono font-bold text-emerald-600"><span class="inline-block cursor-help" :data-amt-words="row.amount" x-text="fmt(row.amount)"></span></td>
+                                            <td class="px-3 py-2.5 text-right font-mono text-slate-700"><span class="inline-block cursor-help" :data-amt-words="row.cumulative" x-text="fmt(row.cumulative)"></span></td>
+                                            <td class="px-3 py-2.5 text-right font-mono font-bold" :class="row.balance > 0 ? 'text-amber-600' : 'text-emerald-600'"><span class="inline-block cursor-help" :data-amt-words="row.balance" x-text="fmt(row.balance)"></span></td>
                                             <!-- <td class="px-3 py-3.5 text-slate-500 max-w-[200px] truncate" :title="row.remarks || ''" x-text="row.remarks || '—'"></td> -->
                                             <!-- <td class="px-3 py-2.5 text-slate-500 whitespace-nowrap" x-text="row.processed_by || '—'"></td> -->
                                         </tr>
@@ -3143,9 +3155,9 @@
                                 <tfoot x-show="getRefundPayments(refundLedgerSale).length > 0" class="bg-slate-50 border-t-2 border-slate-200">
                                     <tr>
                                         <td colspan="4" class="px-3 py-2.5 text-right text-[10px] font-extrabold uppercase tracking-wider text-slate-600">Total</td>
-                                        <td class="px-3 py-2.5 text-right font-mono font-extrabold text-emerald-700" x-text="fmt(getRefundPaid(refundLedgerSale))"></td>
+                                        <td class="px-3 py-2.5 text-right font-mono font-extrabold text-emerald-700"><span class="inline-block cursor-help" :data-amt-words="getRefundPaid(refundLedgerSale)" x-text="fmt(getRefundPaid(refundLedgerSale))"></span></td>
                                         <td></td>
-                                        <td class="px-3 py-2.5 text-right font-mono font-extrabold text-amber-700" x-text="fmt(getRemainingRefund(refundLedgerSale))"></td>
+                                        <td class="px-3 py-2.5 text-right font-mono font-extrabold text-amber-700"><span class="inline-block cursor-help" :data-amt-words="getRemainingRefund(refundLedgerSale)" x-text="fmt(getRemainingRefund(refundLedgerSale))"></span></td>
                                         <td colspan="2"></td>
                                     </tr>
                                 </tfoot>
@@ -3233,7 +3245,7 @@
                         </div>
                         <div class="min-w-0 flex-1">
                             <span class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">Total Paid</span>
-                            <div class="text-base sm:text-lg font-black text-slate-900 font-mono tracking-tight truncate" x-text="fmtIndian(refundModalSale ? getPaidTillDate(refundModalSale) : 0)"></div>
+                            <div class="text-base sm:text-lg font-black text-slate-900 font-mono tracking-tight truncate inline-block cursor-help" :data-amt-words="refundModalSale ? getPaidTillDate(refundModalSale) : 0" x-text="fmtIndian(refundModalSale ? getPaidTillDate(refundModalSale) : 0)"></div>
                         </div>
                     </div>
 
@@ -3246,7 +3258,7 @@
                         </div>
                         <div class="min-w-0 flex-1">
                             <span class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">Total Refunds</span>
-                            <div class="text-base sm:text-lg font-black text-slate-900 font-mono tracking-tight truncate" x-text="fmtIndian(refundModalSale ? getRefundPaid(refundModalSale) : 0)"></div>
+                            <div class="text-base sm:text-lg font-black text-slate-900 font-mono tracking-tight truncate inline-block cursor-help" :data-amt-words="refundModalSale ? getRefundPaid(refundModalSale) : 0" x-text="fmtIndian(refundModalSale ? getRefundPaid(refundModalSale) : 0)"></div>
                         </div>
                     </div>
 
@@ -3259,7 +3271,7 @@
                         </div>
                         <div class="min-w-0 flex-1">
                             <span class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">Remaining Balance</span>
-                            <div class="text-base sm:text-lg font-black text-slate-900 font-mono tracking-tight truncate" x-text="fmtIndian(refundModalSale ? getRemainingRefund(refundModalSale) : 0)"></div>
+                            <div class="text-base sm:text-lg font-black text-slate-900 font-mono tracking-tight truncate inline-block cursor-help" :data-amt-words="refundModalSale ? getRemainingRefund(refundModalSale) : 0" x-text="fmtIndian(refundModalSale ? getRemainingRefund(refundModalSale) : 0)"></div>
                         </div>
                     </div>
                 </div>
@@ -3279,31 +3291,33 @@
                             <div class="space-y-2.5">
                                 <div class="flex items-center justify-between text-xs">
                                     <span class="font-semibold text-slate-700">Customer Paid Amount</span>
-                                    <span class="font-mono font-bold text-slate-900 text-sm" x-text="fmtIndian(refundModalSale ? getPaidTillDate(refundModalSale) : 0)"></span>
+                                    <span class="font-mono font-bold text-slate-900 text-sm cursor-help" :data-amt-words="refundModalSale ? getPaidTillDate(refundModalSale) : 0" x-text="fmtIndian(refundModalSale ? getPaidTillDate(refundModalSale) : 0)"></span>
                                 </div>
                                 <div class="flex items-center justify-between text-xs">
                                     <span class="font-semibold text-slate-700">Cancellation Fee (If applicable)</span>
-                                    <span class="font-mono font-bold text-sm"
+                                    <span class="font-mono font-bold text-sm cursor-help"
+                                          :data-amt-words="refundModalSale && refundModalSale.cancellation_fee ? refundModalSale.cancellation_fee : 0"
                                           :class="refundModalSale && Number(refundModalSale.cancellation_fee) > 0 ? 'text-rose-600' : 'text-slate-900'"
                                           x-text="refundModalSale && Number(refundModalSale.cancellation_fee) > 0 ? '- ' + fmtIndian(refundModalSale.cancellation_fee) : '₹0.00'"></span>
                                 </div>
                                 <div class="flex items-center justify-between text-xs">
                                     <span class="font-semibold text-slate-700">Owner Approved Additional Refund</span>
-                                    <span class="font-mono font-bold text-sm"
+                                    <span class="font-mono font-bold text-sm cursor-help"
+                                          :data-amt-words="refundModalSale && refundModalSale.additional_refund_amount ? refundModalSale.additional_refund_amount : 0"
                                           :class="refundModalSale && Number(refundModalSale.additional_refund_amount) > 0 ? 'text-emerald-600' : 'text-slate-900'"
                                           x-text="refundModalSale && Number(refundModalSale.additional_refund_amount) > 0 ? '+ ' + fmtIndian(refundModalSale.additional_refund_amount) : '₹0.00'"></span>
                                 </div>
                                 <div class="flex items-center justify-between text-xs pt-1.5 border-t border-slate-100">
                                     <span class="font-semibold text-slate-800">Total Refund Amount</span>
-                                    <span class="font-mono font-bold text-slate-900 text-sm" x-text="fmtIndian(refundModalSale ? getRefundDue(refundModalSale) : 0)"></span>
+                                    <span class="font-mono font-bold text-slate-900 text-sm cursor-help" :data-amt-words="refundModalSale ? getRefundDue(refundModalSale) : 0" x-text="fmtIndian(refundModalSale ? getRefundDue(refundModalSale) : 0)"></span>
                                 </div>
                                 <div class="flex items-center justify-between text-xs">
                                     <span class="font-semibold text-slate-700">Already Refunded</span>
-                                    <span class="font-mono font-bold text-slate-900 text-sm" x-text="fmtIndian(refundModalSale ? getRefundPaid(refundModalSale) : 0)"></span>
+                                    <span class="font-mono font-bold text-slate-900 text-sm cursor-help" :data-amt-words="refundModalSale ? getRefundPaid(refundModalSale) : 0" x-text="fmtIndian(refundModalSale ? getRefundPaid(refundModalSale) : 0)"></span>
                                 </div>
                                 <div class="flex items-center justify-between text-xs pt-2 border-t border-slate-200">
                                     <span class="font-extrabold text-slate-900">Pending Balance</span>
-                                    <span class="font-mono font-black text-slate-900 text-sm" x-text="fmtIndian(refundModalSale ? getRemainingRefund(refundModalSale) : 0)"></span>
+                                    <span class="font-mono font-black text-slate-900 text-sm cursor-help" :data-amt-words="refundModalSale ? getRemainingRefund(refundModalSale) : 0" x-text="fmtIndian(refundModalSale ? getRemainingRefund(refundModalSale) : 0)"></span>
                                 </div>
 
                                 <div class="border-t border-slate-200 pt-3">
@@ -3332,7 +3346,8 @@
                                 <div class="rounded-xl px-4 py-2.5 flex items-center justify-between cust-refund-emerald-highlight"
                                      style="background-color: #ecfdf5 !important; border: 1px solid #6ee7b7 !important; color: #065f46 !important;">
                                     <span class="text-xs font-extrabold text-emerald-950">Remaining Balance After Refund</span>
-                                    <span class="text-sm font-black font-mono text-emerald-700" 
+                                    <span class="text-sm font-black font-mono text-emerald-700 cursor-help" 
+                                          :data-amt-words="Math.max(0, (refundModalSale ? getRemainingRefund(refundModalSale) : 0) - (Number(customerRefundForm.refund_amount) || 0))"
                                           x-text="fmtIndian(Math.max(0, (refundModalSale ? getRemainingRefund(refundModalSale) : 0) - (Number(customerRefundForm.refund_amount) || 0)))"></span>
                                 </div>
                             </div>
@@ -3408,16 +3423,17 @@
                                     <div class="space-y-1.5 text-xs">
                                         <div class="flex items-center justify-between">
                                             <span class="text-slate-600 font-medium text-[11px]">Current Bank Balance</span>
-                                            <span class="font-mono font-bold text-slate-900 text-xs" x-text="fmtIndian(getSelectedBankAccount()?.current_balance || 0)"></span>
+                                            <span class="font-mono font-bold text-slate-900 text-xs cursor-help" :data-amt-words="getSelectedBankAccount()?.current_balance || 0" x-text="fmtIndian(getSelectedBankAccount()?.current_balance || 0)"></span>
                                         </div>
                                         <div class="flex items-center justify-between">
                                             <span class="text-slate-600 font-medium text-[11px]">Refund Amount</span>
-                                            <span class="font-mono font-bold text-slate-900 text-xs" x-text="fmtIndian(customerRefundForm.refund_amount || 0)"></span>
+                                            <span class="font-mono font-bold text-slate-900 text-xs cursor-help" :data-amt-words="customerRefundForm.refund_amount || 0" x-text="fmtIndian(customerRefundForm.refund_amount || 0)"></span>
                                         </div>
                                         <div class="rounded-lg px-2.5 py-1.5 flex items-center justify-between mt-1 cust-refund-emerald-highlight"
                                              style="background-color: #ecfdf5 !important; border: 1px solid #6ee7b7 !important; color: #065f46 !important;">
                                             <span class="text-[11px] font-extrabold text-emerald-950">Balance After Refund</span>
-                                            <span class="font-mono font-black text-xs text-emerald-700"
+                                            <span class="font-mono font-black text-xs text-emerald-700 cursor-help"
+                                                  :data-amt-words="customerRefundForm.is_historical ? (getSelectedBankAccount()?.current_balance || 0) : ((getSelectedBankAccount()?.current_balance || 0) - (customerRefundForm.refund_amount || 0))"
                                                   :class="(!customerRefundForm.is_historical && ((getSelectedBankAccount()?.current_balance || 0) - (customerRefundForm.refund_amount || 0)) < 0) ? 'text-rose-600' : 'text-emerald-700'"
                                                   x-text="customerRefundForm.is_historical ? fmtIndian(getSelectedBankAccount()?.current_balance || 0) : fmtIndian((getSelectedBankAccount()?.current_balance || 0) - (customerRefundForm.refund_amount || 0))"></span>
                                         </div>

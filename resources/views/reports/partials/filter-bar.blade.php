@@ -6,7 +6,8 @@
     'showCustomer' => true,
     'showPrint' => true,
     'showExport' => true,
-    'isAjax' => false
+    'isAjax' => false,
+    'pdfUrl' => ''
 ])
 
 <form id="{{ $formId }}" method="GET" action="{{ $actionRoute }}" @if($isAjax) data-ajax="true" @submit.prevent="fetchCustomerLedger()" @endif class="flex flex-wrap items-center gap-2.5 shrink-0 w-full">
@@ -281,10 +282,24 @@
     </button>
     @endif
     @if($showPrint)
-    <button type="button" @click="typeof printReport === 'function' ? printReport() : window.print()" 
-            class="h-[42px] px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-black rounded-xl transition-all shadow-sm hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer active:scale-[0.98]">
-        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
-        <span>EXPORT PDF</span>
-    </button>
+        @if(!empty($pdfUrl))
+        <button type="button" @click="window.open('{{ $pdfUrl }}' + (window.location.search || ''), '_blank')"
+                class="h-[42px] px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-black rounded-xl transition-all shadow-sm hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer active:scale-[0.98]"
+                title="Export PDF (mPDF)">
+            <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                <polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                <rect x="3" y="11.5" width="18" height="7.5" rx="1.5" fill="currentColor"/>
+                <text x="12" y="17" text-anchor="middle" font-size="5.8" font-weight="900" font-family="Arial, Helvetica, sans-serif" fill="#e11d48">PDF</text>
+            </svg>
+            <span>EXPORT PDF</span>
+        </button>
+        @else
+        <button type="button" @click="typeof printReport === 'function' ? printReport() : window.print()" 
+                class="h-[42px] px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-black rounded-xl transition-all shadow-sm hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer active:scale-[0.98]">
+            <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+            <span>EXPORT PDF</span>
+        </button>
+        @endif
     @endif
 </form>

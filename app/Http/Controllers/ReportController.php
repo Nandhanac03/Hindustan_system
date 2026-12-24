@@ -37,8 +37,10 @@ use App\Models\PettyCashBox;
 use App\Models\VoucherType;
 use App\Models\ChartOfAccount;
 use App\Services\CollectionReminderService;
+use App\Services\PdfExportService;
 use App\Services\RealizedCollectionService;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\View\View;
 use Illuminate\Support\Facades\DB;
@@ -2663,11 +2665,13 @@ class ReportController extends Controller
         )));
     }
 
-    public function salesReturn(Request $request): View
+    /**
+     * Build the filtered Sales Cancellation / Return dataset along with refund payout totals.
+     *
+     * @return array{salesReturns: \Illuminate\Contracts\Pagination\LengthAwarePaginator|\Illuminate\Support\Collection, refundsPaidBySale: array<int, float>}
+     */
+    private function buildSalesReturnDataset(Request $request, bool $paginate = true): array
     {
-        $lookups = $this->getCommonLookups($request);
-        $activeTab = 'sales_return';
-
         $retQuery = Sale::with([
             'customer',
             'unit.unitType',
@@ -2682,12 +2686,13 @@ class ReportController extends Controller
         ])
             ->withSum('receipts as total_paid', 'amount')
             ->whereIn('status', ['cancelled', 'returned']);
+
         if ($request->filled('project_id')) {
             $retQuery->where('project_id', $request->project_id);
         }
         if ($request->filled('category')) {
-            $cat = strtolower($request->category);
-            if (in_array($cat, ['apartment', 'apartments', 'residential'])) {
+            $cat = strtolower((string) $request->category);
+            if (in_array($cat, ['apartment', 'apartments', 'residential'], true)) {
                 $cat = 'residential';
             }
             $retQuery->whereHas('unit.unitType', function ($q) use ($cat) {
@@ -2698,7 +2703,10 @@ class ReportController extends Controller
             $customerIds = is_array($request->customer_id) ? $request->customer_id : [$request->customer_id];
             $retQuery->whereIn('customer_id', $customerIds);
         }
-        $salesReturns = $retQuery->orderByDesc('cancelled_at')->paginate(50);
+
+        $salesReturns = $paginate
+            ? $retQuery->orderByDesc('cancelled_at')->paginate(50)
+            : $retQuery->orderByDesc('cancelled_at')->get();
 
         // Fetch refund disbursement vouchers to provide comprehensive refund payout details
         $postedVouchers = DB::table('vouchers')
@@ -2744,11 +2752,59 @@ class ReportController extends Controller
             }
         }
 
-        $salesReturns->getCollection()->transform(function ($sale) use ($refundsPaidBySale, $refundPaymentsBySale) {
+        $transform = function ($sale) use ($refundsPaidBySale, $refundPaymentsBySale) {
             $sale->refund_paid = $refundsPaidBySale[$sale->id] ?? 0.00;
             $sale->refund_payments = $refundPaymentsBySale[$sale->id] ?? [];
             return $sale;
-        });
+        };
+
+        if ($paginate) {
+            $salesReturns->getCollection()->transform($transform);
+        } else {
+            $salesReturns->transform($transform);
+        }
+
+        return [
+            'salesReturns' => $salesReturns,
+            'refundsPaidBySale' => $refundsPaidBySale,
+        ];
+    }
+
+    public function exportSalesReturnPdf(Request $request, PdfExportService $pdf): Response
+    {
+        $dataset = $this->buildSalesReturnDataset($request, false);
+        $rows = $dataset['salesReturns'];
+        $project = $request->filled('project_id') ? Project::find($request->project_id) : null;
+
+        $filenamePrefix = $project?->name ? ($project->name . '_') : '';
+        $filename = $filenamePrefix . 'Sales_Cancellation_Report_' . date('Y-m-d') . '.pdf';
+
+        return $pdf->streamView(
+            'pdf.sales_return_report',
+            [
+                'rows' => $rows,
+                'project' => $project,
+                'reportTitle' => 'SALES CANCELLATION REPORT',
+            ],
+            $filename,
+            [
+                'format' => 'A4-L',
+                'margin_left' => 8,
+                'margin_right' => 8,
+                'margin_top' => 34,
+                'margin_bottom' => 13,
+            ]
+        );
+    }
+
+    public function salesReturn(Request $request): View
+    {
+        $lookups = $this->getCommonLookups($request);
+        $activeTab = 'sales_return';
+
+        $dataset = $this->buildSalesReturnDataset($request, true);
+        $salesReturns = $dataset['salesReturns'];
+        $refundsPaidBySale = $dataset['refundsPaidBySale'];
 
         $allReturns = Sale::whereIn('status', ['cancelled', 'returned'])
             ->when($request->filled('project_id'), fn($q) => $q->where('project_id', $request->project_id))
@@ -2814,12 +2870,14 @@ class ReportController extends Controller
         return view('reports.sales-return', array_merge($lookups, compact('activeTab', 'salesReturns', 'salesReturnChartData')));
     }
 
-    public function exchange(Request $request): View
+    /**
+     * Build the filtered base query for Unit Exchange Report.
+     */
+    private function buildExchangeQuery(Request $request)
     {
-        $lookups = $this->getCommonLookups($request);
-        $activeTab = 'exchange_report';
+        $exQuery = Sale::with(['customer', 'unit.unitType', 'unit.floor', 'project', 'statusLogs', 'receipts', 'saleUnits.unit.unitType', 'saleUnits.unit.floor'])
+            ->where('status', 'exchanged');
 
-        $exQuery = Sale::with(['customer', 'unit.unitType', 'unit.floor', 'project', 'statusLogs', 'receipts', 'saleUnits.unit.unitType', 'saleUnits.unit.floor'])->where('status', 'exchanged');
         if ($request->filled('project_id')) {
             $exQuery->where('project_id', $request->project_id);
         }
@@ -2827,16 +2885,53 @@ class ReportController extends Controller
             $customerIds = is_array($request->customer_id) ? $request->customer_id : [$request->customer_id];
             $exQuery->whereIn('customer_id', $customerIds);
         }
-        $exchangeEntries = $exQuery->orderByDesc('sale_date')->paginate(50);
+
+        return $exQuery;
+    }
+
+    public function exportExchangePdf(Request $request, PdfExportService $pdf): Response
+    {
+        $rows = $this->buildExchangeQuery($request)
+            ->orderByDesc('sale_date')
+            ->get()
+            ->map(function ($sale) {
+                return $this->enrichExchangeSale($sale);
+            });
+
+        $project = $request->filled('project_id') ? Project::find($request->project_id) : null;
+        $filenamePrefix = $project?->name ? ($project->name . '_') : '';
+        $filename = $filenamePrefix . 'Unit_Exchange_Report_' . date('Y-m-d') . '.pdf';
+
+        return $pdf->streamView(
+            'pdf.exchange_report',
+            [
+                'rows' => $rows,
+                'project' => $project,
+                'reportTitle' => 'UNIT EXCHANGE REPORT',
+            ],
+            $filename,
+            [
+                'format' => 'A4-L',
+                'margin_left' => 7,
+                'margin_right' => 7,
+                'margin_top' => 34,
+                'margin_bottom' => 13,
+            ]
+        );
+    }
+
+    public function exchange(Request $request): View
+    {
+        $lookups = $this->getCommonLookups($request);
+        $activeTab = 'exchange_report';
+
+        $exchangeEntries = $this->buildExchangeQuery($request)->orderByDesc('sale_date')->paginate(50);
 
         $exchangeEntries->getCollection()->transform(function ($sale) {
             return $this->enrichExchangeSale($sale);
         });
 
-        $allExSales = Sale::with(['customer', 'unit.unitType', 'unit.floor', 'project', 'statusLogs', 'receipts', 'saleUnits.unit.unitType', 'saleUnits.unit.floor'])
-            ->where('status', 'exchanged')
-            ->when($request->filled('project_id'), fn($q) => $q->where('project_id', $request->project_id))
-            ->when($request->filled('customer_id'), fn($q) => $q->whereIn('customer_id', is_array($request->customer_id) ? $request->customer_id : [$request->customer_id]))
+        $allExSales = $this->buildExchangeQuery($request)
             ->get()
             ->map(function ($sale) {
                 return $this->enrichExchangeSale($sale);

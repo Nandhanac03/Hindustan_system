@@ -531,7 +531,7 @@
                     <!-- <span class="px-2 py-0.5 rounded border border-slate-200 text-[9px] font-bold text-slate-400 uppercase tracking-widest bg-slate-50">Collected</span> -->
                 </div>
                 <div class="relative z-10">
-                    <h3 class="text-2xl font-black text-slate-900 tracking-tight transition-colors duration-300 group-hover:text-[#a38c29]" x-text="fmtMoney(totalCancellationCharges)">₹{{ number_format($cancellationCharges->sum('cancellation_fee'), 2) }}</h3>
+                    <h3 class="text-2xl font-black text-slate-900 tracking-tight inline-block cursor-help transition-colors duration-300 group-hover:text-[#a38c29]" :data-amt-words="totalCancellationCharges" x-text="fmtMoney(totalCancellationCharges)">₹{{ number_format($cancellationCharges->sum('cancellation_fee'), 2) }}</h3>
                     <p class="text-[10px] font-bold text-slate-400 mt-1">Total Accumulated</p>
                 </div>
             </div>
@@ -548,7 +548,7 @@
                     <!-- <span class="px-2 py-0.5 rounded border border-slate-200 text-[9px] font-bold text-slate-400 uppercase tracking-widest bg-slate-50">Completed</span> -->
                 </div>
                 <div class="relative z-10">
-                    <h3 class="text-2xl font-black text-slate-900 tracking-tight transition-colors duration-300 group-hover:text-emerald-600" x-text="fmtMoney(totalAdditionalWork)">₹{{ number_format($additionalWorks->sum('amount'), 2) }}</h3>
+                    <h3 class="text-2xl font-black text-slate-900 tracking-tight inline-block cursor-help transition-colors duration-300 group-hover:text-emerald-600" :data-amt-words="totalAdditionalWork" x-text="fmtMoney(totalAdditionalWork)">₹{{ number_format($additionalWorks->sum('amount'), 2) }}</h3>
                     <p class="text-[10px] font-bold text-slate-400 mt-1">Total Accumulated</p>
                 </div>
             </div>
@@ -820,7 +820,7 @@
                                 <td class="px-5 py-3 text-center text-xs font-bold text-slate-500">{{ $chargeUnitDisplay }}</td>
                                 <td class="px-5 py-3 text-center text-xs font-bold text-slate-500">{{ $charge->updated_at ? $charge->updated_at->format('d/m/Y') : 'N/A' }}</td>
                                 <td class="px-5 py-3 text-center text-xs font-black text-[#a38c29]">
-                                    ₹{{ number_format((float)($charge->cancellation_fee ?? 0), 2) }}
+                                    <span class="inline-block cursor-help" data-amt-words="{{ (float)($charge->cancellation_fee ?? 0) }}">₹{{ number_format((float)($charge->cancellation_fee ?? 0), 2) }}</span>
                                 </td>
                                 <td class="px-5 py-3 text-center text-xs font-bold text-slate-500">{{ $charge->cancellation_reason ?? 'Customer Request' }}</td>
                                 <td class="px-5 py-3 text-center">
@@ -962,7 +962,7 @@
                                 <td class="px-5 py-3 text-center text-xs font-bold text-slate-500">{{ $workUnitDisplay }}</td>
                                 <td class="px-5 py-3 text-center text-xs font-bold text-slate-500 max-w-xs truncate" title="{{ $work->description }}">{{ $work->description }}</td>
                                 <td class="px-5 py-3 text-center text-xs font-black text-[#a38c29]">
-                                    ₹{{ number_format((float)($work->amount ?? 0), 2) }}
+                                    <span class="inline-block cursor-help" data-amt-words="{{ (float)($work->amount ?? 0) }}">₹{{ number_format((float)($work->amount ?? 0), 2) }}</span>
                                 </td>
                                 <td class="px-5 py-3 text-center text-xs font-bold text-slate-500">{{ $work->created_at ? $work->created_at->format('d/m/Y') : 'N/A' }}</td>
                                 <td class="px-5 py-3 text-center">
@@ -1113,7 +1113,7 @@
                         <!-- 1. Cancellation Fee (Key Highlight) -->
                         <div class="bg-white rounded-xl p-4 border border-slate-200/90 shadow-2xs space-y-1 border-l-4 border-l-[#a38c29]">
                             <span class="text-[9px] font-black uppercase tracking-wider text-slate-400 block truncate">CANCELLATION FEE</span>
-                            <span class="text-xl font-black font-mono text-[#a38c29] block truncate" x-text="fmtMoney(selectedCancelSale?.cancellation_fee)">₹0.00</span>
+                            <span class="text-xl font-black font-mono text-[#a38c29] inline-block truncate cursor-help" :data-amt-words="selectedCancelSale?.cancellation_fee || 0" x-text="fmtMoney(selectedCancelSale?.cancellation_fee)">₹0.00</span>
                             <span class="text-[9px] text-slate-400 font-medium block truncate">Fee Charged / Retained</span>
                         </div>
 
@@ -1277,19 +1277,19 @@
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <div class="bg-white rounded-xl p-4 border border-slate-200/90 shadow-2xs space-y-1 border-l-4 border-l-[#a38c29]">
                             <span class="text-[9px] font-black uppercase tracking-wider text-slate-400 block truncate">BASE WORK AMOUNT</span>
-                            <span class="text-base font-black font-mono text-slate-900 block truncate" x-text="fmtMoney(selectedWork?.amount)">₹0.00</span>
+                            <span class="text-base font-black font-mono text-slate-900 inline-block truncate cursor-help" :data-amt-words="selectedWork?.amount || 0" x-text="fmtMoney(selectedWork?.amount)">₹0.00</span>
                             <span class="text-[9px] text-slate-400 font-medium block truncate">Before Tax</span>
                         </div>
 
                         <div class="bg-white rounded-xl p-4 border border-slate-200/90 shadow-2xs space-y-1 border-l-4 border-l-blue-500">
                             <span class="text-[9px] font-black uppercase tracking-wider text-blue-700 block truncate">GST TAX</span>
-                            <span class="text-base font-black font-mono text-blue-600 block truncate" x-text="fmtMoney(selectedWork?.gst_amount) + (selectedWork?.gst_percentage ? ' (' + selectedWork?.gst_percentage + '%)' : '')">₹0.00</span>
+                            <span class="text-base font-black font-mono text-blue-600 inline-block truncate cursor-help" :data-amt-words="selectedWork?.gst_amount || 0" x-text="fmtMoney(selectedWork?.gst_amount) + (selectedWork?.gst_percentage ? ' (' + selectedWork?.gst_percentage + '%)' : '')">₹0.00</span>
                             <span class="text-[9px] text-slate-400 font-medium block truncate" x-text="selectedWork?.gst_type || 'None'"></span>
                         </div>
 
                         <div class="bg-white rounded-xl p-4 border border-slate-200/90 shadow-2xs space-y-1 border-l-4 border-l-emerald-500">
                             <span class="text-[9px] font-black uppercase tracking-wider text-emerald-700 block truncate">TOTAL WORK VALUE</span>
-                            <span class="text-base font-black font-mono text-emerald-600 block truncate" x-text="fmtMoney(selectedWork?.line_total || selectedWork?.amount)">₹0.00</span>
+                            <span class="text-base font-black font-mono text-emerald-600 inline-block truncate cursor-help" :data-amt-words="selectedWork?.line_total || selectedWork?.amount || 0" x-text="fmtMoney(selectedWork?.line_total || selectedWork?.amount)">₹0.00</span>
                             <span class="text-[9px] text-slate-400 font-medium block truncate">Net Work Order Cost</span>
                         </div>
                     </div>
@@ -1322,4 +1322,5 @@
         </div>
 
     </div>
+@include('partials.amount-words-tooltip')
 </x-erp-layout>

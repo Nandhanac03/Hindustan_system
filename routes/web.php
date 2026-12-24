@@ -327,7 +327,9 @@ Route::middleware(['auth', 'system.active', 'module.permission'])->group(functio
         Route::get('/supplier-contractor', [\App\Http\Controllers\ReportController::class, 'supplierContractor'])->name('supplier_contractor');
         Route::get('/contractor-payout-report', [\App\Http\Controllers\ReportController::class, 'contractorPayoutReport'])->name('contractor_payout_report');
         Route::get('/sales-return', [\App\Http\Controllers\ReportController::class, 'salesReturn'])->name('sales_return');
+        Route::get('/sales-return/export-pdf', [\App\Http\Controllers\ReportController::class, 'exportSalesReturnPdf'])->name('sales_return.export_pdf');
         Route::get('/exchange', [\App\Http\Controllers\ReportController::class, 'exchange'])->name('exchange_report');
+        Route::get('/exchange/export-pdf', [\App\Http\Controllers\ReportController::class, 'exportExchangePdf'])->name('exchange_report.export_pdf');
         Route::get('/petty-cash', [\App\Http\Controllers\ReportController::class, 'pettyCash'])->name('petty_cash');
         Route::get('/petty-cash/reports', [\App\Http\Controllers\ReportController::class, 'pettyCashReports'])->name('petty_cash.reports');
         Route::get('/loan-schedules', [\App\Http\Controllers\ReportController::class, 'loanSchedules'])->name('loan_schedules');

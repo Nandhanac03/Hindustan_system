@@ -158,11 +158,11 @@
                 <div class="flex flex-wrap items-center gap-3 shrink-0 relative z-10">
                     <div class="px-3.5 py-2 bg-rose-50 border border-rose-200 rounded-xl text-left">
                         <span class="block text-[8px] font-black uppercase tracking-widest text-rose-700">Total Cancellation Fee</span>
-                        <span class="text-xs font-black text-rose-900 font-mono">₹{{ number_format($salesReturnChartData['total_fee'] ?? 0, 2) }}</span>
+                        <span class="text-xs font-black text-rose-900 font-mono inline-block cursor-help" data-amt-words="{{ (float) ($salesReturnChartData['total_fee'] ?? 0) }}">₹{{ number_format($salesReturnChartData['total_fee'] ?? 0, 2) }}</span>
                     </div>
                     <div class="px-3.5 py-2 bg-emerald-50 border border-emerald-250/20 rounded-xl text-left">
                         <span class="block text-[8px] font-black uppercase tracking-widest text-emerald-700">Total Refund Payable</span>
-                        <span class="text-xs font-black text-emerald-900 font-mono">₹{{ number_format($salesReturnChartData['total_refund'] ?? 0, 2) }}</span>
+                        <span class="text-xs font-black text-emerald-900 font-mono inline-block cursor-help" data-amt-words="{{ (float) ($salesReturnChartData['total_refund'] ?? 0) }}">₹{{ number_format($salesReturnChartData['total_refund'] ?? 0, 2) }}</span>
                     </div>
                 </div>
             </div>
@@ -226,7 +226,7 @@
 
             {{-- Filter, Print & Export Bar directly above Table (Web Only) --}}
             <div class="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs relative z-50 print:hidden">
-                @include('reports.partials.filter-bar', ['formId' => 'salesReturnFilterForm', 'actionRoute' => route('reports.sales_return'), 'exportLabel' => 'Export Cancellations', 'showProject' => true])
+                @include('reports.partials.filter-bar', ['formId' => 'salesReturnFilterForm', 'actionRoute' => route('reports.sales_return'), 'exportLabel' => 'Export Cancellations', 'showProject' => true, 'pdfUrl' => route('reports.sales_return.export_pdf')])
             </div>
 
             {{-- Sales Cancellation Table Card --}}
@@ -361,21 +361,23 @@
                                 </td>
                                 <td class="px-4 py-3 font-sans text-slate-800 font-bold whitespace-nowrap">{{ $ret->customer?->name ?? '—' }}</td>
                                 <td class="px-4 py-3 font-sans text-slate-800 font-semibold whitespace-nowrap">{{ $unitDisplay }}</td>
-                                <td class="px-4 py-3 text-right whitespace-nowrap">₹{{ number_format($ret->total_amount, 2) }}</td>
-                                <td class="px-4 py-3 text-right text-emerald-600 font-bold whitespace-nowrap">₹{{ number_format($ret->total_paid ?? 0.00, 2) }}</td>
-                                <td class="px-4 py-3 text-right text-rose-600 font-bold whitespace-nowrap">₹{{ number_format($ret->cancellation_fee, 2) }}</td>
+                                <td class="px-4 py-3 text-right whitespace-nowrap"><span class="inline-block cursor-help" data-amt-words="{{ (float) $ret->total_amount }}">₹{{ number_format($ret->total_amount, 2) }}</span></td>
+                                <td class="px-4 py-3 text-right text-emerald-600 font-bold whitespace-nowrap"><span class="inline-block cursor-help" data-amt-words="{{ (float) ($ret->total_paid ?? 0) }}">₹{{ number_format($ret->total_paid ?? 0.00, 2) }}</span></td>
+                                <td class="px-4 py-3 text-right text-rose-600 font-bold whitespace-nowrap"><span class="inline-block cursor-help" data-amt-words="{{ (float) $ret->cancellation_fee }}">₹{{ number_format($ret->cancellation_fee, 2) }}</span></td>
                                 @php
                                     $refPaid = (float)($ret->refund_paid ?? 0);
                                     $refLiability = (float)$ret->refund_amount + $refPaid;
                                 @endphp
                                 @if($refLiability > 0)
                                 <td class="px-4 py-3 whitespace-nowrap">
-                                    <span class="text-orange-600 font-bold">Payable (₹{{ number_format($ret->refund_amount, 2) }})</span>
-                                    <span class="text-[10px] text-slate-500 font-semibold block">Paid: ₹{{ number_format($refPaid, 2) }} / Total: ₹{{ number_format($refLiability, 2) }}</span>
+                                    <span class="text-orange-600 font-bold inline-block cursor-help" data-amt-words="{{ (float) $ret->refund_amount }}">Payable (₹{{ number_format($ret->refund_amount, 2) }})</span>
+                                    <span class="text-[10px] text-slate-500 font-semibold block">
+                                        Paid: <span class="cursor-help" data-amt-words="{{ $refPaid }}">₹{{ number_format($refPaid, 2) }}</span> / Total: <span class="cursor-help" data-amt-words="{{ $refLiability }}">₹{{ number_format($refLiability, 2) }}</span>
+                                    </span>
                                 </td>
                                 @else
                                 <td class="px-4 py-3 whitespace-nowrap">
-                                    <span class="text-teal-600 font-bold">Receivable (₹{{ number_format(max(0, (float)$ret->cancellation_fee - (float)($ret->total_paid ?? 0)), 2) }})</span>
+                                    <span class="text-teal-600 font-bold inline-block cursor-help" data-amt-words="{{ (float) max(0, (float)$ret->cancellation_fee - (float)($ret->total_paid ?? 0)) }}">Receivable (₹{{ number_format(max(0, (float)$ret->cancellation_fee - (float)($ret->total_paid ?? 0)), 2) }})</span>
                                 </td>
                                 @endif
                                 <td class="px-4 py-3 text-center print:hidden whitespace-nowrap">
@@ -540,42 +542,43 @@
                     <!-- 1. Contract Value -->
                     <div class="bg-white rounded-xl p-3.5 border border-slate-200/90 shadow-2xs space-y-1 border-l-4 border-l-slate-700">
                         <span class="text-[9px] font-black uppercase tracking-wider text-slate-400 block truncate">CONTRACT VALUE</span>
-                        <span class="text-sm font-black font-mono text-slate-900 block truncate" x-text="fmtMoney(selectedCancelSale?.contract_value)">₹0.00</span>
+                        <span class="text-sm font-black font-mono text-slate-900 inline-block truncate cursor-help" :data-amt-words="selectedCancelSale?.contract_value || 0" x-text="fmtMoney(selectedCancelSale?.contract_value)">₹0.00</span>
                         <span class="text-[9px] text-slate-400 font-medium block truncate">Agreed Value</span>
                     </div>
 
                     <!-- 2. Paid Till Cancellation -->
                     <div class="bg-white rounded-xl p-3.5 border border-slate-200/90 shadow-2xs space-y-1 border-l-4 border-l-emerald-500">
                         <span class="text-[9px] font-black uppercase tracking-wider text-emerald-700 block truncate">TOTAL PAID AMOUNT</span>
-                        <span class="text-sm font-black font-mono text-emerald-600 block truncate" x-text="fmtMoney(selectedCancelSale?.total_paid)">₹0.00</span>
+                        <span class="text-sm font-black font-mono text-emerald-600 inline-block truncate cursor-help" :data-amt-words="selectedCancelSale?.total_paid || 0" x-text="fmtMoney(selectedCancelSale?.total_paid)">₹0.00</span>
                         <span class="text-[9px] text-slate-400 font-medium block truncate" x-text="(selectedCancelSale?.receipts?.length || 0) + ' Receipts Recorded'"></span>
                     </div>
 
                     <!-- 3. Cancellation Fee Retained -->
                     <div class="bg-white rounded-xl p-3.5 border border-slate-200/90 shadow-2xs space-y-1 border-l-4 border-l-rose-500">
                         <span class="text-[9px] font-black uppercase tracking-wider text-rose-700 block truncate">CANCELLATION FEE</span>
-                        <span class="text-sm font-black font-mono text-rose-600 block truncate" x-text="fmtMoney(selectedCancelSale?.cancellation_fee)">₹0.00</span>
+                        <span class="text-sm font-black font-mono text-rose-600 inline-block truncate cursor-help" :data-amt-words="selectedCancelSale?.cancellation_fee || 0" x-text="fmtMoney(selectedCancelSale?.cancellation_fee)">₹0.00</span>
                         <span class="text-[9px] text-slate-400 font-medium block truncate">Penalty / Retained</span>
                     </div>
 
                     <!-- 4. Approved Refund Amount -->
                     <div class="bg-white rounded-xl p-3.5 border border-slate-200/90 shadow-2xs space-y-1 border-l-4 border-l-[#a38c29]">
                         <span class="text-[9px] font-black uppercase tracking-wider text-[#a38c29] block truncate">APPROVED NET REFUND</span>
-                        <span class="text-sm font-black font-mono text-[#a38c29] block truncate" x-text="fmtMoney(selectedCancelSale?.refund_amount)">₹0.00</span>
+                        <span class="text-sm font-black font-mono text-[#a38c29] inline-block truncate cursor-help" :data-amt-words="selectedCancelSale?.refund_amount || 0" x-text="fmtMoney(selectedCancelSale?.refund_amount)">₹0.00</span>
                         <span class="text-[9px] text-slate-400 font-medium block truncate">Approved Liability</span>
                     </div>
 
                     <!-- 5. Disbursed Refund Paid -->
                     <div class="bg-white rounded-xl p-3.5 border border-slate-200/90 shadow-2xs space-y-1 border-l-4 border-l-emerald-500">
                         <span class="text-[9px] font-black uppercase tracking-wider text-emerald-700 block truncate">REFUND PAID OUT</span>
-                        <span class="text-sm font-black font-mono text-emerald-600 block truncate" x-text="fmtMoney(selectedCancelSale?.refund_paid)">₹0.00</span>
+                        <span class="text-sm font-black font-mono text-emerald-600 inline-block truncate cursor-help" :data-amt-words="selectedCancelSale?.refund_paid || 0" x-text="fmtMoney(selectedCancelSale?.refund_paid)">₹0.00</span>
                         <span class="text-[9px] text-slate-400 font-medium block truncate" x-text="(selectedCancelSale?.refund_payments?.length || 0) + ' Vouchers Paid'"></span>
                     </div>
 
                     <!-- 6. Pending Refund Balance -->
                     <div class="bg-white rounded-xl p-3.5 border border-slate-200/90 shadow-2xs space-y-1 border-l-4 border-l-amber-500">
                         <span class="text-[9px] font-black uppercase tracking-wider text-amber-700 block truncate">PENDING BALANCE DUE</span>
-                        <span class="text-sm font-black font-mono text-amber-600 block truncate" 
+                        <span class="text-sm font-black font-mono text-amber-600 inline-block truncate cursor-help" 
+                              :data-amt-words="Math.max(0, (selectedCancelSale?.refund_amount || 0) - (selectedCancelSale?.refund_paid || 0))"
                               x-text="fmtMoney(Math.max(0, (selectedCancelSale?.refund_amount || 0) - (selectedCancelSale?.refund_paid || 0)))">₹0.00</span>
                         <span class="text-[9px] text-slate-400 font-medium block truncate">Remaining Payable</span>
                     </div>
@@ -782,8 +785,8 @@
                                             <td class="px-4 py-2.5 text-slate-700" x-text="rp.payment_mode || '—'"></td>
                                             <td class="px-4 py-2.5 text-slate-600" x-text="rp.bank_name || '—'"></td>
                                             <td class="px-4 py-2.5 text-slate-500 italic text-[11px]" x-text="rp.remarks || '—'"></td>
-                                            <td class="px-4 py-2.5 text-right font-mono font-bold text-emerald-600 text-xs" x-text="fmtMoney(rp.amount)"></td>
-                                            <td class="px-4 py-2.5 text-right font-mono font-bold text-amber-600 text-xs" x-text="fmtMoney(rp.balance)"></td>
+                                            <td class="px-4 py-2.5 text-right font-mono font-bold text-emerald-600 text-xs"><span class="inline-block cursor-help" :data-amt-words="rp.amount" x-text="fmtMoney(rp.amount)"></span></td>
+                                            <td class="px-4 py-2.5 text-right font-mono font-bold text-amber-600 text-xs"><span class="inline-block cursor-help" :data-amt-words="rp.balance" x-text="fmtMoney(rp.balance)"></span></td>
                                             <td class="px-4 py-2.5 text-center text-slate-600 text-[11px]" x-text="rp.processed_by || 'Accountant'"></td>
                                         </tr>
                                     </template>
@@ -801,8 +804,8 @@
                                 <tfoot x-show="selectedCancelSale?.refund_payments && selectedCancelSale?.refund_payments.length > 0" class="bg-slate-50/80 border-t border-slate-200 text-xs font-bold">
                                     <tr>
                                         <td colspan="6" class="px-4 py-2.5 text-slate-700 uppercase text-[10px] tracking-wider text-right">TOTAL REFUND DISBURSED</td>
-                                        <td class="px-4 py-2.5 text-right font-mono font-black text-emerald-700 text-xs" x-text="fmtMoney(selectedCancelSale?.refund_paid)"></td>
-                                        <td class="px-4 py-2.5 text-right font-mono font-black text-amber-700 text-xs" x-text="fmtMoney(Math.max(0, (selectedCancelSale?.refund_amount || 0) - (selectedCancelSale?.refund_paid || 0)))"></td>
+                                        <td class="px-4 py-2.5 text-right font-mono font-black text-emerald-700 text-xs"><span class="inline-block cursor-help" :data-amt-words="selectedCancelSale?.refund_paid || 0" x-text="fmtMoney(selectedCancelSale?.refund_paid)"></span></td>
+                                        <td class="px-4 py-2.5 text-right font-mono font-black text-amber-700 text-xs"><span class="inline-block cursor-help" :data-amt-words="Math.max(0, (selectedCancelSale?.refund_amount || 0) - (selectedCancelSale?.refund_paid || 0))" x-text="fmtMoney(Math.max(0, (selectedCancelSale?.refund_amount || 0) - (selectedCancelSale?.refund_paid || 0)))"></span></td>
                                         <td></td>
                                     </tr>
                                 </tfoot>
@@ -918,5 +921,6 @@
 </div>
 
 @include('reports.partials.script')
+@include('partials.amount-words-tooltip')
 
 </x-erp-layout>
