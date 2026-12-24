@@ -1511,29 +1511,67 @@
                     <input type="hidden" name="project_id" value="{{ $project?->id }}">
 
                     <div class="grid grid-cols-2 gap-4">
-                        <div class="space-y-1.5">
+                        <div class="space-y-1.5 relative" x-data="{ open: false }" @click.outside="open = false">
                             <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider">Floor <span class="text-rose-500">*</span></label>
-                            <select x-model="forms.add.floor_id"
-                                    :class="errors.floor_id ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/30' : 'border-slate-300 bg-white'"
-                                    class="w-full px-3 py-2 text-xs border rounded-lg focus:ring-2 focus:ring-[#a38c29]/40 focus:border-[#a38c29] outline-none transition">
-                                <option value="">Select Floor...</option>
-                                @foreach($floors as $floor)
-                                    <option value="{{ $floor->id }}">{{ $floor->name }}</option>
-                                @endforeach
-                            </select>
+                            <button type="button"
+                                    @click="open = !open"
+                                    class="erp-dropdown-trigger"
+                                    :class="open ? 'active' : (errors.floor_id ? '!border-rose-500 ring-2 ring-rose-500/20 !bg-rose-50/30' : '')">
+                                <span class="truncate font-bold" :class="forms.add.floor_id ? 'text-slate-800' : 'text-slate-400'" x-text="getModalFloorName(forms.add.floor_id, 'Select Floor...')"></span>
+                                <svg class="w-3.5 h-3.5 transition-transform duration-200 shrink-0 text-[#a38c29]" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                </svg>
+                            </button>
+                            <div x-show="open" x-transition
+                                 class="erp-dropdown-popover z-[70]"
+                                 style="display: none; min-width: 100%;">
+                                <div class="overflow-y-auto divide-y divide-slate-100 max-h-48">
+                                    <div @click="forms.add.floor_id = ''; open = false"
+                                         class="erp-dropdown-option"
+                                         :class="!forms.add.floor_id ? 'selected-all' : ''">
+                                        <span>Select Floor...</span>
+                                    </div>
+                                    @foreach($floors as $floor)
+                                        <div @click="forms.add.floor_id = '{{ $floor->id }}'; open = false"
+                                             class="erp-dropdown-option"
+                                             :class="String(forms.add.floor_id) === '{{ $floor->id }}' ? 'selected' : ''">
+                                            <span>{{ $floor->name }}</span>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            </div>
                             <template x-if="errors.floor_id"><p class="text-[10px] text-rose-600 font-semibold mt-1" x-text="Array.isArray(errors.floor_id) ? errors.floor_id[0] : errors.floor_id"></p></template>
                         </div>
 
-                        <div class="space-y-1.5">
+                        <div class="space-y-1.5 relative" x-data="{ open: false }" @click.outside="open = false">
                             <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider">Unit Type <span class="text-rose-500">*</span></label>
-                            <select x-model="forms.add.unit_type_id"
-                                    :class="errors.unit_type_id ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/30' : 'border-slate-300 bg-white'"
-                                    class="w-full px-3 py-2 text-xs border rounded-lg focus:ring-2 focus:ring-[#a38c29]/40 focus:border-[#a38c29] outline-none transition">
-                                <option value="">Select Type...</option>
-                                @foreach($unitTypes as $type)
-                                    <option value="{{ $type->id }}">{{ $type->name }}</option>
-                                @endforeach
-                            </select>
+                            <button type="button"
+                                    @click="open = !open"
+                                    class="erp-dropdown-trigger"
+                                    :class="open ? 'active' : (errors.unit_type_id ? '!border-rose-500 ring-2 ring-rose-500/20 !bg-rose-50/30' : '')">
+                                <span class="truncate font-bold" :class="forms.add.unit_type_id ? 'text-slate-800' : 'text-slate-400'" x-text="getModalUnitTypeName(forms.add.unit_type_id, 'Select Type...')"></span>
+                                <svg class="w-3.5 h-3.5 transition-transform duration-200 shrink-0 text-[#a38c29]" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                </svg>
+                            </button>
+                            <div x-show="open" x-transition
+                                 class="erp-dropdown-popover z-[70]"
+                                 style="display: none; min-width: 100%;">
+                                <div class="overflow-y-auto divide-y divide-slate-100 max-h-48">
+                                    <div @click="forms.add.unit_type_id = ''; open = false"
+                                         class="erp-dropdown-option"
+                                         :class="!forms.add.unit_type_id ? 'selected-all' : ''">
+                                        <span>Select Type...</span>
+                                    </div>
+                                    @foreach($unitTypes as $type)
+                                        <div @click="forms.add.unit_type_id = '{{ $type->id }}'; open = false"
+                                             class="erp-dropdown-option"
+                                             :class="String(forms.add.unit_type_id) === '{{ $type->id }}' ? 'selected' : ''">
+                                            <span>{{ $type->name }}</span>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            </div>
                             <template x-if="errors.unit_type_id"><p class="text-[10px] text-rose-600 font-semibold mt-1" x-text="Array.isArray(errors.unit_type_id) ? errors.unit_type_id[0] : errors.unit_type_id"></p></template>
                         </div>
                     </div>
@@ -1644,26 +1682,56 @@
                         <form @submit.prevent="submitEditUnit()">
                             <div class="space-y-4">
                                 <div class="grid grid-cols-2 gap-4">
-                                    <div class="space-y-1.5">
+                                    <div class="space-y-1.5 relative" x-data="{ open: false }" @click.outside="open = false">
                                         <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider">Floor <span class="text-rose-500">*</span></label>
-                                        <select x-model="forms.edit.floor_id"
-                                                :class="errors.floor_id ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/30' : 'border-slate-300 bg-white'"
-                                                class="w-full px-3 py-2 text-xs border rounded-lg focus:ring-2 focus:ring-[#a38c29]/40 focus:border-[#a38c29] outline-none transition">
-                                            @foreach($floors as $floor)
-                                                <option value="{{ $floor->id }}">{{ $floor->name }}</option>
-                                            @endforeach
-                                        </select>
+                                        <button type="button"
+                                                @click="open = !open"
+                                                class="erp-dropdown-trigger"
+                                                :class="open ? 'active' : (errors.floor_id ? '!border-rose-500 ring-2 ring-rose-500/20 !bg-rose-50/30' : '')">
+                                            <span class="truncate font-bold text-slate-800" x-text="getModalFloorName(forms.edit.floor_id, 'Select Floor...')"></span>
+                                            <svg class="w-3.5 h-3.5 transition-transform duration-200 shrink-0 text-[#a38c29]" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                            </svg>
+                                        </button>
+                                        <div x-show="open" x-transition
+                                             class="erp-dropdown-popover z-[70]"
+                                             style="display: none; min-width: 100%;">
+                                            <div class="overflow-y-auto divide-y divide-slate-100 max-h-48">
+                                                @foreach($floors as $floor)
+                                                    <div @click="forms.edit.floor_id = '{{ $floor->id }}'; open = false"
+                                                         class="erp-dropdown-option"
+                                                         :class="String(forms.edit.floor_id) === '{{ $floor->id }}' ? 'selected' : ''">
+                                                        <span>{{ $floor->name }}</span>
+                                                    </div>
+                                                @endforeach
+                                            </div>
+                                        </div>
                                         <template x-if="errors.floor_id"><p class="text-[10px] text-rose-600 font-semibold mt-1" x-text="Array.isArray(errors.floor_id) ? errors.floor_id[0] : errors.floor_id"></p></template>
                                     </div>
-                                    <div class="space-y-1.5">
+                                    <div class="space-y-1.5 relative" x-data="{ open: false }" @click.outside="open = false">
                                         <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider">Unit Type <span class="text-rose-500">*</span></label>
-                                        <select x-model="forms.edit.unit_type_id"
-                                                :class="errors.unit_type_id ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/30' : 'border-slate-300 bg-white'"
-                                                class="w-full px-3 py-2 text-xs border rounded-lg focus:ring-2 focus:ring-[#a38c29]/40 focus:border-[#a38c29] outline-none transition">
-                                            @foreach($unitTypes as $type)
-                                                <option value="{{ $type->id }}">{{ $type->name }}</option>
-                                            @endforeach
-                                        </select>
+                                        <button type="button"
+                                                @click="open = !open"
+                                                class="erp-dropdown-trigger"
+                                                :class="open ? 'active' : (errors.unit_type_id ? '!border-rose-500 ring-2 ring-rose-500/20 !bg-rose-50/30' : '')">
+                                            <span class="truncate font-bold text-slate-800" x-text="getModalUnitTypeName(forms.edit.unit_type_id, 'Select Type...')"></span>
+                                            <svg class="w-3.5 h-3.5 transition-transform duration-200 shrink-0 text-[#a38c29]" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                            </svg>
+                                        </button>
+                                        <div x-show="open" x-transition
+                                             class="erp-dropdown-popover z-[70]"
+                                             style="display: none; min-width: 100%;">
+                                            <div class="overflow-y-auto divide-y divide-slate-100 max-h-48">
+                                                @foreach($unitTypes as $type)
+                                                    <div @click="forms.edit.unit_type_id = '{{ $type->id }}'; open = false"
+                                                         class="erp-dropdown-option"
+                                                         :class="String(forms.edit.unit_type_id) === '{{ $type->id }}' ? 'selected' : ''">
+                                                        <span>{{ $type->name }}</span>
+                                                    </div>
+                                                @endforeach
+                                            </div>
+                                        </div>
                                         <template x-if="errors.unit_type_id"><p class="text-[10px] text-rose-600 font-semibold mt-1" x-text="Array.isArray(errors.unit_type_id) ? errors.unit_type_id[0] : errors.unit_type_id"></p></template>
                                     </div>
                                 </div>
@@ -1907,29 +1975,67 @@
                     <input type="hidden" name="project_id" value="{{ $project?->id }}">
 
                     <div class="grid grid-cols-2 gap-4">
-                        <div class="space-y-1.5">
+                        <div class="space-y-1.5 relative" x-data="{ open: false }" @click.outside="open = false">
                             <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider">Target Floor <span class="text-rose-500">*</span></label>
-                            <select x-model="forms.bulk.floor_id"
-                                    :class="errors.floor_id ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/30' : 'border-slate-300 bg-white'"
-                                    class="w-full px-3 py-2 text-xs border rounded-lg focus:ring-2 focus:ring-[#a38c29]/40 focus:border-[#a38c29] outline-none transition">
-                                <option value="">Select Floor...</option>
-                                @foreach($floors as $floor)
-                                    <option value="{{ $floor->id }}">{{ $floor->name }}</option>
-                                @endforeach
-                            </select>
+                            <button type="button"
+                                    @click="open = !open"
+                                    class="erp-dropdown-trigger"
+                                    :class="open ? 'active' : (errors.floor_id ? '!border-rose-500 ring-2 ring-rose-500/20 !bg-rose-50/30' : '')">
+                                <span class="truncate font-bold" :class="forms.bulk.floor_id ? 'text-slate-800' : 'text-slate-400'" x-text="getModalFloorName(forms.bulk.floor_id, 'Select Floor...')"></span>
+                                <svg class="w-3.5 h-3.5 transition-transform duration-200 shrink-0 text-[#a38c29]" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                </svg>
+                            </button>
+                            <div x-show="open" x-transition
+                                 class="erp-dropdown-popover z-[70]"
+                                 style="display: none; min-width: 100%;">
+                                <div class="overflow-y-auto divide-y divide-slate-100 max-h-48">
+                                    <div @click="forms.bulk.floor_id = ''; open = false"
+                                         class="erp-dropdown-option"
+                                         :class="!forms.bulk.floor_id ? 'selected-all' : ''">
+                                        <span>Select Floor...</span>
+                                    </div>
+                                    @foreach($floors as $floor)
+                                        <div @click="forms.bulk.floor_id = '{{ $floor->id }}'; open = false"
+                                             class="erp-dropdown-option"
+                                             :class="String(forms.bulk.floor_id) === '{{ $floor->id }}' ? 'selected' : ''">
+                                            <span>{{ $floor->name }}</span>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            </div>
                             <template x-if="errors.floor_id"><p class="text-[10px] text-rose-600 font-semibold mt-1" x-text="Array.isArray(errors.floor_id) ? errors.floor_id[0] : errors.floor_id"></p></template>
                         </div>
 
-                        <div class="space-y-1.5">
+                        <div class="space-y-1.5 relative" x-data="{ open: false }" @click.outside="open = false">
                             <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider">Unit Type <span class="text-rose-500">*</span></label>
-                            <select x-model="forms.bulk.unit_type_id"
-                                    :class="errors.unit_type_id ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/30' : 'border-slate-300 bg-white'"
-                                    class="w-full px-3 py-2 text-xs border rounded-lg focus:ring-2 focus:ring-[#a38c29]/40 focus:border-[#a38c29] outline-none transition">
-                                <option value="">Select Type...</option>
-                                @foreach($unitTypes as $type)
-                                    <option value="{{ $type->id }}">{{ $type->name }}</option>
-                                @endforeach
-                            </select>
+                            <button type="button"
+                                    @click="open = !open"
+                                    class="erp-dropdown-trigger"
+                                    :class="open ? 'active' : (errors.unit_type_id ? '!border-rose-500 ring-2 ring-rose-500/20 !bg-rose-50/30' : '')">
+                                <span class="truncate font-bold" :class="forms.bulk.unit_type_id ? 'text-slate-800' : 'text-slate-400'" x-text="getModalUnitTypeName(forms.bulk.unit_type_id, 'Select Type...')"></span>
+                                <svg class="w-3.5 h-3.5 transition-transform duration-200 shrink-0 text-[#a38c29]" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                </svg>
+                            </button>
+                            <div x-show="open" x-transition
+                                 class="erp-dropdown-popover z-[70]"
+                                 style="display: none; min-width: 100%;">
+                                <div class="overflow-y-auto divide-y divide-slate-100 max-h-48">
+                                    <div @click="forms.bulk.unit_type_id = ''; open = false"
+                                         class="erp-dropdown-option"
+                                         :class="!forms.bulk.unit_type_id ? 'selected-all' : ''">
+                                        <span>Select Type...</span>
+                                    </div>
+                                    @foreach($unitTypes as $type)
+                                        <div @click="forms.bulk.unit_type_id = '{{ $type->id }}'; open = false"
+                                             class="erp-dropdown-option"
+                                             :class="String(forms.bulk.unit_type_id) === '{{ $type->id }}' ? 'selected' : ''">
+                                            <span>{{ $type->name }}</span>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            </div>
                             <template x-if="errors.unit_type_id"><p class="text-[10px] text-rose-600 font-semibold mt-1" x-text="Array.isArray(errors.unit_type_id) ? errors.unit_type_id[0] : errors.unit_type_id"></p></template>
                         </div>
                     </div>
@@ -2120,16 +2226,31 @@
                                    class="w-full px-3 py-2 bg-slate-50 border border-slate-250 focus:bg-white focus:ring-4 focus:ring-[#a38c29]/10 focus:border-[#a38c29] rounded-xl text-xs text-slate-800 font-semibold focus:outline-none transition shadow-sm cursor-pointer" />
                         </div>
 
-                        <div class="space-y-1.5">
+                        <div class="space-y-1.5 relative" x-data="{ open: false, val: @js(old('status', $project->status)), labels: { planning: 'Planning', ongoing: 'Ongoing', completed: 'Completed', on_hold: 'On Hold' } }" @click.outside="open = false">
                             <label for="edit_status" class="text-[10px] font-bold text-slate-455 uppercase tracking-widest block">Project Status</label>
-                            <select id="edit_status" 
-                                    name="status" 
-                                    required 
-                                    class="w-full px-3 py-2 bg-slate-50 border border-slate-250 focus:bg-white focus:ring-4 focus:ring-[#a38c29]/10 focus:border-[#a38c29] rounded-xl text-xs text-slate-750 cursor-pointer focus:outline-none transition-all shadow-sm font-semibold">
-                                @foreach(['planning' => 'Planning', 'ongoing' => 'Ongoing', 'completed' => 'Completed', 'on_hold' => 'On Hold'] as $value => $label)
-                                    <option value="{{ $value }}" @selected(old('status', $project->status) == $value)>{{ $label }}</option>
-                                @endforeach
-                            </select>
+                            <input id="edit_status" type="hidden" name="status" :value="val">
+                            <button type="button"
+                                    @click="open = !open"
+                                    class="erp-dropdown-trigger"
+                                    :class="open ? 'active' : ''">
+                                <span class="truncate font-bold text-slate-800" x-text="labels[val] || val || 'Select Status'"></span>
+                                <svg class="w-3.5 h-3.5 transition-transform duration-200 shrink-0 text-[#a38c29]" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                </svg>
+                            </button>
+                            <div x-show="open" x-transition
+                                 class="erp-dropdown-popover z-[70]"
+                                 style="display: none; min-width: 100%;">
+                                <div class="overflow-y-auto divide-y divide-slate-100 max-h-48">
+                                    @foreach(['planning' => 'Planning', 'ongoing' => 'Ongoing', 'completed' => 'Completed', 'on_hold' => 'On Hold'] as $value => $label)
+                                        <div @click="val = '{{ $value }}'; open = false"
+                                             class="erp-dropdown-option"
+                                             :class="val === '{{ $value }}' ? 'selected' : ''">
+                                            <span>{{ $label }}</span>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -2902,6 +3023,24 @@ function unitsApp() {
         get selectedStatusName() {
             if (!this.filters.status) return 'All Statuses';
             return this.filters.status.charAt(0).toUpperCase() + this.filters.status.slice(1);
+        },
+        getModalFloorName(id, fallback = 'Select Floor...') {
+            if (!id) return fallback;
+            const found = (this.floorsList || []).find(f => String(f.id) === String(id));
+            if (found) return found.name;
+            if (this.activeUnit && this.activeUnit.floor && String(this.activeUnit.floor.id) === String(id)) {
+                return this.activeUnit.floor.name;
+            }
+            return fallback;
+        },
+        getModalUnitTypeName(id, fallback = 'Select Type...') {
+            if (!id) return fallback;
+            const found = (this.unitTypesList || []).find(t => String(t.id) === String(id));
+            if (found) return found.name;
+            if (this.activeUnit && this.activeUnit.unit_type && String(this.activeUnit.unit_type.id) === String(id)) {
+                return this.activeUnit.unit_type.name;
+            }
+            return fallback;
         },
         permissions: {
             manage: {{ (auth()->user()->hasModulePermission('units.manage', 'edit') || auth()->user()->can('units.manage')) ? 'true' : 'false' }},

@@ -304,14 +304,20 @@ window.rateRevisionInitialData = {
                                     <div class="font-extrabold text-slate-800 truncate max-w-[300px]" :title="log.project_name" x-text="log.project_name"></div>
                                     <div class="text-[10px] text-slate-500 font-semibold mt-0.5" x-text="`${log.door_no} | Floor: ${log.floor_name} | Type: ${log.unit_type_name}`"></div>
                                 </td>
-                                <td class="px-5 py-4 text-right font-mono font-extrabold text-slate-500" x-text="log.previous_rate_formatted"></td>
-                                <td class="px-5 py-4 text-right font-mono font-extrabold text-slate-850" x-text="log.rate_formatted"></td>
+                                <td class="px-5 py-4 text-right font-mono font-extrabold text-slate-500">
+                                    <span :class="log.previous_rate > 0 ? 'inline-block cursor-help' : 'inline-block'" :data-amt-words="log.previous_rate > 0 ? log.previous_rate : ''" x-text="log.previous_rate_formatted"></span>
+                                </td>
+                                <td class="px-5 py-4 text-right font-mono font-extrabold text-slate-850">
+                                    <span class="inline-block cursor-help" :data-amt-words="log.rate" x-text="log.rate_formatted"></span>
+                                </td>
                                 <td class="px-5 py-4 text-right font-mono font-extrabold">
-                                    <span :class="{
-                                        'text-emerald-600': log.rate_diff_type === 'positive',
-                                        'text-rose-600': log.rate_diff_type === 'negative',
-                                        'text-slate-400': log.rate_diff_type === 'zero'
-                                    }" x-text="log.rate_diff_formatted"></span>
+                                    <span class="inline-block cursor-help"
+                                          :data-amt-words="log.rate_diff"
+                                          :class="{
+                                              'text-emerald-600': log.rate_diff_type === 'positive',
+                                              'text-rose-600': log.rate_diff_type === 'negative',
+                                              'text-slate-400': log.rate_diff_type === 'zero'
+                                          }" x-text="log.rate_diff_formatted"></span>
                                 </td>
                                 <td class="px-5 py-4 text-slate-505 font-sans" x-text="log.effective_from"></td>
                                 <td class="px-5 py-4 text-left font-sans">
@@ -409,9 +415,9 @@ window.rateRevisionInitialData = {
                 <div x-show="selectedUnitDetails" class="p-3 bg-slate-50 border border-slate-200/80 rounded-xl space-y-2" style="display: none;">
                     <div class="grid grid-cols-2 gap-2 text-[10px] text-slate-500 font-bold">
                         <div>BUILT-UP AREA: <span class="text-slate-800" x-text="`${selectedUnitDetails?.built_up_area || 0} sqft`"></span></div>
-                        <div>CURRENT RATE/SQFT: <span class="text-slate-800" x-text="`₹${Number(selectedUnitDetails?.expected_rate_per_sqft || 0).toLocaleString('en-IN')}`"></span></div>
+                        <div>CURRENT RATE/SQFT: <span class="text-slate-800 inline-block cursor-help" :data-amt-words="selectedUnitDetails?.expected_rate_per_sqft || 0" x-text="`₹${Number(selectedUnitDetails?.expected_rate_per_sqft || 0).toLocaleString('en-IN')}`"></span></div>
                         <div>CARPET AREA: <span class="text-slate-800" x-text="`${selectedUnitDetails?.carpet_area || 0} sqft`"></span></div>
-                        <div>CURRENT VALUE: <span class="text-slate-800" x-text="`₹${Number(selectedUnitDetails?.expected_sale_amount || 0).toLocaleString('en-IN')}`"></span></div>
+                        <div>CURRENT VALUE: <span class="text-slate-800 inline-block cursor-help" :data-amt-words="selectedUnitDetails?.expected_sale_amount || 0" x-text="`₹${Number(selectedUnitDetails?.expected_sale_amount || 0).toLocaleString('en-IN')}`"></span></div>
                     </div>
                 </div>
 
@@ -930,5 +936,6 @@ function rateRevisionApp(config = window.rateRevisionInitialData || {}) {
     };
 }
 </script>
+@include('partials.amount-words-tooltip')
 
 </x-erp-layout>
