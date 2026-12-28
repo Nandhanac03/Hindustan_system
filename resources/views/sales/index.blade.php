@@ -485,8 +485,7 @@
         <div class="px-5 py-3.5 border-t border-slate-200/80 bg-gradient-to-r from-slate-50/90 via-white to-amber-50/30 flex flex-wrap items-center justify-between gap-3 rounded-b-2xl" x-show="sales.length > 0">
             {{-- Left: Entries Info --}}
             <div class="flex flex-wrap items-center gap-3">
-                <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-slate-200/90 shadow-2xs text-[11px] font-semibold text-slate-500">
-                    <span class="w-1.5 h-1.5 rounded-full bg-[#a38c29]"></span>
+                <div class="inline-flex items-center px-3 py-1.5 rounded-xl bg-white border border-slate-200/90 shadow-2xs text-[11px] font-semibold text-slate-500">
                     <span>
                         Showing
                         <span class="font-black text-slate-900 font-mono" x-text="sales.length > 0 ? ((currentPage - 1) * getEffectivePerPage() + 1) : 0"></span>
@@ -2963,6 +2962,7 @@ function salesApp() {
         returnFilters: { search: '', project_id: '{{ request('project_id') ?: (($projects->firstWhere('is_active', true) ?? $projects->first())?->id ?? '') }}', type: '', status: '{{ request('tab') === 'cancellations' ? 'cancelled' : (request('tab') === 'returns' ? 'returned' : '') }}' },
         returnCurrentPage: 1,
         returnPerPage: 10,
+        returnPerPageDropdownOpen: false,
         exchangeFilters: { search: '', project_id: '{{ request('project_id') ?: (($projects->firstWhere('is_active', true) ?? $projects->first())?->id ?? '') }}', type: '', status: '' },
         exchangeCurrentPage: 1,
         exchangePerPage: 50,
@@ -4459,13 +4459,20 @@ function salesApp() {
                 return true;
             });
         },
+        getEffectiveReturnPerPage() {
+            if (this.returnPerPage === 'all') {
+                return Math.max(this.filteredReturnSales().length, 1);
+            }
+            return Number(this.returnPerPage) || 10;
+        },
         paginatedReturnSales() {
+            const perPage = this.getEffectiveReturnPerPage();
             const filtered = this.filteredReturnSales();
-            const start = (this.returnCurrentPage - 1) * this.returnPerPage;
-            return filtered.slice(start, start + this.returnPerPage);
+            const start = (this.returnCurrentPage - 1) * perPage;
+            return filtered.slice(start, start + perPage);
         },
         getReturnTotalPages() {
-            return Math.ceil(this.filteredReturnSales().length / this.returnPerPage) || 1;
+            return Math.ceil(this.filteredReturnSales().length / this.getEffectiveReturnPerPage()) || 1;
         },
         getReturnPageNumbers() {
             const totalPages = this.getReturnTotalPages();

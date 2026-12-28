@@ -294,8 +294,8 @@
     </div>
 
     {{-- Table Container --}}
-    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden flex flex-col w-full mb-6">
-        <div class="overflow-x-auto flex-1">
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm flex flex-col w-full mb-6">
+        <div class="overflow-x-auto flex-1 rounded-t-2xl">
             <table class="w-full text-left text-[11px] border-collapse">
                 <thead class="sales-desk-table-header text-white uppercase tracking-wider text-[10px] font-bold">
                     <tr class="sales-desk-table-header border-b">
@@ -412,37 +412,103 @@
             </table>
         </div>
 
-        {{-- Return Table Pagination Controls --}}
-        <div class="px-5 py-3 border-t border-slate-100 bg-slate-50 flex items-center justify-between" x-show="filteredReturnSales().length > 0">
-            <div class="text-[10px] text-slate-500 font-bold uppercase tracking-wider">
-                SHOWING <span class="text-slate-900" x-text="(returnCurrentPage - 1) * returnPerPage + 1"></span> TO 
-                <span class="text-slate-900" x-text="Math.min(returnCurrentPage * returnPerPage, filteredReturnSales().length)"></span> OF 
-                <span class="text-slate-900" x-text="filteredReturnSales().length"></span> RETURNS
-            </div>
-            <div class="flex items-center gap-1.5">
-                <button type="button" @click="if(returnCurrentPage > 1) returnCurrentPage--" 
-                        :disabled="returnCurrentPage <= 1"
-                        class="px-2.5 py-1 bg-white border border-slate-200 text-slate-650 rounded-lg text-[10px] font-bold uppercase tracking-wider hover:bg-slate-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs">
-                    PREV
-                </button>
-                
-                {{-- Page Numbers --}}
-                <template x-for="p in getReturnPageNumbers()" :key="p">
-                    <span class="inline-flex items-center gap-1">
-                        <span x-show="p === '...'" class="px-2 py-1 text-[10px] text-slate-400 font-bold" x-text="p"></span>
-                        <button type="button" x-show="p !== '...'"
-                                @click="returnCurrentPage = p"
-                                x-text="p"
-                                class="px-2.5 py-1 rounded-lg text-[10px] font-bold transition-colors shadow-2xs"
-                                :class="returnCurrentPage === p ? 'bg-primary text-white border border-primary' : 'bg-white border border-slate-200 text-slate-650 hover:bg-slate-50'"></button>
+        {{-- Return Table Pagination Controls (Matched to Treasury Report Layout) --}}
+        <div class="px-5 py-3.5 border-t border-slate-200/80 bg-gradient-to-r from-slate-50/90 via-white to-amber-50/30 flex flex-wrap items-center justify-between gap-3 rounded-b-2xl" x-show="filteredReturnSales().length > 0">
+            {{-- Left: Entries Info --}}
+            <div class="flex flex-wrap items-center gap-3">
+                <div class="inline-flex items-center px-3 py-1.5 rounded-xl bg-white border border-slate-200/90 shadow-2xs text-[11px] font-semibold text-slate-500">
+                    <span>
+                        Showing
+                        <span class="font-black text-slate-900 font-mono" x-text="filteredReturnSales().length > 0 ? ((returnCurrentPage - 1) * getEffectiveReturnPerPage() + 1) : 0"></span>
+                        –
+                        <span class="font-black text-slate-900 font-mono" x-text="Math.min(returnCurrentPage * getEffectiveReturnPerPage(), filteredReturnSales().length)"></span>
+                        of
+                        <span class="font-black text-[#8a7522] font-mono" x-text="filteredReturnSales().length"></span>
+                        returns
                     </span>
-                </template>
-                
-                <button type="button" @click="if(returnCurrentPage < getReturnTotalPages()) returnCurrentPage++" 
-                        :disabled="returnCurrentPage >= getReturnTotalPages()"
-                        class="px-2.5 py-1 bg-white border border-slate-200 text-slate-650 rounded-lg text-[10px] font-bold uppercase tracking-wider hover:bg-slate-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs">
-                    NEXT
-                </button>
+                </div>
+            </div>
+
+            {{-- Right: Rows-Per-Page Selector (Left of Paginator) + Gold Pill Pagination Controls --}}
+            <div class="flex flex-wrap items-center gap-3">
+                {{-- Custom Gold Rows-Per-Page Dropdown (Right Beside Prev/Page Pills, Opens Upward) --}}
+                <div class="relative flex items-center gap-2 text-[11px] font-bold text-slate-600" @click.outside="returnPerPageDropdownOpen = false">
+                    <span class="text-[10px] uppercase tracking-wider text-slate-400 font-extrabold">Rows</span>
+                    <button type="button"
+                            @click="returnPerPageDropdownOpen = !returnPerPageDropdownOpen"
+                            aria-label="Rows per page"
+                            class="h-8 min-w-[82px] px-3 bg-white border rounded-xl text-xs font-extrabold text-slate-800 flex items-center justify-between gap-2 shadow-2xs transition cursor-pointer"
+                            :class="returnPerPageDropdownOpen ? 'border-[#a38c29] ring-2 ring-[#a38c29]/15 text-[#8a7522]' : 'border-slate-200 hover:border-[#a38c29]/60'">
+                        <span class="font-mono" x-text="returnPerPage === 'all' ? 'All' : returnPerPage"></span>
+                        <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200 shrink-0" :class="returnPerPageDropdownOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/>
+                        </svg>
+                    </button>
+
+                    <div x-show="returnPerPageDropdownOpen"
+                         x-transition:enter="transition ease-out duration-150"
+                         x-transition:enter-start="opacity-0 translate-y-1 scale-95"
+                         x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                         x-transition:leave="transition ease-in duration-100"
+                         x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+                         x-transition:leave-end="opacity-0 translate-y-1 scale-95"
+                         style="display: none;"
+                         class="absolute right-0 bottom-full mb-2 w-36 bg-white rounded-2xl border border-[#a38c29]/30 shadow-xl py-1.5 z-40 overflow-hidden">
+                        <div class="px-3 py-1 text-[9px] font-black uppercase tracking-widest text-slate-400 border-b border-slate-100 mb-1">
+                            Rows / Page
+                        </div>
+                        <template x-for="opt in [
+                            { value: 10, label: '10 rows' },
+                            { value: 25, label: '25 rows' },
+                            { value: 50, label: '50 rows' },
+                            { value: 100, label: '100 rows' },
+                            { value: 250, label: '250 rows' },
+                            { value: 'all', label: 'All rows' }
+                        ]" :key="String(opt.value)">
+                            <button type="button"
+                                    @click="returnPerPage = opt.value; returnCurrentPage = 1; returnPerPageDropdownOpen = false"
+                                    class="w-full px-3 py-2 text-left text-xs flex items-center justify-between transition cursor-pointer"
+                                    :class="String(returnPerPage) === String(opt.value) ? 'bg-amber-50/90 text-[#8a7522] font-black' : 'text-slate-700 font-semibold hover:bg-slate-50'">
+                                <span x-text="opt.label"></span>
+                                <svg x-show="String(returnPerPage) === String(opt.value)" class="w-3.5 h-3.5 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+                                </svg>
+                            </button>
+                        </template>
+                    </div>
+                </div>
+
+                <div class="inline-flex items-center gap-1 p-1 bg-white rounded-xl border border-slate-200/90 shadow-2xs">
+                    <button type="button" @click="if(returnCurrentPage > 1) returnCurrentPage--"
+                            :disabled="returnCurrentPage <= 1"
+                            class="h-7 px-2.5 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-amber-50/80 hover:text-[#8a7522] inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent cursor-pointer">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"/></svg>
+                        <span>Prev</span>
+                    </button>
+
+                    <div class="h-4 w-px bg-slate-200/80 mx-0.5"></div>
+
+                    {{-- Page Numbers --}}
+                    <template x-for="(p, idx) in getReturnPageNumbers()" :key="'retpg-' + idx + '-' + p">
+                        <span>
+                            <span x-show="p === '...'" class="px-2 py-1 text-xs text-slate-400 font-bold select-none" x-text="p"></span>
+                            <button type="button" x-show="p !== '...'"
+                                    @click="returnCurrentPage = p"
+                                    x-text="p"
+                                    class="min-w-[28px] h-7 px-2 rounded-lg text-xs font-mono transition cursor-pointer"
+                                    :class="returnCurrentPage === p ? 'bg-gradient-to-r from-[#a38c29] to-[#8a7522] text-white font-black shadow-sm shadow-[#a38c29]/30' : 'text-slate-600 font-bold hover:bg-amber-50/80 hover:text-[#8a7522]'"></button>
+                        </span>
+                    </template>
+
+                    <div class="h-4 w-px bg-slate-200/80 mx-0.5"></div>
+
+                    <button type="button" @click="if(returnCurrentPage < getReturnTotalPages()) returnCurrentPage++"
+                            :disabled="returnCurrentPage >= getReturnTotalPages()"
+                            class="h-7 px-2.5 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-amber-50/80 hover:text-[#8a7522] inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent cursor-pointer">
+                        <span>Next</span>
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/></svg>
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -1601,8 +1667,8 @@
     </div>
 
     {{-- Table Container --}}
-    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden flex flex-col w-full mb-6">
-        <div class="overflow-x-auto flex-1">
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm flex flex-col w-full mb-6">
+        <div class="overflow-x-auto flex-1 rounded-t-2xl">
             <table class="w-full text-left text-[11px] border-collapse">
                 <thead class="sales-desk-table-header text-white uppercase text-[10px] font-extrabold tracking-wider">
                     <tr class="border-b border-white/30">
