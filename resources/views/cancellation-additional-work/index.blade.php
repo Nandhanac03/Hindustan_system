@@ -100,6 +100,15 @@
             return this.filteredAdditionalData.reduce((sum, item) => sum + (parseFloat(item.amount) || 0), 0);
         },
         printReport() { window.print(); },
+        exportPdf(type) {
+            const tab = (type === 'additional_work' || this.activeTab === 'additional') ? 'additional' : 'cancellation';
+            const params = new URLSearchParams();
+            params.set('tab', tab);
+            if (this.projectId) params.set('project_id', String(this.projectId));
+            if (this.search && this.search.trim()) params.set('search', this.search.trim());
+            if (this.status && this.status.trim()) params.set('status', this.status.trim());
+            window.open('{{ route('cancellation-additional-work.export_pdf') }}?' + params.toString(), '_blank');
+        },
 
         // Cancellation View Modal State
         selectedCancelSale: null,
@@ -718,15 +727,27 @@
                 </button>
             </div>
 
-            {{-- Export Excel Button (Same row as tabs) --}}
-            <div class="flex items-center gap-2 shrink-0">
+            {{-- Export Excel & Export PDF Buttons (Same row as tabs) --}}
+            <div class="flex items-center gap-2.5 shrink-0">
                 <button type="button" 
                         @click="exportExcel(activeTab === 'additional' ? 'additional_work' : 'cancellation_charges')"
-                        class="h-[42px] px-5 py-2 bg-emerald-600 hover:bg-emerald-700 active:scale-98 text-white text-xs font-black rounded-xl transition shadow hover:shadow-md flex items-center gap-2.5 uppercase tracking-wider cursor-pointer group">
-                    <svg class="w-4 h-4 text-white group-hover:translate-y-0.5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        class="h-[42px] px-5 py-2 bg-emerald-600 hover:bg-emerald-700 active:scale-98 text-white text-xs font-black rounded-xl transition shadow hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer group">
+                    <svg class="w-4 h-4 text-white shrink-0 group-hover:translate-y-0.5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
                     </svg>
                     <span>Export Excel</span>
+                </button>
+                <button type="button" 
+                        @click="exportPdf(activeTab === 'additional' ? 'additional_work' : 'cancellation_charges')"
+                        class="h-[42px] px-5 py-2 bg-rose-600 hover:bg-rose-700 active:scale-98 text-white text-xs font-black rounded-xl transition shadow hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer"
+                        title="Export PDF (mPDF)">
+                    <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                        <polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                        <rect x="3" y="11.5" width="18" height="7.5" rx="1.5" fill="currentColor"/>
+                        <text x="12" y="17" text-anchor="middle" font-size="5.8" font-weight="900" font-family="Arial, Helvetica, sans-serif" fill="#e11d48">PDF</text>
+                    </svg>
+                    <span>Export PDF</span>
                 </button>
             </div>
         </div>

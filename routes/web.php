@@ -728,6 +728,7 @@ Route::middleware(['auth', 'system.active', 'module.permission'])->group(functio
     
     // Cancellation Charges & Additional Work
     Route::get('/cancellation-additional-work', [\App\Http\Controllers\CancellationAdditionalWorkController::class, 'index'])->name('cancellation-additional-work.index');
+    Route::get('/cancellation-additional-work/export-pdf', [\App\Http\Controllers\CancellationAdditionalWorkController::class, 'exportPdf'])->name('cancellation-additional-work.export_pdf');
 
     // Petty Cash Module
     Route::get('/petty-cash/daily-site-expenses', [\App\Http\Controllers\PettyCashController::class, 'dailySiteExpenses'])->name('petty-cash.daily-site-expenses');
