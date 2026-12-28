@@ -2965,7 +2965,8 @@ function salesApp() {
         returnPerPageDropdownOpen: false,
         exchangeFilters: { search: '', project_id: '{{ request('project_id') ?: (($projects->firstWhere('is_active', true) ?? $projects->first())?->id ?? '') }}', type: '', status: '' },
         exchangeCurrentPage: 1,
-        exchangePerPage: 50,
+        exchangePerPage: 10,
+        exchangePerPageDropdownOpen: false,
         selectedReturnSale: null,
         targetReturnStatus: '',
         selectedExchangeSale: null,
@@ -4557,13 +4558,20 @@ function salesApp() {
                 return true;
             });
         },
+        getEffectiveExchangePerPage() {
+            if (this.exchangePerPage === 'all') {
+                return Math.max(this.filteredExchangeSales().length, 1);
+            }
+            return Number(this.exchangePerPage) || 10;
+        },
         paginatedExchangeSales() {
+            const perPage = this.getEffectiveExchangePerPage();
             const filtered = this.filteredExchangeSales();
-            const start = (this.exchangeCurrentPage - 1) * this.exchangePerPage;
-            return filtered.slice(start, start + this.exchangePerPage);
+            const start = (this.exchangeCurrentPage - 1) * perPage;
+            return filtered.slice(start, start + perPage);
         },
         getExchangeTotalPages() {
-            return Math.ceil(this.filteredExchangeSales().length / this.exchangePerPage) || 1;
+            return Math.ceil(this.filteredExchangeSales().length / this.getEffectiveExchangePerPage()) || 1;
         },
         getExchangePageNumbers() {
             const totalPages = this.getExchangeTotalPages();
