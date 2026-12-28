@@ -272,6 +272,7 @@ Route::middleware(['auth', 'system.active', 'module.permission'])->group(functio
     Route::post('units/{unit}/status', [UnitController::class, 'updateStatus'])->name('units.update-status');
 
     Route::get('/rate-revision', [UnitController::class, 'rateRevisionIndex'])->name('rate-revision.index');
+    Route::get('/rate-revision/export-pdf', [UnitController::class, 'exportRateRevisionPdf'])->name('rate-revision.export-pdf');
     Route::post('/rate-revision', [UnitController::class, 'storeRateRevision'])->name('rate-revision.store');
 
     Route::get('/units', [UnitController::class, 'index'])->name('units.index');

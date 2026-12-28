@@ -929,29 +929,8 @@ class UnitController extends Controller
         }
     }
 
-    public function rateRevisionIndex(Request $request): View|JsonResponse
+    private function buildRateRevisionLogsQuery(Request $request, int|string|null $projectId)
     {
-        $user = Auth::user();
-        if (!$this->canManageRates($user)) {
-            abort(403, 'Unauthorized');
-        }
-
-        // Fetch lookups
-        $projects = Project::orderBy('name')->get();
-        $unitTypes = UnitType::where('is_active', true)->orderBy('name')->get();
-        
-        $defaultProject = $projects->firstWhere('is_active', true) ?? $projects->first();
-        $projectId = $request->has('project_id')
-            ? ($request->filled('project_id') ? $request->input('project_id') : null)
-            : ($defaultProject ? $defaultProject->id : null);
-
-        $floors = [];
-        if ($projectId) {
-            $floors = \App\Models\Floor::where('project_id', $projectId)->orderBy('floor_number')->get();
-        } else {
-            $floors = \App\Models\Floor::orderBy('name')->get();
-        }
-
         $firstLogIdsSubquery = function ($q) {
             $q->selectRaw('MIN(id)')
               ->from('unit_rate_logs')
@@ -975,7 +954,6 @@ class UnitController extends Controller
                   ->orWhereNotIn('reason', ['Initial Rate', 'Bulk creation', 'Initial rate', 'Initial unit rate', 'Unit Creation']);
             });
 
-        // Filtering
         if ($projectId) {
             $query->whereHas('unit', function ($q) use ($projectId) {
                 $q->where('project_id', $projectId);
@@ -991,6 +969,34 @@ class UnitController extends Controller
                 $q->where('floor_id', $request->floor_id);
             });
         }
+
+        return $query;
+    }
+
+    public function rateRevisionIndex(Request $request): View|JsonResponse
+    {
+        $user = Auth::user();
+        if (!$this->canManageRates($user)) {
+            abort(403, 'Unauthorized');
+        }
+
+        // Fetch lookups
+        $projects = Project::orderBy('name')->get();
+        $unitTypes = UnitType::where('is_active', true)->orderBy('name')->get();
+        
+        $defaultProject = $projects->firstWhere('is_active', true) ?? $projects->first();
+        $projectId = $request->has('project_id')
+            ? ($request->filled('project_id') ? $request->input('project_id') : null)
+            : ($defaultProject ? $defaultProject->id : null);
+
+        $floors = [];
+        if ($projectId) {
+            $floors = \App\Models\Floor::where('project_id', $projectId)->orderBy('floor_number')->get();
+        } else {
+            $floors = \App\Models\Floor::orderBy('name')->get();
+        }
+
+        $query = $this->buildRateRevisionLogsQuery($request, $projectId);
         $rawPerPage = (string) $request->input('per_page', '10');
         if ($rawPerPage === 'all' || $request->has('export')) {
             $perPage = 10000;
@@ -1003,26 +1009,7 @@ class UnitController extends Controller
         $logs = $query->orderBy('id', 'desc')->paginate($perPage)->withQueryString();
 
         // Calculate KPI Stats
-        $kpiQuery = \App\Models\UnitRateLog::whereNotIn('id', $firstLogIdsSubquery)
-            ->where(function ($q) {
-                $q->whereNull('reason')
-                  ->orWhereNotIn('reason', ['Initial Rate', 'Bulk creation', 'Initial rate', 'Initial unit rate', 'Unit Creation']);
-            });
-        if ($projectId) {
-            $kpiQuery->whereHas('unit', function ($q) use ($projectId) {
-                $q->where('project_id', $projectId);
-            });
-        }
-        if ($request->filled('unit_type_id')) {
-            $kpiQuery->whereHas('unit', function ($q) use ($request) {
-                $q->where('unit_type_id', $request->unit_type_id);
-            });
-        }
-        if ($request->filled('floor_id')) {
-            $kpiQuery->whereHas('unit', function ($q) use ($request) {
-                $q->where('floor_id', $request->floor_id);
-            });
-        }
+        $kpiQuery = $this->buildRateRevisionLogsQuery($request, $projectId);
 
         $totalRevisions = (clone $kpiQuery)->count();
         $priceIncrease = (float)(clone $kpiQuery)->where('amount_change', '>', 0)->sum('amount_change');
@@ -1116,6 +1103,93 @@ class UnitController extends Controller
             'totalNewRate',
             'totalRateChange'
         ));
+    }
+
+    public function exportRateRevisionPdf(Request $request, PdfExportService $pdf): Response
+    {
+        $user = Auth::user();
+        if (!$this->canManageRates($user)) {
+            abort(403, 'Unauthorized');
+        }
+
+        $projects = Project::orderBy('name')->get();
+        $defaultProject = $projects->firstWhere('is_active', true) ?? $projects->first();
+        $projectId = $request->has('project_id')
+            ? ($request->filled('project_id') ? $request->input('project_id') : null)
+            : ($defaultProject ? $defaultProject->id : null);
+
+        $allLogs = $this->buildRateRevisionLogsQuery($request, $projectId)
+            ->orderBy('id', 'desc')
+            ->get();
+
+        $totalRevisions = $allLogs->count();
+        $activeUnits = $allLogs->pluck('unit_id')->filter()->unique()->count();
+        $lastRevisionRaw = $allLogs->first()?->effective_from;
+        $lastRevisionDate = $lastRevisionRaw ? \Carbon\Carbon::parse($lastRevisionRaw)->format('d M Y') : 'Never';
+
+        $unitIds = $allLogs->pluck('unit_id')->filter()->unique()->all();
+        $allLogsByUnit = !empty($unitIds)
+            ? \App\Models\UnitRateLog::whereIn('unit_id', $unitIds)
+                ->orderBy('id', 'desc')
+                ->get(['id', 'unit_id', 'rate'])
+                ->groupBy('unit_id')
+            : collect();
+
+        $totalPreviousRate = 0.0;
+        $totalNewRate = 0.0;
+        $totalRateChange = 0.0;
+        foreach ($allLogs as $kLog) {
+            $prevRow = ($allLogsByUnit->get($kLog->unit_id) ?? collect())->first(fn($r) => $r->id < $kLog->id);
+            $prevRate = $prevRow ? (float) $prevRow->rate : (float) $kLog->previous_rate;
+            $currRate = (float) $kLog->rate;
+            $totalPreviousRate += $prevRate;
+            $totalNewRate += $currRate;
+            $totalRateChange += ($currRate - $prevRate);
+        }
+
+        $mapped = $allLogs->map(function ($log) {
+            $prev = (float) $log->previous_rate;
+            $curr = (float) $log->rate;
+            return [
+                'project_name'   => $log->unit?->project?->name ?? '—',
+                'door_no'        => $log->unit?->door_no ?? '—',
+                'floor_name'     => $log->unit?->floor?->name ?? '—',
+                'unit_type_name' => $log->unit?->unitType?->name ?? '—',
+                'previous_rate'  => $prev,
+                'rate'           => $curr,
+                'rate_diff'      => $curr - $prev,
+                'effective_from' => $log->effective_from ? \Carbon\Carbon::parse($log->effective_from)->format('d M Y') : '—',
+                'user_name'      => $log->user?->name ?? 'System',
+                'user_role'      => $log->user?->role ?? 'User',
+                'reason'         => $log->reason ?? '—',
+            ];
+        })->values()->all();
+
+        $project = $projectId ? $projects->firstWhere('id', $projectId) : null;
+
+        return $pdf->streamView(
+            'pdf.rate_revision_logs',
+            [
+                'logs'              => $mapped,
+                'totalRevisions'    => $totalRevisions,
+                'activeUnits'       => $activeUnits,
+                'lastRevisionDate'  => $lastRevisionDate,
+                'totalPreviousRate' => $totalPreviousRate,
+                'totalNewRate'      => $totalNewRate,
+                'totalRateChange'   => $totalRateChange,
+                'project'           => $project,
+                'projectName'       => $project?->name ?? 'All Projects',
+                'reportTitle'       => 'RATE REVISION REGISTER',
+            ],
+            'Rate_Revision_Register_' . date('Y_m_d') . '.pdf',
+            [
+                'format'        => 'A4-L',
+                'margin_left'   => 7,
+                'margin_right'  => 7,
+                'margin_top'    => 34,
+                'margin_bottom' => 13,
+            ]
+        );
     }
 
     public function storeRateRevision(Request $request): JsonResponse

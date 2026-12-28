@@ -260,6 +260,19 @@ window.rateRevisionInitialData = {
                 <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                 <span>EXPORT EXCEL</span>
             </button>
+
+            {{-- Export PDF Button (mPDF) --}}
+            <button type="button"
+                    @click="exportToPdf()"
+                    class="inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white px-5 h-[38px] text-xs font-extrabold uppercase tracking-wider shadow hover:shadow-md transition-all active:scale-95 cursor-pointer">
+                <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                    <polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                    <rect x="3" y="11.5" width="18" height="7.5" rx="1.5" fill="currentColor"/>
+                    <text x="12" y="17" text-anchor="middle" font-size="5.8" font-weight="900" font-family="Arial, Helvetica, sans-serif" fill="#e11d48">PDF</text>
+                </svg>
+                <span>EXPORT PDF</span>
+            </button>
         </div>
     </div>
 
@@ -644,6 +657,14 @@ function rateRevisionApp(config = window.rateRevisionInitialData || {}) {
             this.unitTypeOpen = false;
             this.floorOpen = false;
             this.fetchLogs(1);
+        },
+
+        exportToPdf() {
+            const params = new URLSearchParams();
+            params.set('project_id', this.projectId ? String(this.projectId) : '');
+            if (this.unitTypeId) params.set('unit_type_id', String(this.unitTypeId));
+            if (this.floorId) params.set('floor_id', String(this.floorId));
+            window.open('{{ route('rate-revision.export-pdf') }}?' + params.toString(), '_blank');
         },
 
         async exportToExcel() {
