@@ -35,7 +35,6 @@
 
             <!-- Export PDF Button -->
             <button type="button" @click="exportPdf('classic')"
-                    title="Export Filtered RA Bills Verification Register to PDF (mPDF)"
                     class="inline-flex items-center gap-2 px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all shadow-sm hover:shadow-md cursor-pointer border border-rose-500/40">
                 <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none">
                     <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
