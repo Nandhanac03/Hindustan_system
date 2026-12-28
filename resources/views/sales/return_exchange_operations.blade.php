@@ -452,8 +452,8 @@
                          x-transition:leave="transition ease-in duration-100"
                          x-transition:leave-start="opacity-100 translate-y-0 scale-100"
                          x-transition:leave-end="opacity-0 translate-y-1 scale-95"
-                         style="display: none;"
-                         class="absolute right-0 bottom-full mb-2 w-36 bg-white rounded-2xl border border-[#a38c29]/30 shadow-xl py-1.5 z-40 overflow-hidden">
+                         style="display: none; bottom: calc(100% + 8px); right: 0;"
+                         class="absolute w-36 bg-white rounded-2xl border border-[#a38c29]/30 shadow-xl py-1.5 z-50">
                         <div class="px-3 py-1 text-[9px] font-black uppercase tracking-widest text-slate-400 border-b border-slate-100 mb-1">
                             Rows / Page
                         </div>
@@ -1830,8 +1830,8 @@
                          x-transition:leave="transition ease-in duration-100"
                          x-transition:leave-start="opacity-100 translate-y-0 scale-100"
                          x-transition:leave-end="opacity-0 translate-y-1 scale-95"
-                         style="display: none;"
-                         class="absolute right-0 bottom-full mb-2 w-36 bg-white rounded-2xl border border-[#a38c29]/30 shadow-xl py-1.5 z-40 overflow-hidden">
+                         style="display: none; bottom: calc(100% + 8px); right: 0;"
+                         class="absolute w-36 bg-white rounded-2xl border border-[#a38c29]/30 shadow-xl py-1.5 z-50">
                         <div class="px-3 py-1 text-[9px] font-black uppercase tracking-widest text-slate-400 border-b border-slate-100 mb-1">
                             Rows / Page
                         </div>

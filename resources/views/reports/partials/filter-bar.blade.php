@@ -10,7 +10,7 @@
     'pdfUrl' => ''
 ])
 
-<form id="{{ $formId }}" method="GET" action="{{ $actionRoute }}" @if($isAjax) data-ajax="true" @submit.prevent="fetchCustomerLedger()" @endif class="flex flex-wrap items-center gap-2.5 shrink-0 w-full">
+<form id="{{ $formId }}" method="GET" action="{{ $actionRoute }}" @if($isAjax) data-ajax="true" @submit.prevent="if (typeof fetchCustomerLedger === 'function') { fetchCustomerLedger(); } else { $el.dispatchEvent(new CustomEvent('filter-changed', { bubbles: true })); }" @endif class="flex flex-wrap items-center gap-2.5 shrink-0 w-full">
     @if(!$showProject && request('project_id'))
         <input type="hidden" name="project_id" value="{{ request('project_id') }}">
     @endif
@@ -283,7 +283,7 @@
     @endif
     @if($showPrint)
         @if(!empty($pdfUrl))
-        <button type="button" @click="window.open('{{ $pdfUrl }}' + (window.location.search || ''), '_blank')"
+        <button type="button" @click="(() => { const f = document.getElementById('{{ $formId }}'); const qs = f ? new URLSearchParams(new FormData(f)).toString() : (window.location.search || '').replace(/^\?/, ''); window.open('{{ $pdfUrl }}' + (qs ? '?' + qs : ''), '_blank'); })()"
                 class="h-[42px] px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-black rounded-xl transition-all shadow-sm hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer active:scale-[0.98]"
                 title="Export PDF (mPDF)">
             <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none">

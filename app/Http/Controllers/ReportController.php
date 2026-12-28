@@ -39,6 +39,7 @@ use App\Models\ChartOfAccount;
 use App\Services\CollectionReminderService;
 use App\Services\PdfExportService;
 use App\Services\RealizedCollectionService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -2759,8 +2760,18 @@ class ReportController extends Controller
             $retQuery->whereIn('customer_id', $customerIds);
         }
 
+        $rawPerPage = (string) $request->input('per_page', '10');
+        if ($rawPerPage === 'all' || !$paginate) {
+            $perPage = 10000;
+            $perPageKey = 'all';
+        } else {
+            $intPerPage = (int) $rawPerPage;
+            $perPage = in_array($intPerPage, [10, 25, 50, 100, 250], true) ? $intPerPage : 10;
+            $perPageKey = (string) $perPage;
+        }
+
         $salesReturns = $paginate
-            ? $retQuery->orderByDesc('cancelled_at')->paginate(50)
+            ? $retQuery->orderByDesc('cancelled_at')->paginate($perPage)->withQueryString()
             : $retQuery->orderByDesc('cancelled_at')->get();
 
         // Fetch refund disbursement vouchers to provide comprehensive refund payout details
@@ -2822,6 +2833,7 @@ class ReportController extends Controller
         return [
             'salesReturns' => $salesReturns,
             'refundsPaidBySale' => $refundsPaidBySale,
+            'perPageKey' => $perPageKey,
         ];
     }
 
@@ -2852,7 +2864,7 @@ class ReportController extends Controller
         );
     }
 
-    public function salesReturn(Request $request): View
+    public function salesReturn(Request $request): View|JsonResponse
     {
         $lookups = $this->getCommonLookups($request);
         $activeTab = 'sales_return';
@@ -2860,9 +2872,18 @@ class ReportController extends Controller
         $dataset = $this->buildSalesReturnDataset($request, true);
         $salesReturns = $dataset['salesReturns'];
         $refundsPaidBySale = $dataset['refundsPaidBySale'];
+        $perPageKey = $dataset['perPageKey'] ?? '10';
 
-        $allReturns = Sale::whereIn('status', ['cancelled', 'returned'])
+        $allReturns = Sale::withSum('receipts as total_paid', 'amount')
+            ->whereIn('status', ['cancelled', 'returned'])
             ->when($request->filled('project_id'), fn($q) => $q->where('project_id', $request->project_id))
+            ->when($request->filled('category'), function ($q) use ($request) {
+                $cat = strtolower((string) $request->category);
+                if (in_array($cat, ['apartment', 'apartments', 'residential'], true)) {
+                    $cat = 'residential';
+                }
+                $q->whereHas('unit.unitType', fn($uq) => $uq->where('category', $cat));
+            })
             ->when($request->filled('customer_id'), fn($q) => $q->whereIn('customer_id', is_array($request->customer_id) ? $request->customer_id : [$request->customer_id]))
             ->get();
 
@@ -2875,6 +2896,16 @@ class ReportController extends Controller
         $totalFee = (float)$allReturns->sum('cancellation_fee');
         $totalRefund = (float)$allReturns->sum(fn($s) => (float)$s->refund_amount + (float)$s->refund_paid);
         $totalCount = $allReturns->count();
+        $grandContractValue = (float)$allReturns->sum('total_amount');
+        $grandPaidAmount = (float)$allReturns->sum(fn($s) => (float)($s->total_paid ?? 0));
+        $grandCancellationFee = $totalFee;
+        $grandRefundPayable = (float)$allReturns->sum(fn($s) => max(0.0, (float)$s->refund_amount));
+        $grandRefundPaid = (float)$allReturns->sum(fn($s) => (float)($s->refund_paid ?? 0));
+        $grandRefundLiability = $grandRefundPayable + $grandRefundPaid;
+        $grandReceivable = (float)$allReturns->sum(function ($s) {
+            $liab = (float)$s->refund_amount + (float)($s->refund_paid ?? 0);
+            return $liab > 0 ? 0.0 : max(0.0, (float)$s->cancellation_fee - (float)($s->total_paid ?? 0));
+        });
 
         // Monthly trend grouped in PHP so the refund series stays on total-liability basis
         $monthAgg = [];
@@ -2922,7 +2953,42 @@ class ReportController extends Controller
             'total_count' => $totalCount,
         ];
 
-        return view('reports.sales-return', array_merge($lookups, compact('activeTab', 'salesReturns', 'salesReturnChartData')));
+        if ($request->wantsJson() || $request->ajax()) {
+            $tableHtml = view('reports.partials.sales-return-table', array_merge($lookups, compact(
+                'salesReturns',
+                'perPageKey',
+                'grandContractValue',
+                'grandPaidAmount',
+                'grandCancellationFee',
+                'grandRefundPayable',
+                'grandRefundPaid',
+                'grandRefundLiability',
+                'grandReceivable'
+            )))->render();
+
+            return response()->json([
+                'success' => true,
+                'table_html' => $tableHtml,
+                'chartData' => $salesReturnChartData,
+                'totalCount' => $salesReturns->total(),
+                'perPageKey' => $perPageKey,
+                'currentPage' => $salesReturns->currentPage(),
+            ]);
+        }
+
+        return view('reports.sales-return', array_merge($lookups, compact(
+            'activeTab',
+            'salesReturns',
+            'salesReturnChartData',
+            'perPageKey',
+            'grandContractValue',
+            'grandPaidAmount',
+            'grandCancellationFee',
+            'grandRefundPayable',
+            'grandRefundPaid',
+            'grandRefundLiability',
+            'grandReceivable'
+        )));
     }
 
     /**

@@ -342,6 +342,94 @@ function reportsApp() {
             });
         },
 
+        // Sales Return Zero-Reload AJAX State & Methods
+        salesReturnPerPage: '{{ $perPageKey ?? (string) request('per_page', '10') }}',
+        salesReturnPage: {{ isset($salesReturns) ? $salesReturns->currentPage() : 1 }},
+        salesReturnLoading: false,
+        salesReturnTotals: {
+            fee: {{ (float) ($salesReturnChartData['total_fee'] ?? 0) }},
+            refund: {{ (float) ($salesReturnChartData['total_refund'] ?? 0) }},
+            count: {{ isset($salesReturns) ? (method_exists($salesReturns, 'total') ? $salesReturns->total() : $salesReturns->count()) : 0 }}
+        },
+        salesReturnChangePerPage(val) {
+            this.salesReturnPerPage = String(val || '10');
+            this.salesReturnFetch({ page: 1, per_page: this.salesReturnPerPage });
+        },
+        salesReturnGoToPage(page) {
+            const p = Math.max(1, parseInt(page, 10) || 1);
+            this.salesReturnFetch({ page: p });
+        },
+        salesReturnFetch(overrides = {}) {
+            if (this.activeTab !== 'sales_return') return;
+            const form = document.getElementById('salesReturnFilterForm');
+            const params = form ? new URLSearchParams(new FormData(form)) : new URLSearchParams();
+
+            const targetPage = overrides.page !== undefined ? overrides.page : (this.salesReturnPage || 1);
+            const targetPerPage = overrides.per_page !== undefined ? String(overrides.per_page) : String(this.salesReturnPerPage || '10');
+            params.set('page', String(targetPage));
+            params.set('per_page', targetPerPage);
+
+            // Sync hidden per_page input inside filter form if present
+            if (form) {
+                let perPageHidden = form.querySelector('input[name="per_page"]');
+                if (!perPageHidden) {
+                    perPageHidden = document.createElement('input');
+                    perPageHidden.type = 'hidden';
+                    perPageHidden.name = 'per_page';
+                    form.appendChild(perPageHidden);
+                }
+                perPageHidden.value = targetPerPage;
+            }
+
+            this.salesReturnLoading = true;
+            fetch(`{{ route('reports.sales_return') }}?${params.toString()}`, {
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (!data || !data.success) return;
+                const container = document.getElementById('salesReturnAjaxRegion');
+                if (container && data.table_html !== undefined) {
+                    container.innerHTML = data.table_html;
+                }
+                if (data.perPageKey !== undefined) {
+                    this.salesReturnPerPage = String(data.perPageKey);
+                }
+                if (data.currentPage !== undefined) {
+                    this.salesReturnPage = Number(data.currentPage) || 1;
+                }
+                if (data.chartData) {
+                    const cd = data.chartData;
+                    const newFee = Number(cd.total_fee || 0);
+                    const newRefund = Number(cd.total_refund || 0);
+                    this.salesReturnTotals = {
+                        fee: newFee,
+                        refund: newRefund,
+                        count: Number(data.totalCount ?? cd.total_count ?? 0)
+                    };
+                    if (window.__salesReturnAreaChart) {
+                        window.__salesReturnAreaChart.updateOptions({
+                            xaxis: { categories: cd.months || [] }
+                        });
+                        window.__salesReturnAreaChart.updateSeries([
+                            { name: 'Cancellation Fees Retained (₹)', data: cd.fees || [] },
+                            { name: 'Refund Amount Payable (₹)', data: cd.refunds || [] }
+                        ]);
+                    }
+                    if (window.__salesReturnDonutChart) {
+                        window.__salesReturnDonutChart.updateSeries([newFee, newRefund]);
+                    }
+                }
+            })
+            .catch(err => console.error('Sales Return AJAX error:', err))
+            .finally(() => {
+                this.salesReturnLoading = false;
+            });
+        },
+
         // Sales Cancellation View Modal state & methods
         selectedCancelSale: null,
         showCancelModal: false,
@@ -1415,7 +1503,7 @@ function reportsApp() {
                 const totalRefund = {{ $salesReturnChartData['total_refund'] ?? 0 }};
 
                 if (document.querySelector("#salesReturnChart")) {
-                    new ApexCharts(document.querySelector("#salesReturnChart"), {
+                    window.__salesReturnAreaChart = new ApexCharts(document.querySelector("#salesReturnChart"), {
                         series: [
                             { name: 'Cancellation Fees Retained (₹)', data: retFees },
                             { name: 'Refund Amount Payable (₹)', data: retRefunds }
@@ -1458,11 +1546,12 @@ function reportsApp() {
                         tooltip: { 
                             y: { formatter: (v) => '₹' + parseFloat(v).toLocaleString('en-IN') } 
                         }
-                    }).render();
+                    });
+                    window.__salesReturnAreaChart.render();
                 }
 
                 if (document.querySelector("#salesReturnDonutChart")) {
-                    new ApexCharts(document.querySelector("#salesReturnDonutChart"), {
+                    window.__salesReturnDonutChart = new ApexCharts(document.querySelector("#salesReturnDonutChart"), {
                         series: [totalFee, totalRefund],
                         labels: ['Cancellation Fee Retained', 'Refund Payable'],
                         chart: { 
@@ -1503,7 +1592,7 @@ function reportsApp() {
                                             color: '#0f172a',
                                             offsetY: 3,
                                             formatter: (val) => {
-                                                const total = (totalFee + totalRefund);
+                                                const total = (window.__salesReturnDonutChart ? (window.__salesReturnDonutChart.w?.globals?.seriesTotals || []).reduce((a, b) => a + b, 0) : (totalFee + totalRefund));
                                                 if (total >= 10000000) return '₹' + (total / 10000000).toFixed(1) + 'Cr';
                                                 if (total >= 100000) return '₹' + (total / 100000).toFixed(1) + 'L';
                                                 if (total >= 1000) return '₹' + (total / 1000).toFixed(1) + 'K';
@@ -1528,7 +1617,8 @@ function reportsApp() {
                                 }
                             }
                         }
-                    }).render();
+                    });
+                    window.__salesReturnDonutChart.render();
                 }
             }
             @endif
