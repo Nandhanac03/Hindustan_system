@@ -454,38 +454,33 @@
                         <td colspan="10" class="px-4 py-8 text-center text-slate-400 italic">No sales records found.</td>
                     </tr>
                 </tbody>
-                <tfoot x-show="sales.length > 0" class="border-t-2 border-[#a38c29] bg-gradient-to-r from-amber-50/70 via-[#a38c29]/10 to-amber-50/70">
-                    <tr class="text-center text-xs font-black text-slate-900">
-                        <td colspan="4" class="px-4 py-3.5 text-right uppercase tracking-wider text-[11px] font-black text-slate-800">
-                            <span class="inline-flex items-center gap-2">
-                                <span class="w-2 h-2 rounded-full bg-[#a38c29]"></span>
-                                <span>Total</span>
-                            </span>
-                        </td>
-                        <td class="px-4 py-3.5 font-mono font-black text-slate-900 whitespace-nowrap">
+                <tfoot x-show="sales.length > 0">
+                    <tr class="bg-slate-100/90 font-black text-slate-900 border-t-2 border-[#a38c29]">
+                        <td colspan="4" class="py-3 px-4 text-right uppercase tracking-wider text-[10.5px] text-slate-700 font-bold border-r border-slate-200/40">TOTAL:</td>
+                        <td class="py-3 px-4 text-center font-mono text-xs text-slate-900 whitespace-nowrap font-black border-r border-slate-200/40">
                             <span class="inline-block cursor-help"
                                   :data-amt-words="salesTableTotals.saleAmount"
                                   x-text="'₹' + Number(salesTableTotals.saleAmount || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })"></span>
                         </td>
-                        <td class="px-4 py-3.5 font-mono font-black text-slate-800 whitespace-nowrap">
+                        <td class="py-3 px-4 text-center font-mono text-xs text-slate-800 whitespace-nowrap font-black border-r border-slate-200/40">
                             <span class="inline-block cursor-help"
                                   :data-amt-words="salesTableTotals.gstAmount > 0 ? salesTableTotals.gstAmount : ''"
                                   x-text="'₹' + Number(salesTableTotals.gstAmount || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })"></span>
                         </td>
-                        <td class="px-4 py-3.5 font-mono font-black text-emerald-700 text-[13px] whitespace-nowrap">
+                        <td class="py-3 px-4 text-center font-mono text-xs text-emerald-800 whitespace-nowrap font-black border-r border-slate-200/40">
                             <span class="inline-block cursor-help"
                                   :data-amt-words="salesTableTotals.totalAmount"
                                   x-text="'₹' + Number(salesTableTotals.totalAmount || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })"></span>
                         </td>
-                        <td colspan="3" class="px-4 py-3.5"></td>
+                        <td colspan="3" class="py-3 px-4"></td>
                     </tr>
                 </tfoot>
             </table>
         </div>
 
-        {{-- Sales Register Table Pagination --}}
+        {{-- Sales Register Table Pagination (Matched to Treasury Report Layout) --}}
         <div class="px-5 py-3.5 border-t border-slate-200/80 bg-gradient-to-r from-slate-50/90 via-white to-amber-50/30 flex flex-wrap items-center justify-between gap-3 rounded-b-2xl" x-show="sales.length > 0">
-            {{-- Left: Entries Info + Custom Gold Per-Page Selector --}}
+            {{-- Left: Entries Info --}}
             <div class="flex flex-wrap items-center gap-3">
                 <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-slate-200/90 shadow-2xs text-[11px] font-semibold text-slate-500">
                     <span class="w-1.5 h-1.5 rounded-full bg-[#a38c29]"></span>
@@ -499,8 +494,11 @@
                         sales
                     </span>
                 </div>
+            </div>
 
-                {{-- Custom Gold Rows-Per-Page Dropdown (Opens Upward) --}}
+            {{-- Right: Rows-Per-Page Selector (Left of Paginator) + Gold Pill Pagination Controls --}}
+            <div class="flex flex-wrap items-center gap-3">
+                {{-- Custom Gold Rows-Per-Page Dropdown (Right Beside Prev/Page Pills, Opens Upward) --}}
                 <div class="relative flex items-center gap-2 text-[11px] font-bold text-slate-600" @click.outside="perPageDropdownOpen = false">
                     <span class="text-[10px] uppercase tracking-wider text-slate-400 font-extrabold">Rows</span>
                     <button type="button"
@@ -522,7 +520,7 @@
                          x-transition:leave-start="opacity-100 translate-y-0 scale-100"
                          x-transition:leave-end="opacity-0 translate-y-1 scale-95"
                          style="display: none;"
-                         class="absolute left-9 bottom-full mb-2 w-36 bg-white rounded-2xl border border-[#a38c29]/30 shadow-xl py-1.5 z-40 overflow-hidden">
+                         class="absolute right-0 bottom-full mb-2 w-36 bg-white rounded-2xl border border-[#a38c29]/30 shadow-xl py-1.5 z-40 overflow-hidden">
                         <div class="px-3 py-1 text-[9px] font-black uppercase tracking-widest text-slate-400 border-b border-slate-100 mb-1">
                             Rows / Page
                         </div>
@@ -546,13 +544,6 @@
                         </template>
                     </div>
                 </div>
-            </div>
-
-            {{-- Right: Page Indicator + Gold Pill Pagination Controls --}}
-            <div class="flex flex-wrap items-center gap-2.5">
-                <span class="hidden sm:inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-100/80 text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">
-                    Page <span class="mx-1 text-slate-800 font-mono" x-text="currentPage"></span> of <span class="ml-1 text-slate-800 font-mono" x-text="getTotalPages()"></span>
-                </span>
 
                 <div class="inline-flex items-center gap-1 p-1 bg-white rounded-xl border border-slate-200/90 shadow-2xs">
                     <button type="button" @click="if(currentPage > 1) currentPage--"
