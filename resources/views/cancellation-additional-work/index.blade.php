@@ -7,6 +7,7 @@
             $uDisplay = $charge->unit->formatted_name;
         }
         return [
+            'id' => $charge->id,
             'project_id' => (string) ($charge->project_id ?? ''),
             'sale_number' => $charge->sale_number ?? 'N/A',
             'customer_name' => $charge->customer->name ?? ($charge->customer_name ?? 'N/A'),
@@ -27,6 +28,7 @@
             $uDisplay = $work->sale->unit->formatted_name;
         }
         return [
+            'id' => $work->id,
             'project_id' => (string) ($work->sale?->project_id ?? ''),
             'sale_number' => $work->sale->sale_number ?? 'N/A',
             'customer_name' => $work->sale?->customer?->name ?? ($work->sale?->customer_name ?? 'N/A'),
@@ -60,6 +62,17 @@
         search: '', 
         status: '',
         projectId: '{{ $defaultProjectId ?? '' }}',
+        init() {
+            this.$watch('search', () => { this.cancelPage = 1; this.workPage = 1; });
+            this.$watch('status', () => { this.cancelPage = 1; this.workPage = 1; });
+            this.$watch('projectId', () => { this.cancelPage = 1; this.workPage = 1; });
+        },
+        cancelPage: 1,
+        cancelPerPage: 10,
+        cancelPerPageOpen: false,
+        workPage: 1,
+        workPerPage: 10,
+        workPerPageOpen: false,
         projectsList: {{ Js::from($projects->map(fn($p) => ['id' => (string)$p->id, 'name' => $p->name, 'is_active' => (bool)($p->is_active ?? false)])->values()) }},
         allCancellationData: {{ Js::from($cancellationExportList) }},
         allAdditionalData: {{ Js::from($additionalExportList) }},
@@ -98,6 +111,84 @@
         },
         get totalAdditionalWork() {
             return this.filteredAdditionalData.reduce((sum, item) => sum + (parseFloat(item.amount) || 0), 0);
+        },
+        getEffectiveCancelPerPage() {
+            if (this.cancelPerPage === 'all') {
+                return Math.max(this.filteredCancellationData.length, 1);
+            }
+            return Number(this.cancelPerPage) || 10;
+        },
+        get cancelTotalPages() {
+            return Math.ceil(this.filteredCancellationData.length / this.getEffectiveCancelPerPage()) || 1;
+        },
+        get paginatedCancellationData() {
+            const per = this.getEffectiveCancelPerPage();
+            const start = (this.cancelPage - 1) * per;
+            return this.filteredCancellationData.slice(start, start + per);
+        },
+        getCancelPageNumbers() {
+            const totalPages = this.cancelTotalPages;
+            const current = this.cancelPage;
+            const pages = [];
+            if (totalPages <= 7) {
+                for (let i = 1; i <= totalPages; i++) pages.push(i);
+            } else {
+                if (current <= 4) {
+                    for (let i = 1; i <= 5; i++) pages.push(i);
+                    pages.push('...');
+                    pages.push(totalPages);
+                } else if (current >= totalPages - 3) {
+                    pages.push(1);
+                    pages.push('...');
+                    for (let i = totalPages - 4; i <= totalPages; i++) pages.push(i);
+                } else {
+                    pages.push(1);
+                    pages.push('...');
+                    for (let i = current - 1; i <= current + 1; i++) pages.push(i);
+                    pages.push('...');
+                    pages.push(totalPages);
+                }
+            }
+            return pages;
+        },
+        getEffectiveWorkPerPage() {
+            if (this.workPerPage === 'all') {
+                return Math.max(this.filteredAdditionalData.length, 1);
+            }
+            return Number(this.workPerPage) || 10;
+        },
+        get workTotalPages() {
+            return Math.ceil(this.filteredAdditionalData.length / this.getEffectiveWorkPerPage()) || 1;
+        },
+        get paginatedAdditionalData() {
+            const per = this.getEffectiveWorkPerPage();
+            const start = (this.workPage - 1) * per;
+            return this.filteredAdditionalData.slice(start, start + per);
+        },
+        getWorkPageNumbers() {
+            const totalPages = this.workTotalPages;
+            const current = this.workPage;
+            const pages = [];
+            if (totalPages <= 7) {
+                for (let i = 1; i <= totalPages; i++) pages.push(i);
+            } else {
+                if (current <= 4) {
+                    for (let i = 1; i <= 5; i++) pages.push(i);
+                    pages.push('...');
+                    pages.push(totalPages);
+                } else if (current >= totalPages - 3) {
+                    pages.push(1);
+                    pages.push('...');
+                    for (let i = totalPages - 4; i <= totalPages; i++) pages.push(i);
+                } else {
+                    pages.push(1);
+                    pages.push('...');
+                    for (let i = current - 1; i <= current + 1; i++) pages.push(i);
+                    pages.push('...');
+                    pages.push(totalPages);
+                }
+            }
+            return pages;
         },
         printReport() { window.print(); },
         exportPdf(type) {
@@ -753,9 +844,82 @@
 
         {{-- Main Content Area --}}
         
+        {{-- Hidden Modal JSON Payloads (always mounted across pagination pages) --}}
+        <div class="hidden" style="display: none;">
+            @foreach($cancellationCharges as $charge)
+                @php
+                    $chargeUnitDisplay = 'N/A';
+                    if ($charge->saleUnits && $charge->saleUnits->count() > 0) {
+                        $chargeUnitDisplay = $charge->saleUnits->map(function($su) {
+                            return $su->unit ? $su->unit->formatted_name : '';
+                        })->filter()->implode(', ');
+                    } elseif ($charge->unit) {
+                        $chargeUnitDisplay = $charge->unit->formatted_name;
+                    }
+                    $cCustomerName = $charge->customer->name ?? $charge->customer_name ?? '';
+                    $chargeModalPayload = [
+                        'id' => $charge->id,
+                        'sale_number' => $charge->sale_number ?? 'N/A',
+                        'customer_name' => $cCustomerName ?: 'N/A',
+                        'customer_phone' => $charge->customer->phone ?? '—',
+                        'customer_email' => $charge->customer->email ?? '—',
+                        'customer_address' => $charge->customer->address ?? '—',
+                        'unit_display' => $chargeUnitDisplay,
+                        'project_name' => $charge->project?->name ?? '—',
+                        'cancellation_date' => $charge->updated_at ? $charge->updated_at->format('d/m/Y') : 'N/A',
+                        'cancellation_fee' => (float)($charge->cancellation_fee ?? 0),
+                        'cancellation_reason' => $charge->cancellation_reason ?: 'Customer Request',
+                        'status' => $charge->status ?? 'cancelled',
+                        'notes' => $charge->notes ?: ($charge->remarks ?: 'No additional notes provided.'),
+                    ];
+                @endphp
+                <script type="application/json" id="cancel-sale-data-{{ $charge->id }}">
+                    {!! json_encode($chargeModalPayload, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) !!}
+                </script>
+            @endforeach
+
+            @foreach($additionalWorks as $work)
+                @php
+                    $workUnitDisplay = 'N/A';
+                    if ($work->sale && $work->sale->saleUnits && $work->sale->saleUnits->count() > 0) {
+                        $workUnitDisplay = $work->sale->saleUnits->map(function($su) {
+                            return $su->unit ? $su->unit->formatted_name : '';
+                        })->filter()->implode(', ');
+                    } elseif ($work->sale && $work->sale->unit) {
+                        $workUnitDisplay = $work->sale->unit->formatted_name;
+                    }
+                    $workModalPayload = [
+                        'id' => $work->id,
+                        'description' => $work->description ?? '—',
+                        'amount' => (float)($work->amount ?? 0),
+                        'gst_type' => $work->gst_type ?? 'None',
+                        'gst_percentage' => (float)($work->gst_percentage ?? 0),
+                        'gst_amount' => (float)($work->gst_amount ?? 0),
+                        'line_total' => (float)($work->line_total ?? $work->amount ?? 0),
+                        'date' => $work->created_at ? $work->created_at->format('d M Y, h:i A') : '—',
+                        'sale_number' => $work->sale?->sale_number ?? '—',
+                        'sale_status' => $work->sale?->status ?? 'active',
+                        'customer' => [
+                            'name' => $work->sale?->customer?->name ?? ($work->sale?->customer_name ?? '—'),
+                            'phone' => $work->sale?->customer?->phone ?? '—',
+                            'email' => $work->sale?->customer?->email ?? '—',
+                            'address' => $work->sale?->customer?->address ?? '—',
+                        ],
+                        'project' => [
+                            'name' => $work->sale?->project?->name ?? '—',
+                        ],
+                        'unit_display' => $workUnitDisplay,
+                    ];
+                @endphp
+                <script type="application/json" id="work-data-{{ $work->id }}">
+                    {!! json_encode($workModalPayload, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) !!}
+                </script>
+            @endforeach
+        </div>
+
         {{-- Cancellation Charges Table --}}
-        <div x-show="activeTab === 'cancellation'" class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div x-show="activeTab === 'cancellation'" class="bg-white rounded-xl shadow-sm border border-slate-200">
+            <div class="px-5 py-4 border-b border-slate-100 rounded-t-xl flex items-center justify-between">
                 <div>
                     <h3 class="text-xs font-black uppercase tracking-wider text-slate-900 flex items-center gap-2">
                         <div class="w-1 h-4 bg-[#a38c29] rounded-full"></div>
@@ -780,117 +944,155 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
-                        @forelse($cancellationCharges as $index => $charge)
-                            @php
-                                $chargeUnitDisplay = 'N/A';
-                                if ($charge->saleUnits && $charge->saleUnits->count() > 0) {
-                                    $chargeUnitDisplay = $charge->saleUnits->map(function($su) {
-                                        return $su->unit ? $su->unit->formatted_name : '';
-                                    })->filter()->implode(', ');
-                                } elseif ($charge->unit) {
-                                    $chargeUnitDisplay = $charge->unit->formatted_name;
-                                }
-                                $cCustomerName = $charge->customer->name ?? $charge->customer_name ?? '';
-                                $cSaleNumber = $charge->sale_number ?? '';
-                                $cReason = $charge->cancellation_reason ?? '';
-                                $cSearchTerms = strtolower($cCustomerName . ' ' . $cSaleNumber . ' ' . $chargeUnitDisplay . ' ' . $cReason);
-
-                                $chargeModalPayload = [
-                                    'id' => $charge->id,
-                                    'sale_number' => $charge->sale_number ?? 'N/A',
-                                    'customer_name' => $cCustomerName ?: 'N/A',
-                                    'customer_phone' => $charge->customer->phone ?? '—',
-                                    'customer_email' => $charge->customer->email ?? '—',
-                                    'customer_address' => $charge->customer->address ?? '—',
-                                    'unit_display' => $chargeUnitDisplay,
-                                    'project_name' => $charge->project?->name ?? '—',
-                                    'cancellation_date' => $charge->updated_at ? $charge->updated_at->format('d/m/Y') : 'N/A',
-                                    'cancellation_fee' => (float)($charge->cancellation_fee ?? 0),
-                                    'cancellation_reason' => $charge->cancellation_reason ?: 'Customer Request',
-                                    'status' => $charge->status ?? 'cancelled',
-                                    'notes' => $charge->notes ?: ($charge->remarks ?: 'No additional notes provided.'),
-                                ];
-                            @endphp
-                            <tr class="hover:bg-slate-50 transition group"
-                                data-status="{{ strtolower($charge->status ?? '') }}"
-                                x-show="(search.trim() === '' || 
-                                    '{{ addslashes(strtolower($cCustomerName)) }}'.includes(search.trim().toLowerCase()) || 
-                                    '{{ addslashes(strtolower($cSaleNumber)) }}'.includes(search.trim().toLowerCase()) || 
-                                    '{{ addslashes(strtolower($chargeUnitDisplay)) }}'.includes(search.trim().toLowerCase()) || 
-                                    '{{ addslashes(strtolower($cReason)) }}'.includes(search.trim().toLowerCase()) || 
-                                    '{{ addslashes($cSearchTerms) }}'.includes(search.trim().toLowerCase())
-                                ) && (status === '' || '{{ strtolower($charge->status ?? '') }}' === status.toLowerCase()) && (!projectId || '{{ (string)($charge->project_id ?? '') }}' === String(projectId))">
-                                
-                                <td class="hidden" style="display: none;">
-                                    <script type="application/json" id="cancel-sale-data-{{ $charge->id }}">
-                                        {!! json_encode($chargeModalPayload, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) !!}
-                                    </script>
-                                </td>
-
-                                <td class="px-5 py-3 text-center text-xs font-bold text-slate-400">{{ $index + 1 }}</td>
+                        <template x-for="(item, idx) in paginatedCancellationData" :key="item.id">
+                            <tr class="hover:bg-slate-50 transition group" :data-status="(item.status || '').toLowerCase()">
+                                <td class="px-5 py-3 text-center text-xs font-bold text-slate-400" x-text="(cancelPage - 1) * getEffectiveCancelPerPage() + idx + 1"></td>
                                 <td class="px-5 py-3 text-center text-xs font-black text-slate-800 uppercase tracking-wide">
-                                    <button type="button" @click.stop="openCancelModalById({{ $charge->id }})" 
+                                    <button type="button" @click.stop="openCancelModalById(item.id)" 
                                             class="text-rose-700 hover:text-[#a38c29] hover:underline transition-colors inline-flex items-center gap-1 cursor-pointer font-black"
                                             title="View full cancellation details">
-                                        <span>{{ $charge->sale_number ?? 'N/A' }}</span>
+                                        <span x-text="item.sale_number || 'N/A'"></span>
                                         <svg class="w-3 h-3 opacity-40 group-hover:opacity-100 text-[#a38c29] transition-opacity" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
                                     </button>
                                 </td>
-                                <td class="px-5 py-3 text-center text-xs font-bold text-slate-500">{{ $charge->customer->name ?? ($charge->customer_name ?? 'N/A') }}</td>
-                                <td class="px-5 py-3 text-center text-xs font-bold text-slate-500">{{ $chargeUnitDisplay }}</td>
-                                <td class="px-5 py-3 text-center text-xs font-bold text-slate-500">{{ $charge->updated_at ? $charge->updated_at->format('d/m/Y') : 'N/A' }}</td>
+                                <td class="px-5 py-3 text-center text-xs font-bold text-slate-500" x-text="item.customer_name || 'N/A'"></td>
+                                <td class="px-5 py-3 text-center text-xs font-bold text-slate-500" x-text="item.unit_display || 'N/A'"></td>
+                                <td class="px-5 py-3 text-center text-xs font-bold text-slate-500" x-text="item.updated_at || 'N/A'"></td>
                                 <td class="px-5 py-3 text-center text-xs font-black text-[#a38c29]">
-                                    <span class="inline-block cursor-help" data-amt-words="{{ (float)($charge->cancellation_fee ?? 0) }}">₹{{ number_format((float)($charge->cancellation_fee ?? 0), 2) }}</span>
+                                    <span class="inline-block cursor-help" :data-amt-words="item.cancellation_fee" x-text="fmtMoney(item.cancellation_fee)"></span>
                                 </td>
-                                <td class="px-5 py-3 text-center text-xs font-bold text-slate-500">{{ $charge->cancellation_reason ?? 'Customer Request' }}</td>
+                                <td class="px-5 py-3 text-center text-xs font-bold text-slate-500" x-text="item.cancellation_reason || 'Customer Request'"></td>
                                 <td class="px-5 py-3 text-center">
-                                    @if($charge->status === 'cancelled')
-                                         <span class="px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide inline-block bg-rose-50 text-rose-700 border border-rose-100">{{ $charge->status }}</span>
-                                    @elseif($charge->status === 'active')
-                                        <span class="px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide inline-block bg-emerald-50 text-emerald-700 border border-emerald-100">{{ $charge->status }}</span>
-                                    @else
-                                        <span class="px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide inline-block bg-blue-50 text-blue-700 border border-blue-100">{{ $charge->status ?? 'N/A' }}</span>
-                                    @endif
+                                    <span class="px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide inline-block border"
+                                          :class="item.status === 'cancelled'
+                                              ? 'bg-rose-50 text-rose-700 border-rose-100'
+                                              : (item.status === 'active'
+                                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-100'
+                                                  : 'bg-blue-50 text-blue-700 border-blue-100')"
+                                          x-text="item.status || 'N/A'"></span>
                                 </td>
                                 <td class="px-5 py-3 text-center whitespace-nowrap">
-                                    <button type="button" @click.stop="openCancelModalById({{ $charge->id }})"
+                                    <button type="button" @click.stop="openCancelModalById(item.id)"
                                             class="w-7 h-7 rounded-lg bg-[#a38c29]/10 hover:bg-[#a38c29] text-[#a38c29] hover:text-white transition-all inline-flex items-center justify-center shadow-2xs cursor-pointer"
                                             title="View Cancellation Details">
                                         <svg class="w-3.5 h-3.5 transition-transform group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                                     </button>
                                 </td>
                             </tr>
-                        @empty
-                            <tr>
-                                <td colspan="9" class="px-5 py-12 text-center">
-                                    <div class="text-xs font-bold text-slate-400 uppercase tracking-widest">No cancellation charges found</div>
-                                </td>
-                            </tr>
-                        @endforelse
+                        </template>
+                        <tr x-show="filteredCancellationData.length === 0" style="display: none;">
+                            <td colspan="9" class="px-5 py-12 text-center">
+                                <div class="text-xs font-bold text-slate-400 uppercase tracking-widest">No cancellation charges found</div>
+                            </td>
+                        </tr>
                     </tbody>
+                    <tfoot x-show="filteredCancellationData.length > 0" style="display: none;">
+                        <tr class="bg-slate-100/90 font-black text-slate-900 border-t-2 border-[#a38c29]">
+                            <td colspan="5" class="px-5 py-3.5 text-right text-[11px] font-black text-slate-700 uppercase tracking-wider border-r border-slate-200/40">
+                                Grand Totals:
+                            </td>
+                            <td class="px-5 py-3.5 text-center text-xs font-black text-[#a38c29] border-r border-slate-200/40">
+                                <span x-text="fmtMoney(totalCancellationCharges)"></span>
+                            </td>
+                            <td colspan="3" class="px-5 py-3.5"></td>
+                        </tr>
+                    </tfoot>
                 </table>
             </div>
             
-            {{-- Pagination Controls --}}
-            <div class="px-5 py-3 border-t border-slate-100 bg-slate-50 flex items-center justify-between">
-                <div class="text-[10px] text-slate-500 font-bold uppercase tracking-wider">
-                    SHOWING <span class="text-slate-900" x-text="filteredCancellationData.length > 0 ? 1 : 0">{{ count($cancellationCharges) > 0 ? 1 : 0 }}</span> TO 
-                    <span class="text-slate-900" x-text="filteredCancellationData.length">{{ count($cancellationCharges) }}</span> OF 
-                    <span class="text-slate-900" x-text="filteredCancellationData.length">{{ count($cancellationCharges) }}</span> ENTRIES
+            {{-- Treasury-style Pagination Controls --}}
+            <div class="px-5 py-3.5 border-t border-slate-200/80 bg-gradient-to-r from-slate-50/90 via-white to-amber-50/30 rounded-b-xl flex flex-col sm:flex-row items-center justify-between gap-4">
+                {{-- Left: Entry Summary Badge --}}
+                <div class="inline-flex items-center px-3 py-1.5 rounded-full bg-white border border-slate-200/90 shadow-2xs text-[11px] font-semibold text-slate-600">
+                    Showing <span class="mx-1 font-extrabold text-slate-900 tabular-nums" x-text="filteredCancellationData.length > 0 ? ((cancelPage - 1) * getEffectiveCancelPerPage() + 1) : 0"></span> – <span class="mx-1 font-extrabold text-slate-900 tabular-nums" x-text="Math.min(cancelPage * getEffectiveCancelPerPage(), filteredCancellationData.length)"></span> of <span class="mx-1 font-extrabold text-slate-900 tabular-nums" x-text="filteredCancellationData.length"></span> entries
                 </div>
-                <div class="flex items-center gap-1.5">
-                    <button type="button" disabled class="px-2.5 py-1 bg-white border border-slate-200 text-slate-650 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-colors opacity-50 cursor-not-allowed shadow-2xs">PREV</button>
-                    <span class="inline-flex items-center gap-1">
-                        <button type="button" class="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-[#a38c29] text-white border border-[#a38c29] shadow-2xs">1</button>
-                    </span>
-                    <button type="button" disabled class="px-2.5 py-1 bg-white border border-slate-200 text-slate-650 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-colors opacity-50 cursor-not-allowed shadow-2xs">NEXT</button>
+
+                {{-- Right: Rows Selector + Page Buttons --}}
+                <div class="flex flex-wrap items-center gap-3">
+                    <div class="flex items-center gap-2 relative" @click.away="cancelPerPageOpen = false">
+                        <span class="text-[10px] font-black uppercase tracking-wider text-slate-400">Rows</span>
+                        <button type="button"
+                                @click="cancelPerPageOpen = !cancelPerPageOpen"
+                                class="h-8 px-3 bg-white border border-slate-200/90 hover:border-[#a38c29]/60 rounded-lg text-[11px] font-extrabold text-slate-700 inline-flex items-center gap-2 shadow-2xs transition-all cursor-pointer">
+                            <span class="tabular-nums" x-text="cancelPerPage === 'all' ? 'All' : cancelPerPage"></span>
+                            <svg class="w-3.5 h-3.5 text-slate-400 transition-transform duration-200" :class="cancelPerPageOpen ? 'rotate-180 text-[#a38c29]' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                            </svg>
+                        </button>
+                        <div x-show="cancelPerPageOpen"
+                             style="display: none; bottom: calc(100% + 8px); right: 0;"
+                             x-transition:enter="transition ease-out duration-150"
+                             x-transition:enter-start="opacity-0 translate-y-1 scale-95"
+                             x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                             x-transition:leave="transition ease-in duration-100"
+                             x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+                             x-transition:leave-end="opacity-0 translate-y-1 scale-95"
+                             class="absolute w-36 bg-white rounded-xl border border-slate-200/90 shadow-xl py-1.5 z-50">
+                            <div class="px-3 py-1 text-[9px] font-black uppercase tracking-wider text-slate-400 border-b border-slate-100 mb-1">Rows / Page</div>
+                            <template x-for="opt in [
+                                { value: 10, label: '10 rows' },
+                                { value: 25, label: '25 rows' },
+                                { value: 50, label: '50 rows' },
+                                { value: 100, label: '100 rows' },
+                                { value: 250, label: '250 rows' },
+                                { value: 'all', label: 'All rows' }
+                            ]" :key="opt.value">
+                                <button type="button"
+                                        @click="cancelPerPage = opt.value; cancelPage = 1; cancelPerPageOpen = false;"
+                                        class="w-full px-3 py-1.5 text-left text-[11px] flex items-center justify-between transition-colors cursor-pointer"
+                                        :class="String(cancelPerPage) === String(opt.value) ? 'bg-amber-50/90 text-[#a38c29] font-black' : 'text-slate-600 font-semibold hover:bg-slate-50'">
+                                    <span x-text="opt.label"></span>
+                                    <svg x-show="String(cancelPerPage) === String(opt.value)" class="w-3.5 h-3.5 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+                                    </svg>
+                                </button>
+                            </template>
+                        </div>
+                    </div>
+
+                    <div class="inline-flex items-center p-1 bg-white border border-slate-200/90 rounded-xl shadow-2xs gap-0.5">
+                        <button type="button"
+                                @click="if(cancelPage > 1) cancelPage--"
+                                :disabled="cancelPage <= 1"
+                                class="h-7 px-2.5 rounded-lg text-[11px] font-bold transition-all inline-flex items-center gap-1"
+                                :class="cancelPage <= 1 ? 'text-slate-300 cursor-not-allowed' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 cursor-pointer'">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+                            </svg>
+                            <span>Prev</span>
+                        </button>
+                        <div class="inline-flex items-center gap-0.5 px-1 border-x border-slate-100">
+                            <template x-for="(p, idx) in getCancelPageNumbers()" :key="idx">
+                                <template x-if="p === '...'">
+                                    <span class="w-7 h-7 inline-flex items-center justify-center text-[11px] font-bold text-slate-400">...</span>
+                                </template>
+                                <template x-if="p !== '...'">
+                                    <button type="button"
+                                            @click="cancelPage = p"
+                                            class="min-w-[28px] h-7 px-2 rounded-lg text-[11px] font-extrabold tabular-nums transition-all cursor-pointer"
+                                            :class="cancelPage === p ? 'bg-gradient-to-br from-[#a38c29] to-[#8a751f] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'"
+                                            x-text="p"></button>
+                                </template>
+                            </template>
+                        </div>
+                        <button type="button"
+                                @click="if(cancelPage < cancelTotalPages) cancelPage++"
+                                :disabled="cancelPage >= cancelTotalPages"
+                                class="h-7 px-2.5 rounded-lg text-[11px] font-bold transition-all inline-flex items-center gap-1"
+                                :class="cancelPage >= cancelTotalPages ? 'text-slate-300 cursor-not-allowed' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 cursor-pointer'">
+                            <span>Next</span>
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+                            </svg>
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
 
         {{-- Additional Work Table --}}
-        <div x-show="activeTab === 'additional'" style="display:none;" class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div x-show="activeTab === 'additional'" style="display:none;" class="bg-white rounded-xl shadow-sm border border-slate-200">
+            <div class="px-5 py-4 border-b border-slate-100 rounded-t-xl flex items-center justify-between">
                 <div>
                     <h3 class="text-xs font-black uppercase tracking-wider text-slate-900 flex items-center gap-2">
                         <div class="w-1 h-4 bg-[#a38c29] rounded-full"></div>
@@ -915,117 +1117,148 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
-                        @forelse($additionalWorks as $index => $work)
-                            @php
-                                $workUnitDisplay = 'N/A';
-                                if ($work->sale && $work->sale->saleUnits && $work->sale->saleUnits->count() > 0) {
-                                    $workUnitDisplay = $work->sale->saleUnits->map(function($su) {
-                                        return $su->unit ? $su->unit->formatted_name : '';
-                                    })->filter()->implode(', ');
-                                } elseif ($work->sale && $work->sale->unit) {
-                                    $workUnitDisplay = $work->sale->unit->formatted_name;
-                                }
-                                $wCustomerName = $work->sale?->customer?->name ?? $work->sale?->customer_name ?? '';
-                                $wSaleNumber = $work->sale?->sale_number ?? '';
-                                $wDescription = $work->description ?? '';
-                                $wSearchTerms = strtolower($wCustomerName . ' ' . $wSaleNumber . ' ' . $workUnitDisplay . ' ' . $wDescription);
-
-                                $workModalPayload = [
-                                    'id' => $work->id,
-                                    'description' => $work->description ?? '—',
-                                    'amount' => (float)($work->amount ?? 0),
-                                    'gst_type' => $work->gst_type ?? 'None',
-                                    'gst_percentage' => (float)($work->gst_percentage ?? 0),
-                                    'gst_amount' => (float)($work->gst_amount ?? 0),
-                                    'line_total' => (float)($work->line_total ?? $work->amount ?? 0),
-                                    'date' => $work->created_at ? $work->created_at->format('d M Y, h:i A') : '—',
-                                    'sale_number' => $work->sale?->sale_number ?? '—',
-                                    'sale_status' => $work->sale?->status ?? 'active',
-                                    'customer' => [
-                                        'name' => $work->sale?->customer?->name ?? ($work->sale?->customer_name ?? '—'),
-                                        'phone' => $work->sale?->customer?->phone ?? '—',
-                                        'email' => $work->sale?->customer?->email ?? '—',
-                                        'address' => $work->sale?->customer?->address ?? '—',
-                                    ],
-                                    'project' => [
-                                        'name' => $work->sale?->project?->name ?? '—',
-                                    ],
-                                    'unit_display' => $workUnitDisplay,
-                                ];
-                            @endphp
-                            <tr class="hover:bg-slate-50 transition group"
-                                data-status="{{ strtolower($work->sale->status ?? '') }}"
-                                x-show="(search.trim() === '' || 
-                                    '{{ addslashes(strtolower($wCustomerName)) }}'.includes(search.trim().toLowerCase()) || 
-                                    '{{ addslashes(strtolower($wSaleNumber)) }}'.includes(search.trim().toLowerCase()) || 
-                                    '{{ addslashes(strtolower($workUnitDisplay)) }}'.includes(search.trim().toLowerCase()) || 
-                                    '{{ addslashes(strtolower($wDescription)) }}'.includes(search.trim().toLowerCase()) || 
-                                    '{{ addslashes($wSearchTerms) }}'.includes(search.trim().toLowerCase())
-                                ) && (status === '' || '{{ strtolower($work->sale->status ?? '') }}' === status.toLowerCase()) && (!projectId || '{{ (string)($work->sale?->project_id ?? '') }}' === String(projectId))">
-                                
-                                <td class="hidden" style="display: none;">
-                                    <script type="application/json" id="work-data-{{ $work->id }}">
-                                        {!! json_encode($workModalPayload, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) !!}
-                                    </script>
-                                </td>
-
-                                <td class="px-5 py-3 text-center text-xs font-bold text-slate-400">{{ $index + 1 }}</td>
+                        <template x-for="(item, idx) in paginatedAdditionalData" :key="item.id">
+                            <tr class="hover:bg-slate-50 transition group" :data-status="(item.sale_status || '').toLowerCase()">
+                                <td class="px-5 py-3 text-center text-xs font-bold text-slate-400" x-text="(workPage - 1) * getEffectiveWorkPerPage() + idx + 1"></td>
                                 <td class="px-5 py-3 text-center text-xs font-black text-slate-800 uppercase tracking-wide">
-                                    <button type="button" @click.stop="openWorkModalById({{ $work->id }})" 
+                                    <button type="button" @click.stop="openWorkModalById(item.id)" 
                                             class="text-slate-800 hover:text-[#a38c29] hover:underline transition-colors inline-flex items-center gap-1 cursor-pointer font-black"
                                             title="View work order details">
-                                        <span>{{ $work->sale->sale_number ?? 'N/A' }}</span>
+                                        <span x-text="item.sale_number || 'N/A'"></span>
                                         <svg class="w-3 h-3 opacity-40 group-hover:opacity-100 text-[#a38c29] transition-opacity" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
                                     </button>
                                 </td>
-                                <td class="px-5 py-3 text-center text-xs font-bold text-slate-500">{{ $work->sale->customer->name ?? ($work->sale->customer_name ?? 'N/A') }}</td>
-                                <td class="px-5 py-3 text-center text-xs font-bold text-slate-500">{{ $workUnitDisplay }}</td>
-                                <td class="px-5 py-3 text-center text-xs font-bold text-slate-500 max-w-xs truncate" title="{{ $work->description }}">{{ $work->description }}</td>
+                                <td class="px-5 py-3 text-center text-xs font-bold text-slate-500" x-text="item.customer_name || 'N/A'"></td>
+                                <td class="px-5 py-3 text-center text-xs font-bold text-slate-500" x-text="item.unit_display || 'N/A'"></td>
+                                <td class="px-5 py-3 text-center text-xs font-bold text-slate-500 max-w-xs truncate" :title="item.description" x-text="item.description"></td>
                                 <td class="px-5 py-3 text-center text-xs font-black text-[#a38c29]">
-                                    <span class="inline-block cursor-help" data-amt-words="{{ (float)($work->amount ?? 0) }}">₹{{ number_format((float)($work->amount ?? 0), 2) }}</span>
+                                    <span class="inline-block cursor-help" :data-amt-words="item.amount" x-text="fmtMoney(item.amount)"></span>
                                 </td>
-                                <td class="px-5 py-3 text-center text-xs font-bold text-slate-500">{{ $work->created_at ? $work->created_at->format('d/m/Y') : 'N/A' }}</td>
+                                <td class="px-5 py-3 text-center text-xs font-bold text-slate-500" x-text="item.created_at || 'N/A'"></td>
                                 <td class="px-5 py-3 text-center">
-                                    @if($work->sale && $work->sale->status === 'cancelled')
-                                        <span class="px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide inline-block bg-rose-50 text-rose-700 border border-rose-100">{{ $work->sale->status }}</span>
-                                    @elseif($work->sale && $work->sale->status === 'active')
-                                        <span class="px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide inline-block bg-emerald-50 text-emerald-700 border border-emerald-100">{{ $work->sale->status }}</span>
-                                    @else
-                                        <span class="px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide inline-block bg-blue-50 text-blue-700 border border-blue-100">{{ $work->sale->status ?? 'N/A' }}</span>
-                                    @endif
+                                    <span class="px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide inline-block border"
+                                          :class="item.sale_status === 'cancelled'
+                                              ? 'bg-rose-50 text-rose-700 border-rose-100'
+                                              : (item.sale_status === 'active'
+                                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-100'
+                                                  : 'bg-blue-50 text-blue-700 border-blue-100')"
+                                          x-text="item.sale_status || 'N/A'"></span>
                                 </td>
                                 <td class="px-5 py-3 text-center whitespace-nowrap">
-                                    <button type="button" @click.stop="openWorkModalById({{ $work->id }})"
+                                    <button type="button" @click.stop="openWorkModalById(item.id)"
                                             class="w-7 h-7 rounded-lg bg-[#a38c29]/10 hover:bg-[#a38c29] text-[#a38c29] hover:text-white transition-all inline-flex items-center justify-center shadow-2xs cursor-pointer"
                                             title="View Work Order Details">
                                         <svg class="w-3.5 h-3.5 transition-transform group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                                     </button>
                                 </td>
                             </tr>
-                        @empty
-                            <tr>
-                                <td colspan="9" class="px-5 py-12 text-center">
-                                    <div class="text-xs font-bold text-slate-400 uppercase tracking-widest">No additional work found</div>
-                                </td>
-                            </tr>
-                        @endforelse
+                        </template>
+                        <tr x-show="filteredAdditionalData.length === 0" style="display: none;">
+                            <td colspan="9" class="px-5 py-12 text-center">
+                                <div class="text-xs font-bold text-slate-400 uppercase tracking-widest">No additional work found</div>
+                            </td>
+                        </tr>
                     </tbody>
+                    <tfoot x-show="filteredAdditionalData.length > 0" style="display: none;">
+                        <tr class="bg-slate-100/90 font-black text-slate-900 border-t-2 border-[#a38c29]">
+                            <td colspan="5" class="px-5 py-3.5 text-right text-[11px] font-black text-slate-700 uppercase tracking-wider border-r border-slate-200/40">
+                                Grand Totals:
+                            </td>
+                            <td class="px-5 py-3.5 text-center text-xs font-black text-[#a38c29] border-r border-slate-200/40">
+                                <span x-text="fmtMoney(totalAdditionalWork)"></span>
+                            </td>
+                            <td colspan="3" class="px-5 py-3.5"></td>
+                        </tr>
+                    </tfoot>
                 </table>
             </div>
 
-            {{-- Pagination Controls --}}
-            <div class="px-5 py-3 border-t border-slate-100 bg-slate-50 flex items-center justify-between">
-                <div class="text-[10px] text-slate-500 font-bold uppercase tracking-wider">
-                    SHOWING <span class="text-slate-900" x-text="filteredAdditionalData.length > 0 ? 1 : 0">{{ count($additionalWorks) > 0 ? 1 : 0 }}</span> TO 
-                    <span class="text-slate-900" x-text="filteredAdditionalData.length">{{ count($additionalWorks) }}</span> OF 
-                    <span class="text-slate-900" x-text="filteredAdditionalData.length">{{ count($additionalWorks) }}</span> ENTRIES
+            {{-- Treasury-style Pagination Controls --}}
+            <div class="px-5 py-3.5 border-t border-slate-200/80 bg-gradient-to-r from-slate-50/90 via-white to-amber-50/30 rounded-b-xl flex flex-col sm:flex-row items-center justify-between gap-4">
+                {{-- Left: Entry Summary Badge --}}
+                <div class="inline-flex items-center px-3 py-1.5 rounded-full bg-white border border-slate-200/90 shadow-2xs text-[11px] font-semibold text-slate-600">
+                    Showing <span class="mx-1 font-extrabold text-slate-900 tabular-nums" x-text="filteredAdditionalData.length > 0 ? ((workPage - 1) * getEffectiveWorkPerPage() + 1) : 0"></span> – <span class="mx-1 font-extrabold text-slate-900 tabular-nums" x-text="Math.min(workPage * getEffectiveWorkPerPage(), filteredAdditionalData.length)"></span> of <span class="mx-1 font-extrabold text-slate-900 tabular-nums" x-text="filteredAdditionalData.length"></span> entries
                 </div>
-                <div class="flex items-center gap-1.5">
-                    <button type="button" disabled class="px-2.5 py-1 bg-white border border-slate-200 text-slate-650 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-colors opacity-50 cursor-not-allowed shadow-2xs">PREV</button>
-                    <span class="inline-flex items-center gap-1">
-                        <button type="button" class="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-[#a38c29] text-white border border-[#a38c29] shadow-2xs">1</button>
-                    </span>
-                    <button type="button" disabled class="px-2.5 py-1 bg-white border border-slate-200 text-slate-650 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-colors opacity-50 cursor-not-allowed shadow-2xs">NEXT</button>
+
+                {{-- Right: Rows Selector + Page Buttons --}}
+                <div class="flex flex-wrap items-center gap-3">
+                    <div class="flex items-center gap-2 relative" @click.away="workPerPageOpen = false">
+                        <span class="text-[10px] font-black uppercase tracking-wider text-slate-400">Rows</span>
+                        <button type="button"
+                                @click="workPerPageOpen = !workPerPageOpen"
+                                class="h-8 px-3 bg-white border border-slate-200/90 hover:border-[#a38c29]/60 rounded-lg text-[11px] font-extrabold text-slate-700 inline-flex items-center gap-2 shadow-2xs transition-all cursor-pointer">
+                            <span class="tabular-nums" x-text="workPerPage === 'all' ? 'All' : workPerPage"></span>
+                            <svg class="w-3.5 h-3.5 text-slate-400 transition-transform duration-200" :class="workPerPageOpen ? 'rotate-180 text-[#a38c29]' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                            </svg>
+                        </button>
+                        <div x-show="workPerPageOpen"
+                             style="display: none; bottom: calc(100% + 8px); right: 0;"
+                             x-transition:enter="transition ease-out duration-150"
+                             x-transition:enter-start="opacity-0 translate-y-1 scale-95"
+                             x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                             x-transition:leave="transition ease-in duration-100"
+                             x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+                             x-transition:leave-end="opacity-0 translate-y-1 scale-95"
+                             class="absolute w-36 bg-white rounded-xl border border-slate-200/90 shadow-xl py-1.5 z-50">
+                            <div class="px-3 py-1 text-[9px] font-black uppercase tracking-wider text-slate-400 border-b border-slate-100 mb-1">Rows / Page</div>
+                            <template x-for="opt in [
+                                { value: 10, label: '10 rows' },
+                                { value: 25, label: '25 rows' },
+                                { value: 50, label: '50 rows' },
+                                { value: 100, label: '100 rows' },
+                                { value: 250, label: '250 rows' },
+                                { value: 'all', label: 'All rows' }
+                            ]" :key="opt.value">
+                                <button type="button"
+                                        @click="workPerPage = opt.value; workPage = 1; workPerPageOpen = false;"
+                                        class="w-full px-3 py-1.5 text-left text-[11px] flex items-center justify-between transition-colors cursor-pointer"
+                                        :class="String(workPerPage) === String(opt.value) ? 'bg-amber-50/90 text-[#a38c29] font-black' : 'text-slate-600 font-semibold hover:bg-slate-50'">
+                                    <span x-text="opt.label"></span>
+                                    <svg x-show="String(workPerPage) === String(opt.value)" class="w-3.5 h-3.5 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+                                    </svg>
+                                </button>
+                            </template>
+                        </div>
+                    </div>
+
+                    <div class="inline-flex items-center p-1 bg-white border border-slate-200/90 rounded-xl shadow-2xs gap-0.5">
+                        <button type="button"
+                                @click="if(workPage > 1) workPage--"
+                                :disabled="workPage <= 1"
+                                class="h-7 px-2.5 rounded-lg text-[11px] font-bold transition-all inline-flex items-center gap-1"
+                                :class="workPage <= 1 ? 'text-slate-300 cursor-not-allowed' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 cursor-pointer'">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+                            </svg>
+                            <span>Prev</span>
+                        </button>
+                        <div class="inline-flex items-center gap-0.5 px-1 border-x border-slate-100">
+                            <template x-for="(p, idx) in getWorkPageNumbers()" :key="idx">
+                                <template x-if="p === '...'">
+                                    <span class="w-7 h-7 inline-flex items-center justify-center text-[11px] font-bold text-slate-400">...</span>
+                                </template>
+                                <template x-if="p !== '...'">
+                                    <button type="button"
+                                            @click="workPage = p"
+                                            class="min-w-[28px] h-7 px-2 rounded-lg text-[11px] font-extrabold tabular-nums transition-all cursor-pointer"
+                                            :class="workPage === p ? 'bg-gradient-to-br from-[#a38c29] to-[#8a751f] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'"
+                                            x-text="p"></button>
+                                </template>
+                            </template>
+                        </div>
+                        <button type="button"
+                                @click="if(workPage < workTotalPages) workPage++"
+                                :disabled="workPage >= workTotalPages"
+                                class="h-7 px-2.5 rounded-lg text-[11px] font-bold transition-all inline-flex items-center gap-1"
+                                :class="workPage >= workTotalPages ? 'text-slate-300 cursor-not-allowed' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 cursor-pointer'">
+                            <span>Next</span>
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+                            </svg>
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
