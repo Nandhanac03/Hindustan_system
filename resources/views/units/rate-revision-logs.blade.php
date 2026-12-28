@@ -17,7 +17,13 @@ window.rateRevisionInitialData = {
         last_page: {{ $logs->lastPage() }},
         total: {{ $logs->total() }},
         first_item: {{ $logs->firstItem() ?? 0 }},
-        last_item: {{ $logs->lastItem() ?? 0 }}
+        last_item: {{ $logs->lastItem() ?? 0 }},
+        per_page: '{{ $perPageKey ?? 10 }}'
+    },
+    grandTotals: {
+        previousRate: {{ (float) ($totalPreviousRate ?? 0) }},
+        newRate: {{ (float) ($totalNewRate ?? 0) }},
+        rateChange: {{ (float) ($totalRateChange ?? 0) }}
     },
     kpis: {
         totalRevisions: {{ $totalRevisions }},
@@ -258,8 +264,8 @@ window.rateRevisionInitialData = {
     </div>
 
     {{-- Revisions Table Card --}}
-    <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden flex flex-col">
-        <div class="overflow-x-auto">
+    <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm flex flex-col">
+        <div class="overflow-x-auto rounded-t-2xl">
             <table class="w-full text-xs text-left border-collapse">
                 <thead class="sales-desk-table-header">
                     <tr class="sales-desk-table-header text-white border-b font-bold uppercase tracking-wider text-[10px] text-center">
@@ -330,42 +336,133 @@ window.rateRevisionInitialData = {
                     </template>
 
                 </tbody>
+
+                {{-- Table Grand Totals Footer (Treasury Report Style) --}}
+                <tfoot x-show="!loadingLogs && logs.length > 0">
+                    <tr class="bg-slate-100/90 font-black text-slate-900 border-t-2 border-[#a38c29]">
+                        <td class="py-3 px-5 text-right uppercase tracking-wider text-[10.5px] text-slate-700 font-bold border-r border-slate-200/40">Grand Totals:</td>
+                        <td class="py-3 px-5 text-right font-mono text-xs text-slate-700 whitespace-nowrap font-black border-r border-slate-200/40">
+                            <span class="inline-block cursor-help"
+                                  :data-amt-words="grandTotals.previousRate > 0 ? grandTotals.previousRate : ''"
+                                  x-text="formatRateMoney(grandTotals.previousRate)"></span>
+                        </td>
+                        <td class="py-3 px-5 text-right font-mono text-xs text-slate-900 whitespace-nowrap font-black border-r border-slate-200/40">
+                            <span class="inline-block cursor-help"
+                                  :data-amt-words="grandTotals.newRate"
+                                  x-text="formatRateMoney(grandTotals.newRate)"></span>
+                        </td>
+                        <td class="py-3 px-5 text-right font-mono text-xs whitespace-nowrap font-black border-r border-slate-200/40"
+                            :class="Number(grandTotals.rateChange || 0) > 0 ? 'text-emerald-700' : (Number(grandTotals.rateChange || 0) < 0 ? 'text-rose-700' : 'text-slate-700')">
+                            <span class="inline-block cursor-help"
+                                  :data-amt-words="Math.abs(Number(grandTotals.rateChange || 0))"
+                                  x-text="formatSignedRateMoney(grandTotals.rateChange)"></span>
+                        </td>
+                        <td colspan="3" class="py-3 px-5"></td>
+                    </tr>
+                </tfoot>
             </table>
         </div>
         
-        {{-- Pagination footer --}}
-        <template x-if="pagination.total > 0">
-            <div class="px-6 py-4 border-t border-slate-150 flex flex-col sm:flex-row items-center justify-between gap-3 bg-slate-50/50">
-                <div class="text-xs text-slate-500 font-semibold">
-                    Showing <span x-text="pagination.first_item"></span> to <span x-text="pagination.last_item"></span> of <span x-text="pagination.total"></span> Revisions
+        {{-- Pagination footer (Matched to Treasury Report Layout) --}}
+        <div class="px-5 py-3.5 border-t border-slate-200/80 bg-gradient-to-r from-slate-50/90 via-white to-amber-50/30 flex flex-wrap items-center justify-between gap-3 rounded-b-2xl" x-show="pagination.total > 0">
+            {{-- Left: Entries Info --}}
+            <div class="flex flex-wrap items-center gap-3">
+                <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-slate-200/90 shadow-2xs text-[11px] font-semibold text-slate-500">
+                    <span class="w-1.5 h-1.5 rounded-full bg-[#a38c29]"></span>
+                    <span>
+                        Showing
+                        <span class="font-black text-slate-900 font-mono" x-text="pagination.first_item"></span>
+                        –
+                        <span class="font-black text-slate-900 font-mono" x-text="pagination.last_item"></span>
+                        of
+                        <span class="font-black text-[#8a7522] font-mono" x-text="pagination.total"></span>
+                        revisions
+                    </span>
                 </div>
-                <template x-if="pagination.last_page > 1">
-                    <div class="inline-flex items-center gap-1">
-                        <button type="button" @click="goToPage(pagination.current_page - 1)" :disabled="pagination.current_page === 1"
-                                class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold transition disabled:opacity-40 disabled:cursor-not-allowed hover:bg-white text-slate-700 cursor-pointer">
-                            Previous
-                        </button>
-                        <template x-for="p in getPageNumbers()" :key="p">
-                            <span>
-                                <template x-if="p === '...'">
-                                    <span class="px-2 py-1.5 text-xs text-slate-400 font-bold">...</span>
-                                </template>
-                                <template x-if="p !== '...'">
-                                    <button type="button" @click="goToPage(p)"
-                                            :class="pagination.current_page === p ? 'bg-[#a38c29] text-white border-[#a38c29] font-black shadow-xs' : 'bg-white text-slate-700 border-slate-200 font-bold hover:bg-slate-100'"
-                                            class="w-8 h-8 rounded-lg border text-xs flex items-center justify-center transition cursor-pointer"
-                                            x-text="p"></button>
-                                </template>
-                            </span>
-                        </template>
-                        <button type="button" @click="goToPage(pagination.current_page + 1)" :disabled="pagination.current_page === pagination.last_page"
-                                class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold transition disabled:opacity-40 disabled:cursor-not-allowed hover:bg-white text-slate-700 cursor-pointer">
-                            Next
-                        </button>
-                    </div>
-                </template>
             </div>
-        </template>
+
+            {{-- Right: Rows-Per-Page Selector (Left of Paginator) + Gold Pill Pagination Controls --}}
+            <div class="flex flex-wrap items-center gap-3">
+                {{-- Custom Gold Rows-Per-Page Dropdown (Right Beside Prev/Page Pills, Opens Upward) --}}
+                <div class="relative flex items-center gap-2 text-[11px] font-bold text-slate-600" @click.outside="perPageDropdownOpen = false">
+                    <span class="text-[10px] uppercase tracking-wider text-slate-400 font-extrabold">Rows</span>
+                    <button type="button"
+                            @click="perPageDropdownOpen = !perPageDropdownOpen"
+                            aria-label="Rows per page"
+                            class="h-8 min-w-[82px] px-3 bg-white border rounded-xl text-xs font-extrabold text-slate-800 flex items-center justify-between gap-2 shadow-2xs transition cursor-pointer"
+                            :class="perPageDropdownOpen ? 'border-[#a38c29] ring-2 ring-[#a38c29]/15 text-[#8a7522]' : 'border-slate-200 hover:border-[#a38c29]/60'">
+                        <span class="font-mono" x-text="perPage === 'all' ? 'All' : perPage"></span>
+                        <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200 shrink-0" :class="perPageDropdownOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/>
+                        </svg>
+                    </button>
+
+                    <div x-show="perPageDropdownOpen"
+                         x-transition:enter="transition ease-out duration-150"
+                         x-transition:enter-start="opacity-0 translate-y-1 scale-95"
+                         x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                         x-transition:leave="transition ease-in duration-100"
+                         x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+                         x-transition:leave-end="opacity-0 translate-y-1 scale-95"
+                         style="display: none;"
+                         class="absolute right-0 bottom-full mb-2 w-36 bg-white rounded-2xl border border-[#a38c29]/30 shadow-xl py-1.5 z-40 overflow-hidden">
+                        <div class="px-3 py-1 text-[9px] font-black uppercase tracking-widest text-slate-400 border-b border-slate-100 mb-1">
+                            Rows / Page
+                        </div>
+                        <template x-for="opt in [
+                            { value: 10, label: '10 rows' },
+                            { value: 25, label: '25 rows' },
+                            { value: 50, label: '50 rows' },
+                            { value: 100, label: '100 rows' },
+                            { value: 250, label: '250 rows' },
+                            { value: 'all', label: 'All rows' }
+                        ]" :key="String(opt.value)">
+                            <button type="button"
+                                    @click="changePerPage(opt.value)"
+                                    class="w-full px-3 py-2 text-left text-xs flex items-center justify-between transition cursor-pointer"
+                                    :class="String(perPage) === String(opt.value) ? 'bg-amber-50/90 text-[#8a7522] font-black' : 'text-slate-700 font-semibold hover:bg-slate-50'">
+                                <span x-text="opt.label"></span>
+                                <svg x-show="String(perPage) === String(opt.value)" class="w-3.5 h-3.5 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+                                </svg>
+                            </button>
+                        </template>
+                    </div>
+                </div>
+
+                <div class="inline-flex items-center gap-1 p-1 bg-white rounded-xl border border-slate-200/90 shadow-2xs">
+                    <button type="button" @click="goToPage(pagination.current_page - 1)"
+                            :disabled="pagination.current_page <= 1"
+                            class="h-7 px-2.5 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-amber-50/80 hover:text-[#8a7522] inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent cursor-pointer">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"/></svg>
+                        <span>Prev</span>
+                    </button>
+
+                    <div class="h-4 w-px bg-slate-200/80 mx-0.5"></div>
+
+                    {{-- Page Numbers --}}
+                    <template x-for="(p, idx) in getPageNumbers()" :key="'rpg-' + idx + '-' + p">
+                        <span>
+                            <span x-show="p === '...'" class="px-2 py-1 text-xs text-slate-400 font-bold select-none" x-text="p"></span>
+                            <button type="button" x-show="p !== '...'"
+                                    @click="goToPage(p)"
+                                    x-text="p"
+                                    class="min-w-[28px] h-7 px-2 rounded-lg text-xs font-mono transition cursor-pointer"
+                                    :class="pagination.current_page === p ? 'bg-gradient-to-r from-[#a38c29] to-[#8a7522] text-white font-black shadow-sm shadow-[#a38c29]/30' : 'text-slate-600 font-bold hover:bg-amber-50/80 hover:text-[#8a7522]'"></button>
+                        </span>
+                    </template>
+
+                    <div class="h-4 w-px bg-slate-200/80 mx-0.5"></div>
+
+                    <button type="button" @click="goToPage(pagination.current_page + 1)"
+                            :disabled="pagination.current_page >= pagination.last_page"
+                            class="h-7 px-2.5 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-amber-50/80 hover:text-[#8a7522] inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent cursor-pointer">
+                        <span>Next</span>
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/></svg>
+                    </button>
+                </div>
+            </div>
+        </div>
     </div>
 
     {{-- MODAL: Create New Rate Revision --}}
@@ -480,7 +577,10 @@ function rateRevisionApp(config = window.rateRevisionInitialData || {}) {
 
         // Table & KPI states
         logs: config.logs || [],
-        pagination: config.pagination || { current_page: 1, last_page: 1, total: 0, first_item: 0, last_item: 0 },
+        pagination: config.pagination || { current_page: 1, last_page: 1, total: 0, first_item: 0, last_item: 0, per_page: '10' },
+        grandTotals: config.grandTotals || { previousRate: 0, newRate: 0, rateChange: 0 },
+        perPage: (config.pagination && config.pagination.per_page) ? config.pagination.per_page : 10,
+        perPageDropdownOpen: false,
         kpis: config.kpis || { totalRevisions: 0, activeUnits: 0, lastRevisionDate: 'Never' },
         loadingLogs: false,
 
@@ -747,6 +847,21 @@ function rateRevisionApp(config = window.rateRevisionInitialData || {}) {
                 alert('An error occurred while generating the Excel file. Please try again.');
             }
         },
+        formatRateMoney(num) {
+            const val = Number(num || 0);
+            return '₹' + val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        },
+        formatSignedRateMoney(num) {
+            const val = Number(num || 0);
+            if (val > 0) return '+₹' + val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            if (val < 0) return '-₹' + Math.abs(val).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            return '₹0.00';
+        },
+        changePerPage(val) {
+            this.perPage = val;
+            this.perPageDropdownOpen = false;
+            this.fetchLogs(1);
+        },
         goToPage(page) {
             if (page < 1 || page > this.pagination.last_page || page === this.pagination.current_page) return;
             this.fetchLogs(page);
@@ -786,6 +901,7 @@ function rateRevisionApp(config = window.rateRevisionInitialData || {}) {
             this.loadingLogs = true;
             let params = new URLSearchParams();
             params.append('page', page);
+            params.append('per_page', this.perPage || 10);
             if (this.projectId) {
                 params.append('project_id', this.projectId);
             } else {
@@ -812,7 +928,13 @@ function rateRevisionApp(config = window.rateRevisionInitialData || {}) {
             .then(data => {
                 if (data.success) {
                     this.logs = data.logs || [];
-                    this.pagination = data.pagination || { current_page: 1, last_page: 1, total: 0, first_item: 0, last_item: 0 };
+                    this.pagination = data.pagination || { current_page: 1, last_page: 1, total: 0, first_item: 0, last_item: 0, per_page: '10' };
+                    if (data.pagination && data.pagination.per_page) {
+                        this.perPage = data.pagination.per_page === 'all' ? 'all' : Number(data.pagination.per_page);
+                    }
+                    if (data.grandTotals) {
+                        this.grandTotals = data.grandTotals;
+                    }
                     this.kpis = {
                         totalRevisions: data.totalRevisions || 0,
                         activeUnits: data.activeUnits || 0,

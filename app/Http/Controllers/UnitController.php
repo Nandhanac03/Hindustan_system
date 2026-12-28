@@ -991,7 +991,15 @@ class UnitController extends Controller
                 $q->where('floor_id', $request->floor_id);
             });
         }
-        $perPage = ($request->input('per_page') === 'all' || $request->has('export')) ? 10000 : 50;
+        $rawPerPage = (string) $request->input('per_page', '10');
+        if ($rawPerPage === 'all' || $request->has('export')) {
+            $perPage = 10000;
+            $perPageKey = 'all';
+        } else {
+            $intPerPage = (int) $rawPerPage;
+            $perPage = in_array($intPerPage, [10, 25, 50, 100, 250], true) ? $intPerPage : 10;
+            $perPageKey = (string) $perPage;
+        }
         $logs = $query->orderBy('id', 'desc')->paginate($perPage)->withQueryString();
 
         // Calculate KPI Stats
@@ -1021,6 +1029,27 @@ class UnitController extends Controller
         $priceDecrease = (float)(clone $kpiQuery)->where('amount_change', '<', 0)->sum('amount_change');
         $activeUnits = (clone $kpiQuery)->distinct('unit_id')->count('unit_id');
         $lastRevisionDate = (clone $kpiQuery)->orderBy('id', 'desc')->value('effective_from');
+
+        $allKpiLogs = (clone $kpiQuery)->with(['unit.unitType'])->get();
+        $kpiUnitIds = $allKpiLogs->pluck('unit_id')->filter()->unique()->all();
+        $allLogsByUnit = !empty($kpiUnitIds)
+            ? \App\Models\UnitRateLog::whereIn('unit_id', $kpiUnitIds)
+                ->orderBy('id', 'desc')
+                ->get(['id', 'unit_id', 'rate'])
+                ->groupBy('unit_id')
+            : collect();
+
+        $totalPreviousRate = 0.0;
+        $totalNewRate = 0.0;
+        $totalRateChange = 0.0;
+        foreach ($allKpiLogs as $kLog) {
+            $prevRow = ($allLogsByUnit->get($kLog->unit_id) ?? collect())->first(fn($r) => $r->id < $kLog->id);
+            $prevRate = $prevRow ? (float) $prevRow->rate : (float) $kLog->previous_rate;
+            $currRate = (float) $kLog->rate;
+            $totalPreviousRate += $prevRate;
+            $totalNewRate += $currRate;
+            $totalRateChange += ($currRate - $prevRate);
+        }
 
         $mappedLogs = collect($logs->items())->map(function ($log) {
             $rateDiff = (float)$log->rate - (float)$log->previous_rate;
@@ -1054,6 +1083,7 @@ class UnitController extends Controller
                     'total' => $logs->total(),
                     'first_item' => $logs->firstItem() ?? 0,
                     'last_item' => $logs->lastItem() ?? 0,
+                    'per_page' => $perPageKey,
                 ],
                 'floors' => $floors->map(fn($f) => ['id' => $f->id, 'name' => $f->name]),
                 'totalRevisions' => $totalRevisions,
@@ -1061,6 +1091,11 @@ class UnitController extends Controller
                 'lastRevisionDate' => $lastRevisionDate ? \Carbon\Carbon::parse($lastRevisionDate)->format('d M Y') : 'Never',
                 'priceIncrease' => $priceIncrease,
                 'priceDecrease' => $priceDecrease,
+                'grandTotals' => [
+                    'previousRate' => $totalPreviousRate,
+                    'newRate' => $totalNewRate,
+                    'rateChange' => $totalRateChange,
+                ],
             ]);
         }
 
@@ -1075,7 +1110,11 @@ class UnitController extends Controller
             'priceDecrease',
             'activeUnits',
             'lastRevisionDate',
-            'projectId'
+            'projectId',
+            'perPageKey',
+            'totalPreviousRate',
+            'totalNewRate',
+            'totalRateChange'
         ));
     }
 
