@@ -342,6 +342,88 @@ function reportsApp() {
             });
         },
 
+        // Exchange Report Zero-Reload AJAX State & Methods
+        exchangePerPage: '{{ $perPageKey ?? (string) request('per_page', '10') }}',
+        exchangePage: {{ isset($exchangeEntries) && method_exists($exchangeEntries, 'currentPage') ? $exchangeEntries->currentPage() : 1 }},
+        exchangeLoading: false,
+        exchangeTotals: {
+            equity: {{ (float) ($exchangeChartData['total_equity'] ?? 0) }},
+            contract: {{ (float) ($exchangeChartData['total_contract'] ?? 0) }},
+            count: {{ isset($exchangeEntries) ? (method_exists($exchangeEntries, 'total') ? $exchangeEntries->total() : $exchangeEntries->count()) : 0 }}
+        },
+        exchangeChangePerPage(val) {
+            this.exchangePerPage = String(val || '10');
+            this.exchangeFetch({ page: 1, per_page: this.exchangePerPage });
+        },
+        exchangeGoToPage(page) {
+            const p = Math.max(1, parseInt(page, 10) || 1);
+            this.exchangeFetch({ page: p });
+        },
+        exchangeFetch(overrides = {}) {
+            if (this.activeTab !== 'exchange_report') return;
+            const form = document.getElementById('exchangeFilterForm');
+            const params = form ? new URLSearchParams(new FormData(form)) : new URLSearchParams();
+
+            const targetPage = overrides.page !== undefined ? overrides.page : (this.exchangePage || 1);
+            const targetPerPage = overrides.per_page !== undefined ? String(overrides.per_page) : String(this.exchangePerPage || '10');
+            params.set('page', String(targetPage));
+            params.set('per_page', targetPerPage);
+
+            if (form) {
+                let perPageHidden = form.querySelector('input[name="per_page"]');
+                if (!perPageHidden) {
+                    perPageHidden = document.createElement('input');
+                    perPageHidden.type = 'hidden';
+                    perPageHidden.name = 'per_page';
+                    form.appendChild(perPageHidden);
+                }
+                perPageHidden.value = targetPerPage;
+            }
+
+            this.exchangeLoading = true;
+            fetch(`{{ route('reports.exchange_report') }}?${params.toString()}`, {
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (!data || !data.success) return;
+                const container = document.getElementById('exchangeAjaxRegion');
+                if (container && data.table_html !== undefined) {
+                    container.innerHTML = data.table_html;
+                }
+                if (data.perPageKey !== undefined) {
+                    this.exchangePerPage = String(data.perPageKey);
+                }
+                if (data.currentPage !== undefined) {
+                    this.exchangePage = Number(data.currentPage) || 1;
+                }
+                if (data.chartData) {
+                    const cd = data.chartData;
+                    this.exchangeTotals = {
+                        equity: Number(cd.total_equity || 0),
+                        contract: Number(cd.total_contract || 0),
+                        count: Number(data.totalCount ?? cd.total_count ?? 0)
+                    };
+                    if (window.__exchangeAreaChart) {
+                        window.__exchangeAreaChart.updateOptions({
+                            xaxis: { categories: cd.months || [] }
+                        });
+                        window.__exchangeAreaChart.updateSeries([{
+                            name: 'Transferred Equity Applied (₹)',
+                            data: cd.equities || []
+                        }]);
+                    }
+                }
+            })
+            .catch(err => console.error('Exchange Report AJAX error:', err))
+            .finally(() => {
+                this.exchangeLoading = false;
+            });
+        },
+
         // Sales Return Zero-Reload AJAX State & Methods
         salesReturnPerPage: '{{ $perPageKey ?? (string) request('per_page', '10') }}',
         salesReturnPage: {{ isset($salesReturns) ? $salesReturns->currentPage() : 1 }},
@@ -1629,7 +1711,7 @@ function reportsApp() {
                 const exMonths   = {!! json_encode($exchangeChartData['months'] ?? []) !!};
                 const exEquities = {!! json_encode($exchangeChartData['equities'] ?? []) !!};
                 if (document.querySelector("#unitExchangesChart")) {
-                    new ApexCharts(document.querySelector("#unitExchangesChart"), {
+                    window.__exchangeAreaChart = new ApexCharts(document.querySelector("#unitExchangesChart"), {
                         series: [{
                             name: 'Transferred Equity Applied (₹)',
                             data: exEquities
@@ -1682,7 +1764,8 @@ function reportsApp() {
                         tooltip: { 
                             y: { formatter: (v) => '₹' + parseFloat(v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) } 
                         }
-                    }).render();
+                    });
+                    window.__exchangeAreaChart.render();
                 }
             }
             @endif

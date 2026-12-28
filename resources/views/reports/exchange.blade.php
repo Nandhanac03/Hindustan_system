@@ -200,7 +200,7 @@
             <div class="text-right text-[9.5px] text-slate-600 space-y-1">
                 <div><span class="font-bold text-slate-400 uppercase">Run Date:</span> <span class="font-mono font-bold text-slate-800">{{ now()->format('d M Y, H:i') }}</span></div>
                 <div><span class="font-bold text-slate-400 uppercase">As On Date:</span> <span class="font-mono font-bold text-slate-800">Current Live Date</span></div>
-                <div><span class="font-bold text-slate-400 uppercase">Total Records:</span> <span class="font-mono font-bold text-[#a38c29]">{{ $exchangeEntries->total() ?? $exchangeEntries->count() }} Records</span></div>
+                <div><span class="font-bold text-slate-400 uppercase">Total Records:</span> <span class="font-mono font-bold text-[#a38c29]" x-text="(exchangeTotals?.count ?? {{ $exchangeEntries->total() ?? $exchangeEntries->count() }}) + ' Records'">{{ $exchangeEntries->total() ?? $exchangeEntries->count() }} Records</span></div>
             </div>
         </div>
     </div>
@@ -209,7 +209,7 @@
         @include('reports.partials.nav')
     </div>
 
-    <div class="reports-main-card bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden p-6 space-y-6 print:p-0 print:border-none print:shadow-none">
+    <div class="reports-main-card bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-6 print:p-0 print:border-none print:shadow-none">
         <div class="space-y-6">
             {{-- Top Header & Action Banner (Light Golden Theme) --}}
             <div class="reports-banner-container flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-gradient-to-r from-[#a38c29]/10 via-[#b89635]/5 to-slate-50 p-6 rounded-2xl border border-[#a38c29]/25 shadow-sm text-slate-900 relative overflow-hidden print:p-4 print:mb-4">
@@ -231,15 +231,20 @@
                 <div class="flex flex-wrap items-center gap-3 shrink-0 relative z-10">
                     <div class="px-3.5 py-2 bg-[#a38c29]/10 border border-[#a38c29]/25 rounded-xl text-left">
                         <span class="block text-[8px] font-black uppercase tracking-widest text-[#8a7522]">Total Exchanged Units</span>
-                        <span class="text-xs font-black text-[#5c4a10] font-mono">{{ $exchangeChartData['total_count'] ?? $exchangeEntries->total() }} Units</span>
+                        <span class="text-xs font-black text-[#5c4a10] font-mono"
+                              x-text="(exchangeTotals?.count ?? {{ $exchangeChartData['total_count'] ?? $exchangeEntries->total() }}) + ' Units'">{{ $exchangeChartData['total_count'] ?? $exchangeEntries->total() }} Units</span>
                     </div>
                     <div class="px-3.5 py-2 bg-emerald-50 border border-emerald-250/20 rounded-xl text-left">
                         <span class="block text-[8px] font-black uppercase tracking-widest text-emerald-700">Total Transferred Equity</span>
-                        <span class="text-xs font-black text-emerald-900 font-mono inline-block cursor-help" data-amt-words="{{ (float) ($exchangeChartData['total_equity'] ?? 0) }}">₹{{ number_format($exchangeChartData['total_equity'] ?? 0, 2) }}</span>
+                        <span class="text-xs font-black text-emerald-900 font-mono inline-block cursor-help"
+                              :data-amt-words="exchangeTotals?.equity ?? {{ (float) ($exchangeChartData['total_equity'] ?? 0) }}"
+                              x-text="fmtMoney(exchangeTotals?.equity ?? {{ (float) ($exchangeChartData['total_equity'] ?? 0) }})">₹{{ number_format($exchangeChartData['total_equity'] ?? 0, 2) }}</span>
                     </div>
                     <div class="px-3.5 py-2 bg-slate-100 border border-slate-200 rounded-xl text-left">
                         <span class="block text-[8px] font-black uppercase tracking-widest text-slate-600">Total Contract Value</span>
-                        <span class="text-xs font-black text-slate-800 font-mono inline-block cursor-help" data-amt-words="{{ (float) ($exchangeChartData['total_contract'] ?? 0) }}">₹{{ number_format($exchangeChartData['total_contract'] ?? 0, 2) }}</span>
+                        <span class="text-xs font-black text-slate-800 font-mono inline-block cursor-help"
+                              :data-amt-words="exchangeTotals?.contract ?? {{ (float) ($exchangeChartData['total_contract'] ?? 0) }}"
+                              x-text="fmtMoney(exchangeTotals?.contract ?? {{ (float) ($exchangeChartData['total_contract'] ?? 0) }})">₹{{ number_format($exchangeChartData['total_contract'] ?? 0, 2) }}</span>
                     </div>
                 </div>
             </div>
@@ -269,272 +274,29 @@
                 </div>
             </div>
 
-            {{-- Filter, Print & Export Bar directly above Table (Web Only) --}}
-            <div class="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs relative z-50 print:hidden">
-                @include('reports.partials.filter-bar', ['formId' => 'exchangeFilterForm', 'actionRoute' => route('reports.exchange_report'), 'exportLabel' => 'Export Exchanges', 'showProject' => true, 'pdfUrl' => route('reports.exchange_report.export_pdf')])
+            {{-- Filter, Print & Export Bar directly above Table (Web Only, Zero-Reload AJAX) --}}
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs relative z-50 print:hidden"
+                 @filter-changed="exchangeFetch({ page: 1 })">
+                @include('reports.partials.filter-bar', ['formId' => 'exchangeFilterForm', 'actionRoute' => route('reports.exchange_report'), 'exportLabel' => 'Export Exchanges', 'showProject' => true, 'isAjax' => true, 'pdfUrl' => route('reports.exchange_report.export_pdf')])
             </div>
 
-            {{-- Exchange Ledger Table Card --}}
-            <div class="reports-table-card bg-white rounded-2xl border border-slate-200/90 shadow-md overflow-hidden print:border-none print:shadow-none print:mt-4">
-                <div class="reports-table-header-box px-6 py-4 bg-slate-50/60 border-b border-slate-200/90 flex items-center justify-between print:px-4 print:py-2.5">
-                    <div>
-                        <h4 class="text-xs font-black uppercase tracking-wider text-slate-900">
-                            Unit Exchange & Transfer Ledger
-                        </h4>
-                        <p class="text-[10px] text-slate-500 mt-0.5 font-medium">Verified audit trail of exchanged old units, newly booked replacement units, transferred paid equities, and updated booking statuses.</p>
+            {{-- Exchange Ledger Table + Export Wrapper (Zero-Reload AJAX Region) --}}
+            <div class="relative">
+                <div x-show="exchangeLoading" x-cloak
+                     style="display: none;"
+                     class="absolute inset-0 bg-white/70 backdrop-blur-[1px] rounded-2xl flex items-center justify-center z-30">
+                    <div class="flex items-center gap-2.5 px-4 py-2.5 bg-slate-900/90 text-white rounded-xl shadow-xl text-xs font-bold">
+                        <svg class="animate-spin w-4 h-4 text-[#a38c29]" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+                        </svg>
+                        <span>Updating exchange ledger...</span>
                     </div>
                 </div>
-
-                <div class="w-full overflow-x-auto">
-                    <table id="reportsTable" class="w-full text-xs text-left border-collapse">
-                        <colgroup class="hidden print:table-column-group">
-                            <col style="width: 7.5%;" />  {{-- Exchange No. --}}
-                            <col style="width: 6.5%;" />  {{-- Date --}}
-                            <col style="width: 14%;" />   {{-- Project --}}
-                            <col style="width: 14.5%;" /> {{-- Old Unit Details --}}
-                            <col style="width: 11.5%;" /> {{-- Old Customer --}}
-                            <col style="width: 14.5%;" /> {{-- New Unit Details --}}
-                            <col style="width: 11.5%;" /> {{-- New Customer --}}
-                            <col style="width: 8%;" />    {{-- Equity Applied (Paid) --}}
-                            <col style="width: 8%;" />    {{-- Contract Value --}}
-                            <col style="width: 4%;" />    {{-- Status --}}
-                        </colgroup>
-                        <thead class="erp-table-header text-white uppercase text-[10px] font-extrabold tracking-wider">
-                            <tr class="erp-table-header border-b border-white/20">
-                                <th rowspan="2" class="px-4 py-3 text-left align-middle border-r border-white/20 whitespace-nowrap">Exchange No.</th>
-                                <th rowspan="2" class="px-3 py-3 text-left align-middle border-r border-white/20 whitespace-nowrap">Date</th>
-                                <th rowspan="2" class="px-3 py-3 text-left align-middle border-r border-white/20">Project</th>
-                                
-                                {{-- Old Unit Main Header --}}
-                                <th colspan="2" class="px-3 py-2 text-center bg-black/20 text-white border-r border-l border-white/20 font-black tracking-wider">
-                                    Old Unit (Cancelled)
-                                </th>
-                                
-                                {{-- New Unit Main Header --}}
-                                <th colspan="2" class="px-3 py-2 text-center bg-black/30 text-white border-r border-white/20 font-black tracking-wider">
-                                    New Unit (Booked)
-                                </th>
-                                
-                                <th rowspan="2" class="px-3 py-3 text-right align-middle border-r border-white/20 whitespace-nowrap">Equity Applied (Paid)</th>
-                                <th rowspan="2" class="px-3 py-3 text-right align-middle border-r border-white/20 whitespace-nowrap">Contract Value</th>
-                                <th rowspan="2" class="px-3 py-3 text-center align-middle border-r border-white/20 whitespace-nowrap">Status</th>
-                                <th rowspan="2" class="px-3 py-3 text-center align-middle whitespace-nowrap print:hidden">Actions</th>
-                            </tr>
-                            <tr class="erp-table-header border-b border-white/20 text-[9.5px]">
-                                {{-- Old Unit Subheaders --}}
-                                <th class="px-3 py-1.5 text-left bg-black/20 text-amber-100 border-l border-r border-white/20 font-extrabold uppercase tracking-wider whitespace-nowrap">Unit Details</th>
-                                <th class="px-3 py-1.5 text-left bg-black/20 text-amber-100 border-r border-white/20 font-extrabold uppercase tracking-wider whitespace-nowrap">Customer</th>
-                                
-                                {{-- New Unit Subheaders --}}
-                                <th class="px-3 py-1.5 text-left bg-black/30 text-amber-100 border-r border-white/20 font-extrabold uppercase tracking-wider whitespace-nowrap">Unit Details</th>
-                                <th class="px-3 py-1.5 text-left bg-black/30 text-amber-100 border-r border-white/20 font-extrabold uppercase tracking-wider whitespace-nowrap">Customer</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-100 bg-white font-semibold text-slate-700">
-                            @forelse($exchangeEntries as $index => $row)
-                            @php
-                                $exLog = $row->statusLogs ? $row->statusLogs->firstWhere('event_type', 'exchanged') : null;
-                                $snap = $exLog?->snapshot_data ?? [];
-                                $newSale = $row->new_sale ?? null;
-                                
-                                // Unit display formatting helper
-                                $formatUnitBlade = function($door, $type = null, $floor = null) {
-                                    $doorStr = trim((string)($door ?? ''));
-                                    $typeStr = trim((string)($type ?? ''));
-                                    $floorStr = trim((string)($floor ?? ''));
-                                    if ($doorStr === '—') $doorStr = '';
-                                    if ($floorStr === '—') $floorStr = '';
-                                    if ($doorStr === '' && $typeStr === '' && $floorStr === '') return '—';
-                                    if ($floorStr !== '' && is_numeric($floorStr)) $floorStr = 'Floor ' . $floorStr;
-                                    $res = $doorStr;
-                                    if ($typeStr !== '') $res .= '(' . $typeStr . ')';
-                                    if ($floorStr !== '') $res .= ($res !== '' ? ' - ' : '') . $floorStr;
-                                    return $res ?: '—';
-                                };
-
-                                // Old unit display formatting
-                                $oldDoor = $snap['old_unit']['door_no'] ?? ($row->unit?->door_no ?? '—');
-                                $oldType = $snap['old_unit']['unit_type_name'] ?? ($row->unit?->unitType?->name ?? 'Shop');
-                                $oldFloor = $snap['old_unit']['floor_name'] ?? ($row->unit?->floor?->name ?? '—');
-
-                                if (!empty($row->old_unit_details)) {
-                                    $oldUnitStr = $row->old_unit_details;
-                                } elseif ($row->saleUnits && $row->saleUnits->count() > 0) {
-                                    $oldUnitStr = $row->saleUnits->map(function ($su) use ($formatUnitBlade) {
-                                        return $formatUnitBlade($su->unit?->door_no, $su->unit?->unitType?->name, $su->unit?->floor?->name);
-                                    })->filter()->implode(', ');
-                                } else {
-                                    $oldUnitStr = $formatUnitBlade($oldDoor, $oldType, $oldFloor);
-                                }
-                                
-                                // New unit display formatting
-                                if (!empty($row->new_unit_details)) {
-                                    $newUnitStr = $row->new_unit_details;
-                                } else {
-                                    $newDoor = $newSale?->unit?->door_no ?? ($snap['exchange_meta']['target_door_no'] ?? '—');
-                                    $newType = $newSale?->unit?->unitType?->name ?? ($newSale?->unit?->type ?? ($snap['exchange_meta']['target_unit_type'] ?? 'Shop'));
-                                    $newFloor = $newSale?->unit?->floor?->name ?? ($snap['exchange_meta']['target_floor'] ?? '—');
-                                    $newUnitStr = $formatUnitBlade($newDoor, $newType, $newFloor);
-                                }
-                                
-                                $oldVal = (float)($snap['old_sale']['total_amount'] ?? $row->total_amount ?? 0);
-                                $oldDownPayment = (float)($row->old_down_payment ?? 0);
-                                $newDownPayment = (float)($row->new_down_payment ?? 0);
-                                $paidVal = (float)($row->equity_paid ?? ($oldDownPayment + $newDownPayment));
-                                $newVal = (float)($newSale?->total_amount ?? ($row->new_unit_value ?? 0));
-                                $netDue = round($newVal - $paidVal, 2);
-
-                                $statusText = 'Fully Settled';
-                                if ($netDue > 0) {
-                                    $statusText = 'PAYABLE BY CUSTOMER';
-                                } elseif ($netDue < 0) {
-                                    $statusText = 'REFUNDABLE TO CUSTOMER';
-                                }
-
-                                $archivedMeta = $snap['exchange_meta'] ?? [];
-                                $archivedOldSale = $snap['old_sale'] ?? [];
-                                $archivedOldUnit = $snap['old_unit'] ?? [];
-                                $archivedInstallments = $snap['installments'] ?? [];
-                                $archivedReceipts = $snap['receipts'] ?? [];
-
-                                $exchangeModalPayload = [
-                                    'id' => $row->id,
-                                    'customer' => [
-                                        'name' => $row->customer?->name ?? ($snap['customer']['name'] ?? '—'),
-                                        'phone' => $row->customer?->phone ?? ($snap['customer']['phone'] ?? ''),
-                                    ],
-                                    'sale_number' => $row->sale_number,
-                                    'booking_date' => $row->sale_date ? \Carbon\Carbon::parse($row->sale_date)->format('d M Y') : '',
-                                    'project' => [
-                                        'name' => $row->project?->name ?? ($snap['project']['name'] ?? '—'),
-                                        'code' => $row->project?->code ?? ($snap['project']['code'] ?? ''),
-                                    ],
-                                    'unit' => [
-                                        'door_no' => $oldDoor,
-                                        'unit_type_name' => $oldType,
-                                        'floor_name' => $oldFloor,
-                                    ],
-                                    'notes' => $archivedMeta['exchange_reason'] ?? ($row->cancellation_reason ?: ($row->notes ?: 'sale')),
-                                    'old_unit' => [
-                                        'project_name' => $row->project?->name ?? ($snap['project']['name'] ?? '—'),
-                                        'unit_details' => $oldUnitStr,
-                                        'original_value' => $oldVal,
-                                        'paid_amount' => $oldDownPayment,
-                                    ],
-                                    'new_unit' => [
-                                        'project_name' => $newSale?->project?->name ?? ($row->project?->name ?? '—'),
-                                        'unit_details' => $newUnitStr,
-                                        'new_value' => $newVal,
-                                        'transferred_equity' => $newDownPayment,
-                                    ],
-                                    'paid_amount' => $paidVal,
-                                    'old_down_payment' => $oldDownPayment,
-                                    'new_down_payment' => $newDownPayment,
-                                    'net_balance_due' => abs($netDue),
-                                    'net_due_raw' => $netDue,
-                                    'status_text' => $statusText,
-                                    'is_payable' => $netDue > 0,
-                                    'is_refundable' => $netDue < 0,
-                                    'has_snapshot' => !empty($snap),
-                                    'snapshot' => [
-                                        'archived_at' => $archivedMeta['exchanged_at'] ?? ($row->exchange_date ? \Carbon\Carbon::parse($row->exchange_date)->format('Y-m-d H:i:s') : ''),
-                                        'old_sale_number' => $archivedOldSale['sale_number'] ?? $row->sale_number,
-                                        'old_door_no' => $archivedOldUnit['door_no'] ?? $oldDoor,
-                                        'old_type_and_floor' => trim(($archivedOldUnit['unit_type_name'] ?? $oldType) . ' • ' . ($archivedOldUnit['floor_name'] ?? $oldFloor), ' •'),
-                                        'old_contract_value' => (float)($archivedOldSale['total_amount'] ?? $oldVal),
-                                        'total_paid' => $oldDownPayment,
-                                        'receipts_count' => count($archivedReceipts),
-                                        'carry_forward' => !empty($archivedMeta['carry_forward']) ? 'YES (EQUITY TRANSFERRED)' : 'No',
-                                        'processed_by' => $archivedMeta['exchanged_by_user'] ?? 'Owner',
-                                        'installments' => $archivedInstallments,
-                                        'receipts' => $archivedReceipts,
-                                    ]
-                                ];
-                            @endphp
-                            <tr class="hover:bg-slate-50/70 transition-colors">
-                                {{-- Hidden container ensuring strict valid HTML5 DOM parsing --}}
-                                <td class="hidden" style="display: none;">
-                                    <script type="application/json" id="exchange-sale-data-{{ $row->id }}">
-                                        {!! json_encode($exchangeModalPayload, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) !!}
-                                    </script>
-                                </td>
-
-                                {{-- Exchange No. --}}
-                                <td class="px-4 py-3 font-bold text-primary font-mono text-left whitespace-nowrap">
-                                    <button type="button" @click.stop="openExchangeModalById({{ $row->id }})"
-                                            class="text-left font-bold text-primary hover:text-[#a38c29] hover:underline transition-colors inline-flex items-center gap-1.5 cursor-pointer group"
-                                            title="Click to view full exchange details">
-                                        <span>{{ $row->exchange_no }}</span>
-                                        <svg class="w-3 h-3 opacity-40 group-hover:opacity-100 text-[#a38c29] transition-opacity" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
-                                    </button>
-                                </td>
-
-                                {{-- Date --}}
-                                <td class="px-3 py-3 text-slate-500 text-left whitespace-nowrap text-[11px] font-sans print-date-col">
-                                    {{ $row->exchange_date ? \Carbon\Carbon::parse($row->exchange_date)->format('d M Y') : '—' }}
-                                </td>
-
-                                {{-- Project --}}
-                                <td class="px-3 py-3 text-left text-slate-800 font-bold max-w-[170px] truncate" title="{{ $row->project?->name ?? 'N/A' }}">
-                                    {{ $row->project?->name ?? '—' }}
-                                </td>
-
-                                {{-- Old Unit Details --}}
-                                <td class="px-3 py-3 text-left text-slate-700 bg-amber-50/20 border-l border-slate-100 whitespace-nowrap">
-                                    {{ $row->old_unit_details ?? '—' }}
-                                </td>
-
-                                {{-- Old Customer --}}
-                                <td class="px-3 py-3 text-left font-bold text-slate-900 bg-amber-50/20 border-r border-slate-100 whitespace-nowrap">
-                                    {{ $row->old_customer_name ?? '—' }}
-                                </td>
-
-                                {{-- New Unit Details --}}
-                                <td class="px-3 py-3 text-left text-slate-800 font-semibold bg-emerald-50/15 whitespace-nowrap">
-                                    {{ $row->new_unit_details ?? '—' }}
-                                </td>
-
-                                {{-- New Customer --}}
-                                <td class="px-3 py-3 text-left font-bold text-slate-900 bg-emerald-50/15 border-r border-slate-100 whitespace-nowrap">
-                                    {{ $row->new_customer_name ?? '—' }}
-                                </td>
-
-                                {{-- Equity Applied (Paid) --}}
-                                <td class="px-3 py-3 text-right font-mono font-bold text-emerald-700 whitespace-nowrap">
-                                    <span class="inline-block cursor-help" data-amt-words="{{ (float) ($row->equity_paid ?? $row->transferred_equity ?? 0) }}">₹{{ number_format($row->equity_paid ?? $row->transferred_equity ?? 0, 2) }}</span>
-                                </td>
-
-                                {{-- Contract Value --}}
-                                <td class="px-3 py-3 text-right font-mono font-bold text-slate-900 whitespace-nowrap">
-                                    <span class="inline-block cursor-help" data-amt-words="{{ (float) ($row->new_unit_value ?? $row->total_amount ?? 0) }}">₹{{ number_format($row->new_unit_value ?? $row->total_amount ?? 0, 2) }}</span>
-                                </td>
-
-                                {{-- Status --}}
-                                <td class="px-3 py-3 text-center whitespace-nowrap print-status-col">
-                                    <span class="px-2.5 py-1 rounded-md text-[9.5px] font-black uppercase bg-blue-50 text-blue-700 border border-blue-200">
-                                        Exchanged
-                                    </span>
-                                </td>
-
-                                {{-- Actions --}}
-                                <td class="px-3 py-3 text-center print:hidden whitespace-nowrap">
-                                    <button type="button" @click.stop="openExchangeModalById({{ $row->id }})"
-                                            class="w-7 h-7 rounded-lg bg-[#a38c29]/10 hover:bg-[#a38c29] text-[#a38c29] hover:text-white transition-all inline-flex items-center justify-center shadow-2xs cursor-pointer group"
-                                            title="View Exchange Details">
-                                        <svg class="w-3.5 h-3.5 transition-transform group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                                    </button>
-                                </td>
-                            </tr>
-                            @empty
-                            <tr>
-                                <td colspan="11" class="px-4 py-8 text-center text-slate-400 italic">No unit exchanges registered.</td>
-                            </tr>
-                            @endforelse
-                        </tbody>
-                    </table>
+                <div id="exchangeAjaxRegion">
+                    @include('reports.partials.exchange-table')
                 </div>
             </div>
-            <div class="print:hidden">{{ $exchangeEntries->appends(request()->query())->links() }}</div>
         </div>
     </div>
 
@@ -918,98 +680,6 @@
             </div>
         </div>
     </div>
-
-<div class="hidden" style="display: none;">
-    <table id="exchangeExcelTable" border="1" style="border-collapse: collapse; font-family: 'Calibri', 'Aptos', sans-serif; font-size: 10pt; border: 2.0pt solid #1e293b;">
-        <colgroup>
-            <col width="60" style="width: 45pt;" />   {{-- SL No --}}
-            <col width="140" style="width: 105pt;" />  {{-- Exchange No --}}
-            <col width="120" style="width: 90pt;" />   {{-- Date --}}
-            <col width="220" style="width: 165pt;" />  {{-- Project --}}
-            <col width="220" style="width: 165pt;" />  {{-- Old Unit Details --}}
-            <col width="180" style="width: 135pt;" />  {{-- Old Customer --}}
-            <col width="220" style="width: 165pt;" />  {{-- New Unit Details --}}
-            <col width="180" style="width: 135pt;" />  {{-- New Customer --}}
-            <col width="180" style="width: 135pt;" />  {{-- Equity Applied (Paid) --}}
-            <col width="180" style="width: 135pt;" />  {{-- Contract Value --}}
-            <col width="120" style="width: 90pt;" />   {{-- Status --}}
-        </colgroup>
-        <thead>
-            {{-- Empty Spacer Row Top --}}
-            <tr height="20" style="height: 20pt;" data-no-border="true">
-                <th colspan="11" style="background-color: #ffffff; border: none;"></th>
-            </tr>
-            <tr height="30" style="height: 30pt;">
-                <th colspan="11" bgcolor="#2C3E50" style="background-color: #2C3E50; color: #ffffff; font-weight: bold; font-size: 14pt; text-align: center; vertical-align: middle; border: 1px solid #475569;">
-                    {{ strtoupper($projects->firstWhere('id', request('project_id'))?->name ?? ($projects->first()?->name ?? 'PROJECT')) }} - UNIT EXCHANGE REPORT
-                </th>
-            </tr>
-            <tr height="25" style="height: 25pt;">
-                <th colspan="11" bgcolor="#007398" style="background-color: #007398; color: #ffffff; font-weight: bold; font-size: 11pt; text-align: center; vertical-align: middle; border: 1px solid #475569;">
-                    Unit Transfer & Exchange Audit
-                </th>
-            </tr>
-            <tr height="25" style="height: 25pt;">
-                <th colspan="11" bgcolor="#006039" style="background-color: #006039; color: #ffffff; font-weight: bold; font-size: 11pt; text-align: center; vertical-align: middle; border: 1px solid #475569;">
-                    TRANSACTION DETAILS
-                </th>
-            </tr>
-            {{-- Empty Spacer Row Middle --}}
-            <tr height="15" style="height: 15pt;" data-no-border="true">
-                <th colspan="11" style="background-color: #ffffff; border: none;"></th>
-            </tr>
-            <tr height="30" style="height: 30pt;">
-                <th bgcolor="#34495E" style="background-color: #34495E; color: #ffffff; font-weight: bold; font-size: 10pt; text-align: center; vertical-align: middle; border: 1px solid #475569;">SL No</th>
-                <th bgcolor="#34495E" style="background-color: #34495E; color: #ffffff; font-weight: bold; font-size: 10pt; text-align: center; vertical-align: middle; border: 1px solid #475569;">Exchange No.</th>
-                <th bgcolor="#34495E" style="background-color: #34495E; color: #ffffff; font-weight: bold; font-size: 10pt; text-align: center; vertical-align: middle; border: 1px solid #475569;">Date</th>
-                <th bgcolor="#34495E" style="background-color: #34495E; color: #ffffff; font-weight: bold; font-size: 10pt; text-align: center; vertical-align: middle; border: 1px solid #475569;">Project</th>
-                <th bgcolor="#8f7a23" style="background-color: #8f7a23; color: #ffffff; font-weight: bold; font-size: 10pt; text-align: center; vertical-align: middle; border: 1px solid #475569;">Old Unit Details</th>
-                <th bgcolor="#8f7a23" style="background-color: #8f7a23; color: #ffffff; font-weight: bold; font-size: 10pt; text-align: center; vertical-align: middle; border: 1px solid #475569;">Old Customer</th>
-                <th bgcolor="#84711f" style="background-color: #84711f; color: #ffffff; font-weight: bold; font-size: 10pt; text-align: center; vertical-align: middle; border: 1px solid #475569;">New Unit Details</th>
-                <th bgcolor="#84711f" style="background-color: #84711f; color: #ffffff; font-weight: bold; font-size: 10pt; text-align: center; vertical-align: middle; border: 1px solid #475569;">New Customer</th>
-                <th bgcolor="#34495E" style="background-color: #34495E; color: #ffffff; font-weight: bold; font-size: 10pt; text-align: center; vertical-align: middle; border: 1px solid #475569;">Equity Applied (Paid) (₹)</th>
-                <th bgcolor="#34495E" style="background-color: #34495E; color: #ffffff; font-weight: bold; font-size: 10pt; text-align: center; vertical-align: middle; border: 1px solid #475569;">Contract Value (₹)</th>
-                <th bgcolor="#34495E" style="background-color: #34495E; color: #ffffff; font-weight: bold; font-size: 10pt; text-align: center; vertical-align: middle; border: 1px solid #475569;">Status</th>
-            </tr>
-        </thead>
-        <tbody>
-            @php 
-                $totalEquity = 0;
-                $totalContract = 0;
-            @endphp
-            @foreach($exchangeEntries as $index => $row)
-                @php 
-                    $totalEquity += (float)($row->equity_paid ?? $row->transferred_equity ?? 0);
-                    $totalContract += (float)($row->new_unit_value ?? $row->total_amount ?? 0);
-                    $bgColor = $loop->iteration % 2 == 0 ? '#FFFFFF' : '#F0F8FF';
-                @endphp
-                <tr height="25" style="height: 25pt;">
-                    <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; color: #000000;">{{ $loop->iteration }}</td>
-                    <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-weight: bold; color: #000000;">{{ $row->exchange_no }}</td>
-                    <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; mso-number-format:'yyyy-mm-dd'; color: #000000;">{{ $row->exchange_date ? \Carbon\Carbon::parse($row->exchange_date)->format('Y-m-d') : '' }}</td>
-                    <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; color: #000000;">{{ $row->project?->name ?? '—' }}</td>
-                    <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; color: #000000;">{{ $row->old_unit_details ?? '—' }}</td>
-                    <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-weight: bold; color: #000000;">{{ $row->old_customer_name ?? '—' }}</td>
-                    <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; color: #000000;">{{ $row->new_unit_details ?? '—' }}</td>
-                    <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-weight: bold; color: #000000;">{{ $row->new_customer_name ?? '—' }}</td>
-                    <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-weight: bold; mso-number-format:'\#\,\#\#0\.00'; color: #008000;">{{ $row->equity_paid ?? $row->transferred_equity ?? 0 }}</td>
-                    <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-weight: bold; mso-number-format:'\#\,\#\#0\.00'; color: #000000;">{{ $row->new_unit_value ?? $row->total_amount ?? 0 }}</td>
-                    <td bgcolor="{{ $bgColor }}" style="background-color: {{ $bgColor }}; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-weight: bold; color: #1d4ed8;">Exchanged</td>
-                </tr>
-            @endforeach
-        </tbody>
-        @if(count($exchangeEntries) > 0)
-        <tfoot>
-            <tr height="36" style="height: 36pt; font-weight: bold; color: #ffffff;">
-                <td colspan="8" bgcolor="#2C3E50" style="background-color: #2C3E50; color: #ffffff; font-weight: bold; text-align: center; vertical-align: middle; border: 1px solid #475569; font-size: 13pt; font-family: 'Calibri', 'Aptos', sans-serif;">TOTAL EXCHANGE EQUITY</td>
-                <td bgcolor="#2C3E50" style="background-color: #2C3E50; color: #ffffff; font-weight: bold; text-align: center; vertical-align: middle; border: 1px solid #475569; font-size: 13pt; font-family: 'Calibri', 'Aptos', sans-serif; mso-number-format:'\#\,\#\#0\.00';">{{ $totalEquity }}</td>
-                <td bgcolor="#2C3E50" style="background-color: #2C3E50; color: #ffffff; font-weight: bold; text-align: center; vertical-align: middle; border: 1px solid #475569; font-size: 13pt; font-family: 'Calibri', 'Aptos', sans-serif; mso-number-format:'\#\,\#\#0\.00';">{{ $totalContract }}</td>
-                <td bgcolor="#2C3E50" style="background-color: #2C3E50; border: 1px solid #475569; font-size: 13pt; font-family: 'Calibri', 'Aptos', sans-serif;"></td>
-            </tr>
-        </tfoot>
-        @endif
-    </table>
-</div>
 
 @include('reports.partials.script')
 @include('partials.amount-words-tooltip')

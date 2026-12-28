@@ -3041,12 +3041,22 @@ class ReportController extends Controller
         );
     }
 
-    public function exchange(Request $request): View
+    public function exchange(Request $request): View|JsonResponse
     {
         $lookups = $this->getCommonLookups($request);
         $activeTab = 'exchange_report';
 
-        $exchangeEntries = $this->buildExchangeQuery($request)->orderByDesc('sale_date')->paginate(50);
+        $rawPerPage = (string) $request->input('per_page', '10');
+        if ($rawPerPage === 'all') {
+            $perPage = 10000;
+            $perPageKey = 'all';
+        } else {
+            $intPerPage = (int) $rawPerPage;
+            $perPage = in_array($intPerPage, [10, 25, 50, 100, 250], true) ? $intPerPage : 10;
+            $perPageKey = (string) $perPage;
+        }
+
+        $exchangeEntries = $this->buildExchangeQuery($request)->orderByDesc('sale_date')->paginate($perPage)->withQueryString();
 
         $exchangeEntries->getCollection()->transform(function ($sale) {
             return $this->enrichExchangeSale($sale);
@@ -3057,6 +3067,9 @@ class ReportController extends Controller
             ->map(function ($sale) {
                 return $this->enrichExchangeSale($sale);
             });
+
+        $grandEquityApplied = (float) $allExSales->sum('equity_paid');
+        $grandContractValue = (float) $allExSales->sum('new_unit_value');
 
         $monthlyGrouped = $allExSales->groupBy(fn($s) => $s->exchange_date ? \Carbon\Carbon::parse($s->exchange_date)->format('M Y') : 'Unknown');
 
@@ -3081,12 +3094,37 @@ class ReportController extends Controller
             'months' => $exMonths,
             'counts' => $exCounts,
             'equities' => $exEquities,
-            'total_equity' => (float)$allExSales->sum('equity_paid'),
-            'total_contract' => (float)$allExSales->sum('new_unit_value'),
+            'total_equity' => $grandEquityApplied,
+            'total_contract' => $grandContractValue,
             'total_count' => $allExSales->count(),
         ];
 
-        return view('reports.exchange', array_merge($lookups, compact('activeTab', 'exchangeEntries', 'exchangeChartData')));
+        if ($request->wantsJson() || $request->ajax()) {
+            $tableHtml = view('reports.partials.exchange-table', array_merge($lookups, compact(
+                'exchangeEntries',
+                'perPageKey',
+                'grandEquityApplied',
+                'grandContractValue'
+            )))->render();
+
+            return response()->json([
+                'success' => true,
+                'table_html' => $tableHtml,
+                'chartData' => $exchangeChartData,
+                'totalCount' => $exchangeEntries->total(),
+                'perPageKey' => $perPageKey,
+                'currentPage' => $exchangeEntries->currentPage(),
+            ]);
+        }
+
+        return view('reports.exchange', array_merge($lookups, compact(
+            'activeTab',
+            'exchangeEntries',
+            'exchangeChartData',
+            'perPageKey',
+            'grandEquityApplied',
+            'grandContractValue'
+        )));
     }
 
     private function enrichExchangeSale(Sale $sale): Sale
