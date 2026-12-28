@@ -197,6 +197,9 @@ class SalesController extends Controller
                       ->whereDate('sale_date', '<=', sprintf('%04d-03-31', $endYear));
             }
         } elseif ($dateFrom || $dateTo) {
+            if ($dateFrom && $dateTo && $dateFrom > $dateTo) {
+                $dateTo = $dateFrom;
+            }
             if ($dateFrom) {
                 $query->whereDate('sale_date', '>=', $dateFrom);
             }

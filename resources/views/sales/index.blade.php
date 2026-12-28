@@ -217,12 +217,15 @@
             </div>
 
             {{-- Date From --}}
-            <input type="date" id="salesDateFromInput" x-model="filters.date_from" @change="submitCustomDates()"
+            <input type="date" id="salesDateFromInput" x-model="filters.date_from"
+                   @change="submitCustomDates('from')"
                    title="From Date"
                    class="w-full erp-filter-input">
 
             {{-- Date To --}}
-            <input type="date" id="salesDateToInput" x-model="filters.date_to" @change="submitCustomDates()"
+            <input type="date" id="salesDateToInput" x-model="filters.date_to"
+                   :min="filters.date_from || null"
+                   @change="submitCustomDates('to')"
                    title="To Date"
                    class="w-full erp-filter-input">
         </div>
@@ -2870,12 +2873,22 @@ function salesApp() {
                 }
             }
         },
-        submitCustomDates() {
+        submitCustomDates(changedField = null) {
+            if (this.filters.date_from && this.filters.date_to && this.filters.date_to < this.filters.date_from) {
+                if (changedField === 'from') {
+                    this.filters.date_to = this.filters.date_from;
+                } else {
+                    this.filters.date_to = this.filters.date_from;
+                }
+                this.showToast('To Date cannot be earlier than From Date. Adjusted to ' + this.filters.date_to + '.', 'warning');
+            }
             if (this.filters.date_from && this.filters.date_to) {
                 const matched = this.financialYearsList.find(x => x.from === this.filters.date_from && x.to === this.filters.date_to);
                 this.filters.financial_year = matched ? matched.value : 'Custom';
-            } else {
+            } else if (this.filters.date_from || this.filters.date_to) {
                 this.filters.financial_year = 'Custom';
+            } else {
+                this.filters.financial_year = 'All';
             }
             this.fetchSales();
         },
