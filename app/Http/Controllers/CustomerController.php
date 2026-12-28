@@ -14,7 +14,9 @@ use App\Models\UnitStatusLog;
 use App\Models\Sale;
 use App\Models\Receipt;
 use App\Models\SaleExtraWork;
+use App\Services\PdfExportService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
@@ -22,11 +24,11 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Validation\Rule;
 class CustomerController extends Controller
 {
-    public function index(Request $request): View|JsonResponse
+    private function fetchFilteredCustomers(Request $request)
     {
         // SystemScope auto-scopes by logged-in user unless Owner
-       $query = Customer::query();
- 
+        $query = Customer::query();
+
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
@@ -43,7 +45,7 @@ class CustomerController extends Controller
                 $query->where('id', $request->customer_id);
             }
         }
- 
+
         $projectId = $request->filled('project_id') ? (int) $request->project_id : null;
 
         if ($projectId) {
@@ -57,7 +59,7 @@ class CustomerController extends Controller
             $query->where('is_active', $request->status);
         }
 
-        $customers = $query->withCount([
+        return $query->withCount([
                 'sales as sales_count' => function ($q) use ($projectId) {
                     $q->where('status', 'active')
                       ->when($projectId, fn($sq) => $sq->where('project_id', $projectId));
@@ -91,6 +93,11 @@ class CustomerController extends Controller
             }], 'amount')
             ->orderBy('name')
             ->get();
+    }
+
+    public function index(Request $request): View|JsonResponse
+    {
+        $customers = $this->fetchFilteredCustomers($request);
 
         if ($request->wantsJson() || $request->ajax()) {
             return response()->json(['customers' => $customers]);
@@ -103,6 +110,60 @@ class CustomerController extends Controller
         $defaultProject = $activeProject?->name ?? 'Tabasco Hindustan Infra Developers Pvt. Ltd';
 
         return view('customers.index', compact('allCustomers', 'projects', 'defaultProject', 'defaultProjectId'));
+    }
+
+    public function exportPdf(Request $request, PdfExportService $pdf): Response
+    {
+        if ($request->filled('customer_id') && !is_array($request->customer_id)) {
+            $customer = Customer::findOrFail((int) $request->customer_id);
+            return $this->exportStatementPdf($customer, $pdf);
+        }
+
+        $customers = $this->fetchFilteredCustomers($request);
+        $project = $request->filled('project_id') ? Project::find($request->project_id) : null;
+        $prefix = $project?->name ? (preg_replace('/[^A-Za-z0-9_\-]/', '_', $project->name) . '_') : '';
+        $filename = $prefix . 'Customer_Directory_Report_' . date('Y-m-d') . '.pdf';
+
+        return $pdf->streamView(
+            'pdf.customers_directory',
+            [
+                'customers' => $customers,
+                'project' => $project,
+                'reportTitle' => 'CUSTOMER DIRECTORY REPORT',
+            ],
+            $filename,
+            [
+                'format' => 'A4-L',
+                'margin_left' => 8,
+                'margin_right' => 8,
+                'margin_top' => 34,
+                'margin_bottom' => 13,
+            ]
+        );
+    }
+
+    public function exportStatementPdf(Customer $customer, PdfExportService $pdf): Response
+    {
+        $payload = $this->buildStatementPayload($customer);
+        $project = $customer->sales()->with('project')->first()?->project;
+        $custSlug = preg_replace('/[^A-Za-z0-9_\-]/', '_', (string) $customer->name);
+        $filename = ($custSlug ?: 'Customer') . '_Ledger_Statement_' . date('Y-m-d') . '.pdf';
+
+        return $pdf->streamView(
+            'pdf.customer_statement',
+            array_merge($payload, [
+                'project' => $project,
+                'reportTitle' => 'CUSTOMER STATEMENT OF ACCOUNT',
+            ]),
+            $filename,
+            [
+                'format' => 'A4-L',
+                'margin_left' => 8,
+                'margin_right' => 8,
+                'margin_top' => 34,
+                'margin_bottom' => 13,
+            ]
+        );
     }
 
     public function store(Request $request): JsonResponse|RedirectResponse
@@ -182,6 +243,11 @@ class CustomerController extends Controller
     }
 
     public function statementData(Customer $customer): JsonResponse
+    {
+        return response()->json($this->buildStatementPayload($customer));
+    }
+
+    private function buildStatementPayload(Customer $customer): array
     {
         $customer->load([
             'sales.project',
@@ -395,7 +461,7 @@ class CustomerController extends Controller
         // Sort chronologically
         usort($transactions, fn($a, $b) => $a['timestamp'] <=> $b['timestamp']);
 
-        return response()->json([
+        return [
             'customer' => [
                 'id' => $customer->id,
                 'name' => $customer->name,
@@ -408,6 +474,6 @@ class CustomerController extends Controller
             'properties' => $properties,
             'installments' => $installments,
             'transactions' => $transactions,
-        ]);
+        ];
     }
 }

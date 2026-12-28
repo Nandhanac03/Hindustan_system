@@ -2,7 +2,6 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>{{ $reportTitle ?? 'Report' }}</title>
     <style>
         body {
             font-family: dejavusans, sans-serif;

@@ -129,10 +129,21 @@
         <div class="flex items-center gap-2.5 shrink-0">
             <button type="button" @click="exportCustomersExcel()"
                     class="h-[42px] px-5 bg-emerald-600 hover:bg-emerald-700 active:scale-98 text-white text-xs font-bold rounded-xl transition shadow hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
                 </svg>
                 <span>EXPORT CUSTOMERS</span>
+            </button>
+            <button type="button" @click="exportCustomersPdf()"
+                    class="h-[42px] px-5 bg-rose-600 hover:bg-rose-700 active:scale-98 text-white text-xs font-bold rounded-xl transition shadow hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer"
+                    title="Export PDF (mPDF)">
+                <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                    <polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                    <rect x="3" y="11.5" width="18" height="7.5" rx="1.5" fill="currentColor"/>
+                    <text x="12" y="17" text-anchor="middle" font-size="5.8" font-weight="900" font-family="Arial, Helvetica, sans-serif" fill="#e11d48">PDF</text>
+                </svg>
+                <span>EXPORT PDF</span>
             </button>
         </div>
     </div>
@@ -494,6 +505,14 @@
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
                                         </svg>
                                     </button>
+                                    <button @click="exportSingleCustomerPdf(customer.id)" class="p-2 rounded-lg bg-rose-600/10 hover:bg-rose-600 text-rose-600 hover:text-white transition inline-flex items-center justify-center shadow-sm cursor-pointer group" title="Download Customer PDF">
+                                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none">
+                                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                                            <polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                                            <rect x="3" y="11.5" width="18" height="7.5" rx="1.5" fill="currentColor"/>
+                                            <text x="12" y="17" text-anchor="middle" font-size="5.8" font-weight="900" font-family="Arial, Helvetica, sans-serif" class="fill-white group-hover:fill-rose-600">PDF</text>
+                                        </svg>
+                                    </button>
                                     <button @click="openEditModal(customer.id)" class="p-2 rounded-lg bg-[#09876B]/10 hover:bg-[#09876B]/20 text-[#09876B] hover:text-[#076852] transition inline-flex items-center justify-center shadow-sm" title="Edit Customer">
                                         <svg class="w-4 h-4 text-[#09876B]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                                     </button>
@@ -581,7 +600,7 @@
                         </div>
                     </div>
                 </div>
-                <div class="px-6 py-4 border-t border-slate-200 flex items-center justify-end gap-2 bg-slate-50">
+                <div class="px-6 py-4 border-t border-slate-200 flex items-center justify-end gap-2 bg-slate-50 rounded-b-2xl">
                     <button type="button" @click="closeAddModal()" class="px-4 py-2 border border-slate-255 hover:bg-slate-100 text-slate-650 text-xs font-bold rounded-xl transition uppercase tracking-wider">Cancel</button>
                     <button type="submit" class="px-4 py-2 bg-[#a38c29] hover:bg-[#8e7a23] text-white text-xs font-bold rounded-xl transition uppercase tracking-wider shadow-md">Add Customer</button>
                 </div>
@@ -593,9 +612,9 @@
          EDIT CUSTOMER MODAL
     ═══════════════════════════════════════════ --}}
     <div x-show="modals.edit.open" class="fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop" style="display: none;" x-transition.opacity>
-        <div class="w-full max-w-lg bg-white rounded-2xl shadow-2xl overflow-hidden animate-fade-in-up" @click.away="closeEditModal()">
+        <div class="w-full max-w-lg bg-white rounded-2xl shadow-2xl overflow-visible animate-fade-in-up" @click.away="closeEditModal()">
             {{-- Header --}}
-            <div class="relative overflow-hidden bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 px-6 py-5 border-b border-[#a38c29]/10">
+            <div class="relative overflow-hidden rounded-t-2xl bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 px-6 py-5 border-b border-[#a38c29]/10">
                 <div class="absolute -top-12 -right-12 w-32 h-32 bg-[#a38c29]/15 rounded-full blur-3xl pointer-events-none"></div>
                 <div class="relative z-10 flex items-center justify-between gap-4">
                     <div>
@@ -606,7 +625,7 @@
                 </div>
             </div>
             <form @submit.prevent="submitEditCustomer()">
-                <div class="p-6 space-y-4 max-h-[70vh] overflow-y-auto font-sans text-xs bg-slate-50/50">
+                <div class="p-6 space-y-4 overflow-visible font-sans text-xs bg-slate-50/50">
                     <div class="bg-white p-5 rounded-xl border border-slate-200/80 shadow-sm space-y-4">
                         <div class="space-y-1.5">
                             <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Full Name *</label>
@@ -647,16 +666,39 @@
 
                         <div class="space-y-1.5">
                             <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Status</label>
-                            <select x-model="forms.edit.is_active"
-                                    class="w-full px-3 py-2 bg-slate-50 border border-slate-250 focus:bg-white focus:ring-4 focus:ring-[#a38c29]/10 focus:border-[#a38c29] rounded-xl text-xs focus:outline-none transition-all shadow-sm font-semibold text-slate-700 cursor-pointer">
-                                <option value="1">Active</option>
-                                <option value="0">Inactive</option>
-                            </select>
+                            <div class="relative" x-data="{ statusDropdownOpen: false }" @click.outside="statusDropdownOpen = false">
+                                <button type="button"
+                                        @click="statusDropdownOpen = !statusDropdownOpen"
+                                        class="erp-dropdown-trigger"
+                                        :class="statusDropdownOpen ? 'active' : ''">
+                                    <span class="truncate font-semibold text-slate-800" x-text="String(forms.edit.is_active) === '1' ? 'Active' : 'Inactive'"></span>
+                                    <svg class="w-4 h-4 transition-transform duration-200" :class="statusDropdownOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                    </svg>
+                                </button>
+
+                                <div x-show="statusDropdownOpen" x-transition
+                                     class="erp-dropdown-popover z-50"
+                                     style="display: none;">
+                                    <div class="overflow-y-auto divide-y divide-slate-100">
+                                        <div @click="forms.edit.is_active = '1'; statusDropdownOpen = false"
+                                             class="erp-dropdown-option"
+                                             :class="String(forms.edit.is_active) === '1' ? 'selected' : ''">
+                                            <span>Active</span>
+                                        </div>
+                                        <div @click="forms.edit.is_active = '0'; statusDropdownOpen = false"
+                                             class="erp-dropdown-option"
+                                             :class="String(forms.edit.is_active) === '0' ? 'selected' : ''">
+                                            <span>Inactive</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
                             <template x-if="editErrors.is_active"><p class="text-[10px] text-rose-600 font-semibold" x-text="editErrors.is_active[0]"></p></template>
                         </div>
                     </div>
                 </div>
-                <div class="px-6 py-4 border-t border-slate-200 flex items-center justify-end gap-2 bg-slate-50">
+                <div class="px-6 py-4 border-t border-slate-200 flex items-center justify-end gap-2 bg-slate-50 rounded-b-2xl">
                     <button type="button" @click="closeEditModal()" class="px-4 py-2 border border-slate-255 hover:bg-slate-100 text-slate-650 text-xs font-bold rounded-xl transition uppercase tracking-wider">Cancel</button>
                     <button type="submit" class="px-4 py-2 bg-[#a38c29] hover:bg-[#8e7a23] text-white text-xs font-bold rounded-xl transition uppercase tracking-wider shadow-md">Update Customer</button>
                 </div>
@@ -871,6 +913,24 @@ function customersApp() {
                 console.error('Error generating statement:', err);
                 this.showToast('Error generating statement: ' + err.message, 'error');
             }
+        },
+
+        exportSingleCustomerPdf(customerId) {
+            if (!customerId) return;
+            window.open(`{{ url('customers') }}/${customerId}/export-pdf`, '_blank');
+        },
+
+        exportCustomersPdf() {
+            if (this.filters.customer_id) {
+                this.exportSingleCustomerPdf(this.filters.customer_id);
+                return;
+            }
+            const params = new URLSearchParams();
+            if (this.filters.search) params.append('search', this.filters.search);
+            if (this.filters.project_id) params.append('project_id', this.filters.project_id);
+            if (this.filters.status !== '') params.append('status', this.filters.status);
+            const qs = params.toString();
+            window.open('{{ route('customers.export_pdf') }}' + (qs ? '?' + qs : ''), '_blank');
         },
 
         async exportCustomersExcel() {

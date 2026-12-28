@@ -5028,15 +5028,8 @@ class ReportController extends Controller
         return view('reports.approvals', array_merge($lookups, compact('activeTab', 'approvalReportEntries')));
     }
 
-    public function collectionForecast(Request $request, CollectionAgeingService $ageingService, CollectionForecastService $forecastService): View
+    private function loadOutstandingForecastInstallments(Request $request)
     {
-        $selectedProjectParam = $request->has('project_id') ? (string) $request->input('project_id', '') : null;
-        $lookups = $this->getCommonLookups($request);
-        $activeTab = 'collection_forecast';
-
-        $asOfDate = $request->filled('as_of_date') ? Carbon::parse($request->as_of_date) : Carbon::today();
-
-        // Load across all active sales so Project/Customer/As-On filters work dynamically without empty client datasets
         $query = CustomerInstallment::with(['sale.customer', 'sale.project', 'sale.unit.unitType', 'sale.unit.floor', 'sale.saleUnits.unit.unitType', 'sale.saleUnits.unit.floor', 'sale.customerInstallments', 'collectionReminders' => function($q) {
             $q->orderByDesc('created_at');
         }])
@@ -5089,6 +5082,18 @@ class ReportController extends Controller
             $synthetic->setRelation('collectionReminders', collect());
             $allOutstanding->push($synthetic);
         }
+
+        return $allOutstanding;
+    }
+
+    public function collectionForecast(Request $request, CollectionAgeingService $ageingService, CollectionForecastService $forecastService): View
+    {
+        $selectedProjectParam = $request->has('project_id') ? (string) $request->input('project_id', '') : null;
+        $lookups = $this->getCommonLookups($request);
+        $activeTab = 'collection_forecast';
+
+        $asOfDate = $request->filled('as_of_date') ? Carbon::parse($request->as_of_date) : Carbon::today();
+        $allOutstanding = $this->loadOutstandingForecastInstallments($request);
 
         // Default project selection: keep requested project, or pre-fill active project (is_active = true)
         $projectsCol = $lookups['projects'] ?? collect();
@@ -5343,6 +5348,166 @@ class ReportController extends Controller
         return view('reports.collection-forecast', array_merge($lookups, compact(
             'activeTab', 'kpis', 'ageingSummary', 'forecastDetails', 'installmentsPaginated', 'reminderStats', 'chartData', 'allInstallmentsFormatted', 'defaultForecastProjectId'
         )));
+    }
+
+    public function exportCollectionForecastPdf(
+        Request $request,
+        CollectionAgeingService $ageingService,
+        CollectionForecastService $forecastService,
+        PdfExportService $pdf
+    ): Response {
+        $asOfDate = $request->filled('as_of_date')
+            ? Carbon::parse((string) $request->input('as_of_date'))->startOfDay()
+            : Carbon::today()->addYear()->startOfDay();
+
+        $allOutstanding = $this->loadOutstandingForecastInstallments($request);
+
+        $projectFilter = $request->filled('project_id') ? (string) $request->input('project_id') : '';
+        $customerFilter = $request->filled('customer_id') ? (string) $request->input('customer_id') : '';
+        $ageingFilter = ($request->filled('ageing_bucket') && $request->input('ageing_bucket') !== 'All')
+            ? (string) $request->input('ageing_bucket')
+            : '';
+        $riskFilter = ($request->filled('risk_level') && $request->input('risk_level') !== 'All')
+            ? (string) $request->input('risk_level')
+            : '';
+        $reminderFilter = ($request->filled('reminder_status') && $request->input('reminder_status') !== 'All')
+            ? (string) $request->input('reminder_status')
+            : '';
+
+        $rows = [];
+        $totalOutstanding = 0.0;
+        $totalOverdue = 0.0;
+        $currentNotDue = 0.0;
+        $expectedCollection = 0.0;
+        $allCusts = [];
+        $overdueCusts = [];
+
+        foreach ($allOutstanding as $inst) {
+            if (!$inst->sale) {
+                continue;
+            }
+            $outstanding = (float) $inst->amount - (float) ($inst->paid_amount ?? 0);
+            if ($outstanding <= 0) {
+                continue;
+            }
+
+            if ($projectFilter !== '' && (string) ($inst->sale->project_id ?? '') !== $projectFilter) {
+                continue;
+            }
+            if ($customerFilter !== '' && (string) ($inst->sale->customer_id ?? '') !== $customerFilter) {
+                continue;
+            }
+
+            $dueDate = $inst->due_date ? Carbon::parse($inst->due_date)->startOfDay() : null;
+            $daysOverdue = $dueDate ? max(0, (int) $dueDate->diffInDays($asOfDate, false)) : 0;
+
+            $bucket = 'Current';
+            $risk = 'None';
+            $prob = 1.0;
+            $targetLevel = 'Pending';
+
+            if ($daysOverdue > 0) {
+                $bucket = $ageingService->getAgeingBucket($daysOverdue);
+                $risk = $ageingService->getRiskLevel($bucket);
+                $prob = $forecastService->getProbability($bucket);
+
+                $thresholds = config('collection.reminders', []);
+                arsort($thresholds);
+                foreach ($thresholds as $level => $thresholdDays) {
+                    if ($daysOverdue >= $thresholdDays) {
+                        $targetLevel = $level;
+                        break;
+                    }
+                }
+            }
+
+            $forecastAmt = $daysOverdue > 0
+                ? $forecastService->calculateForecastAmount($outstanding, $prob)
+                : $outstanding;
+
+            $lastReminder = $inst->collectionReminders->first();
+            $reminderStatus = $lastReminder ? ucfirst((string) $lastReminder->status) : 'Pending';
+
+            if ($ageingFilter !== '' && $bucket !== $ageingFilter) {
+                continue;
+            }
+            if ($riskFilter !== '' && $risk !== $riskFilter) {
+                continue;
+            }
+            if ($reminderFilter !== '' && $reminderStatus !== $reminderFilter) {
+                continue;
+            }
+
+            $unitName = '-';
+            if ($inst->sale->saleUnits && $inst->sale->saleUnits->count() > 0) {
+                $unitName = $inst->sale->saleUnits->map(fn($su) => $su->unit ? $su->unit->formatted_name : '')->filter()->implode(', ');
+            } elseif ($inst->sale->unit) {
+                $unitName = $inst->sale->unit->formatted_name;
+            }
+
+            $totalOutstanding += $outstanding;
+            if (!empty($inst->sale->customer_id)) {
+                $allCusts[$inst->sale->customer_id] = true;
+            }
+            if ($daysOverdue > 0) {
+                $totalOverdue += $outstanding;
+                if (!empty($inst->sale->customer_id)) {
+                    $overdueCusts[$inst->sale->customer_id] = true;
+                }
+                $expectedCollection += $forecastAmt;
+            } else {
+                $currentNotDue += $outstanding;
+                $expectedCollection += $outstanding;
+            }
+
+            $rows[] = [
+                'customer_name'          => $inst->sale->customer->name ?? '-',
+                'customer_phone'         => $inst->sale->customer->phone ?? '-',
+                'project_name'           => $inst->sale->project->name ?? '-',
+                'sale_number'            => $inst->sale->sale_number ?? '-',
+                'unit_name'              => $unitName,
+                'installment_no'         => $inst->installment_no,
+                'due_date_formatted'     => $dueDate ? $dueDate->format('d/m/Y') : '-',
+                'calculated_outstanding' => $outstanding,
+                'days_overdue'           => $daysOverdue,
+                'ageing_bucket'          => $bucket,
+                'risk_level'             => $risk,
+                'reminder_level'         => $lastReminder ? $lastReminder->reminder_level : ($daysOverdue > 0 ? $targetLevel : '-'),
+                'last_reminder_date'     => $lastReminder ? $lastReminder->created_at->format('d/m/Y') : '-',
+            ];
+        }
+
+        usort($rows, fn(array $a, array $b) => $b['days_overdue'] <=> $a['days_overdue']);
+
+        $kpis = [
+            'total_outstanding'   => $totalOutstanding,
+            'total_customers'     => count($allCusts),
+            'total_overdue'       => $totalOverdue,
+            'overdue_customers'   => count($overdueCusts),
+            'current_not_due'     => $currentNotDue,
+            'expected_collection' => $expectedCollection,
+        ];
+
+        $project = $projectFilter !== '' ? Project::find($projectFilter) : null;
+
+        return $pdf->streamView(
+            'pdf.collection_forecast',
+            [
+                'rows'          => $rows,
+                'kpis'          => $kpis,
+                'asOfDateLabel' => $asOfDate->format('d M Y'),
+                'project'       => $project,
+                'reportTitle'   => 'COLLECTION FORECAST & AGEING REPORT',
+            ],
+            'Collection_Forecast_Report_' . date('Y_m_d') . '.pdf',
+            [
+                'format'        => 'A4-L',
+                'margin_left'   => 7,
+                'margin_right'  => 7,
+                'margin_top'    => 34,
+                'margin_bottom' => 13,
+            ]
+        );
     }
 
     public function generateReminders(Request $request, CollectionReminderService $reminderService, CollectionAgeingService $ageingService)

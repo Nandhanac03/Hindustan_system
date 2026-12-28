@@ -14,8 +14,10 @@ use App\Models\ChequeStatus;
 use App\Models\Sale;
 use App\Models\Bank;
 use App\Services\ChequeRealizationService;
+use App\Services\PdfExportService;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
 use Illuminate\Support\Facades\DB;
 
@@ -588,5 +590,153 @@ class ChequeReceiptEntryController extends Controller
 
         return redirect()->route('cheque-receipt-entry.index')
             ->with('success', "Receipt #{$id} deleted successfully.");
+    }
+
+    public function exportPdf(Request $request, PdfExportService $pdf): Response
+    {
+        $activeTab = (string) $request->input('tab', 'all');
+
+        $query = Receipt::with([
+            'companyBankAccount', 'customer', 'project', 'unit.floor', 'bank',
+            'sale.project', 'sale.unit.floor', 'sale.saleUnits.unit.floor',
+        ])
+            ->latest('receipt_date')
+            ->latest('id');
+
+        if ($activeTab === 'cheques') {
+            $query->whereIn('realization_status', ['pending', 'cheque_in_hand', 'deposited']);
+        } elseif ($activeTab !== 'all' && $activeTab !== 'stores') {
+            $query->where('realization_status', $activeTab);
+        }
+
+        if ($request->filled('company_bank_account_id')) {
+            $query->where('company_bank_account_id', $request->input('company_bank_account_id'));
+        }
+        if ($request->filled('date')) {
+            $query->whereDate('receipt_date', $request->input('date'));
+        }
+        if ($request->filled('receipt_date')) {
+            $query->whereDate('receipt_date', $request->input('receipt_date'));
+        }
+        if ($request->filled('date_from')) {
+            $query->whereDate('receipt_date', '>=', $request->input('date_from'));
+        }
+        if ($request->filled('date_to')) {
+            $query->whereDate('receipt_date', '<=', $request->input('date_to'));
+        }
+
+        $projectFilter = $request->filled('project_id') ? (string) $request->input('project_id') : '';
+        $customerFilter = $request->filled('customer_id') ? (string) $request->input('customer_id') : '';
+        $modeFilter = $request->filled('payment_mode') ? strtolower(preg_replace('/[\s\/\-]/', '', (string) $request->input('payment_mode'))) : '';
+        $statusFilter = $request->filled('realization_status') ? strtolower(str_replace(' ', '_', trim((string) $request->input('realization_status')))) : '';
+        $searchFilter = $request->filled('search') ? strtolower(trim((string) $request->input('search'))) : '';
+
+        $chequeStatusesMap = [];
+        foreach (ChequeStatus::where('is_active', true)->get() as $cs) {
+            $chequeStatusesMap[strtolower(str_replace(' ', '_', trim($cs->name)))] = strtoupper($cs->name);
+        }
+
+        $rows = $query->get()->map(function (Receipt $r) use ($chequeStatusesMap) {
+            $rst = strtolower($r->realization_status ?? 'pending');
+            $statusName = $chequeStatusesMap[$rst] ?? strtoupper(str_replace('_', ' ', $rst));
+            $doorNo = null;
+            $floorName = null;
+            if ($r->unit) {
+                $doorNo = $r->unit->door_no;
+                $floorName = $r->unit->floor?->name;
+            } elseif ($r->sale) {
+                if ($r->sale->saleUnits && $r->sale->saleUnits->isNotEmpty()) {
+                    $doorNo = $r->sale->saleUnits->map(fn($su) => $su->unit?->door_no)->filter()->implode(', ');
+                    $floorName = $r->sale->saleUnits->map(fn($su) => $su->unit?->floor?->name)->filter()->unique()->implode(', ');
+                } else {
+                    $doorNo = $r->sale->unit?->door_no;
+                    $floorName = $r->sale->unit?->floor?->name;
+                }
+            }
+            $unitParts = array_filter([
+                (!empty($doorNo) && $doorNo !== '—') ? ('Door No: ' . $doorNo) : null,
+                (!empty($floorName) && $floorName !== '—') ? $floorName : null,
+            ]);
+
+            $resolvedProjectId = $r->project_id ?? $r->sale?->project_id ?? $r->unit?->project_id;
+            $resolvedCustomerId = $r->customer_id ?? $r->sale?->customer_id;
+            $custName = $r->customer?->name ?? ($r->payer_name ?? ($r->sale?->customer?->name ?? 'General Payer'));
+            $projName = $r->project?->name ?? ($r->sale?->project?->name ?? '—');
+            $bankName = $r->companyBankAccount?->bank_name ?? '';
+            $accNo = $r->companyBankAccount?->account_number ?? '';
+            $custBank = $r->drawee_bank ?: ($r->bank?->bank_name ?: '');
+            $ref = $r->reference_no ?: 'REC-' . str_pad((string) $r->id, 5, '0', STR_PAD_LEFT);
+
+            return [
+                'id' => $r->id,
+                'ref' => $ref,
+                'date' => $r->receipt_date?->format('d M Y') ?? '—',
+                'project_id' => $resolvedProjectId ? (string) $resolvedProjectId : '',
+                'project_name' => $projName,
+                'customer_id' => $resolvedCustomerId ? (string) $resolvedCustomerId : '',
+                'customer_name' => $custName,
+                'unit_floor_info' => implode(' · ', $unitParts),
+                'company_bank' => $bankName ? ($bankName . ($accNo ? " (A/C: {$accNo})" : '')) : '—Not Assigned—',
+                'customer_bank' => $custBank ?: '—',
+                'amount' => (float) ($r->amount ?? 0),
+                'payment_mode' => $r->payment_mode ?: 'Cash',
+                'reference_no' => $r->reference_no ?: '—',
+                'realization_status' => $rst,
+                'status_display_name' => $statusName,
+                '_search_blob' => strtolower(implode(' ', [
+                    $ref, $custName, $r->payer_name ?? '', $projName, $doorNo ?? '', $floorName ?? '',
+                    $bankName, $accNo, $r->remarks ?? '', $r->reference_no ?? '', $custBank, (string) $r->amount,
+                ])),
+            ];
+        })->filter(function (array $row) use ($projectFilter, $customerFilter, $modeFilter, $statusFilter, $searchFilter) {
+            if ($projectFilter !== '' && $row['project_id'] !== $projectFilter) {
+                return false;
+            }
+            if ($customerFilter !== '' && $row['customer_id'] !== $customerFilter) {
+                return false;
+            }
+            if ($modeFilter !== '') {
+                $rpm = strtolower(preg_replace('/[\s\/\-]/', '', $row['payment_mode']));
+                if ($modeFilter === 'banktransfer') {
+                    if (!(str_contains($rpm, 'bank') || str_contains($rpm, 'neft') || str_contains($rpm, 'rtgs') || str_contains($rpm, 'transfer'))) {
+                        return false;
+                    }
+                } elseif ($modeFilter === 'online') {
+                    if (!(str_contains($rpm, 'online') || str_contains($rpm, 'upi') || str_contains($rpm, 'gpay'))) {
+                        return false;
+                    }
+                } elseif ($rpm !== $modeFilter) {
+                    return false;
+                }
+            }
+            if ($statusFilter !== '' && $row['realization_status'] !== $statusFilter) {
+                return false;
+            }
+            if ($searchFilter !== '' && !str_contains($row['_search_blob'], $searchFilter)) {
+                return false;
+            }
+            return true;
+        })->values();
+
+        $project = $projectFilter !== '' ? Project::find($projectFilter) : null;
+        $prefix = $project?->name ? (preg_replace('/[^A-Za-z0-9_\-]/', '_', $project->name) . '_') : '';
+        $filename = $prefix . 'Cheque_Receipt_Register_' . date('Y-m-d') . '.pdf';
+
+        return $pdf->streamView(
+            'pdf.cheque_receipt_register',
+            [
+                'rows' => $rows,
+                'project' => $project,
+                'reportTitle' => 'CHEQUE & RECEIPT ENTRY REGISTER',
+            ],
+            $filename,
+            [
+                'format' => 'A4-L',
+                'margin_left' => 7,
+                'margin_right' => 7,
+                'margin_top' => 34,
+                'margin_bottom' => 13,
+            ]
+        );
     }
 }

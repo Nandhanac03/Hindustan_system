@@ -39,7 +39,7 @@ class PdfExportService
             'autoLangToFont' => true,
         ]);
 
-        $mpdf->SetTitle((string) ($options['title'] ?? 'Report'));
+        $mpdf->SetTitle(html_entity_decode((string) ($options['title'] ?? 'Report'), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
         $mpdf->SetAuthor((string) config('app.name'));
         $mpdf->shrink_tables_to_fit = 1;
 
@@ -101,6 +101,7 @@ class PdfExportService
 
         $bodyHtml = view($view, array_merge($data, $meta))->render();
         $mpdf->WriteHTML($bodyHtml);
+        $mpdf->SetTitle(html_entity_decode($meta['reportTitle'], ENT_QUOTES | ENT_HTML5, 'UTF-8'));
 
         $download = (bool) ($options['download'] ?? false);
         $safeFilename = preg_replace('/[^A-Za-z0-9_\-\.]/', '_', $filename) ?: 'report.pdf';
@@ -153,5 +154,58 @@ class PdfExportService
         }
 
         return null;
+    }
+
+    public static function amountToIndianWords(float $amount): string
+    {
+        if ($amount < 0.005 && $amount > -0.005) {
+            return 'Zero Rupees Only';
+        }
+
+        $isNeg = $amount < 0;
+        $absAmt = abs($amount);
+        $rupees = (int) floor($absAmt);
+        $paise = (int) round(($absAmt - $rupees) * 100);
+        if ($paise === 100) {
+            $rupees++;
+            $paise = 0;
+        }
+
+        $units = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten',
+            'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+        $tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+
+        $convert = function (int $n) use (&$convert, $units, $tens): string {
+            if ($n <= 0) {
+                return '';
+            }
+            if ($n < 20) {
+                return $units[$n];
+            }
+            if ($n < 100) {
+                return $tens[(int) floor($n / 10)] . ($n % 10 ? ' ' . $units[$n % 10] : '');
+            }
+            if ($n < 1000) {
+                return $units[(int) floor($n / 100)] . ' Hundred' . ($n % 100 ? ' ' . $convert($n % 100) : '');
+            }
+            if ($n < 100000) {
+                return $convert((int) floor($n / 1000)) . ' Thousand' . ($n % 1000 ? ' ' . $convert($n % 1000) : '');
+            }
+            if ($n < 10000000) {
+                return $convert((int) floor($n / 100000)) . ' Lakh' . ($n % 100000 ? ' ' . $convert($n % 100000) : '');
+            }
+            return $convert((int) floor($n / 10000000)) . ' Crore' . ($n % 10000000 ? ' ' . $convert($n % 10000000) : '');
+        };
+
+        $parts = [];
+        if ($rupees > 0) {
+            $parts[] = $convert($rupees) . ' Rupees';
+        }
+        if ($paise > 0) {
+            $parts[] = $convert($paise) . ' Paise';
+        }
+
+        $text = implode(' and ', $parts) . ' Only';
+        return ($isNeg ? 'Minus ' : '') . $text;
     }
 }

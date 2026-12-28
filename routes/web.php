@@ -313,6 +313,7 @@ Route::middleware(['auth', 'system.active', 'module.permission'])->group(functio
         Route::get('/sales', [\App\Http\Controllers\ReportController::class, 'sales'])->name('sales');
         Route::get('/emi-collections', [\App\Http\Controllers\ReportController::class, 'emiCollections'])->name('emi_collections');
         Route::get('/collection-forecast', [\App\Http\Controllers\ReportController::class, 'collectionForecast'])->name('collection_forecast');
+        Route::get('/collection-forecast/export-pdf', [\App\Http\Controllers\ReportController::class, 'exportCollectionForecastPdf'])->name('collection_forecast.export_pdf');
         Route::post('/collection-forecast/reminders', [\App\Http\Controllers\ReportController::class, 'generateReminders'])->name('collection_forecast.reminders');
         Route::get('/customer-ledger', [\App\Http\Controllers\ReportController::class, 'customerLedger'])->name('customer_ledger');
         Route::get('/customer-ledger/export-pdf', [\App\Http\Controllers\ReportController::class, 'exportCustomerLedgerPdf'])->name('customer_ledger.export_pdf');
@@ -479,6 +480,8 @@ Route::middleware(['auth', 'system.active', 'module.permission'])->group(functio
 
     // Customers
     Route::get('/customers', [\App\Http\Controllers\CustomerController::class, 'index'])->name('customers.index');
+    Route::get('/customers/export-pdf', [\App\Http\Controllers\CustomerController::class, 'exportPdf'])->name('customers.export_pdf');
+    Route::get('customers/{customer}/export-pdf', [\App\Http\Controllers\CustomerController::class, 'exportStatementPdf'])->name('customers.statement.export_pdf');
     Route::get('customers/{customer}/statement-data', [\App\Http\Controllers\CustomerController::class, 'statementData'])->name('customers.statement-data');
     Route::post('/customers', [CustomerController::class, 'store'])->name('customers.store');
     Route::get('customers/{customer}/edit', [CustomerController::class, 'edit'])->name('customers.edit');
@@ -682,6 +685,7 @@ Route::middleware(['auth', 'system.active', 'module.permission'])->group(functio
 
     // Cheque Receipt Entry
     Route::get('/cheque-receipt-entry', [\App\Http\Controllers\ChequeReceiptEntryController::class, 'index'])->name('cheque-receipt-entry.index');
+    Route::get('/cheque-receipt-entry/export-pdf', [\App\Http\Controllers\ChequeReceiptEntryController::class, 'exportPdf'])->name('cheque-receipt-entry.export_pdf');
     Route::post('/cheque-receipt-entry', [\App\Http\Controllers\ChequeReceiptEntryController::class, 'store'])->name('cheque-receipt-entry.store');
     Route::post('/cheque-receipt-entry/{id}/realize', [\App\Http\Controllers\ChequeReceiptEntryController::class, 'realize'])->name('cheque-receipt-entry.realize');
     Route::post('/cheque-receipt-entry/{id}/bounced', [\App\Http\Controllers\ChequeReceiptEntryController::class, 'markBounced'])->name('cheque-receipt-entry.bounced');
@@ -720,6 +724,7 @@ Route::middleware(['auth', 'system.active', 'module.permission'])->group(functio
     // Cheque Realization Workflow (Steps 5.2 – 5.4)
     Route::get('/cheque-realization/queue', [\App\Http\Controllers\ChequeRealizationController::class, 'realizationQueue'])->name('cheque-realization.queue');
     Route::get('/cheque-realization/realized', [\App\Http\Controllers\ChequeRealizationController::class, 'realizedReceipts'])->name('cheque-realization.realized');
+    Route::get('/cheque-realization/export-pdf', [\App\Http\Controllers\ChequeRealizationController::class, 'exportPdf'])->name('cheque-realization.export_pdf');
     Route::get('/cheque-realization/{id}/process', [\App\Http\Controllers\ChequeRealizationController::class, 'showRealizationProcess'])->name('cheque-realization.process');
     Route::post('/cheque-realization/{id}/realize', [\App\Http\Controllers\ChequeRealizationController::class, 'realize'])->name('cheque-realization.realize');
     Route::post('/cheque-realization/{id}/bounced', [\App\Http\Controllers\ChequeRealizationController::class, 'markBounced'])->name('cheque-realization.bounced');

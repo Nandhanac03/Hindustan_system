@@ -169,7 +169,9 @@
                 </div>
             </div>
             <div class="relative z-10 mt-1">
-                <span class="text-2xl font-black text-slate-900 tracking-tight block group-hover:text-[#a38c29] transition-colors duration-300" x-text="'₹ ' + formatNumber(kpis.total_outstanding)"></span>
+                <span class="text-2xl font-black text-slate-900 tracking-tight block group-hover:text-[#a38c29] transition-colors duration-300">
+                    <span class="inline-block cursor-help" :data-amt-words="Number(kpis.total_outstanding || 0)" x-text="'₹ ' + formatNumber(kpis.total_outstanding)"></span>
+                </span>
                 <p class="text-[10px] text-slate-400 mt-1.5 font-medium"><span class="text-[#a38c29] font-bold" x-text="kpis.total_customers + ' Customers'"></span></p>
             </div>
         </div>
@@ -185,7 +187,9 @@
                 </div>
             </div>
             <div class="relative z-10 mt-1">
-                <span class="text-2xl font-black text-slate-900 tracking-tight block group-hover:text-rose-600 transition-colors duration-300" x-text="'₹ ' + formatNumber(kpis.total_overdue)"></span>
+                <span class="text-2xl font-black text-slate-900 tracking-tight block group-hover:text-rose-600 transition-colors duration-300">
+                    <span class="inline-block cursor-help" :data-amt-words="Number(kpis.total_overdue || 0)" x-text="'₹ ' + formatNumber(kpis.total_overdue)"></span>
+                </span>
                 <p class="text-[10px] text-slate-400 mt-1.5 font-medium"><span class="text-rose-500 font-bold" x-text="kpis.overdue_customers + ' Customers'"></span></p>
             </div>
         </div>
@@ -201,7 +205,9 @@
                 </div>
             </div>
             <div class="relative z-10 mt-1">
-                <span class="text-2xl font-black text-emerald-600 font-mono tracking-tight block group-hover:text-emerald-700 transition-colors duration-300" x-text="'₹ ' + formatNumber(kpis.current_not_due)"></span>
+                <span class="text-2xl font-black text-emerald-600 font-mono tracking-tight block group-hover:text-emerald-700 transition-colors duration-300">
+                    <span class="inline-block cursor-help" :data-amt-words="Number(kpis.current_not_due || 0)" x-text="'₹ ' + formatNumber(kpis.current_not_due)"></span>
+                </span>
                 <p class="text-[10px] text-slate-400 mt-1.5 font-medium"><span class="text-emerald-600 font-bold" x-text="(kpis.total_customers - kpis.overdue_customers) + ' Customers'"></span></p>
             </div>
         </div>
@@ -217,7 +223,9 @@
                 </div>
             </div>
             <div class="relative z-10 mt-1">
-                <span class="text-2xl font-black text-slate-900 font-mono tracking-tight block group-hover:text-blue-600 transition-colors duration-300" x-text="'₹ ' + formatNumber(kpis.expected_collection)"></span>
+                <span class="text-2xl font-black text-slate-900 font-mono tracking-tight block group-hover:text-blue-600 transition-colors duration-300">
+                    <span class="inline-block cursor-help" :data-amt-words="Number(kpis.expected_collection || 0)" x-text="'₹ ' + formatNumber(kpis.expected_collection)"></span>
+                </span>
                 <p class="text-[10px] text-blue-600 font-extrabold uppercase tracking-wider mt-1.5">Probability Weighted</p>
             </div>
         </div>
@@ -252,14 +260,16 @@
                                         <span class="font-medium truncate" x-text="bucket.label"></span>
                                     </td>
                                     <td class="py-1 text-right font-semibold text-slate-800 whitespace-nowrap">
-                                        <span x-text="'₹ ' + formatNumber(bucket.amount)"></span>
+                                        <span class="inline-block cursor-help" :data-amt-words="Number(bucket.amount || 0)" x-text="'₹ ' + formatNumber(bucket.amount)"></span>
                                         <span class="text-slate-400 font-normal ml-0.5 text-[10.5px] print:text-[8.5px]" x-text="'(' + bucket.pct + '%)'"></span>
                                     </td>
                                 </tr>
                             </template>
                             <tr>
                                 <td class="py-2 font-bold text-slate-800" x-text="isOverdueMode ? 'Total Overdue' : 'Total Outstanding'"></td>
-                                <td class="py-2 text-right font-bold text-slate-800 whitespace-nowrap" x-text="'₹ ' + formatNumber(isOverdueMode ? kpis.total_overdue : kpis.total_outstanding)"></td>
+                                <td class="py-2 text-right font-bold text-slate-800 whitespace-nowrap">
+                                    <span class="inline-block cursor-help" :data-amt-words="Number((isOverdueMode ? kpis.total_overdue : kpis.total_outstanding) || 0)" x-text="'₹ ' + formatNumber(isOverdueMode ? kpis.total_overdue : kpis.total_outstanding)"></span>
+                                </td>
                             </tr>
                         </tbody>
                     </table>
@@ -611,8 +621,13 @@
                     <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                     <span>EXPORT EXCEL</span>
                 </button>
-                <button type="button" @click="window.print()" class="h-[42px] px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold rounded-xl transition-all shadow hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer active:scale-[0.98]">
-                    <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                <button type="button" @click="exportPdf()" class="h-[42px] px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold rounded-xl transition-all shadow hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer active:scale-[0.98]" title="Export Collection Forecast Report as PDF (mPDF)">
+                    <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                        <polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                        <rect x="3" y="11.5" width="18" height="7.5" rx="1.5" fill="currentColor"/>
+                        <text x="12" y="17" text-anchor="middle" font-size="5.8" font-weight="900" font-family="Arial, Helvetica, sans-serif" fill="#e11d48">PDF</text>
+                    </svg>
                     <span>EXPORT PDF</span>
                 </button>
             </div>
@@ -644,7 +659,9 @@
                             <td class="px-4 py-2.5 text-xs font-bold text-slate-600 leading-tight truncate max-w-[140px]" :title="inst.unit_name" x-text="inst.unit_name"></td>
                             <td class="px-3 py-2.5 text-center text-xs font-black text-slate-400" x-text="inst.installment_no"></td>
                             <td class="px-4 py-2.5 text-xs font-bold text-slate-600" x-text="inst.due_date_formatted"></td>
-                            <td class="px-4 py-2.5 text-right text-xs font-black text-slate-900 tracking-tight" x-text="'₹ ' + formatNumber(inst.calculated_outstanding)"></td>
+                            <td class="px-4 py-2.5 text-right text-xs font-black text-slate-900 tracking-tight">
+                                <span class="inline-block cursor-help" :data-amt-words="Number(inst.calculated_outstanding || 0)" x-text="'₹ ' + formatNumber(inst.calculated_outstanding)"></span>
+                            </td>
                             <td class="px-3 py-2.5 text-center text-xs font-black text-slate-500" x-text="inst.days_overdue > 0 ? inst.days_overdue : '-'"></td>
                             <td class="px-3 py-2.5 text-center text-xs font-black" :class="getAgeingColor(inst.ageing_bucket)" x-text="inst.ageing_bucket === '120+' ? '> 120 Days' : (inst.ageing_bucket + (inst.ageing_bucket !== 'Current' ? ' Days' : ''))"></td>
                             <td class="px-3 py-2.5 text-center text-xs font-black"><span class="inline-block" :class="getRiskColor(inst.risk_level)" x-text="inst.risk_level"></span></td>
@@ -823,11 +840,11 @@
                             <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
                                 <div class="bg-indigo-50/60 border border-indigo-150 rounded-xl p-2.5 text-center">
                                     <div class="text-[9px] font-extrabold text-indigo-700 uppercase tracking-wider">Total Outstanding</div>
-                                    <div class="text-xs sm:text-sm font-black text-indigo-950 font-mono mt-0.5">₹ <span x-text="modalData.summary.total_outstanding"></span></div>
+                                    <div class="text-xs sm:text-sm font-black text-indigo-950 font-mono mt-0.5"><span class="inline-block cursor-help" :data-amt-words="Number(String(modalData.summary.total_outstanding || '0').replace(/,/g, ''))" x-text="'₹ ' + modalData.summary.total_outstanding"></span></div>
                                 </div>
                                 <div class="bg-amber-50/60 border border-amber-150 rounded-xl p-2.5 text-center">
                                     <div class="text-[9px] font-extrabold text-amber-700 uppercase tracking-wider">Total Overdue</div>
-                                    <div class="text-xs sm:text-sm font-black text-amber-950 font-mono mt-0.5">₹ <span x-text="modalData.summary.total_overdue"></span></div>
+                                    <div class="text-xs sm:text-sm font-black text-amber-950 font-mono mt-0.5"><span class="inline-block cursor-help" :data-amt-words="Number(String(modalData.summary.total_overdue || '0').replace(/,/g, ''))" x-text="'₹ ' + modalData.summary.total_overdue"></span></div>
                                 </div>
                                 <div class="bg-rose-50/60 border border-rose-150 rounded-xl p-2.5 text-center">
                                     <div class="text-[9px] font-extrabold text-rose-600 uppercase tracking-wider">Days Overdue</div>
@@ -886,9 +903,9 @@
                                                         <td class="px-3 py-1.5 text-[11px] font-black text-slate-600" x-text="inst.no"></td>
                                                         <td class="px-3 py-1.5 text-[11px] text-slate-600" x-text="inst.inst_date"></td>
                                                         <td class="px-3 py-1.5 text-[11px] text-slate-600" x-text="inst.due_date"></td>
-                                                        <td class="px-3 py-1.5 text-right text-[11px] font-black text-slate-900 font-mono" x-text="'₹' + inst.amount"></td>
-                                                        <td class="px-3 py-1.5 text-right text-[11px] font-bold text-emerald-600 font-mono" x-text="'₹' + inst.paid"></td>
-                                                        <td class="px-3 py-1.5 text-right text-[11px] font-black text-rose-600 font-mono" x-text="'₹' + inst.outstanding"></td>
+                                                        <td class="px-3 py-1.5 text-right text-[11px] font-black text-slate-900 font-mono"><span class="inline-block cursor-help" :data-amt-words="Number(String(inst.amount || '0').replace(/,/g, ''))" x-text="'₹' + inst.amount"></span></td>
+                                                        <td class="px-3 py-1.5 text-right text-[11px] font-bold text-emerald-600 font-mono"><span class="inline-block cursor-help" :data-amt-words="Number(String(inst.paid || '0').replace(/,/g, ''))" x-text="'₹' + inst.paid"></span></td>
+                                                        <td class="px-3 py-1.5 text-right text-[11px] font-black text-rose-600 font-mono"><span class="inline-block cursor-help" :data-amt-words="Number(String(inst.outstanding || '0').replace(/,/g, ''))" x-text="'₹' + inst.outstanding"></span></td>
                                                         <td class="px-3 py-1.5 text-center">
                                                             <span :class="inst.status === 'paid' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : (inst.status === 'partial' ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-rose-50 text-rose-700 border-rose-200')" 
                                                                   class="px-2 py-0.5 rounded text-[8.5px] font-bold uppercase tracking-wider border inline-block" 
@@ -1525,6 +1542,18 @@ function collectionForecastApp() {
             });
         },
 
+        exportPdf() {
+            const params = new URLSearchParams();
+            if (this.filters.as_of_date) params.set('as_of_date', String(this.filters.as_of_date));
+            if (this.filters.project_id) params.set('project_id', String(this.filters.project_id));
+            if (this.filters.customer_id) params.set('customer_id', String(this.filters.customer_id));
+            if (this.filters.ageing_bucket) params.set('ageing_bucket', String(this.filters.ageing_bucket));
+            if (this.filters.risk_level) params.set('risk_level', String(this.filters.risk_level));
+            if (this.filters.reminder_status) params.set('reminder_status', String(this.filters.reminder_status));
+            const qs = params.toString();
+            window.open('{{ route('reports.collection_forecast.export_pdf') }}' + (qs ? '?' + qs : ''), '_blank');
+        },
+
         async exportExcel() {
             if (typeof ExcelJS === 'undefined') {
                 alert('Excel generation library is still loading. Please try again in a few moments.');
@@ -1805,5 +1834,7 @@ function collectionForecastApp() {
     };
 }
 </script>
+
+@include('partials.amount-words-tooltip')
 
 </x-erp-layout>

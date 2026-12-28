@@ -8,8 +8,10 @@ use App\Models\Receipt;
 use App\Models\CompanyBankAccount;
 use App\Models\PaymentMode;
 use App\Services\ChequeRealizationService;
+use App\Services\PdfExportService;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
 
 class ChequeRealizationController extends Controller
@@ -815,5 +817,178 @@ class ChequeRealizationController extends Controller
         } catch (\Exception $e) {
             return redirect()->back()->with('error', $e->getMessage());
         }
+    }
+
+    /**
+     * Export the filtered Cheque Clearance Queue or Realized Instruments register as mPDF.
+     */
+    public function exportPdf(Request $request, PdfExportService $pdf): Response
+    {
+        $scope = (string) $request->input('scope', 'queue');
+        $isRealized = ($scope === 'realized');
+
+        $chequeStatuses = \App\Models\ChequeStatus::where('is_active', 1)->get();
+        $chequeStatusesMap = $this->buildChequeStatusesMap($chequeStatuses);
+
+        if ($isRealized) {
+            $query = Receipt::with([
+                'companyBankAccount',
+                'customer.sales.project',
+                'project',
+                'sale.project',
+                'unit',
+                'bank',
+                'realizedBy',
+                'realizationLogs.changedBy',
+                'cheques.milestone',
+                'cheques.replacedByCheque',
+                'cheques.replacesCheque',
+                'chequeReplacementLogs.performedBy',
+            ])
+                ->where('realization_status', 'realized')
+                ->latest('receipt_date');
+
+            $this->applyDateAndFyFilters($query, $request);
+            $formatted = $this->formatReceipts($query->get(), $chequeStatusesMap);
+        } else {
+            Receipt::with(['bank', 'sale'])
+                ->whereIn('realization_status', ['pending', 'cheque_in_hand', 'deposited', 'in_clearing', 'bounced', 'cancelled'])
+                ->get()
+                ->each(fn($r) => Cheque::ensureForReceipt($r));
+
+            $chequeQuery = Cheque::with([
+                'receipt.companyBankAccount',
+                'receipt.customer.sales.project',
+                'receipt.project',
+                'receipt.sale.project',
+                'receipt.unit',
+                'receipt.bank',
+                'receipt.realizedBy',
+                'receipt.realizationLogs.changedBy',
+                'milestone',
+                'replacedByCheque',
+                'replacesCheque',
+                'companyBankAccount',
+                'realizedByUser',
+            ])
+                ->whereIn('status', [
+                    Cheque::STATUS_PENDING,
+                    Cheque::STATUS_PDC,
+                    Cheque::STATUS_BOUNCED,
+                    Cheque::STATUS_REPLACED,
+                    Cheque::STATUS_CANCELLED,
+                ])
+                ->latest('id');
+
+            if ($request->filled('date_from')) {
+                $chequeQuery->whereHas('receipt', fn($q) => $q->whereDate('receipt_date', '>=', $request->date_from));
+            }
+            if ($request->filled('date_to')) {
+                $chequeQuery->whereHas('receipt', fn($q) => $q->whereDate('receipt_date', '<=', $request->date_to));
+            }
+            if (!$request->filled('date_from') && !$request->filled('date_to') && $request->filled('financial_year') && $request->financial_year !== 'All' && $request->financial_year !== 'Custom') {
+                $parts = explode('-', (string) $request->financial_year);
+                if (count($parts) === 2) {
+                    $startYear = (int) $parts[0];
+                    $endYear = strlen($parts[1]) === 2 ? ((int) substr((string) $startYear, 0, 2) * 100 + (int) $parts[1]) : (int) $parts[1];
+                    $chequeQuery->whereHas('receipt', fn($q) => $q->whereBetween('receipt_date', ["{$startYear}-04-01", "{$endYear}-03-31"]));
+                }
+            }
+
+            $formatted = $this->formatCheques($chequeQuery->get(), $chequeStatusesMap);
+        }
+
+        $projectFilter = $request->filled('project_id') ? (string) $request->input('project_id') : '';
+        $customerFilter = $request->filled('customer_id') ? (string) $request->input('customer_id') : '';
+        $bankFilter = $request->filled('company_bank_account_id') ? (string) $request->input('company_bank_account_id') : '';
+        $statusFilter = $request->filled('status') ? (string) $request->input('status') : '';
+        $modeFilter = $request->filled('payment_mode') ? (string) $request->input('payment_mode') : '';
+        $dateFrom = $request->filled('date_from') ? (string) $request->input('date_from') : '';
+        $dateTo = $request->filled('date_to') ? (string) $request->input('date_to') : '';
+
+        $rows = array_values(array_filter($formatted, function (array $r) use (
+            $projectFilter, $customerFilter, $bankFilter, $statusFilter, $modeFilter, $dateFrom, $dateTo
+        ) {
+            if ($projectFilter !== '' && (string) ($r['project_id'] ?? '') !== $projectFilter) {
+                return false;
+            }
+            if ($customerFilter !== '' && (string) ($r['customer_id'] ?? '') !== $customerFilter) {
+                return false;
+            }
+            if ($bankFilter !== '' && (string) ($r['company_bank_account_id'] ?? '') !== $bankFilter) {
+                return false;
+            }
+            if ($statusFilter !== '' && ($r['realization_status'] ?? '') !== $statusFilter) {
+                return false;
+            }
+            if ($modeFilter !== '' && ($r['payment_mode'] ?? '') !== $modeFilter) {
+                return false;
+            }
+            if ($dateFrom !== '' && !empty($r['date']) && $r['date'] < $dateFrom) {
+                return false;
+            }
+            if ($dateTo !== '' && !empty($r['date']) && $r['date'] > $dateTo) {
+                return false;
+            }
+            return true;
+        }));
+
+        $allKpiReceipts = Receipt::with(['sale:id,project_id', 'unit:id,project_id', 'customer.sales:id,customer_id,project_id'])
+            ->get(['id', 'sale_id', 'unit_id', 'customer_id', 'project_id', 'realization_status', 'amount'])
+            ->map(fn($rec) => [
+                'project_id'         => $rec->project_id ?? $rec->sale?->project_id ?? $rec->unit?->project_id ?? $rec->customer?->sales?->first()?->project_id,
+                'realization_status' => strtolower((string) ($rec->realization_status ?? '')),
+                'amount'             => (float) $rec->amount,
+            ]);
+
+        if ($projectFilter !== '') {
+            $allKpiReceipts = $allKpiReceipts->filter(fn($rec) => (string) ($rec['project_id'] ?? '') === $projectFilter);
+        }
+
+        $pendingStatuses = ['pending', 'cheque_in_hand', 'deposited', 'in_clearing'];
+        $inProgressStatuses = ['cheque_in_hand', 'deposited', 'in_clearing'];
+
+        $pendingItems = $allKpiReceipts->filter(fn($rec) => in_array($rec['realization_status'], $pendingStatuses, true));
+        $inProgressItems = $allKpiReceipts->filter(fn($rec) => in_array($rec['realization_status'], $inProgressStatuses, true));
+        $realizedItems = $allKpiReceipts->filter(fn($rec) => $rec['realization_status'] === 'realized');
+        $bouncedItems = $allKpiReceipts->filter(fn($rec) => $rec['realization_status'] === 'bounced');
+
+        $grossRealized = (float) $realizedItems->sum('amount');
+        $refundDeduct = $projectFilter === '' ? $this->getTotalCustomerRefunds() : 0.0;
+
+        $kpis = [
+            'pending_count'      => $pendingItems->count(),
+            'pending_amount'     => (float) $pendingItems->sum('amount'),
+            'in_progress_count'  => $inProgressItems->count(),
+            'in_progress_amount' => (float) $inProgressItems->sum('amount'),
+            'realized_count'     => $realizedItems->count(),
+            'realized_amount'    => max(0.0, $grossRealized - $refundDeduct),
+            'bounced_count'      => $bouncedItems->count(),
+            'bounced_amount'     => (float) $bouncedItems->sum('amount'),
+        ];
+
+        $totalAmount = array_reduce($rows, fn(float $carry, array $r) => $carry + (float) ($r['amount'] ?? 0), 0.0);
+        $project = $projectFilter !== '' ? \App\Models\Project::find($projectFilter) : null;
+        $reportTitle = $isRealized ? 'REALIZED INSTRUMENTS REGISTER' : 'CHEQUE CLEARANCE QUEUE REGISTER';
+        $filename = ($isRealized ? 'Realized_Instruments_' : 'Cheque_Clearance_Queue_') . date('Y_m_d') . '.pdf';
+
+        return $pdf->streamView(
+            'pdf.cheque_realization_register',
+            [
+                'rows'        => $rows,
+                'kpis'        => $kpis,
+                'totalAmount' => $totalAmount,
+                'project'     => $project,
+                'reportTitle' => $reportTitle,
+            ],
+            $filename,
+            [
+                'format'        => 'A4-L',
+                'margin_left'   => 7,
+                'margin_right'  => 7,
+                'margin_top'    => 34,
+                'margin_bottom' => 13,
+            ]
+        );
     }
 }

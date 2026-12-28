@@ -535,8 +535,13 @@
                     <button type="button" 
                             @click.stop.prevent="exportToPdf()" 
                             class="h-[36px] px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold rounded-xl transition-all shadow hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer active:scale-[0.98]"
-                            title="Print / Save Cheque & Receipt Register as PDF">
-                        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                            title="Export Cheque & Receipt Register as PDF (mPDF)">
+                        <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                            <polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                            <rect x="3" y="11.5" width="18" height="7.5" rx="1.5" fill="currentColor"/>
+                            <text x="12" y="17" text-anchor="middle" font-size="5.8" font-weight="900" font-family="Arial, Helvetica, sans-serif" fill="#e11d48">PDF</text>
+                        </svg>
                         <span>EXPORT PDF</span>
                     </button>
                 </div>
@@ -695,7 +700,7 @@
                  class="fixed inset-0 top-0 left-0 w-screen h-screen z-[99999] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm overflow-y-auto" 
                  style="display: none;" 
                  x-transition.opacity>
-                <div class="w-full max-w-4xl bg-slate-950 rounded-3xl shadow-2xl overflow-hidden border border-slate-800/80 transform transition-all my-auto" @click.away="closeCollectModal()">
+                <div class="w-full max-w-4xl bg-slate-950 rounded-3xl shadow-2xl overflow-hidden border border-slate-800/80 transition-all my-auto" @click.away="closeCollectModal()">
                     {{-- Header --}}
                     <div class="bg-gradient-to-r from-slate-950 via-[#2a2415] to-slate-950 px-7 py-5 text-white flex items-center justify-between relative overflow-hidden rounded-t-3xl">
                         <div class="flex items-center gap-3 relative z-10">
@@ -714,7 +719,9 @@
                     </div>
                     
                     <form @submit.prevent="submitCollection()" novalidate class="flex flex-col bg-white rounded-b-3xl">
-                        <div class="p-6 md:p-7 space-y-4 max-h-[78vh] overflow-y-auto font-sans text-xs bg-white">
+                        <div class="p-6 md:p-7 space-y-4 max-h-[78vh] overflow-y-auto font-sans text-xs bg-white"
+                             @scroll="modalModeDropdownOpen = false; modalPrepaymentDropdownOpen = false; modalBankDropdownOpen = false;"
+                             @resize.window="modalModeDropdownOpen = false; modalPrepaymentDropdownOpen = false; modalBankDropdownOpen = false;">
                             {{-- Active Sale / Customer Searchable Select Field --}}
                             <div class="space-y-1.5 relative" @click.outside="modalSaleDropdownOpen = false">
                                 <label class="text-[10px] font-bold text-slate-700 uppercase tracking-wider flex items-center justify-between">
@@ -854,38 +861,95 @@
                                     </div>
                                 </div>
 
-                                {{-- Payment Mode Dropdown --}}
-                                <div class="space-y-1.5">
+                                {{-- Payment Mode Dropdown (Theme UI) --}}
+                                <div class="space-y-1.5 relative"
+                                     @click.outside="modalModeDropdownOpen = false"
+                                     @keydown.escape.window="modalModeDropdownOpen = false">
                                     <label class="text-[10px] font-bold text-slate-700 uppercase tracking-wider block">Payment Mode <span class="text-rose-500">*</span></label>
-                                    <select x-model="form.payment_mode" @change="if(errors.payment_mode) delete errors.payment_mode;"
-                                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 focus:bg-white focus:ring-2 focus:ring-[#a38c29] focus:outline-none rounded-xl text-xs font-bold text-slate-900 transition-all shadow-xs cursor-pointer"
-                                            :class="errors.payment_mode ? 'border-rose-500 bg-rose-50/20 ring-2 ring-rose-500/20' : ''">
-                                        @if(isset($paymentModes) && count($paymentModes) > 0)
-                                            @foreach($paymentModes as $pm)
-                                                <option value="{{ $pm->name }}">{{ $pm->name }}</option>
-                                            @endforeach
-                                        @else
-                                            <option value="Cash">Cash</option>
-                                            <option value="Cheque">Cheque</option>
-                                            <option value="Bank Transfer">Bank Transfer</option>
-                                            <option value="Online">Online</option>
-                                        @endif
-                                    </select>
+                                    <button type="button"
+                                            x-ref="modalModeTrigger"
+                                            @click="modalBankDropdownOpen = false; modalPrepaymentDropdownOpen = false; modalSaleDropdownOpen = false; modalModeDropdownOpen = !modalModeDropdownOpen; if (modalModeDropdownOpen) $nextTick(() => { modalModePopStyle = calcModalDropdownPos($refs.modalModeTrigger, 220); });"
+                                            class="erp-dropdown-trigger"
+                                            :class="[
+                                                modalModeDropdownOpen ? 'active' : '',
+                                                errors.payment_mode ? '!border-rose-500 !bg-rose-50/20 !ring-2 !ring-rose-500/20' : ''
+                                            ]">
+                                        <span class="truncate font-bold text-slate-900" x-text="form.payment_mode || 'Select Payment Mode...'">Cheque</span>
+                                        <svg class="w-4 h-4 transition-transform duration-200 shrink-0 ml-2" :class="modalModeDropdownOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                        </svg>
+                                    </button>
+                                    <div x-show="modalModeDropdownOpen"
+                                         x-cloak
+                                         :style="modalModePopStyle"
+                                         class="erp-dropdown-popover"
+                                         style="display: none;">
+                                        <div class="overflow-y-auto divide-y divide-slate-100">
+                                            @if(isset($paymentModes) && count($paymentModes) > 0)
+                                                @foreach($paymentModes as $pm)
+                                                    <div @click="form.payment_mode = @js($pm->name); if(errors.payment_mode) delete errors.payment_mode; modalModeDropdownOpen = false;"
+                                                         class="erp-dropdown-option"
+                                                         :class="form.payment_mode === @js($pm->name) ? 'selected' : ''">
+                                                        <span class="truncate">{{ $pm->name }}</span>
+                                                    </div>
+                                                @endforeach
+                                            @else
+                                                @foreach(['Cash', 'Cheque', 'Bank Transfer', 'Online'] as $pmFallback)
+                                                    <div @click="form.payment_mode = '{{ $pmFallback }}'; if(errors.payment_mode) delete errors.payment_mode; modalModeDropdownOpen = false;"
+                                                         class="erp-dropdown-option"
+                                                         :class="form.payment_mode === '{{ $pmFallback }}' ? 'selected' : ''">
+                                                        <span class="truncate">{{ $pmFallback }}</span>
+                                                    </div>
+                                                @endforeach
+                                            @endif
+                                        </div>
+                                    </div>
                                     <template x-if="errors.payment_mode">
                                         <span class="text-[10px] text-rose-600 font-bold block mt-1" x-text="Array.isArray(errors.payment_mode) ? errors.payment_mode[0] : errors.payment_mode"></span>
                                     </template>
                                 </div>
                             </div>
 
-                            {{-- Prepayment Options --}}
-                            <div class="space-y-1.5" x-show="form.collection_type === 'prepayment'" x-cloak x-transition>
+                            {{-- Prepayment Options (Theme UI) --}}
+                            <div class="space-y-1.5 relative"
+                                 x-show="form.collection_type === 'prepayment'"
+                                 x-cloak
+                                 x-transition
+                                 @click.outside="modalPrepaymentDropdownOpen = false"
+                                 @keydown.escape.window="modalPrepaymentDropdownOpen = false">
                                 <label class="text-[10px] font-bold text-slate-700 uppercase tracking-wider block">Prepayment Option <span class="text-rose-500">*</span></label>
-                                <select x-model="form.prepayment_option" @change="if(errors.prepayment_option) delete errors.prepayment_option;"
-                                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 focus:bg-white focus:ring-2 focus:ring-[#a38c29] focus:outline-none rounded-xl text-xs text-slate-900 font-bold transition-all shadow-xs cursor-pointer"
-                                        :class="errors.prepayment_option ? 'border-rose-500 bg-rose-50/20 ring-2 ring-rose-500/20' : ''">
-                                    <option value="reduce_emi">Reduce EMI amount (keep tenure the same)</option>
-                                    <option value="reduce_tenure">Reduce Tenure (keep monthly EMI the same)</option>
-                                </select>
+                                <button type="button"
+                                        x-ref="modalPrepaymentTrigger"
+                                        @click="modalModeDropdownOpen = false; modalBankDropdownOpen = false; modalSaleDropdownOpen = false; modalPrepaymentDropdownOpen = !modalPrepaymentDropdownOpen; if (modalPrepaymentDropdownOpen) $nextTick(() => { modalPrepaymentPopStyle = calcModalDropdownPos($refs.modalPrepaymentTrigger, 140); });"
+                                        class="erp-dropdown-trigger"
+                                        :class="[
+                                            modalPrepaymentDropdownOpen ? 'active' : '',
+                                            errors.prepayment_option ? '!border-rose-500 !bg-rose-50/20 !ring-2 !ring-rose-500/20' : ''
+                                        ]">
+                                    <span class="truncate font-bold text-slate-900"
+                                          x-text="form.prepayment_option === 'reduce_tenure' ? 'Reduce Tenure (keep monthly EMI the same)' : 'Reduce EMI amount (keep tenure the same)'">Reduce EMI amount (keep tenure the same)</span>
+                                    <svg class="w-4 h-4 transition-transform duration-200 shrink-0 ml-2" :class="modalPrepaymentDropdownOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                    </svg>
+                                </button>
+                                <div x-show="modalPrepaymentDropdownOpen"
+                                     x-cloak
+                                     :style="modalPrepaymentPopStyle"
+                                     class="erp-dropdown-popover"
+                                     style="display: none;">
+                                    <div class="overflow-y-auto divide-y divide-slate-100">
+                                        <div @click="form.prepayment_option = 'reduce_emi'; if(errors.prepayment_option) delete errors.prepayment_option; modalPrepaymentDropdownOpen = false;"
+                                             class="erp-dropdown-option"
+                                             :class="form.prepayment_option === 'reduce_emi' ? 'selected' : ''">
+                                            <span class="truncate">Reduce EMI amount (keep tenure the same)</span>
+                                        </div>
+                                        <div @click="form.prepayment_option = 'reduce_tenure'; if(errors.prepayment_option) delete errors.prepayment_option; modalPrepaymentDropdownOpen = false;"
+                                             class="erp-dropdown-option"
+                                             :class="form.prepayment_option === 'reduce_tenure' ? 'selected' : ''">
+                                            <span class="truncate">Reduce Tenure (keep monthly EMI the same)</span>
+                                        </div>
+                                    </div>
+                                </div>
                                 <template x-if="errors.prepayment_option">
                                     <span class="text-[10px] text-rose-600 font-bold block mt-1" x-text="Array.isArray(errors.prepayment_option) ? errors.prepayment_option[0] : errors.prepayment_option"></span>
                                 </template>
@@ -928,15 +992,53 @@
 
                             {{-- Row 4: Bank Name & Remarks (2 Columns) --}}
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                                <div class="space-y-1.5">
+                                <div class="space-y-1.5 relative"
+                                     @click.outside="modalBankDropdownOpen = false"
+                                     @keydown.escape.window="modalBankDropdownOpen = false">
                                     <label class="text-[10px] font-bold text-slate-700 uppercase tracking-wider block">Bank Name</label>
-                                    <select x-model="form.bank_id"
-                                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 focus:bg-white focus:ring-2 focus:ring-[#a38c29] focus:outline-none rounded-xl text-xs font-bold text-slate-900 transition-all shadow-xs cursor-pointer">
-                                        <option value="">-- Optional / Select Bank --</option>
-                                        @foreach($banks as $bank)
-                                        <option value="{{ $bank->id }}">{{ $bank->bank_name }}</option>
-                                        @endforeach
-                                    </select>
+                                    <button type="button"
+                                            x-ref="modalBankTrigger"
+                                            @click="modalModeDropdownOpen = false; modalPrepaymentDropdownOpen = false; modalSaleDropdownOpen = false; modalBankDropdownOpen = !modalBankDropdownOpen; if (modalBankDropdownOpen) { modalBankSearch = ''; $nextTick(() => { modalBankPopStyle = calcModalDropdownPos($refs.modalBankTrigger, 230); $refs.modalBankSearchInput?.focus(); }); }"
+                                            class="erp-dropdown-trigger"
+                                            :class="modalBankDropdownOpen ? 'active' : ''">
+                                        <span class="truncate font-bold"
+                                              :class="form.bank_id ? 'text-slate-900' : 'text-slate-500'"
+                                              x-text="selectedModalBankLabel">-- Optional / Select Bank --</span>
+                                        <svg class="w-4 h-4 transition-transform duration-200 shrink-0 ml-2" :class="modalBankDropdownOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                        </svg>
+                                    </button>
+                                    <div x-show="modalBankDropdownOpen"
+                                         x-cloak
+                                         :style="modalBankPopStyle"
+                                         class="erp-dropdown-popover"
+                                         style="display: none;">
+                                        <div class="p-2 bg-slate-50/90 border-b border-slate-100 sticky top-0 z-10 shrink-0">
+                                            <input type="text"
+                                                   x-model="modalBankSearch"
+                                                   x-ref="modalBankSearchInput"
+                                                   placeholder="Search bank name..."
+                                                   @click.stop
+                                                   class="w-full px-3 py-1.5 text-xs font-semibold bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#a38c29] focus:border-[#a38c29] placeholder:text-slate-400">
+                                        </div>
+                                        <div class="overflow-y-auto divide-y divide-slate-100">
+                                            <div @click="form.bank_id = ''; modalBankDropdownOpen = false; modalBankSearch = '';"
+                                                 class="erp-dropdown-option"
+                                                 :class="!form.bank_id ? 'selected-all' : ''">
+                                                <span>-- Optional / Select Bank --</span>
+                                            </div>
+                                            <template x-for="b in filteredModalBanks" :key="b.id">
+                                                <div @click="form.bank_id = b.id; modalBankDropdownOpen = false; modalBankSearch = '';"
+                                                     class="erp-dropdown-option"
+                                                     :class="String(form.bank_id) === String(b.id) ? 'selected' : ''">
+                                                    <span class="truncate" x-text="b.name"></span>
+                                                </div>
+                                            </template>
+                                            <div x-show="filteredModalBanks.length === 0" class="py-4 px-3 text-center text-slate-400 text-xs font-semibold">
+                                                No banks found
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
                                 <div class="space-y-1.5">
                                     <label class="text-[10px] font-bold text-slate-700 uppercase tracking-wider block">Remarks / Notes</label>
@@ -1304,11 +1406,39 @@
             },
 
             activeSales: @json($activeSales ?? []),
+            modalBanks: @json($banks->map(fn($b) => ['id' => (string)$b->id, 'name' => $b->bank_name])->values()),
             modalSaleSearch: '',
             modalSaleDropdownOpen: false,
+            modalModeDropdownOpen: false,
+            modalPrepaymentDropdownOpen: false,
+            modalBankDropdownOpen: false,
+            modalBankSearch: '',
+            modalModePopStyle: '',
+            modalPrepaymentPopStyle: '',
+            modalBankPopStyle: '',
 
             viewModalOpen: false,
             selectedReceipt: null,
+
+            calcModalDropdownPos(el, maxH = 220) {
+                if (!el) return '';
+                const rect = el.getBoundingClientRect();
+                const spaceBelow = Math.max(110, window.innerHeight - rect.bottom - 12);
+                const height = Math.min(maxH, spaceBelow);
+                return `position: fixed; top: ${rect.bottom + 4}px; left: ${rect.left}px; right: auto; width: ${rect.width}px; max-height: ${height}px; margin-top: 0; z-index: 100005;`;
+            },
+
+            get filteredModalBanks() {
+                const q = (this.modalBankSearch || '').trim().toLowerCase();
+                if (!q) return this.modalBanks;
+                return this.modalBanks.filter(b => (b.name || '').toLowerCase().includes(q));
+            },
+
+            get selectedModalBankLabel() {
+                if (!this.form.bank_id) return '-- Optional / Select Bank --';
+                const found = this.modalBanks.find(b => String(b.id) === String(this.form.bank_id));
+                return found ? found.name : '-- Optional / Select Bank --';
+            },
 
             get filteredModalSales() {
                 const rawQuery = (this.modalSaleSearch || '').toString().trim();
@@ -1434,13 +1564,21 @@
                 this.form.reschedule_reason = '';
                 this.modalSaleSearch = '';
                 this.modalSaleDropdownOpen = false;
+                this.modalModeDropdownOpen = false;
+                this.modalPrepaymentDropdownOpen = false;
+                this.modalBankDropdownOpen = false;
+                this.modalBankSearch = '';
                 this.modal.open = true;
             },
 
             closeCollectModal() {
                 this.modal.open = false;
                 this.modalSaleDropdownOpen = false;
+                this.modalModeDropdownOpen = false;
+                this.modalPrepaymentDropdownOpen = false;
+                this.modalBankDropdownOpen = false;
                 this.modalSaleSearch = '';
+                this.modalBankSearch = '';
             },
 
             openViewModal(receipt) {
@@ -2180,15 +2318,17 @@
             },
 
             exportToPdf() {
-                this.isPrinting = true;
-                this.$nextTick(() => {
-                    setTimeout(() => {
-                        window.print();
-                        setTimeout(() => {
-                            this.isPrinting = false;
-                        }, 1000);
-                    }, 150);
-                });
+                const params = new URLSearchParams();
+                const tab = '{{ $activeTab ?? "all" }}';
+                if (tab && tab !== 'all') params.set('tab', tab);
+                if (this.filters.project_id) params.set('project_id', String(this.filters.project_id));
+                if (this.filters.customer_id) params.set('customer_id', String(this.filters.customer_id));
+                if (this.filters.payment_mode) params.set('payment_mode', String(this.filters.payment_mode));
+                if (this.filters.realization_status) params.set('realization_status', String(this.filters.realization_status));
+                if (this.filters.date) params.set('date', String(this.filters.date));
+                if (this.filters.search && this.filters.search.trim()) params.set('search', this.filters.search.trim());
+                const qs = params.toString();
+                window.open('{{ route('cheque-receipt-entry.export_pdf') }}' + (qs ? '?' + qs : ''), '_blank');
             },
 
             formatDateForExcel(d) {

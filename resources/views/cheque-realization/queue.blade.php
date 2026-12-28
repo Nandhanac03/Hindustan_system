@@ -438,6 +438,21 @@
             return dateObj.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
         },
 
+        exportToPdf() {
+            const params = new URLSearchParams();
+            const isRealizedTab = '{{ request()->routeIs('cheque-realization.realized') ? '1' : '0' }}' === '1';
+            params.set('scope', isRealizedTab ? 'realized' : 'queue');
+            if (this.filters.project_id) params.set('project_id', String(this.filters.project_id));
+            if (this.filters.customer_id) params.set('customer_id', String(this.filters.customer_id));
+            if (this.filters.company_bank_account_id) params.set('company_bank_account_id', String(this.filters.company_bank_account_id));
+            if (this.filters.status) params.set('status', String(this.filters.status));
+            if (this.filters.payment_mode) params.set('payment_mode', String(this.filters.payment_mode));
+            if (this.filters.financial_year) params.set('financial_year', String(this.filters.financial_year));
+            if (this.filters.date_from) params.set('date_from', String(this.filters.date_from));
+            if (this.filters.date_to) params.set('date_to', String(this.filters.date_to));
+            window.open('{{ route('cheque-realization.export_pdf') }}?' + params.toString(), '_blank');
+        },
+
         async exportToExcel() {
             try {
                 if (typeof ExcelJS === 'undefined') {
@@ -757,9 +772,12 @@
                     </span>
                 </div>
                 <div class="relative z-10 mt-1">
-                    <span class="text-2xl font-black text-slate-900 font-mono tracking-tight block group-hover:text-[#a38c29] transition-colors duration-300"
-                          x-text="'₹' + Number(kpiPendingAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })">
-                        ₹{{ number_format($totalPendingAmount ?? 0, 2) }}
+                    <span class="text-2xl font-black text-slate-900 font-mono tracking-tight block group-hover:text-[#a38c29] transition-colors duration-300">
+                        <span class="inline-block cursor-help"
+                              :data-amt-words="Number(kpiPendingAmount || 0)"
+                              x-text="'₹' + Number(kpiPendingAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })">
+                            ₹{{ number_format($totalPendingAmount ?? 0, 2) }}
+                        </span>
                     </span>
                     <p class="text-[9px] text-slate-400 mt-1.5 font-medium">Awaiting deposit & bank realization</p>
                 </div>
@@ -780,9 +798,12 @@
                     </span>
                 </div>
                 <div class="relative z-10 mt-1">
-                    <span class="text-2xl font-black text-amber-600 font-mono tracking-tight block group-hover:text-amber-700 transition-colors duration-300"
-                          x-text="'₹' + Number(kpiInProgressAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })">
-                        ₹{{ number_format($inProgressAmount ?? 0, 2) }}
+                    <span class="text-2xl font-black text-amber-600 font-mono tracking-tight block group-hover:text-amber-700 transition-colors duration-300">
+                        <span class="inline-block cursor-help"
+                              :data-amt-words="Number(kpiInProgressAmount || 0)"
+                              x-text="'₹' + Number(kpiInProgressAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })">
+                            ₹{{ number_format($inProgressAmount ?? 0, 2) }}
+                        </span>
                     </span>
                     <p class="text-[9px] text-slate-400 mt-1.5 font-medium">Instruments in hand or sent to bank</p>
                 </div>
@@ -803,15 +824,19 @@
                         {{ $realizedCount ?? 0 }} Cleared
                     </span>
                 </div>
-                <div class="relative z-10 mt-1" title="Gross Realized: ₹{{ number_format($grossRealizedAmount ?? $realizedAmount, 2) }} - Refund Paid: ₹{{ number_format($totalRefundsPaid ?? 0, 2) }}">
-                    <span class="text-2xl font-black text-emerald-600 font-mono tracking-tight block group-hover:text-emerald-700 transition-colors duration-300"
-                          x-text="'₹' + Number(kpiRealizedAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })">
-                        ₹{{ number_format($realizedAmount ?? 0, 2) }}
+                <div class="relative z-10 mt-1">
+                    <span class="text-2xl font-black text-emerald-600 font-mono tracking-tight block group-hover:text-emerald-700 transition-colors duration-300">
+                        <span class="inline-block cursor-help"
+                              :data-amt-words="Number(kpiRealizedAmount || 0)"
+                              x-text="'₹' + Number(kpiRealizedAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })">
+                            ₹{{ number_format($realizedAmount ?? 0, 2) }}
+                        </span>
                     </span>
-                    <p class="text-[9px] text-slate-400 mt-1.5 font-medium">
+                    <p class="text-[9px] text-slate-400 mt-1.5 font-medium"
+                       title="Gross Realized: ₹{{ number_format($grossRealizedAmount ?? $realizedAmount, 2) }} - Refund Paid: ₹{{ number_format($totalRefundsPaid ?? 0, 2) }}">
                         Cleared & credited to company treasury
                         @if(!empty($totalRefundsPaid) && $totalRefundsPaid > 0)
-                            <span class="text-rose-600 font-semibold block sm:inline mt-0.5 sm:mt-0">(After ₹{{ number_format($totalRefundsPaid, 2) }} Refund Deducted)</span>
+                            <span class="text-rose-600 font-semibold block sm:inline mt-0.5 sm:mt-0">(After <span class="inline-block cursor-help" data-amt-words="{{ (float)$totalRefundsPaid }}">₹{{ number_format($totalRefundsPaid, 2) }}</span> Refund Deducted)</span>
                         @endif
                     </p>
                 </div>
@@ -833,9 +858,12 @@
                     </span>
                 </div>
                 <div class="relative z-10 mt-1">
-                    <span class="text-2xl font-black text-rose-600 font-mono tracking-tight block group-hover:text-rose-700 transition-colors duration-300"
-                          x-text="'₹' + Number(kpiBouncedAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })">
-                        ₹{{ number_format($bouncedAmount ?? 0, 2) }}
+                    <span class="text-2xl font-black text-rose-600 font-mono tracking-tight block group-hover:text-rose-700 transition-colors duration-300">
+                        <span class="inline-block cursor-help"
+                              :data-amt-words="Number(kpiBouncedAmount || 0)"
+                              x-text="'₹' + Number(kpiBouncedAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })">
+                            ₹{{ number_format($bouncedAmount ?? 0, 2) }}
+                        </span>
                     </span>
                     <p class="text-[9px] text-slate-400 mt-1.5 font-medium">Dishonored entries requiring action</p>
                 </div>
@@ -1398,13 +1426,26 @@
                     <p class="text-xs text-slate-500 font-medium mt-0.5" x-text="`Showing ${filteredReceipts.length > 0 ? (currentPage - 1) * perPage + 1 : 0}–${Math.min(currentPage * perPage, filteredReceipts.length)} of ${filteredReceipts.length} instruments`"></p>
                 </div>
                 <div class="flex items-center gap-3 flex-wrap">
-                    {{-- Export Excel Button (Without PDF as requested) --}}
+                    {{-- Export Excel Button --}}
                     <button type="button" 
                             @click.stop.prevent="exportToExcel()" 
                             class="h-[36px] px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold rounded-xl transition-all shadow hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer active:scale-[0.98]"
                             title="Export Cheque Realization Queue to Excel">
                         <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                         <span>EXPORT EXCEL</span>
+                    </button>
+                    {{-- Export PDF Button (mPDF) --}}
+                    <button type="button"
+                            @click.stop.prevent="exportToPdf()"
+                            class="h-[36px] px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold rounded-xl transition-all shadow hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer active:scale-[0.98]"
+                            title="Export Cheque Realization Queue as PDF (mPDF)">
+                        <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                            <polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                            <rect x="3" y="11.5" width="18" height="7.5" rx="1.5" fill="currentColor"/>
+                            <text x="12" y="17" text-anchor="middle" font-size="5.8" font-weight="900" font-family="Arial, Helvetica, sans-serif" fill="#e11d48">PDF</text>
+                        </svg>
+                        <span>EXPORT PDF</span>
                     </button>
                     <span class="px-3 py-1 rounded-full {{ request()->routeIs('cheque-realization.realized') ? 'bg-emerald-100 text-emerald-800 border-emerald-200' : 'bg-amber-100 text-amber-800 border-amber-200' }} text-xs font-black border uppercase tracking-wider"
                           x-text="`${filteredReceipts.length} {{ request()->routeIs('cheque-realization.realized') ? 'REALIZED' : 'PENDING' }}`">
@@ -1456,7 +1497,11 @@
                                     </template>
                                 </td>
                                 <td class="px-4 py-3.5 font-semibold text-slate-700" x-text="receipt.customer_bank || receipt.drawee_bank || '—'"></td>
-                                <td class="px-4 py-3.5 font-mono font-black text-slate-950 text-right text-sm" x-text="'₹' + Number(receipt.amount).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})"></td>
+                                <td class="px-4 py-3.5 font-mono font-black text-slate-950 text-right text-sm">
+                                    <span class="inline-block cursor-help"
+                                          :data-amt-words="Number(receipt.amount || 0)"
+                                          x-text="'₹' + Number(receipt.amount).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})"></span>
+                                </td>
                                 <td class="px-4 py-3.5 text-center">
                                     <span class="px-2.5 py-1 rounded-md text-[10px] font-black uppercase tracking-wider inline-block"
                                           :class="['Cheque', 'CHEQUE', 'DD', 'Demand Draft (DD)'].includes(receipt.payment_mode) ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-blue-100 text-blue-800'"
@@ -1610,7 +1655,11 @@
                                     </div>
                                     <div class="space-y-1 sm:text-right">
                                         <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Receipt Amount</span>
-                                        <span class="text-lg sm:text-xl font-black font-mono text-[#a38c29] block" x-text="targetReceipt ? '₹' + parseFloat(targetReceipt.amount).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2}) : '₹0.00'"></span>
+                                        <span class="text-lg sm:text-xl font-black font-mono text-[#a38c29] block">
+                                            <span class="inline-block cursor-help"
+                                                  :data-amt-words="targetReceipt ? Number(targetReceipt.amount || 0) : 0"
+                                                  x-text="targetReceipt ? '₹' + parseFloat(targetReceipt.amount).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2}) : '₹0.00'"></span>
+                                        </span>
                                     </div>
                                 </div>
                             </div>
@@ -1672,7 +1721,9 @@
                                             <label class="block font-bold text-slate-700 mb-1.5 uppercase tracking-wide text-[10px]">
                                                 Bank Penalty / Bounce Charges (₹) <span class="text-slate-400 font-normal">(Optional)</span>
                                             </label>
-                                            <input type="number" step="0.01" min="0" name="penalty_amount" x-model="penaltyAmountVal" placeholder="0.00 (Added to customer EMI due if applicable)"
+                                            <input type="number" step="0.01" min="0" name="penalty_amount" x-model="penaltyAmountVal"
+                                                   @input="if(window.updateAmountInWordsForInput) window.updateAmountInWordsForInput($el);"
+                                                   placeholder="0.00 (Added to customer EMI due if applicable)"
                                                    class="w-full h-10 px-3.5 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#a38c29] focus:ring-[#a38c29]/20 rounded-xl text-xs font-bold text-slate-800 focus:outline-none transition shadow-2xs">
                                         </div>
 
@@ -1737,7 +1788,7 @@
                                                             </div>
                                                             <div class="text-right font-mono shrink-0">
                                                                 <div class="text-[8px] text-slate-400 uppercase font-sans font-bold tracking-wider">Current Balance</div>
-                                                                <div class="font-bold text-slate-800 text-[11px]" x-text="'₹' + Number(b.current_balance !== null && b.current_balance !== undefined ? b.current_balance : (b.opening_balance || 0)).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})"></div>
+                                                                <div class="font-bold text-slate-800 text-[11px] inline-block cursor-help" :data-amt-words="Number(b.current_balance !== null && b.current_balance !== undefined ? b.current_balance : (b.opening_balance || 0))" x-text="'₹' + Number(b.current_balance !== null && b.current_balance !== undefined ? b.current_balance : (b.opening_balance || 0)).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})"></div>
                                                             </div>
                                                         </div>
                                                     </template>
@@ -1866,7 +1917,8 @@
                                                 {{-- Current Balance --}}
                                                 <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50/60 border border-slate-100">
                                                     <span class="text-[11px] font-bold text-slate-600">Selected Bank Account Balance (<span x-text="selectedBankObj?.bank_name || 'Bank'"></span>)</span>
-                                                    <span class="font-mono font-bold text-slate-800 text-xs sm:text-sm" 
+                                                    <span class="font-mono font-bold text-slate-800 text-xs sm:text-sm inline-block cursor-help" 
+                                                          :data-amt-words="Number(selectedBankBalance || 0)"
                                                           x-text="'₹' + selectedBankBalance.toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})">₹0.00</span>
                                                 </div>
 
@@ -1876,7 +1928,8 @@
                                                         <span class="w-3.5 h-3.5 rounded-full bg-emerald-500 text-white flex items-center justify-center text-[9px] font-black">+</span>
                                                         Receipt / Cheque Amount
                                                     </span>
-                                                    <span class="font-mono font-black text-emerald-700 text-xs sm:text-sm" 
+                                                    <span class="font-mono font-black text-emerald-700 text-xs sm:text-sm inline-block cursor-help" 
+                                                          :data-amt-words="Number(receiptAmount || 0)"
                                                           x-text="'+ ₹' + receiptAmount.toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})">+ ₹0.00</span>
                                                 </div>
 
@@ -1889,7 +1942,8 @@
                                                             <span class="text-[9px] text-[#8a7522] font-semibold block leading-tight">Post-realization treasury closing</span>
                                                         </div>
                                                     </div>
-                                                    <span class="font-mono font-black text-slate-900 text-sm sm:text-base" 
+                                                    <span class="font-mono font-black text-slate-900 text-sm sm:text-base inline-block cursor-help" 
+                                                          :data-amt-words="Number(bankBalanceAfterRealization || 0)"
                                                           x-text="'₹' + bankBalanceAfterRealization.toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})">₹0.00</span>
                                                 </div>
                                             </div>
@@ -1975,8 +2029,10 @@
                             {{-- Amount --}}
                             <div class="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-2xs">
                                 <span class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block mb-1">Receipt Amount</span>
-                                <span class="text-lg sm:text-xl font-mono font-black text-[#a38c29] block" 
-                                      x-text="viewReceipt ? ('₹' + Number(viewReceipt.amount).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})) : '₹0.00'">
+                                <span class="text-lg sm:text-xl font-mono font-black text-[#a38c29] block">
+                                    <span class="inline-block cursor-help"
+                                          :data-amt-words="viewReceipt ? Number(viewReceipt.amount || 0) : 0"
+                                          x-text="viewReceipt ? ('₹' + Number(viewReceipt.amount).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})) : '₹0.00'"></span>
                                 </span>
                             </div>
 
@@ -2273,7 +2329,11 @@
                                     </div>
                                     <div class="sm:text-right">
                                         <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Amount</span>
-                                        <span class="mt-1 text-sm font-mono font-black text-emerald-700 block" x-text="replaceReceipt ? ('₹' + Number(replaceReceipt.amount).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})) : '₹0.00'"></span>
+                                        <span class="mt-1 text-sm font-mono font-black text-emerald-700 block">
+                                            <span class="inline-block cursor-help"
+                                                  :data-amt-words="replaceReceipt ? Number(replaceReceipt.amount || 0) : 0"
+                                                  x-text="replaceReceipt ? ('₹' + Number(replaceReceipt.amount).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})) : '₹0.00'"></span>
+                                        </span>
                                     </div>
                                 </div>
                             </div>
@@ -2404,8 +2464,19 @@
                                     <span class="px-2 py-0.5 bg-[#a38c29]/30 text-[#f3e5ab] text-[9px] font-black uppercase tracking-wider rounded border border-[#a38c29]/40">AUDIT &amp; REPLACEMENT LOGS</span>
                                     <span class="text-[11px] font-mono font-bold text-amber-300" x-text="logsReceipt ? ('#' + logsReceipt.ref) : ''"></span>
                                 </div>
-                                <h3 class="font-black text-sm sm:text-base uppercase tracking-wider text-white mt-0.5"
-                                    x-text="logsReceipt ? (logsReceipt.customer_name + ' — ₹' + Number(logsReceipt.amount || 0).toLocaleString('en-IN', {minimumFractionDigits: 2})) : 'Instrument Logs'"></h3>
+                                <h3 class="font-black text-sm sm:text-base uppercase tracking-wider text-white mt-0.5">
+                                    <template x-if="logsReceipt">
+                                        <span>
+                                            <span x-text="logsReceipt.customer_name"></span> —
+                                            <span class="inline-block cursor-help"
+                                                  :data-amt-words="Number(logsReceipt.amount || 0)"
+                                                  x-text="'₹' + Number(logsReceipt.amount || 0).toLocaleString('en-IN', {minimumFractionDigits: 2})"></span>
+                                        </span>
+                                    </template>
+                                    <template x-if="!logsReceipt">
+                                        <span>Instrument Logs</span>
+                                    </template>
+                                </h3>
                             </div>
                         </div>
                         <button type="button" @click="logsModalOpen = false" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center font-bold text-sm transition cursor-pointer">✕</button>
@@ -2491,5 +2562,7 @@
         </template>
 
     </div>
+
+    @include('partials.amount-words-tooltip')
 
 </x-erp-layout>
