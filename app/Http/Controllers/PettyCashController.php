@@ -13,6 +13,7 @@ use App\Models\ChartOfAccount;
 use App\Models\VoucherType;
 use App\Models\CompanyBankAccount;
 use App\Models\Category;
+use App\Services\PdfExportService;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Database\Schema\Blueprint;
 use Carbon\Carbon;
@@ -149,7 +150,10 @@ class PettyCashController extends Controller
         }
     }
 
-    public function balanceRegister(Request $request)
+    /**
+     * Build the filtered data array shared by the Petty Cash Balance Register view and PDF export.
+     */
+    private function buildBalanceRegisterData(Request $request): array
     {
         $this->ensureHistoricalColumn();
         $this->backfillMissingExpenseVouchers();
@@ -186,6 +190,7 @@ class PettyCashController extends Controller
             $toDate = $selectedDate;
         }
         
+        $project = null;
         if ($selectedProject) {
             $project = Project::find($selectedProject);
             $siteName = $project ? $project->name : 'Site ' . $selectedProject;
@@ -285,7 +290,7 @@ class PettyCashController extends Controller
         }
 
         $closingBalance = $runningBalance;
-        $bankWithdrawal = $dbTransactions->where('transaction_type', 'Contra')->sum('cash_in'); // Cash in from contra
+        $bankWithdrawal = $dbTransactions->where('transaction_type', 'Contra')->sum('cash_in');
         $siteExpenses = $dbTransactions->whereIn('transaction_type', ['Payment', 'Journal', 'Site Expense'])->sum('cash_out');
         $netCashFlow = $cashIn - $cashOut;
 
@@ -294,8 +299,9 @@ class PettyCashController extends Controller
         $lastUpdated = $latestTransaction ? $latestTransaction->updated_at->format('d-M-Y h:i A') : ($selectedDate ? \Carbon\Carbon::parse($selectedDate)->format('d-M-Y') . ' 12:00 AM' : 'N/A');
         $updatedBy = $latestTransaction && $latestTransaction->creator ? $latestTransaction->creator->name : 'System';
 
-        return view('petty-cash.balance-register', compact(
+        return compact(
             'projects',
+            'project',
             'selectedProject',
             'financialYear',
             'fromDate',
@@ -314,7 +320,49 @@ class PettyCashController extends Controller
             'siteExpenses',
             'netCashFlow',
             'transactions'
-        ));
+        );
+    }
+
+    public function balanceRegister(Request $request)
+    {
+        $data = $this->buildBalanceRegisterData($request);
+        unset($data['project']);
+
+        return view('petty-cash.balance-register', $data);
+    }
+
+    /**
+     * Stream the filtered Petty Cash Balance Register as an mPDF document.
+     */
+    public function exportBalanceRegisterPdf(Request $request, PdfExportService $pdf)
+    {
+        $data = $this->buildBalanceRegisterData($request);
+        $project = $data['project'] ?? null;
+        $projectName = $project?->name ?: ($data['siteName'] ?? 'All Sites');
+
+        $slugPrefix = $project
+            ? trim((string) preg_replace('/[^A-Za-z0-9]+/', '_', trim($project->name)), '_')
+            : 'All_Sites';
+        $filename = $slugPrefix . '_Petty_Cash_Balance_Register_' . now('Asia/Kolkata')->format('Y-m-d') . '.pdf';
+
+        return $pdf->streamView(
+            'pdf.petty_cash_balance_register',
+            [
+                ...$data,
+                'project'     => $project,
+                'projectName' => $projectName,
+                'reportTitle' => 'PETTY CASH BALANCE REGISTER',
+            ],
+            $filename,
+            [
+                'format'        => 'A4-L',
+                'margin_left'   => 8,
+                'margin_right'  => 8,
+                'margin_top'    => 34,
+                'margin_bottom' => 13,
+                'download'      => $request->boolean('download'),
+            ]
+        );
     }
 
     public function contraWithdrawal(Request $request)

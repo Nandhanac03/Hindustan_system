@@ -27,6 +27,15 @@
                 <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                 <span>EXCEL REPORT</span>
             </button>
+            <button type="button" @click="exportToPdf()" class="inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 hover:bg-rose-700 px-4 py-2.5 text-xs font-extrabold text-white shadow-md transition-all duration-200 uppercase tracking-wider cursor-pointer active:scale-95">
+                <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                    <polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                    <rect x="3" y="11.5" width="18" height="7.5" rx="1.5" fill="currentColor"/>
+                    <text x="12" y="17" text-anchor="middle" font-size="5.8" font-weight="900" font-family="Arial, Helvetica, sans-serif" fill="#e11d48">PDF</text>
+                </svg>
+                <span>EXPORT PDF</span>
+            </button>
         </div>
     </div>
 
@@ -47,7 +56,7 @@
                 </div>
                 <div class="relative z-10 mt-1">
                     <span class="text-2xl font-black text-slate-900 tracking-tight block group-hover:text-[#a38c29] transition-colors duration-300">
-                        ₹ {{ number_format($openingBalance, 2) }}
+                        <span class="inline-block cursor-help" data-amt-words="{{ (float) $openingBalance }}">₹ {{ number_format($openingBalance, 2) }}</span>
                     </span>
                     <p class="text-[10px] text-slate-400 mt-1.5 font-medium">From Previous Day</p>
                 </div>
@@ -65,7 +74,7 @@
                 </div>
                 <div class="relative z-10 mt-1">
                     <span class="text-2xl font-black text-emerald-600 font-mono tracking-tight block group-hover:text-emerald-700 transition-colors duration-300">
-                        ₹ {{ number_format($cashIn, 2) }}
+                        <span class="inline-block cursor-help" data-amt-words="{{ (float) $cashIn }}">₹ {{ number_format($cashIn, 2) }}</span>
                     </span>
                     <p class="text-[10px] text-slate-400 mt-1.5 font-medium">Bank Withdrawals & Receipts</p>
                 </div>
@@ -83,7 +92,7 @@
                 </div>
                 <div class="relative z-10 mt-1">
                     <span class="text-2xl font-black text-rose-600 font-mono tracking-tight block group-hover:text-rose-700 transition-colors duration-300">
-                        ₹ {{ number_format($cashOut, 2) }}
+                        <span class="inline-block cursor-help" data-amt-words="{{ (float) $cashOut }}">₹ {{ number_format($cashOut, 2) }}</span>
                     </span>
                     <p class="text-[10px] text-slate-400 mt-1.5 font-medium">Site Expenses</p>
                 </div>
@@ -101,7 +110,7 @@
                 </div>
                 <div class="relative z-10 mt-1">
                     <span class="text-2xl font-black text-slate-900 tracking-tight block group-hover:text-[#a38c29] transition-colors duration-300">
-                        ₹ {{ number_format($closingBalance, 2) }}
+                        <span class="inline-block cursor-help" data-amt-words="{{ (float) $closingBalance }}">₹ {{ number_format($closingBalance, 2) }}</span>
                     </span>
                     <p class="text-[10px] text-slate-400 mt-1.5 font-medium">Current Cash In Hand</p>
                 </div>
@@ -170,11 +179,11 @@
                             <tbody class="divide-y divide-slate-100">
                                 <tr>
                                     <td class="py-2.5 font-semibold text-slate-600">Bank Withdrawal (Contra)</td>
-                                    <td class="py-2.5 text-right font-mono font-bold text-[#10b981]">+ ₹ {{ number_format($bankWithdrawal, 2) }}</td>
+                                    <td class="py-2.5 text-right font-mono font-bold text-[#10b981]"><span class="inline-block cursor-help" data-amt-words="{{ (float) $bankWithdrawal }}">+ ₹ {{ number_format($bankWithdrawal, 2) }}</span></td>
                                 </tr>
                                 <tr>
                                     <td class="py-2.5 font-semibold text-slate-600">Site Expenses</td>
-                                    <td class="py-2.5 text-right font-mono font-bold text-[#ef4444]">- ₹ {{ number_format($siteExpenses, 2) }}</td>
+                                    <td class="py-2.5 text-right font-mono font-bold text-[#ef4444]"><span class="inline-block cursor-help" data-amt-words="{{ (float) $siteExpenses }}">- ₹ {{ number_format($siteExpenses, 2) }}</span></td>
                                 </tr>
                                 <tr>
                                     <td class="py-2.5 font-semibold text-slate-600">Recorded Transactions</td>
@@ -191,7 +200,7 @@
                             <div class="text-[10px] text-slate-500 font-semibold mt-0.5">Net movement today</div>
                         </div>
                         <div class="text-base font-mono font-black {{ $netCashFlow >= 0 ? 'text-[#10b981]' : 'text-[#ef4444]' }}">
-                            {{ $netCashFlow >= 0 ? '+' : '' }} ₹ {{ number_format($netCashFlow, 2) }}
+                            <span class="inline-block cursor-help" data-amt-words="{{ (float) $netCashFlow }}">{{ $netCashFlow >= 0 ? '+' : '' }} ₹ {{ number_format($netCashFlow, 2) }}</span>
                         </div>
                     </div>
                 </div>
@@ -212,15 +221,15 @@
                             <tbody class="divide-y divide-slate-100">
                                 <tr>
                                     <td class="py-2.5 font-semibold text-slate-600">Opening Balance</td>
-                                    <td class="py-2.5 text-right font-mono font-bold text-slate-900">₹ {{ number_format($openingBalance, 2) }}</td>
+                                    <td class="py-2.5 text-right font-mono font-bold text-slate-900"><span class="inline-block cursor-help" data-amt-words="{{ (float) $openingBalance }}">₹ {{ number_format($openingBalance, 2) }}</span></td>
                                 </tr>
                                 <tr>
                                     <td class="py-2.5 font-semibold text-slate-600">Add: Cash In (Today)</td>
-                                    <td class="py-2.5 text-right font-mono font-bold text-[#10b981]">₹ {{ number_format($cashIn, 2) }}</td>
+                                    <td class="py-2.5 text-right font-mono font-bold text-[#10b981]"><span class="inline-block cursor-help" data-amt-words="{{ (float) $cashIn }}">₹ {{ number_format($cashIn, 2) }}</span></td>
                                 </tr>
                                 <tr>
                                     <td class="py-2.5 font-semibold text-slate-600">Less: Cash Out (Today)</td>
-                                    <td class="py-2.5 text-right font-mono font-bold text-[#ef4444]">₹ {{ number_format($cashOut, 2) }}</td>
+                                    <td class="py-2.5 text-right font-mono font-bold text-[#ef4444]"><span class="inline-block cursor-help" data-amt-words="{{ (float) $cashOut }}">₹ {{ number_format($cashOut, 2) }}</span></td>
                                 </tr>
                                 <tr>
                                     <td class="py-2.5 font-semibold text-slate-600">Register Audit Date</td>
@@ -248,7 +257,7 @@
                             <div class="text-[10px] font-black uppercase tracking-wider text-[#8a7522]">CLOSING BALANCE</div>
                             <div class="text-[10px] text-slate-500 font-semibold mt-0.5">Current cash in hand</div>
                         </div>
-                        <div class="text-lg font-mono font-black text-[#8a7522]">₹ {{ number_format($closingBalance, 2) }}</div>
+                        <div class="text-lg font-mono font-black text-[#8a7522]"><span class="inline-block cursor-help" data-amt-words="{{ (float) $closingBalance }}">₹ {{ number_format($closingBalance, 2) }}</span></div>
                     </div>
                 </div>
             </div>
@@ -528,13 +537,24 @@
                                 </td>
                                 <td class="px-4 py-3.5 text-left font-bold text-slate-900" x-text="txn.type_label" :title="txn.type_label"></td>
                                 <td class="px-4 py-3.5 text-right font-mono font-bold" 
-                                    :class="txn.cash_in > 0 ? 'text-emerald-600' : 'text-slate-400'" 
-                                    x-text="txn.cash_in > 0 ? ('₹ ' + Number(txn.cash_in).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})) : '—'"></td>
+                                    :class="txn.cash_in > 0 ? 'text-emerald-600' : 'text-slate-400'">
+                                    <span class="inline-block"
+                                          :class="Number(txn.cash_in) > 0 ? 'cursor-help' : ''"
+                                          :data-amt-words="Number(txn.cash_in) > 0 ? Number(txn.cash_in) : ''"
+                                          x-text="txn.cash_in > 0 ? ('₹ ' + Number(txn.cash_in).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})) : '—'"></span>
+                                </td>
                                 <td class="px-4 py-3.5 text-right font-mono font-bold" 
-                                    :class="txn.cash_out > 0 ? 'text-rose-600' : 'text-slate-400'" 
-                                    x-text="txn.cash_out > 0 ? ('₹ ' + Number(txn.cash_out).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})) : '—'"></td>
-                                <td class="px-4 py-3.5 text-right font-mono font-bold text-slate-900" 
-                                    x-text="'₹ ' + Number(txn.balance).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})"></td>
+                                    :class="txn.cash_out > 0 ? 'text-rose-600' : 'text-slate-400'">
+                                    <span class="inline-block"
+                                          :class="Number(txn.cash_out) > 0 ? 'cursor-help' : ''"
+                                          :data-amt-words="Number(txn.cash_out) > 0 ? Number(txn.cash_out) : ''"
+                                          x-text="txn.cash_out > 0 ? ('₹ ' + Number(txn.cash_out).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})) : '—'"></span>
+                                </td>
+                                <td class="px-4 py-3.5 text-right font-mono font-bold text-slate-900">
+                                    <span class="inline-block cursor-help"
+                                          :data-amt-words="Number(txn.balance || 0)"
+                                          x-text="'₹ ' + Number(txn.balance).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})"></span>
+                                </td>
                                 <td class="px-4 py-3.5 text-left font-medium text-slate-500" x-text="txn.reference || '—'"></td>
                                 <td class="px-4 py-3.5 text-center">
                                     <button type="button" 
@@ -674,12 +694,19 @@
                     document.getElementById('modal-type').innerText = txn.type_label || '-';
                     
                     const cashIn = parseFloat(txn.cash_in) || 0;
-                    document.getElementById('modal-cashin').innerText = cashIn > 0 ? '+ ₹ ' + Number(cashIn).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2}) : '-';
+                    const modalCashIn = document.getElementById('modal-cashin');
+                    modalCashIn.innerText = cashIn > 0 ? '+ ₹ ' + Number(cashIn).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2}) : '-';
+                    modalCashIn.setAttribute('data-amt-words', cashIn > 0 ? String(cashIn) : '');
                     
                     const cashOut = parseFloat(txn.cash_out) || 0;
-                    document.getElementById('modal-cashout').innerText = cashOut > 0 ? '- ₹ ' + Number(cashOut).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2}) : '-';
+                    const modalCashOut = document.getElementById('modal-cashout');
+                    modalCashOut.innerText = cashOut > 0 ? '- ₹ ' + Number(cashOut).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2}) : '-';
+                    modalCashOut.setAttribute('data-amt-words', cashOut > 0 ? String(cashOut) : '');
                     
-                    document.getElementById('modal-balance').innerText = '₹ ' + Number(parseFloat(txn.balance) || 0).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+                    const balVal = parseFloat(txn.balance) || 0;
+                    const modalBal = document.getElementById('modal-balance');
+                    modalBal.innerText = '₹ ' + Number(balVal).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+                    modalBal.setAttribute('data-amt-words', String(balVal));
                     document.getElementById('modal-reference').innerText = (txn.reference && txn.reference !== 'N/A') ? txn.reference : '-';
 
                     const modal = document.getElementById('transaction-modal');
@@ -809,6 +836,21 @@
                     .finally(() => {
                         this.isLoading = false;
                     });
+                },
+
+                exportToPdf() {
+                    const params = new URLSearchParams();
+                    if (this.searchQuery) params.append('search', this.searchQuery);
+                    if (this.selectedProjectId) params.append('project_id', this.selectedProjectId);
+                    if (this.selectedFinancialYear) params.append('financial_year', this.selectedFinancialYear);
+                    if (this.fromDate) params.append('from_date', this.fromDate);
+                    if (this.toDate) params.append('to_date', this.toDate);
+                    if (this.selectedStatus) params.append('status', this.selectedStatus);
+                    if (this.selectedDate) params.append('date', this.selectedDate);
+
+                    const baseUrl = '{{ route('petty-cash.balance-register.export-pdf') }}';
+                    const pdfUrl = baseUrl + (params.toString() ? '?' + params.toString() : '');
+                    window.open(pdfUrl, '_blank');
                 },
 
                 resetFilters() {
@@ -1251,7 +1293,7 @@
                             <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
                             Cash In
                         </div>
-                        <div class="text-base font-black text-emerald-700 font-mono mt-1" id="modal-cashin">-</div>
+                        <div class="text-base font-black text-emerald-700 font-mono mt-1 inline-block cursor-help" id="modal-cashin" data-amt-words="">-</div>
                     </div>
 
                     <!-- Cash Out -->
@@ -1260,7 +1302,7 @@
                             <span class="w-2 h-2 rounded-full bg-rose-500"></span>
                             Cash Out
                         </div>
-                        <div class="text-base font-black text-rose-700 font-mono mt-1" id="modal-cashout">-</div>
+                        <div class="text-base font-black text-rose-700 font-mono mt-1 inline-block cursor-help" id="modal-cashout" data-amt-words="">-</div>
                     </div>
 
                     <!-- Running Balance -->
@@ -1269,7 +1311,7 @@
                             <span class="w-2 h-2 rounded-full bg-[#a38c29]"></span>
                             Running Balance
                         </div>
-                        <div class="text-base font-black text-slate-900 font-mono mt-1" id="modal-balance">-</div>
+                        <div class="text-base font-black text-slate-900 font-mono mt-1 inline-block cursor-help" id="modal-balance" data-amt-words="">-</div>
                     </div>
                 </div>
 
@@ -1284,4 +1326,5 @@
         </div>
     </div>
 </div>
+@include('partials.amount-words-tooltip')
 @endsection

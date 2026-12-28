@@ -742,6 +742,7 @@ Route::middleware(['auth', 'system.active', 'module.permission'])->group(functio
     Route::post('/petty-cash/daily-site-expenses/{id}', [\App\Http\Controllers\PettyCashController::class, 'updateExpense'])->name('petty-cash.update-expense');
     Route::put('/petty-cash/daily-site-expenses/{id}', [\App\Http\Controllers\PettyCashController::class, 'updateExpense']);
     Route::get('/petty-cash/balance-register', [\App\Http\Controllers\PettyCashController::class, 'balanceRegister'])->name('petty-cash.balance-register');
+    Route::get('/petty-cash/balance-register/export-pdf', [\App\Http\Controllers\PettyCashController::class, 'exportBalanceRegisterPdf'])->name('petty-cash.balance-register.export-pdf');
     Route::get('/petty-cash/contra-withdrawal', [\App\Http\Controllers\PettyCashController::class, 'contraWithdrawal'])->name('petty-cash.contra-withdrawal');
     Route::post('/petty-cash/contra-withdrawal', [\App\Http\Controllers\PettyCashController::class, 'storeContraWithdrawal'])->name('petty-cash.store-contra-withdrawal');
     Route::get('/petty-cash/export', [\App\Http\Controllers\PettyCashController::class, 'export'])->name('petty-cash.export');

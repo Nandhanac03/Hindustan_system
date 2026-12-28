@@ -159,7 +159,7 @@
                                             </div>
                                             <div class="text-right font-mono shrink-0">
                                                 <div class="text-[8px] text-slate-400 uppercase font-sans font-bold tracking-wider">Current Balance</div>
-                                                <div class="font-bold text-slate-800 text-[11px]" x-text="formatCurrency(acc.balance)"></div>
+                                                <div class="font-bold text-slate-800 text-[11px] inline-block cursor-help" :data-amt-words="Number(acc.balance || 0)" x-text="formatCurrency(acc.balance)"></div>
                                             </div>
                                         </div>
                                     </template>
@@ -172,7 +172,7 @@
                             <div class="mt-1.5 space-y-0.5" x-show="selectedBank">
                                 <div class="flex items-center justify-between text-[11px]">
                                     <span class="text-slate-500 font-medium">Selected Bank Balance:</span>
-                                    <span class="font-mono font-bold text-[#a38c29]" x-text="formatCurrency(selectedBankBalance)"></span>
+                                    <span class="font-mono font-bold text-[#a38c29] inline-block cursor-help" :data-amt-words="Number(selectedBankBalance || 0)" x-text="formatCurrency(selectedBankBalance)"></span>
                                 </div>
                                 <div x-show="selectedBankBalanceInWords" 
                                      class="text-[10.5px] text-[#8a7522] italic font-semibold text-right leading-tight" 
@@ -193,7 +193,7 @@
                             </select>
                             <div class="mt-1.5 flex items-center justify-between text-[11px]">
                                 <span class="text-slate-500 font-medium">Current Cash in Hand:</span>
-                                <span class="font-mono font-bold text-emerald-600" x-text="formatCurrency(pettyCashBefore)"></span>
+                                <span class="font-mono font-bold text-emerald-600 inline-block cursor-help" :data-amt-words="Number(pettyCashBefore || 0)" x-text="formatCurrency(pettyCashBefore)"></span>
                             </div>
                         </div>
                     </div>
@@ -332,19 +332,19 @@
                         <tbody class="divide-y divide-slate-100">
                             <tr>
                                 <td class="py-3 font-semibold text-slate-600">Bank Balance (As on {{ date('d-M-Y') }})</td>
-                                <td class="py-3 text-right font-mono font-bold text-slate-900" x-text="formatCurrency(selectedBankBalance)">₹ 0.00</td>
+                                <td class="py-3 text-right font-mono font-bold text-slate-900"><span class="inline-block cursor-help" :data-amt-words="Number(selectedBankBalance || 0)" x-text="formatCurrency(selectedBankBalance)">₹ 0.00</span></td>
                             </tr>
                             <tr>
                                 <td class="py-3 font-semibold text-slate-600">Bank Balance (After Payout)</td>
-                                <td class="py-3 text-right font-mono font-bold" :class="bankBalanceAfterPayout < 0 ? 'text-rose-600 font-black' : 'text-slate-900'" x-text="formatCurrency(bankBalanceAfterPayout)">₹ 0.00</td>
+                                <td class="py-3 text-right font-mono font-bold" :class="bankBalanceAfterPayout < 0 ? 'text-rose-600 font-black' : 'text-slate-900'"><span class="inline-block cursor-help" :data-amt-words="Number(bankBalanceAfterPayout || 0)" x-text="formatCurrency(bankBalanceAfterPayout)">₹ 0.00</span></td>
                             </tr>
                             <tr>
                                 <td class="py-3 font-semibold text-slate-600">Petty Cash Balance (Before)</td>
-                                <td class="py-3 text-right font-mono font-bold text-slate-900" x-text="formatCurrency(pettyCashBefore)">₹ 0.00</td>
+                                <td class="py-3 text-right font-mono font-bold text-slate-900"><span class="inline-block cursor-help" :data-amt-words="Number(pettyCashBefore || 0)" x-text="formatCurrency(pettyCashBefore)">₹ 0.00</span></td>
                             </tr>
                             <tr>
                                 <td class="py-3 font-semibold text-slate-600">Withdrawal Amount</td>
-                                <td class="py-3 text-right font-mono font-bold text-[#a38c29]" x-text="formatCurrency(parsedAmount)">₹ 0.00</td>
+                                <td class="py-3 text-right font-mono font-bold text-[#a38c29]"><span class="inline-block cursor-help" :data-amt-words="Number(parsedAmount || 0)" x-text="formatCurrency(parsedAmount)">₹ 0.00</span></td>
                             </tr>
                         </tbody>
                     </table>
@@ -355,7 +355,7 @@
                             <div class="text-[10px] font-black uppercase tracking-wider text-[#8a7522]">PETTY CASH BALANCE (AFTER)</div>
                             <div class="text-[10px] text-slate-500 font-semibold mt-0.5">Updated cash in hand</div>
                         </div>
-                        <div class="text-lg font-mono font-black text-[#8a7522]" x-text="formatCurrency(pettyCashAfter)">₹ 0.00</div>
+                        <div class="text-lg font-mono font-black text-[#8a7522]"><span class="inline-block cursor-help" :data-amt-words="Number(pettyCashAfter || 0)" x-text="formatCurrency(pettyCashAfter)">₹ 0.00</span></div>
                     </div>
                 </div>
             </div>
@@ -383,7 +383,7 @@
                             <tr class="hover:bg-[#FAF0D7]/20 transition-colors">
                                 <td class="px-4 py-3 text-xs font-mono font-bold text-slate-800">{{ $contra->voucher_number }}</td>
                                 <td class="px-4 py-3 text-xs font-semibold text-slate-600">{{ \Carbon\Carbon::parse($contra->date)->format('d-M-Y') }}</td>
-                                <td class="px-4 py-3 text-xs font-mono font-black text-slate-900 text-right">₹ {{ number_format($contra->amount, 2) }}</td>
+                                <td class="px-4 py-3 text-xs font-mono font-black text-slate-900 text-right"><span class="inline-block cursor-help" data-amt-words="{{ (float) $contra->amount }}">₹ {{ number_format($contra->amount, 2) }}</span></td>
                             </tr>
                             @empty
                             <tr>
@@ -551,4 +551,5 @@
         }))
     })
 </script>
+@include('partials.amount-words-tooltip')
 @endsection
