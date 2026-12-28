@@ -14,6 +14,10 @@
     table.erp-pdf-table tbody tr.totals-row td {
         font-size: 7.2pt;
         padding: 5.5px 3px;
+        white-space: nowrap;
+    }
+    .amt-cell {
+        white-space: nowrap;
     }
 </style>
 @endpush
@@ -25,6 +29,9 @@
         $summaryDebit = (float) ($tot['debit'] ?? 0);
         $summaryCredit = (float) ($tot['credit'] ?? 0);
         $summaryBalance = (float) ($tot['balance'] ?? ($summaryDebit - $summaryCredit));
+        $fmtAmt = fn(float $v): string => abs($v - round($v)) < 0.005
+            ? number_format(round($v), 0)
+            : number_format($v, 2);
     @endphp
 
     @if(empty($entries))
@@ -66,17 +73,17 @@
                         </td>
                         <td class="text-center font-bold" style="color: #17365D;">{{ $entry['ref'] ?? '—' }}</td>
                         <td class="text-center">{{ $entry['verified_engineer'] ?? '—' }}</td>
-                        <td class="text-center font-bold" style="color: #1E40AF;">{{ $debit > 0 ? '₹' . number_format($debit, 2) : '0.00' }}</td>
-                        <td class="text-center font-bold" style="color: #047857;">{{ $credit > 0 ? '₹' . number_format($credit, 2) : '0.00' }}</td>
-                        <td class="text-center font-bold" style="color: {{ $balance > 0 ? '#B91C1C' : '#047857' }};">₹{{ number_format($balance, 2) }}</td>
+                        <td class="text-center font-bold amt-cell" style="color: #1E40AF;">{{ $debit > 0 ? '₹' . $fmtAmt($debit) : '0' }}</td>
+                        <td class="text-center font-bold amt-cell" style="color: #047857;">{{ $credit > 0 ? '₹' . $fmtAmt($credit) : '0' }}</td>
+                        <td class="text-center font-bold amt-cell" style="color: {{ $balance > 0 ? '#B91C1C' : '#047857' }};">&#8377;{{ $fmtAmt($balance) }}</td>
                     </tr>
                 @endforeach
 
                 <tr class="totals-row">
                     <td colspan="6" class="text-center">TOTAL SUMMARY</td>
-                    <td class="text-center">₹{{ number_format($summaryDebit, 2) }}</td>
-                    <td class="text-center">₹{{ number_format($summaryCredit, 2) }}</td>
-                    <td class="text-center">₹{{ number_format($summaryBalance, 2) }}</td>
+                    <td class="text-center">&#8377;{{ $fmtAmt($summaryDebit) }}</td>
+                    <td class="text-center">&#8377;{{ $fmtAmt($summaryCredit) }}</td>
+                    <td class="text-center">&#8377;{{ $fmtAmt($summaryBalance) }}</td>
                 </tr>
             </tbody>
         </table>

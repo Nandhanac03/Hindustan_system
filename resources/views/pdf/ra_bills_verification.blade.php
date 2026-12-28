@@ -3,17 +3,21 @@
 @push('styles')
 <style>
     table.erp-pdf-table thead th {
-        font-size: 5.7pt;
-        padding: 4.5px 2.5px;
+        font-size: 5.5pt;
+        padding: 4.5px 2px;
         line-height: 1.2;
     }
     table.erp-pdf-table tbody td {
-        font-size: 6.2pt;
-        padding: 4px 2.5px;
+        font-size: 6.0pt;
+        padding: 4px 2px;
     }
     table.erp-pdf-table tbody tr.totals-row td {
-        font-size: 6.6pt;
-        padding: 5px 2.5px;
+        font-size: 6.1pt;
+        padding: 5px 2px;
+        white-space: nowrap;
+    }
+    .amt-cell {
+        white-space: nowrap;
     }
 </style>
 @endpush
@@ -28,6 +32,9 @@
         $totalAdditional = (float) ($tot['additional'] ?? 0);
         $totalNet = (float) ($tot['net'] ?? 0);
         $overdueCount = (int) ($tot['overdueCount'] ?? 0);
+        $fmtAmt = fn(float $v): string => abs($v - round($v)) < 0.005
+            ? number_format(round($v), 0)
+            : number_format($v, 2);
     @endphp
 
     @if(empty($rows))
@@ -74,15 +81,15 @@
                         <td class="text-left font-bold">{{ $bill['contractor_name'] ?? '—' }}</td>
                         <td class="text-left">{{ $bill['project_name'] ?? '—' }}</td>
                         <td class="text-center">{{ $bill['submit_date'] ?? '—' }}</td>
-                        <td class="text-center font-bold">₹{{ number_format($gross, 2) }}</td>
-                        <td class="text-center font-bold" style="color: {{ $deduct > 0 ? '#B91C1C' : '#334155' }};">
-                            {{ $deduct > 0 ? ('-₹' . number_format($deduct, 2)) : '₹0.00' }}
+                        <td class="text-center font-bold amt-cell">&#8377;{{ $fmtAmt($gross) }}</td>
+                        <td class="text-center font-bold amt-cell" style="color: {{ $deduct > 0 ? '#B91C1C' : '#334155' }};">
+                            {{ $deduct > 0 ? ('-₹' . $fmtAmt($deduct)) : '₹0' }}
                         </td>
-                        <td class="text-center font-bold">₹{{ number_format($afterCorr, 2) }}</td>
-                        <td class="text-center" style="color: {{ $addl > 0 ? '#92400E' : '#475569' }}; font-weight: {{ $addl > 0 ? 'bold' : 'normal' }};">
-                            {{ $addl > 0 ? ('+₹' . number_format($addl, 2)) : '₹0.00' }}
+                        <td class="text-center font-bold amt-cell">&#8377;{{ $fmtAmt($afterCorr) }}</td>
+                        <td class="text-center amt-cell" style="color: {{ $addl > 0 ? '#92400E' : '#475569' }}; font-weight: {{ $addl > 0 ? 'bold' : 'normal' }};">
+                            {{ $addl > 0 ? ('+₹' . $fmtAmt($addl)) : '₹0' }}
                         </td>
-                        <td class="text-center font-bold" style="background-color: #EFF6FF; color: #1E3A8A;">₹{{ number_format($net, 2) }}</td>
+                        <td class="text-center font-bold amt-cell" style="background-color: #EFF6FF; color: #1E3A8A;">&#8377;{{ $fmtAmt($net) }}</td>
                         <td class="text-center">{{ $bill['due_date'] ?? '—' }}</td>
                         <td class="text-center">{{ $bill['verified_date'] ?? '—' }}</td>
                         <td class="text-center">{{ $bill['engineer_name'] ?? '—' }}</td>
@@ -100,15 +107,15 @@
 
                 <tr class="totals-row">
                     <td colspan="5" class="text-center">TOTAL SUMMARY</td>
-                    <td class="text-center">₹{{ number_format($totalGross, 2) }}</td>
+                    <td class="text-center">&#8377;{{ $fmtAmt($totalGross) }}</td>
                     <td class="text-center" style="color: #FEE2E2;">
-                        {{ $totalDeductions > 0 ? ('-₹' . number_format($totalDeductions, 2)) : '₹0.00' }}
+                        {{ $totalDeductions > 0 ? ('-₹' . $fmtAmt($totalDeductions)) : '₹0' }}
                     </td>
-                    <td class="text-center">₹{{ number_format($totalAfterCorr, 2) }}</td>
-                    <td class="text-center">₹{{ number_format($totalAdditional, 2) }}</td>
-                    <td class="text-center">₹{{ number_format($totalNet, 2) }}</td>
+                    <td class="text-center">&#8377;{{ $fmtAmt($totalAfterCorr) }}</td>
+                    <td class="text-center">&#8377;{{ $fmtAmt($totalAdditional) }}</td>
+                    <td class="text-center">&#8377;{{ $fmtAmt($totalNet) }}</td>
                     <td colspan="5"></td>
-                    <td class="text-center">{{ $overdueCount }} Overdue</td>
+                    <td class="text-center" style="font-size: 5.5pt;">{{ $overdueCount }} OD</td>
                 </tr>
             </tbody>
         </table>
