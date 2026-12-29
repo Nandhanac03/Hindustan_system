@@ -198,6 +198,181 @@ class ReportController extends Controller
 
     public function gst(Request $request): View
     {
+        return view('reports.gst', $this->buildGstData($request));
+    }
+
+    public function exportGstPdf(Request $request, PdfExportService $pdf): Response
+    {
+        $rawPayload = (string) $request->input('payload', '{}');
+        $payload = json_decode($rawPayload, true);
+        if (!is_array($payload)) {
+            $payload = [];
+        }
+
+        $filterRequest = new Request(array_merge($request->all(), [
+            'project_id' => array_key_exists('project_id', $payload) ? $payload['project_id'] : $request->input('project_id'),
+            'section' => $payload['section'] ?? $request->input('section', 'all'),
+        ]));
+
+        // Keep supplier ITC and all entries loaded without restricting SQL dates before in-memory parity filtering
+        $data = $this->buildGstData($filterRequest, false);
+        $curFy = $this->currentFinancialYearInfo();
+
+        $projectId = array_key_exists('project_id', $payload)
+            ? trim((string) ($payload['project_id'] ?? ''))
+            : ($request->has('project_id') ? trim((string) $request->input('project_id', '')) : (string) ($data['defaultProjectId'] ?? ''));
+        $section = trim((string) ($payload['section'] ?? $request->input('section', 'all')));
+        if ($section === '') {
+            $section = 'all';
+        }
+        $search = strtolower(trim((string) ($payload['search'] ?? $request->input('search', ''))));
+        $dateFrom = array_key_exists('date_from', $payload)
+            ? trim((string) ($payload['date_from'] ?? ''))
+            : ($request->has('date_from') ? trim((string) $request->input('date_from', '')) : $curFy['from']);
+        $dateTo = array_key_exists('date_to', $payload)
+            ? trim((string) ($payload['date_to'] ?? ''))
+            : ($request->has('date_to') ? trim((string) $request->input('date_to', '')) : $curFy['to']);
+        $fy = trim((string) ($payload['fy'] ?? $request->input('fy', $curFy['short'])));
+        $filingPeriod = trim((string) ($payload['filing_period'] ?? $request->input('filing_period', 'August - 2026')));
+        $tab = trim((string) ($payload['tab'] ?? $request->input('tab', 'summary')));
+        if (!in_array($tab, ['summary', 'output', 'extra_works', 'itc', 'liability'], true)) {
+            $tab = 'summary';
+        }
+
+        $entries = $data['allGstReportEntries'];
+
+        if ($projectId !== '' && $projectId !== 'all') {
+            $entries = $entries->filter(fn ($e) => (string) ($e->project_id ?? '') === $projectId);
+        }
+        if ($section !== '' && $section !== 'all') {
+            $entries = $entries->filter(fn ($e) => ($e->section_code ?? '') === $section);
+        }
+        if ($search !== '') {
+            $entries = $entries->filter(function ($e) use ($search) {
+                foreach (['invoice_number', 'entity_name', 'customer_name', 'project_name', 'type', 'hsn_sac'] as $field) {
+                    if (!empty($e->{$field}) && str_contains(strtolower((string) $e->{$field}), $search)) {
+                        return true;
+                    }
+                }
+                return false;
+            });
+        }
+        if ($dateFrom !== '') {
+            $entries = $entries->filter(fn ($e) => ($e->raw_date ?? '') >= $dateFrom);
+        }
+        if ($dateTo !== '') {
+            $entries = $entries->filter(fn ($e) => ($e->raw_date ?? '') <= $dateTo);
+        }
+
+        $filteredEntries = $entries->values();
+        $outputEntries = $filteredEntries->where('tax_nature', 'output')->values();
+        $inputEntries = $filteredEntries->where('tax_nature', 'input')->values();
+
+        $totalTaxableSales = (float) $outputEntries->sum('taxable_value');
+        $outputTax = (float) $outputEntries->sum('total_tax');
+        $inputTax = (float) $inputEntries->sum('total_tax');
+        $netPayable = max(0.0, $outputTax - $inputTax);
+        $effectiveTaxRate = $totalTaxableSales > 0 ? round(($outputTax / $totalTaxableSales) * 100, 2) : 0.0;
+
+        $totalCgst = (float) $outputEntries->sum('cgst');
+        $totalSgst = (float) $outputEntries->sum('sgst');
+        $totalIgst = (float) $outputEntries->sum('igst');
+        $interTaxable = (float) $outputEntries->filter(fn ($e) => (float) ($e->igst ?? 0) > 0)->sum('taxable_value');
+
+        $salesOut = $outputEntries->where('section_code', 'sales');
+        $extraOut = $outputEntries->where('section_code', 'extra_works');
+
+        $summaryStats = [
+            'total_taxable_sales' => $totalTaxableSales,
+            'output_tax' => $outputTax,
+            'input_tax' => $inputTax,
+            'net_payable' => $netPayable,
+            'effective_tax_rate' => $effectiveTaxRate,
+            'total_cgst' => $totalCgst,
+            'total_sgst' => $totalSgst,
+            'total_igst' => $totalIgst,
+            'inter_taxable' => $interTaxable,
+            'sales_taxable' => (float) $salesOut->sum('taxable_value'),
+            'sales_cgst' => (float) $salesOut->sum('cgst'),
+            'sales_sgst' => (float) $salesOut->sum('sgst'),
+            'sales_tax' => (float) $salesOut->sum('total_tax'),
+            'extra_taxable' => (float) $extraOut->sum('taxable_value'),
+            'extra_cgst' => (float) $extraOut->sum('cgst'),
+            'extra_sgst' => (float) $extraOut->sum('sgst'),
+            'extra_tax' => (float) $extraOut->sum('total_tax'),
+        ];
+
+        $tabEntries = match ($tab) {
+            'output', 'liability' => $outputEntries,
+            'extra_works' => $outputEntries->where('section_code', 'extra_works')->values(),
+            'itc' => $inputEntries,
+            default => $filteredEntries,
+        };
+
+        $project = ($projectId !== '' && $projectId !== 'all')
+            ? Project::find((int) $projectId)
+            : null;
+        $projectName = $project?->name ?? 'All Projects';
+
+        $tabLabel = match ($tab) {
+            'output' => 'Output Tax (All)',
+            'extra_works' => 'Extra Works',
+            'itc' => 'Input Tax Credit',
+            'liability' => 'Tax Liability',
+            default => 'Summary',
+        };
+        $sectionLabel = match ($section) {
+            'sales' => 'Output Tax (Sales)',
+            'suppliers' => 'Input Tax Credit (ITC)',
+            'extra_works' => 'Extra Works',
+            default => 'All Sections',
+        };
+        $fyLabel = ($fy === '' || $fy === 'All')
+            ? 'All Financial Years'
+            : ($fy === 'Custom' ? 'Custom Date Range' : (str_starts_with($fy, 'FY ') ? $fy : 'FY ' . $fy));
+        $dateRangeLabel = ($dateFrom !== '' || $dateTo !== '')
+            ? (($dateFrom !== '' ? Carbon::parse($dateFrom)->format('d M Y') : 'Start') . ' to ' . ($dateTo !== '' ? Carbon::parse($dateTo)->format('d M Y') : 'Present'))
+            : 'All Dates';
+
+        $slugPrefix = $project
+            ? trim((string) preg_replace('/[^A-Za-z0-9]+/', '_', trim($project->name)), '_')
+            : 'All_Projects';
+        $filename = ($slugPrefix ?: 'All_Projects') . '_GST_Tax_Report_' . now('Asia/Kolkata')->format('Y-m-d') . '.pdf';
+
+        return $pdf->streamView(
+            'pdf.gst_report',
+            [
+                'project' => $project,
+                'projectName' => $projectName,
+                'reportTitle' => 'GST & TAX STATUTORY REPORT',
+                'stats' => $summaryStats,
+                'entries' => $tabEntries,
+                'activeTabKey' => $tab,
+                'tabLabel' => $tabLabel,
+                'sectionLabel' => $sectionLabel,
+                'fyLabel' => $fyLabel,
+                'dateRangeLabel' => $dateRangeLabel,
+                'filingPeriod' => $filingPeriod !== '' ? $filingPeriod : 'All Filing Periods',
+            ],
+            $filename,
+            [
+                'format' => 'A4-L',
+                'margin_left' => 7,
+                'margin_right' => 7,
+                'margin_top' => 34,
+                'margin_bottom' => 13,
+                'download' => $request->boolean('download'),
+            ]
+        );
+    }
+
+    /**
+     * Build shared GST & Tax Statutory report data for web view and mPDF export.
+     *
+     * @return array<string, mixed>
+     */
+    private function buildGstData(Request $request, bool $applyQueryDates = true): array
+    {
         $projects = DB::table('projects')->select('id', 'name', 'is_active')->orderBy('name')->get();
         $activeProject = $projects->firstWhere('is_active', true) ?? $projects->first();
         $defaultProjectId = $request->has('project_id')
@@ -215,10 +390,10 @@ class ReportController extends Controller
                 $customerIds = is_array($request->customer_id) ? $request->customer_id : [$request->customer_id];
                 $salesQuery->whereIn('customer_id', $customerIds);
             }
-            if ($request->filled('date_from')) {
+            if ($applyQueryDates && $request->filled('date_from')) {
                 $salesQuery->whereDate('sale_date', '>=', $request->date_from);
             }
-            if ($request->filled('date_to')) {
+            if ($applyQueryDates && $request->filled('date_to')) {
                 $salesQuery->whereDate('sale_date', '<=', $request->date_to);
             }
             $allSales = $salesQuery->orderByDesc('sale_date')->get();
@@ -347,7 +522,7 @@ class ReportController extends Controller
                     $customerIds = is_array($request->customer_id) ? $request->customer_id : [$request->customer_id];
                     $extraQuery->whereIn('sales.customer_id', $customerIds);
                 }
-                if ($request->filled('date_from')) {
+                if ($applyQueryDates && $request->filled('date_from')) {
                     $extraQuery->where(function ($q) use ($request) {
                         $q->whereDate('sales.sale_date', '>=', $request->date_from)
                           ->orWhere(function ($q2) use ($request) {
@@ -356,7 +531,7 @@ class ReportController extends Controller
                           });
                     });
                 }
-                if ($request->filled('date_to')) {
+                if ($applyQueryDates && $request->filled('date_to')) {
                     $extraQuery->where(function ($q) use ($request) {
                         $q->whereDate('sales.sale_date', '<=', $request->date_to)
                           ->orWhere(function ($q2) use ($request) {
@@ -604,7 +779,7 @@ class ReportController extends Controller
             'customers' => DB::table('customers')->select('id', 'name', 'phone', 'email')->orderBy('name')->get(),
         ];
 
-        return view('reports.gst', array_merge($lookups, compact(
+        return array_merge($lookups, compact(
             'activeTab',
             'defaultProjectId',
             'gstReportEntries',
@@ -612,7 +787,7 @@ class ReportController extends Controller
             'gstStats',
             'sectionStats',
             'hsnSummary'
-        )));
+        ));
     }
 
     public function activityStatements(Request $request): View
@@ -4867,6 +5042,90 @@ class ReportController extends Controller
 
     public function balanceSheet(Request $request): View
     {
+        return view('reports.balance-sheet', $this->buildBalanceSheetData($request));
+    }
+
+    public function exportBalanceSheetPdf(Request $request, PdfExportService $pdf): Response
+    {
+        $rawPayload = (string) $request->input('payload', '{}');
+        $payload = json_decode($rawPayload, true);
+        if (!is_array($payload)) {
+            $payload = [];
+        }
+
+        $filterRequest = new Request(array_merge($request->all(), [
+            'project_id' => $payload['project_id'] ?? $request->input('project_id'),
+            'financial_year' => $payload['financial_year'] ?? $request->input('financial_year'),
+            'date_as_on' => $payload['date_as_on'] ?? $request->input('date_as_on'),
+            'hide_zero' => $payload['hide_zero'] ?? $request->boolean('hide_zero', false),
+        ]));
+
+        $data = $this->buildBalanceSheetData($filterRequest);
+        $bs = $data['balanceSheetData'];
+        $hideZero = filter_var($payload['hide_zero'] ?? $request->boolean('hide_zero', false), FILTER_VALIDATE_BOOLEAN);
+        $search = strtolower(trim((string) ($payload['search'] ?? $request->input('search', ''))));
+
+        if ($hideZero || $search !== '') {
+            $filterSection = static function (array $rows) use ($hideZero, $search): array {
+                return array_values(array_filter($rows, static function ($item) use ($hideZero, $search): bool {
+                    if ($hideZero && abs((float) ($item['amount'] ?? 0)) <= 0.0) {
+                        return false;
+                    }
+                    if ($search !== '') {
+                        $haystack = strtolower((string) ($item['name'] ?? '') . ' ' . (string) ($item['code'] ?? ''));
+                        if (!str_contains($haystack, $search)) {
+                            return false;
+                        }
+                    }
+                    return true;
+                }));
+            };
+
+            $bs['current_assets'] = $filterSection($bs['current_assets'] ?? []);
+            $bs['fixed_assets'] = $filterSection($bs['fixed_assets'] ?? []);
+            $bs['current_liabilities'] = $filterSection($bs['current_liabilities'] ?? []);
+            $bs['long_term_liabilities'] = $filterSection($bs['long_term_liabilities'] ?? []);
+            $bs['equity'] = $filterSection($bs['equity'] ?? []);
+        }
+
+        $projectId = trim((string) ($payload['project_id'] ?? $request->input('project_id', '')));
+        $project = ($projectId !== '' && $projectId !== 'all')
+            ? Project::find((int) $projectId)
+            : null;
+        $projectName = $project?->name ?? 'All Projects';
+
+        $slugPrefix = $project
+            ? trim((string) preg_replace('/[^A-Za-z0-9]+/', '_', trim($project->name)), '_')
+            : 'All_Projects';
+        $filename = ($slugPrefix ?: 'All_Projects') . '_Balance_Sheet_' . now('Asia/Kolkata')->format('Y-m-d') . '.pdf';
+
+        return $pdf->streamView(
+            'pdf.balance_sheet_register',
+            [
+                'balanceSheetData' => $bs,
+                'project' => $project,
+                'projectName' => $projectName,
+                'reportTitle' => 'BALANCE SHEET',
+            ],
+            $filename,
+            [
+                'format' => 'A4-L',
+                'margin_left' => 7,
+                'margin_right' => 7,
+                'margin_top' => 34,
+                'margin_bottom' => 13,
+                'download' => $request->boolean('download'),
+            ]
+        );
+    }
+
+    /**
+     * Build shared Balance Sheet data for both interactive view and mPDF export.
+     *
+     * @return array<string, mixed>
+     */
+    private function buildBalanceSheetData(Request $request): array
+    {
         $lookups = $this->getCommonLookups($request);
         $activeTab = 'balance_sheet';
 
@@ -5306,7 +5565,7 @@ class ReportController extends Controller
             'is_balanced'     => true,
         ];
 
-        return view('reports.balance-sheet', array_merge($lookups, compact('activeTab', 'balanceSheetData', 'balanceSheetEntries', 'financialYear', 'asOnDate')));
+        return array_merge($lookups, compact('activeTab', 'balanceSheetData', 'balanceSheetEntries', 'financialYear', 'asOnDate'));
     }
 
     public function auditTrail(Request $request): View

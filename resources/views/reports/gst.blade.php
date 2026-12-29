@@ -210,8 +210,39 @@ function gstReportApp() {
                 rApp.exportCurrentTable();
             }
         },
-        printReport() {
-            window.print();
+        exportPdf() {
+            const payload = {
+                project_id: this.filters.project_id || '',
+                fy: this.filters.fy || 'All',
+                date_from: this.filters.date_from || '',
+                date_to: this.filters.date_to || '',
+                filing_period: this.filters.filing_period || '',
+                section: this.filters.section || 'all',
+                search: this.filters.search || '',
+                tab: this.tab || 'summary',
+            };
+
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = '{{ route('reports.gst_report.export_pdf') }}';
+            form.target = '_blank';
+            form.style.display = 'none';
+
+            const tokenInput = document.createElement('input');
+            tokenInput.type = 'hidden';
+            tokenInput.name = '_token';
+            tokenInput.value = document.getElementsByName('csrf-token')[0]?.getAttribute('content') || '{{ csrf_token() }}';
+            form.appendChild(tokenInput);
+
+            const payloadInput = document.createElement('input');
+            payloadInput.type = 'hidden';
+            payloadInput.name = 'payload';
+            payloadInput.value = JSON.stringify(payload);
+            form.appendChild(payloadInput);
+
+            document.body.appendChild(form);
+            form.submit();
+            document.body.removeChild(form);
         }
     };
 }
@@ -242,9 +273,14 @@ function gstReportApp() {
                 <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                 Export Payables
             </button>
-            <button type="button" @click="printReport()" class="h-[42px] px-5 py-2 bg-[#a38c29] hover:bg-[#8a7522] text-white text-xs font-extrabold rounded-xl transition-all shadow flex items-center gap-2 uppercase tracking-wider cursor-pointer">
-                <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
-                Print
+            <button type="button" @click="exportPdf()" class="h-[42px] px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold rounded-xl transition-all shadow flex items-center gap-2 uppercase tracking-wider cursor-pointer active:scale-95">
+                <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                    <polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                    <rect x="3" y="11.5" width="18" height="7.5" rx="1.5" fill="currentColor"/>
+                    <text x="12" y="17" text-anchor="middle" font-size="5.8" font-weight="900" font-family="Arial, Helvetica, sans-serif" fill="#e11d48">PDF</text>
+                </svg>
+                <span>Export PDF</span>
             </button>
         </div>
     </div>
@@ -260,7 +296,8 @@ function gstReportApp() {
                 </div>
             </div>
             <div>
-                <div class="text-base lg:text-lg font-black text-slate-900 truncate font-mono">
+                <div class="text-base lg:text-lg font-black text-slate-900 truncate font-mono cursor-help inline-block"
+                     :data-amt-words="totalTaxableSales">
                     ₹<span x-text="formatCurrency(totalTaxableSales)">{{ number_format($gstStats['total_taxable_sales'] ?? $gstStats['total_taxable'], 2) }}</span>
                 </div>
                 <span class="text-[10px] font-semibold text-slate-400 block">Taxable Value</span>
@@ -276,7 +313,8 @@ function gstReportApp() {
                 </div>
             </div>
             <div>
-                <div class="text-base lg:text-lg font-black text-emerald-600 truncate font-mono">
+                <div class="text-base lg:text-lg font-black text-emerald-600 truncate font-mono cursor-help inline-block"
+                     :data-amt-words="outputTax">
                     ₹<span x-text="formatCurrency(outputTax)">{{ number_format($gstStats['output_tax'] ?? 0, 2) }}</span>
                 </div>
                 <span class="text-[10px] font-semibold text-slate-400 block">Total GST Payable</span>
@@ -292,7 +330,8 @@ function gstReportApp() {
                 </div>
             </div>
             <div>
-                <div class="text-base lg:text-lg font-black text-purple-600 truncate font-mono">
+                <div class="text-base lg:text-lg font-black text-purple-600 truncate font-mono cursor-help inline-block"
+                     :data-amt-words="inputTax">
                     ₹<span x-text="formatCurrency(inputTax)">{{ number_format($gstStats['input_tax'] ?? 0, 2) }}</span>
                 </div>
                 <span class="text-[10px] font-semibold text-slate-400 block">Total ITC Available</span>
@@ -308,7 +347,8 @@ function gstReportApp() {
                 </div>
             </div>
             <div>
-                <div class="text-base lg:text-lg font-black text-amber-800 truncate font-mono">
+                <div class="text-base lg:text-lg font-black text-amber-800 truncate font-mono cursor-help inline-block"
+                     :data-amt-words="netPayable">
                     ₹<span x-text="formatCurrency(netPayable)">{{ number_format($gstStats['net_payable'] ?? 0, 2) }}</span>
                 </div>
                 <span class="text-[10px] font-semibold text-slate-400 block">Liability - ITC</span>
@@ -658,39 +698,39 @@ function gstReportApp() {
                             <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                             <span>Sales & Unit Bookings</span>
                         </td>
-                        <td class="px-5 py-3.5 text-right font-mono font-bold text-slate-900">₹<span x-text="formatCurrency(salesTaxable)"></span></td>
-                        <td class="px-5 py-3.5 text-right font-mono">₹<span x-text="formatCurrency(salesCgst)"></span></td>
-                        <td class="px-5 py-3.5 text-right font-mono">₹<span x-text="formatCurrency(salesSgst)"></span></td>
-                        <td class="px-5 py-3.5 text-right font-mono font-bold text-slate-900">₹<span x-text="formatCurrency(salesTax)"></span></td>
+                        <td class="px-5 py-3.5 text-right font-mono font-bold text-slate-900 cursor-help" :data-amt-words="salesTaxable">₹<span x-text="formatCurrency(salesTaxable)"></span></td>
+                        <td class="px-5 py-3.5 text-right font-mono cursor-help" :data-amt-words="salesCgst">₹<span x-text="formatCurrency(salesCgst)"></span></td>
+                        <td class="px-5 py-3.5 text-right font-mono cursor-help" :data-amt-words="salesSgst">₹<span x-text="formatCurrency(salesSgst)"></span></td>
+                        <td class="px-5 py-3.5 text-right font-mono font-bold text-slate-900 cursor-help" :data-amt-words="salesTax">₹<span x-text="formatCurrency(salesTax)"></span></td>
                     </tr>
                     <tr class="hover:bg-slate-50/60 transition-colors">
                         <td class="px-5 py-3.5 font-bold text-slate-900 flex items-center gap-2">
                             <span class="w-2.5 h-2.5 rounded-full bg-[#a38c29]"></span>
                             <span>Custom Alterations / Extra Works</span>
                         </td>
-                        <td class="px-5 py-3.5 text-right font-mono font-bold text-slate-900">₹<span x-text="formatCurrency(extraWorksTaxable)"></span></td>
-                        <td class="px-5 py-3.5 text-right font-mono">₹<span x-text="formatCurrency(extraWorksCgst)"></span></td>
-                        <td class="px-5 py-3.5 text-right font-mono">₹<span x-text="formatCurrency(extraWorksSgst)"></span></td>
-                        <td class="px-5 py-3.5 text-right font-mono font-bold text-slate-900">₹<span x-text="formatCurrency(extraWorksTax)"></span></td>
+                        <td class="px-5 py-3.5 text-right font-mono font-bold text-slate-900 cursor-help" :data-amt-words="extraWorksTaxable">₹<span x-text="formatCurrency(extraWorksTaxable)"></span></td>
+                        <td class="px-5 py-3.5 text-right font-mono cursor-help" :data-amt-words="extraWorksCgst">₹<span x-text="formatCurrency(extraWorksCgst)"></span></td>
+                        <td class="px-5 py-3.5 text-right font-mono cursor-help" :data-amt-words="extraWorksSgst">₹<span x-text="formatCurrency(extraWorksSgst)"></span></td>
+                        <td class="px-5 py-3.5 text-right font-mono font-bold text-slate-900 cursor-help" :data-amt-words="extraWorksTax">₹<span x-text="formatCurrency(extraWorksTax)"></span></td>
                     </tr>
                     <tr x-show="interTaxable > 0 || totalIgst > 0" class="hover:bg-slate-50/60 transition-colors">
                         <td class="px-5 py-3.5 font-bold text-slate-900 flex items-center gap-2">
                             <span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>
                             <span>Inter-State (IGST)</span>
                         </td>
-                        <td class="px-5 py-3.5 text-right font-mono font-bold text-slate-900">₹<span x-text="formatCurrency(interTaxable)"></span></td>
-                        <td class="px-5 py-3.5 text-right font-mono text-slate-400">0.00</td>
-                        <td class="px-5 py-3.5 text-right font-mono text-slate-400">0.00</td>
-                        <td class="px-5 py-3.5 text-right font-mono font-bold text-slate-900">₹<span x-text="formatCurrency(totalIgst)"></span></td>
+                        <td class="px-5 py-3.5 text-right font-mono font-bold text-slate-900 cursor-help" :data-amt-words="interTaxable">₹<span x-text="formatCurrency(interTaxable)"></span></td>
+                        <td class="px-5 py-3.5 text-right font-mono text-slate-400 cursor-help" data-amt-words="0">0.00</td>
+                        <td class="px-5 py-3.5 text-right font-mono text-slate-400 cursor-help" data-amt-words="0">0.00</td>
+                        <td class="px-5 py-3.5 text-right font-mono font-bold text-slate-900 cursor-help" :data-amt-words="totalIgst">₹<span x-text="formatCurrency(totalIgst)"></span></td>
                     </tr>
                 </tbody>
                 <tfoot>
                     <tr class="bg-amber-50/80 border-t-2 border-[#a38c29] font-black text-slate-900 text-xs">
                         <td class="px-5 py-3.5 uppercase">Total</td>
-                        <td class="px-5 py-3.5 text-right font-mono">₹<span x-text="formatCurrency(totalTaxableSales)">{{ number_format($gstStats['total_taxable_sales'] ?? $gstStats['total_taxable'], 2) }}</span></td>
-                        <td class="px-5 py-3.5 text-right font-mono">₹<span x-text="formatCurrency(totalCgst)">{{ number_format($gstStats['total_cgst'] ?? 0, 2) }}</span></td>
-                        <td class="px-5 py-3.5 text-right font-mono">₹<span x-text="formatCurrency(totalSgst)">{{ number_format($gstStats['total_sgst'] ?? 0, 2) }}</span></td>
-                        <td class="px-5 py-3.5 text-right font-mono text-[#a38c29] text-sm">₹<span x-text="formatCurrency(outputTax)">{{ number_format($gstStats['output_tax'] ?? 0, 2) }}</span></td>
+                        <td class="px-5 py-3.5 text-right font-mono cursor-help" :data-amt-words="totalTaxableSales">₹<span x-text="formatCurrency(totalTaxableSales)">{{ number_format($gstStats['total_taxable_sales'] ?? $gstStats['total_taxable'], 2) }}</span></td>
+                        <td class="px-5 py-3.5 text-right font-mono cursor-help" :data-amt-words="totalCgst">₹<span x-text="formatCurrency(totalCgst)">{{ number_format($gstStats['total_cgst'] ?? 0, 2) }}</span></td>
+                        <td class="px-5 py-3.5 text-right font-mono cursor-help" :data-amt-words="totalSgst">₹<span x-text="formatCurrency(totalSgst)">{{ number_format($gstStats['total_sgst'] ?? 0, 2) }}</span></td>
+                        <td class="px-5 py-3.5 text-right font-mono text-[#a38c29] text-sm cursor-help" :data-amt-words="outputTax">₹<span x-text="formatCurrency(outputTax)">{{ number_format($gstStats['output_tax'] ?? 0, 2) }}</span></td>
                     </tr>
                 </tfoot>
             </table>
@@ -720,10 +760,10 @@ function gstReportApp() {
                             <td class="px-4 py-2.5 font-bold text-slate-900" x-text="row.invoice_number || 'N/A'"></td>
                             <td class="px-4 py-2.5 text-center text-slate-500" x-text="row.date || ''"></td>
                             <td class="px-4 py-2.5 font-sans font-bold text-slate-900" x-text="row.entity_name || row.customer_name || 'N/A'"></td>
-                            <td class="px-4 py-2.5 text-right font-bold text-slate-900" x-text="'₹' + formatCurrency(row.taxable_value)"></td>
+                            <td class="px-4 py-2.5 text-right font-bold text-slate-900 cursor-help" :data-amt-words="row.taxable_value" x-text="'₹' + formatCurrency(row.taxable_value)"></td>
                             <td class="px-4 py-2.5 text-center font-bold text-[#a38c29]" x-text="formatNumber(row.gst_rate) + '%'"></td>
-                            <td class="px-4 py-2.5 text-right font-bold text-[#a38c29]" x-text="'₹' + formatCurrency(row.total_tax)"></td>
-                            <td class="px-4 py-2.5 text-right font-bold text-slate-900" x-text="'₹' + formatCurrency(row.grand_total)"></td>
+                            <td class="px-4 py-2.5 text-right font-bold text-[#a38c29] cursor-help" :data-amt-words="row.total_tax" x-text="'₹' + formatCurrency(row.total_tax)"></td>
+                            <td class="px-4 py-2.5 text-right font-bold text-slate-900 cursor-help" :data-amt-words="row.grand_total" x-text="'₹' + formatCurrency(row.grand_total)"></td>
                         </tr>
                     </template>
                     <tr x-show="tabFilteredEntries.length === 0">
@@ -811,5 +851,6 @@ function gstReportApp() {
 </div>
 
 @include('reports.partials.script')
+@include('partials.amount-words-tooltip')
 
 </x-erp-layout>

@@ -23,10 +23,20 @@
 
             {{-- Right Action Buttons --}}
             <div class="flex items-center gap-2.5 shrink-0">
-                <button @click="exportExcel()" 
+                <button type="button" @click="exportExcel()" 
                         class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-extrabold transition-all shadow-sm hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer group active:scale-95">
                     <svg class="w-4 h-4 text-white transition-transform group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                    <span>Export to Excel</span>
+                    <span>Export Excel</span>
+                </button>
+                <button type="button" @click="exportPdf()" 
+                        class="px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-extrabold transition-all shadow-sm hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer active:scale-95">
+                    <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                        <polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                        <rect x="3" y="11.5" width="18" height="7.5" rx="1.5" fill="currentColor"/>
+                        <text x="12" y="17" text-anchor="middle" font-size="5.8" font-weight="900" font-family="Arial, Helvetica, sans-serif" fill="#e11d48">PDF</text>
+                    </svg>
+                    <span>Export PDF</span>
                 </button>
             </div>
         </div>
@@ -269,8 +279,8 @@
                                 <tr x-show="(!hideZero || {{ abs($item['amount']) > 0 ? 'true' : 'false' }}) && matchesSearch('{{ addslashes($item['name']) }} {{ $item['code'] }}')" class="hover:bg-slate-50 transition">
                                     <td class="px-4 py-2 text-slate-500 border-r border-slate-200 pl-8">{{ $item['code'] }}</td>
                                     <td class="px-4 py-2 text-slate-700 border-r border-slate-200 font-bold">{{ $item['name'] }}</td>
-                                    <td class="px-4 py-2 text-right border-r border-slate-200 font-bold font-mono">{{ number_format($item['amount'], 2) }}</td>
-                                    <td class="px-4 py-2 text-right font-mono {{ $loop->last ? 'font-bold text-blue-700' : '' }}">
+                                    <td class="px-4 py-2 text-right border-r border-slate-200 font-bold font-mono cursor-help" data-amt-words="{{ (float)$item['amount'] }}">{{ number_format($item['amount'], 2) }}</td>
+                                    <td class="px-4 py-2 text-right font-mono {{ $loop->last ? 'font-bold text-blue-700 cursor-help' : '' }}" @if($loop->last) data-amt-words="{{ (float)$balanceSheetData['total_current_assets'] }}" @endif>
                                         {{ $loop->last ? number_format($balanceSheetData['total_current_assets'], 2) : '' }}
                                     </td>
                                 </tr>
@@ -279,7 +289,7 @@
                                     <td class="px-4 py-2.5 text-emerald-800 border-r border-emerald-200 uppercase">SUBTOTAL</td>
                                     <td class="px-4 py-2.5 text-emerald-800 border-r border-emerald-200 uppercase tracking-wider">Total Current Assets</td>
                                     <td class="px-4 py-2.5 text-right border-r border-emerald-200 font-mono"></td>
-                                    <td class="px-4 py-2.5 text-right text-emerald-800 font-mono">{{ number_format($balanceSheetData['total_current_assets'], 2) }}</td>
+                                    <td class="px-4 py-2.5 text-right text-emerald-800 font-mono cursor-help" data-amt-words="{{ (float)$balanceSheetData['total_current_assets'] }}">{{ number_format($balanceSheetData['total_current_assets'], 2) }}</td>
                                 </tr>
 
                                 {{-- 1200 NON-CURRENT / FIXED ASSETS --}}
@@ -291,10 +301,10 @@
                                 <tr x-show="(!hideZero || {{ abs($item['amount']) > 0 ? 'true' : 'false' }}) && matchesSearch('{{ addslashes($item['name']) }} {{ $item['code'] }}')" class="hover:bg-slate-50 transition">
                                     <td class="px-4 py-2 text-slate-500 border-r border-slate-200 pl-8">{{ $item['code'] }}</td>
                                     <td class="px-4 py-2 text-slate-700 border-r border-slate-200 font-bold">{{ $item['name'] }}</td>
-                                    <td class="px-4 py-2 text-right border-r border-slate-200 font-bold font-mono {{ $item['amount'] < 0 ? 'text-rose-600' : '' }}">
+                                    <td class="px-4 py-2 text-right border-r border-slate-200 font-bold font-mono cursor-help {{ $item['amount'] < 0 ? 'text-rose-600' : '' }}" data-amt-words="{{ (float)$item['amount'] }}">
                                         {{ $item['amount'] < 0 ? '('.number_format(abs($item['amount']), 2).')' : number_format($item['amount'], 2) }}
                                     </td>
-                                    <td class="px-4 py-2 text-right font-mono {{ $loop->last ? 'font-bold text-blue-700' : '' }}">
+                                    <td class="px-4 py-2 text-right font-mono {{ $loop->last ? 'font-bold text-blue-700 cursor-help' : '' }}" @if($loop->last) data-amt-words="{{ (float)$balanceSheetData['total_fixed_assets'] }}" @endif>
                                         {{ $loop->last ? number_format($balanceSheetData['total_fixed_assets'], 2) : '' }}
                                     </td>
                                 </tr>
@@ -303,7 +313,7 @@
                                     <td class="px-4 py-2.5 text-emerald-800 border-r border-emerald-200 uppercase">SUBTOTAL</td>
                                     <td class="px-4 py-2.5 text-emerald-800 border-r border-emerald-200 uppercase tracking-wider">Total Non-Current / Fixed Assets</td>
                                     <td class="px-4 py-2.5 text-right border-r border-emerald-200 font-mono"></td>
-                                    <td class="px-4 py-2.5 text-right text-emerald-800 font-mono">{{ number_format($balanceSheetData['total_fixed_assets'], 2) }}</td>
+                                    <td class="px-4 py-2.5 text-right text-emerald-800 font-mono cursor-help" data-amt-words="{{ (float)$balanceSheetData['total_fixed_assets'] }}">{{ number_format($balanceSheetData['total_fixed_assets'], 2) }}</td>
                                 </tr>
 
                             </tbody>
@@ -316,7 +326,7 @@
                             <span class="text-indigo-600 mr-2">TOTAL (A)</span>
                             <span>TOTAL ASSETS</span>
                         </div>
-                        <span class="font-mono text-indigo-700 text-sm">{{ number_format($balanceSheetData['total_assets'], 2) }}</span>
+                        <span class="font-mono text-indigo-700 text-sm cursor-help" data-amt-words="{{ (float)$balanceSheetData['total_assets'] }}">{{ number_format($balanceSheetData['total_assets'], 2) }}</span>
                     </div>
                 </div>
 
@@ -352,8 +362,8 @@
                                 <tr x-show="(!hideZero || {{ abs($item['amount']) > 0 ? 'true' : 'false' }}) && matchesSearch('{{ addslashes($item['name']) }} {{ $item['code'] }}')" class="hover:bg-slate-50 transition">
                                     <td class="px-4 py-2 text-slate-500 border-r border-slate-200 pl-8">{{ $item['code'] }}</td>
                                     <td class="px-4 py-2 text-slate-700 border-r border-slate-200 font-bold">{{ $item['name'] }}</td>
-                                    <td class="px-4 py-2 text-right border-r border-slate-200 font-bold font-mono">{{ number_format($item['amount'], 2) }}</td>
-                                    <td class="px-4 py-2 text-right font-mono {{ $loop->last ? 'font-bold text-rose-700' : '' }}">
+                                    <td class="px-4 py-2 text-right border-r border-slate-200 font-bold font-mono cursor-help" data-amt-words="{{ (float)$item['amount'] }}">{{ number_format($item['amount'], 2) }}</td>
+                                    <td class="px-4 py-2 text-right font-mono {{ $loop->last ? 'font-bold text-rose-700 cursor-help' : '' }}" @if($loop->last) data-amt-words="{{ (float)$balanceSheetData['total_current_liabilities'] }}" @endif>
                                         {{ $loop->last ? number_format($balanceSheetData['total_current_liabilities'], 2) : '' }}
                                     </td>
                                 </tr>
@@ -362,7 +372,7 @@
                                     <td class="px-4 py-2.5 text-rose-800 border-r border-rose-200 uppercase">SUBTOTAL</td>
                                     <td class="px-4 py-2.5 text-rose-800 border-r border-rose-200 uppercase tracking-wider">Total Current Liabilities</td>
                                     <td class="px-4 py-2.5 text-right border-r border-rose-200 font-mono"></td>
-                                    <td class="px-4 py-2.5 text-right text-rose-800 font-mono">{{ number_format($balanceSheetData['total_current_liabilities'], 2) }}</td>
+                                    <td class="px-4 py-2.5 text-right text-rose-800 font-mono cursor-help" data-amt-words="{{ (float)$balanceSheetData['total_current_liabilities'] }}">{{ number_format($balanceSheetData['total_current_liabilities'], 2) }}</td>
                                 </tr>
 
                                 {{-- 2200 NON-CURRENT / LONG-TERM LIABILITIES --}}
@@ -374,8 +384,8 @@
                                 <tr x-show="(!hideZero || {{ abs($item['amount']) > 0 ? 'true' : 'false' }}) && matchesSearch('{{ addslashes($item['name']) }} {{ $item['code'] }}')" class="hover:bg-slate-50 transition">
                                     <td class="px-4 py-2 text-slate-500 border-r border-slate-200 pl-8">{{ $item['code'] }}</td>
                                     <td class="px-4 py-2 text-slate-700 border-r border-slate-200 font-bold">{{ $item['name'] }}</td>
-                                    <td class="px-4 py-2 text-right border-r border-slate-200 font-bold font-mono">{{ number_format($item['amount'], 2) }}</td>
-                                    <td class="px-4 py-2 text-right font-mono {{ $loop->last ? 'font-bold text-rose-700' : '' }}">
+                                    <td class="px-4 py-2 text-right border-r border-slate-200 font-bold font-mono cursor-help" data-amt-words="{{ (float)$item['amount'] }}">{{ number_format($item['amount'], 2) }}</td>
+                                    <td class="px-4 py-2 text-right font-mono {{ $loop->last ? 'font-bold text-rose-700 cursor-help' : '' }}" @if($loop->last) data-amt-words="{{ (float)$balanceSheetData['total_long_term_liabilities'] }}" @endif>
                                         {{ $loop->last ? number_format($balanceSheetData['total_long_term_liabilities'], 2) : '' }}
                                     </td>
                                 </tr>
@@ -384,13 +394,13 @@
                                     <td class="px-4 py-2.5 text-rose-800 border-r border-rose-200 uppercase">SUBTOTAL</td>
                                     <td class="px-4 py-2.5 text-rose-800 border-r border-rose-200 uppercase tracking-wider">Total Long-Term Liabilities</td>
                                     <td class="px-4 py-2.5 text-right border-r border-rose-200 font-mono"></td>
-                                    <td class="px-4 py-2.5 text-right text-rose-800 font-mono">{{ number_format($balanceSheetData['total_long_term_liabilities'], 2) }}</td>
+                                    <td class="px-4 py-2.5 text-right text-rose-800 font-mono cursor-help" data-amt-words="{{ (float)$balanceSheetData['total_long_term_liabilities'] }}">{{ number_format($balanceSheetData['total_long_term_liabilities'], 2) }}</td>
                                 </tr>
                                 <tr class="bg-rose-100/60 font-black text-rose-950 uppercase border-b border-rose-200">
                                     <td class="px-4 py-2.5 text-rose-700 border-r border-rose-200">TOTAL (B)</td>
                                     <td class="px-4 py-2.5 border-r border-rose-200 uppercase tracking-wider">TOTAL LIABILITIES</td>
                                     <td class="px-4 py-2.5 text-right border-r border-rose-200 font-mono"></td>
-                                    <td class="px-4 py-2.5 text-right text-rose-900 font-mono">{{ number_format($balanceSheetData['total_liabilities'], 2) }}</td>
+                                    <td class="px-4 py-2.5 text-right text-rose-900 font-mono cursor-help" data-amt-words="{{ (float)$balanceSheetData['total_liabilities'] }}">{{ number_format($balanceSheetData['total_liabilities'], 2) }}</td>
                                 </tr>
 
                                 {{-- 3000 EQUITY & PARTNER CAPITAL --}}
@@ -402,10 +412,10 @@
                                 <tr x-show="(!hideZero || {{ abs($item['amount']) > 0 ? 'true' : 'false' }}) && matchesSearch('{{ addslashes($item['name']) }} {{ $item['code'] }}')" class="hover:bg-slate-50 transition">
                                     <td class="px-4 py-2 text-slate-500 border-r border-slate-200 pl-8">{{ $item['code'] }}</td>
                                     <td class="px-4 py-2 text-slate-700 border-r border-slate-200 font-bold">{{ $item['name'] }}</td>
-                                    <td class="px-4 py-2 text-right border-r border-slate-200 font-bold font-mono {{ $item['amount'] < 0 ? 'text-rose-600' : '' }}">
+                                    <td class="px-4 py-2 text-right border-r border-slate-200 font-bold font-mono cursor-help {{ $item['amount'] < 0 ? 'text-rose-600' : '' }}" data-amt-words="{{ (float)$item['amount'] }}">
                                         {{ $item['amount'] < 0 ? '('.number_format(abs($item['amount']), 2).')' : number_format($item['amount'], 2) }}
                                     </td>
-                                    <td class="px-4 py-2 text-right font-mono {{ $loop->last ? 'font-bold text-purple-700' : '' }}">
+                                    <td class="px-4 py-2 text-right font-mono {{ $loop->last ? 'font-bold text-purple-700 cursor-help' : '' }}" @if($loop->last) data-amt-words="{{ (float)$balanceSheetData['total_equity'] }}" @endif>
                                         {{ $loop->last ? number_format($balanceSheetData['total_equity'], 2) : '' }}
                                     </td>
                                 </tr>
@@ -414,7 +424,7 @@
                                     <td class="px-4 py-2.5 text-purple-800 border-r border-purple-200 uppercase">TOTAL (C)</td>
                                     <td class="px-4 py-2.5 text-purple-800 border-r border-purple-200 uppercase tracking-wider">Total Equity & Owners' Reserves</td>
                                     <td class="px-4 py-2.5 text-right border-r border-purple-200 font-mono"></td>
-                                    <td class="px-4 py-2.5 text-right text-purple-800 font-mono">{{ number_format($balanceSheetData['total_equity'], 2) }}</td>
+                                    <td class="px-4 py-2.5 text-right text-purple-800 font-mono cursor-help" data-amt-words="{{ (float)$balanceSheetData['total_equity'] }}">{{ number_format($balanceSheetData['total_equity'], 2) }}</td>
                                 </tr>
 
                             </tbody>
@@ -427,7 +437,7 @@
                             <span class="text-indigo-600 mr-2">CHECK</span>
                             <span>TOTAL LIABILITIES & EQUITY (B + C)</span>
                         </div>
-                        <span class="font-mono text-indigo-700 text-sm">{{ number_format($balanceSheetData['total_liabilities_equity'], 2) }}</span>
+                        <span class="font-mono text-indigo-700 text-sm cursor-help" data-amt-words="{{ (float)$balanceSheetData['total_liabilities_equity'] }}">{{ number_format($balanceSheetData['total_liabilities_equity'], 2) }}</span>
                     </div>
                 </div>
 
@@ -442,24 +452,24 @@
                     <div class="space-y-2 text-xs font-bold text-slate-700 font-mono">
                         <div class="flex justify-between border-b border-slate-100 pb-1">
                             <span class="font-sans font-semibold text-slate-600">Total Assets</span>
-                            <span class="text-slate-900">Rs. {{ number_format($balanceSheetData['total_assets'], 2) }}</span>
+                            <span class="text-slate-900 cursor-help" data-amt-words="{{ (float)$balanceSheetData['total_assets'] }}">Rs. {{ number_format($balanceSheetData['total_assets'], 2) }}</span>
                         </div>
                         <div class="flex justify-between border-b border-slate-100 pb-1">
                             <span class="font-sans font-semibold text-slate-600">Total Liabilities</span>
-                            <span class="text-slate-900">Rs. {{ number_format($balanceSheetData['total_liabilities'], 2) }}</span>
+                            <span class="text-slate-900 cursor-help" data-amt-words="{{ (float)$balanceSheetData['total_liabilities'] }}">Rs. {{ number_format($balanceSheetData['total_liabilities'], 2) }}</span>
                         </div>
                         <div class="flex justify-between border-b border-slate-100 pb-1">
                             <span class="font-sans font-semibold text-slate-600">Total Equity</span>
-                            <span class="text-slate-900">Rs. {{ number_format($balanceSheetData['total_equity'], 2) }}</span>
+                            <span class="text-slate-900 cursor-help" data-amt-words="{{ (float)$balanceSheetData['total_equity'] }}">Rs. {{ number_format($balanceSheetData['total_equity'], 2) }}</span>
                         </div>
                         <div class="flex justify-between border-b border-slate-100 pb-1">
                             <span class="font-sans font-semibold text-slate-600">Working Capital (CA − CL)</span>
-                            <span class="text-slate-900">Rs. {{ number_format($balanceSheetData['working_capital'], 2) }}</span>
+                            <span class="text-slate-900 cursor-help" data-amt-words="{{ (float)$balanceSheetData['working_capital'] }}">Rs. {{ number_format($balanceSheetData['working_capital'], 2) }}</span>
                         </div>
                         @if(!empty($balanceSheetData['has_historical']))
                         <div class="flex justify-between border-b border-slate-100 pb-1 text-amber-800">
                             <span class="font-sans font-semibold">Net Capital Employed (Tally Total)</span>
-                            <span>Rs. {{ number_format($balanceSheetData['net_capital_employed'], 2) }}</span>
+                            <span class="cursor-help" data-amt-words="{{ (float)$balanceSheetData['net_capital_employed'] }}">Rs. {{ number_format($balanceSheetData['net_capital_employed'], 2) }}</span>
                         </div>
                         @endif
                     </div>
@@ -511,97 +521,117 @@
         </div>
         </div>
 
-        {{-- ── HIDDEN EXCEL EXPORT TABLE ── --}}
+        {{-- ── HIDDEN EXCEL EXPORT TABLE (PAYMENT RELEASE REPORT GENERAL THEME) ── --}}
+        @php
+            $companyHeaderBase = 'TABASCO HINDUSTAN INFRA DEVELOPERS PVT. LTD.';
+            $rawProjUpper = strtoupper(trim((string) ($selectedBsProjName ?? '')));
+            $isDuplicateOrAll = ($rawProjUpper === '' || $rawProjUpper === 'ALL PROJECTS' || str_contains($companyHeaderBase, $rawProjUpper));
+            $excelTitleLine = $isDuplicateOrAll
+                ? ($companyHeaderBase . ' - BALANCE SHEET (STATEMENT OF FINANCIAL POSITION)')
+                : ($companyHeaderBase . ' - ' . $rawProjUpper . ' - BALANCE SHEET');
+            $excelScopeLabel = $rawProjUpper !== '' ? $selectedBsProjName : 'All Projects';
+            $excelAsOnLabel = !empty($balanceSheetData['as_on_date'])
+                ? \Carbon\Carbon::parse($balanceSheetData['as_on_date'])->format('d M Y')
+                : (!empty($balanceSheetData['financial_year']) && $balanceSheetData['financial_year'] !== 'All' ? 'FY ' . $balanceSheetData['financial_year'] : 'All Dates');
+        @endphp
         <div class="hidden" style="display: none;">
             <table id="balanceSheetExcelTable" border="1" style="border-collapse: collapse; font-family: 'Calibri', 'Aptos', sans-serif; font-size: 10pt;">
                 <colgroup>
                     <col width="140" style="width: 105pt;" />
-                    <col width="320" style="width: 240pt;" />
-                    <col width="160" style="width: 120pt;" />
-                    <col width="180" style="width: 135pt;" />
+                    <col width="340" style="width: 255pt;" />
+                    <col width="170" style="width: 128pt;" />
+                    <col width="190" style="width: 142pt;" />
                 </colgroup>
                 <thead>
-                    <tr height="45" style="height: 45pt;">
-                        <th colspan="4" bgcolor="#534E47" style="background-color: #534E47; color: #ffffff; font-weight: bold; font-size: 14pt; text-align: center; vertical-align: middle;">
-                            HINDUSTAN ERP: BALANCE SHEET (STATEMENT OF FINANCIAL POSITION)
+                    <tr height="14" style="height: 14pt;" data-bs-spacer="1"><td colspan="4"></td></tr>
+                    <tr height="36" style="height: 32pt;" data-bs-dark-border="1">
+                        <th colspan="4" bgcolor="#2C3E50" style="background-color: #2C3E50; color: #ffffff; font-weight: bold; font-size: 13pt; text-align: center; vertical-align: middle;">
+                            {{ $excelTitleLine }}
                         </th>
                     </tr>
-                    <tr height="30" style="height: 30pt;">
-                        <th colspan="4" bgcolor="#534E47" style="background-color: #534E47; color: #ffffff; font-weight: bold; font-size: 10pt; text-align: center; vertical-align: middle;">
-                            ASSETS
+                    <tr height="25" style="height: 22pt;" data-bs-dark-border="1">
+                        <th colspan="4" bgcolor="#007398" style="background-color: #007398; color: #ffffff; font-weight: bold; font-size: 10pt; text-align: center; vertical-align: middle;">
+                            Statement of Financial Position | Scope: {{ $excelScopeLabel }} | As On: {{ $excelAsOnLabel }} | Generated On: {{ date('d M Y, h:i A') }}
                         </th>
                     </tr>
-                    <tr height="35" style="height: 35pt;">
-                        <th bgcolor="#534E47" style="background-color: #534E47; color: #ffffff; font-weight: bold; font-size: 8.5pt; text-align: center;">ACCOUNT CODE / CATEGORY</th>
-                        <th bgcolor="#534E47" style="background-color: #534E47; color: #ffffff; font-weight: bold; font-size: 8.5pt; text-align: center;">DESCRIPTION / ACCOUNT HEAD</th>
-                        <th bgcolor="#534E47" style="background-color: #534E47; color: #ffffff; font-weight: bold; font-size: 8.5pt; text-align: center;">AMOUNT (RS.)</th>
-                        <th bgcolor="#534E47" style="background-color: #534E47; color: #ffffff; font-weight: bold; font-size: 8.5pt; text-align: center;">TOTAL GROUP AMOUNT (RS.)</th>
+                    <tr height="10" style="height: 10pt;" data-bs-spacer="1"><td colspan="4"></td></tr>
+                    <tr height="28" style="height: 26pt;" data-bs-dark-border="1">
+                        <th bgcolor="#34495E" style="background-color: #34495E; color: #ffffff; font-weight: bold; font-size: 10pt; text-align: center;">ACCOUNT CODE</th>
+                        <th bgcolor="#34495E" style="background-color: #34495E; color: #ffffff; font-weight: bold; font-size: 10pt; text-align: left;">DESCRIPTION / ACCOUNT HEAD</th>
+                        <th bgcolor="#34495E" style="background-color: #34495E; color: #ffffff; font-weight: bold; font-size: 10pt; text-align: right;">AMOUNT (₹)</th>
+                        <th bgcolor="#34495E" style="background-color: #34495E; color: #ffffff; font-weight: bold; font-size: 10pt; text-align: right;">TOTAL GROUP AMOUNT (₹)</th>
                     </tr>
                 </thead>
                 <tbody>
-                    <tr height="25" style="height: 25pt;"><td style="font-weight: bold; color: #059669;">1000</td><td colspan="3" style="font-weight: bold; color: #059669;">ASSETS</td></tr>
-                    <tr height="25" style="height: 25pt;"><td style="font-weight: bold; color: #1d4ed8;">1100</td><td colspan="3" style="font-weight: bold; color: #1d4ed8;">CURRENT ASSETS</td></tr>
+                    <tr height="23" style="height: 23pt;" data-bs-meta="1"><td bgcolor="#FDF8EE" style="background-color: #FDF8EE; font-weight: bold; color: #854D0E; text-align: center;">1000</td><td colspan="3" bgcolor="#FDF8EE" style="background-color: #FDF8EE; font-weight: bold; color: #854D0E;">ASSETS</td></tr>
+                    <tr height="22" style="height: 22pt;" data-bs-dark-border="1"><td bgcolor="#475569" style="background-color: #475569; font-weight: bold; color: #FFFFFF; text-align: center;">1100</td><td colspan="3" bgcolor="#475569" style="background-color: #475569; font-weight: bold; color: #FFFFFF;">CURRENT ASSETS</td></tr>
                     @foreach($balanceSheetData['current_assets'] as $idx => $item)
-                    <tr height="24" style="height: 24pt;">
-                        <td>{{ $item['code'] }}</td>
-                        <td>{{ $item['name'] }}</td>
-                        <td style="text-align: right; mso-number-format: '\#\,\#\#0\.00';">{{ $item['amount'] }}</td>
-                        <td style="text-align: right; font-weight: bold; mso-number-format: '\#\,\#\#0\.00';">{{ $loop->last ? $balanceSheetData['total_current_assets'] : '' }}</td>
+                    <tr height="23" style="height: 23pt;" data-bs-row="1" data-bs-code="{{ $item['code'] }}" data-bs-name="{{ $item['name'] }}" data-bs-amt="{{ (float)$item['amount'] }}">
+                        <td bgcolor="{{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}" style="background-color: {{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}; text-align: center; color: #475569;">{{ $item['code'] }}</td>
+                        <td bgcolor="{{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}" style="background-color: {{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}; font-weight: bold; color: #0F172A;">{{ $item['name'] }}</td>
+                        <td bgcolor="{{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}" style="background-color: {{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}; text-align: right; color: {{ $item['amount'] < 0 ? '#B91C1C' : '#1E40AF' }}; mso-number-format: '\#\,\#\#0\.00';">{{ $item['amount'] }}</td>
+                        <td bgcolor="{{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}" style="background-color: {{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}; text-align: right; font-weight: bold; color: #047857; mso-number-format: '\#\,\#\#0\.00';">{{ $loop->last ? $balanceSheetData['total_current_assets'] : '' }}</td>
                     </tr>
                     @endforeach
-                    <tr height="28" style="height: 28pt; background-color: #d1fae5;"><td bgcolor="#d1fae5" style="font-weight: bold; color: #065f46;">SUBTOTAL</td><td bgcolor="#d1fae5" style="font-weight: bold; color: #065f46;">Total Current Assets</td><td></td><td bgcolor="#d1fae5" style="text-align: right; font-weight: bold; color: #065f46; mso-number-format: '\#\,\#\#0\.00';">{{ $balanceSheetData['total_current_assets'] }}</td></tr>
-                    <tr height="25" style="height: 25pt;"><td style="font-weight: bold; color: #1d4ed8;">1200</td><td colspan="3" style="font-weight: bold; color: #1d4ed8;">NON-CURRENT / FIXED ASSETS</td></tr>
+                    <tr height="25" style="height: 25pt;" data-bs-meta="1"><td bgcolor="#FDF8EE" style="background-color: #FDF8EE; font-weight: bold; color: #854D0E; text-align: center;">SUBTOTAL</td><td bgcolor="#FDF8EE" style="background-color: #FDF8EE; font-weight: bold; color: #854D0E;">Total Current Assets</td><td bgcolor="#FDF8EE" style="background-color: #FDF8EE;"></td><td bgcolor="#FDF8EE" style="background-color: #FDF8EE; text-align: right; font-weight: bold; color: #854D0E; mso-number-format: '\#\,\#\#0\.00';">{{ $balanceSheetData['total_current_assets'] }}</td></tr>
+                    <tr height="22" style="height: 22pt;" data-bs-dark-border="1"><td bgcolor="#475569" style="background-color: #475569; font-weight: bold; color: #FFFFFF; text-align: center;">1200</td><td colspan="3" bgcolor="#475569" style="background-color: #475569; font-weight: bold; color: #FFFFFF;">NON-CURRENT / FIXED ASSETS</td></tr>
                     @foreach($balanceSheetData['fixed_assets'] as $idx => $item)
-                    <tr height="24" style="height: 24pt;">
-                        <td>{{ $item['code'] }}</td>
-                        <td>{{ $item['name'] }}</td>
-                        <td style="text-align: right; mso-number-format: '\#\,\#\#0\.00'; {{ $item['amount'] < 0 ? 'color: #e11d48;' : '' }}">{{ $item['amount'] }}</td>
-                        <td style="text-align: right; font-weight: bold; mso-number-format: '\#\,\#\#0\.00';">{{ $loop->last ? $balanceSheetData['total_fixed_assets'] : '' }}</td>
+                    <tr height="23" style="height: 23pt;" data-bs-row="1" data-bs-code="{{ $item['code'] }}" data-bs-name="{{ $item['name'] }}" data-bs-amt="{{ (float)$item['amount'] }}">
+                        <td bgcolor="{{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}" style="background-color: {{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}; text-align: center; color: #475569;">{{ $item['code'] }}</td>
+                        <td bgcolor="{{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}" style="background-color: {{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}; font-weight: bold; color: #0F172A;">{{ $item['name'] }}</td>
+                        <td bgcolor="{{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}" style="background-color: {{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}; text-align: right; color: {{ $item['amount'] < 0 ? '#B91C1C' : '#1E40AF' }}; mso-number-format: '\#\,\#\#0\.00';">{{ $item['amount'] }}</td>
+                        <td bgcolor="{{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}" style="background-color: {{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}; text-align: right; font-weight: bold; color: #047857; mso-number-format: '\#\,\#\#0\.00';">{{ $loop->last ? $balanceSheetData['total_fixed_assets'] : '' }}</td>
                     </tr>
                     @endforeach
-                    <tr height="28" style="height: 28pt; background-color: #d1fae5;"><td bgcolor="#d1fae5" style="font-weight: bold; color: #065f46;">SUBTOTAL</td><td bgcolor="#d1fae5" style="font-weight: bold; color: #065f46;">Total Non-Current / Fixed Assets</td><td></td><td bgcolor="#d1fae5" style="text-align: right; font-weight: bold; color: #065f46; mso-number-format: '\#\,\#\#0\.00';">{{ $balanceSheetData['total_fixed_assets'] }}</td></tr>
-                    <tr height="30" style="height: 30pt; background-color: #e0e7ff;"><td bgcolor="#e0e7ff" style="font-weight: bold; color: #3730a3;">TOTAL (A)</td><td bgcolor="#e0e7ff" style="font-weight: bold; color: #3730a3;">TOTAL ASSETS</td><td></td><td bgcolor="#e0e7ff" style="text-align: right; font-weight: bold; color: #3730a3; mso-number-format: '\#\,\#\#0\.00';">{{ $balanceSheetData['total_assets'] }}</td></tr>
+                    <tr height="25" style="height: 25pt;" data-bs-meta="1"><td bgcolor="#FDF8EE" style="background-color: #FDF8EE; font-weight: bold; color: #854D0E; text-align: center;">SUBTOTAL</td><td bgcolor="#FDF8EE" style="background-color: #FDF8EE; font-weight: bold; color: #854D0E;">Total Non-Current / Fixed Assets</td><td bgcolor="#FDF8EE" style="background-color: #FDF8EE;"></td><td bgcolor="#FDF8EE" style="background-color: #FDF8EE; text-align: right; font-weight: bold; color: #854D0E; mso-number-format: '\#\,\#\#0\.00';">{{ $balanceSheetData['total_fixed_assets'] }}</td></tr>
+                    <tr height="28" style="height: 28pt;" data-bs-dark-border="1"><td bgcolor="#2C3E50" style="background-color: #2C3E50; font-weight: bold; color: #FFFFFF; text-align: center;">TOTAL (A)</td><td bgcolor="#2C3E50" style="background-color: #2C3E50; font-weight: bold; color: #FFFFFF;">TOTAL ASSETS</td><td bgcolor="#2C3E50" style="background-color: #2C3E50;"></td><td bgcolor="#2C3E50" style="background-color: #2C3E50; text-align: right; font-weight: bold; color: #FFFFFF; mso-number-format: '\#\,\#\#0\.00';">{{ $balanceSheetData['total_assets'] }}</td></tr>
 
-                    <tr height="15" style="height: 15pt;"><td colspan="4" style="border: none;"></td></tr>
-                    <tr height="30" style="height: 30pt;">
-                        <th colspan="4" bgcolor="#534E47" style="background-color: #534E47; color: #ffffff; font-weight: bold; font-size: 10pt; text-align: center; vertical-align: middle;">
-                            LIABILITIES & EQUITY
+                    <tr height="12" style="height: 12pt;" data-bs-spacer="1"><td colspan="4"></td></tr>
+                    <tr height="26" style="height: 24pt;" data-bs-dark-border="1">
+                        <th colspan="4" bgcolor="#2C3E50" style="background-color: #2C3E50; color: #ffffff; font-weight: bold; font-size: 11pt; text-align: center; vertical-align: middle;">
+                            LIABILITIES &amp; EQUITY
                         </th>
                     </tr>
-                    <tr height="25" style="height: 25pt;"><td style="font-weight: bold; color: #e11d48;">2000</td><td colspan="3" style="font-weight: bold; color: #e11d48;">LIABILITIES</td></tr>
-                    <tr height="25" style="height: 25pt;"><td style="font-weight: bold; color: #e11d48;">2100</td><td colspan="3" style="font-weight: bold; color: #e11d48;">CURRENT LIABILITIES & PAYABLES</td></tr>
+                    <tr height="28" style="height: 26pt;" data-bs-dark-border="1">
+                        <th bgcolor="#34495E" style="background-color: #34495E; color: #ffffff; font-weight: bold; font-size: 10pt; text-align: center;">ACCOUNT CODE</th>
+                        <th bgcolor="#34495E" style="background-color: #34495E; color: #ffffff; font-weight: bold; font-size: 10pt; text-align: left;">DESCRIPTION / ACCOUNT HEAD</th>
+                        <th bgcolor="#34495E" style="background-color: #34495E; color: #ffffff; font-weight: bold; font-size: 10pt; text-align: right;">AMOUNT (₹)</th>
+                        <th bgcolor="#34495E" style="background-color: #34495E; color: #ffffff; font-weight: bold; font-size: 10pt; text-align: right;">TOTAL GROUP AMOUNT (₹)</th>
+                    </tr>
+                    <tr height="23" style="height: 23pt;" data-bs-meta="1"><td bgcolor="#FDF8EE" style="background-color: #FDF8EE; font-weight: bold; color: #854D0E; text-align: center;">2000</td><td colspan="3" bgcolor="#FDF8EE" style="background-color: #FDF8EE; font-weight: bold; color: #854D0E;">LIABILITIES</td></tr>
+                    <tr height="22" style="height: 22pt;" data-bs-dark-border="1"><td bgcolor="#475569" style="background-color: #475569; font-weight: bold; color: #FFFFFF; text-align: center;">2100</td><td colspan="3" bgcolor="#475569" style="background-color: #475569; font-weight: bold; color: #FFFFFF;">CURRENT LIABILITIES &amp; PAYABLES</td></tr>
                     @foreach($balanceSheetData['current_liabilities'] as $idx => $item)
-                    <tr height="24" style="height: 24pt;">
-                        <td>{{ $item['code'] }}</td>
-                        <td>{{ $item['name'] }}</td>
-                        <td style="text-align: right; mso-number-format: '\#\,\#\#0\.00';">{{ $item['amount'] }}</td>
-                        <td style="text-align: right; font-weight: bold; mso-number-format: '\#\,\#\#0\.00';">{{ $loop->last ? $balanceSheetData['total_current_liabilities'] : '' }}</td>
+                    <tr height="23" style="height: 23pt;" data-bs-row="1" data-bs-code="{{ $item['code'] }}" data-bs-name="{{ $item['name'] }}" data-bs-amt="{{ (float)$item['amount'] }}">
+                        <td bgcolor="{{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}" style="background-color: {{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}; text-align: center; color: #475569;">{{ $item['code'] }}</td>
+                        <td bgcolor="{{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}" style="background-color: {{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}; font-weight: bold; color: #0F172A;">{{ $item['name'] }}</td>
+                        <td bgcolor="{{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}" style="background-color: {{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}; text-align: right; color: #B91C1C; mso-number-format: '\#\,\#\#0\.00';">{{ $item['amount'] }}</td>
+                        <td bgcolor="{{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}" style="background-color: {{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}; text-align: right; font-weight: bold; color: #B91C1C; mso-number-format: '\#\,\#\#0\.00';">{{ $loop->last ? $balanceSheetData['total_current_liabilities'] : '' }}</td>
                     </tr>
                     @endforeach
-                    <tr height="28" style="height: 28pt; background-color: #fee2e2;"><td bgcolor="#fee2e2" style="font-weight: bold; color: #9f1239;">SUBTOTAL</td><td bgcolor="#fee2e2" style="font-weight: bold; color: #9f1239;">Total Current Liabilities</td><td></td><td bgcolor="#fee2e2" style="text-align: right; font-weight: bold; color: #9f1239; mso-number-format: '\#\,\#\#0\.00';">{{ $balanceSheetData['total_current_liabilities'] }}</td></tr>
-                    <tr height="25" style="height: 25pt;"><td style="font-weight: bold; color: #e11d48;">2200</td><td colspan="3" style="font-weight: bold; color: #e11d48;">NON-CURRENT / LONG-TERM LIABILITIES</td></tr>
+                    <tr height="25" style="height: 25pt;" data-bs-meta="1"><td bgcolor="#FDF8EE" style="background-color: #FDF8EE; font-weight: bold; color: #854D0E; text-align: center;">SUBTOTAL</td><td bgcolor="#FDF8EE" style="background-color: #FDF8EE; font-weight: bold; color: #854D0E;">Total Current Liabilities</td><td bgcolor="#FDF8EE" style="background-color: #FDF8EE;"></td><td bgcolor="#FDF8EE" style="background-color: #FDF8EE; text-align: right; font-weight: bold; color: #854D0E; mso-number-format: '\#\,\#\#0\.00';">{{ $balanceSheetData['total_current_liabilities'] }}</td></tr>
+                    <tr height="22" style="height: 22pt;" data-bs-dark-border="1"><td bgcolor="#475569" style="background-color: #475569; font-weight: bold; color: #FFFFFF; text-align: center;">2200</td><td colspan="3" bgcolor="#475569" style="background-color: #475569; font-weight: bold; color: #FFFFFF;">NON-CURRENT / LONG-TERM LIABILITIES</td></tr>
                     @foreach($balanceSheetData['long_term_liabilities'] as $idx => $item)
-                    <tr height="24" style="height: 24pt;">
-                        <td>{{ $item['code'] }}</td>
-                        <td>{{ $item['name'] }}</td>
-                        <td style="text-align: right; mso-number-format: '\#\,\#\#0\.00';">{{ $item['amount'] }}</td>
-                        <td style="text-align: right; font-weight: bold; mso-number-format: '\#\,\#\#0\.00';">{{ $loop->last ? $balanceSheetData['total_long_term_liabilities'] : '' }}</td>
+                    <tr height="23" style="height: 23pt;" data-bs-row="1" data-bs-code="{{ $item['code'] }}" data-bs-name="{{ $item['name'] }}" data-bs-amt="{{ (float)$item['amount'] }}">
+                        <td bgcolor="{{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}" style="background-color: {{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}; text-align: center; color: #475569;">{{ $item['code'] }}</td>
+                        <td bgcolor="{{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}" style="background-color: {{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}; font-weight: bold; color: #0F172A;">{{ $item['name'] }}</td>
+                        <td bgcolor="{{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}" style="background-color: {{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}; text-align: right; color: #B91C1C; mso-number-format: '\#\,\#\#0\.00';">{{ $item['amount'] }}</td>
+                        <td bgcolor="{{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}" style="background-color: {{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}; text-align: right; font-weight: bold; color: #B91C1C; mso-number-format: '\#\,\#\#0\.00';">{{ $loop->last ? $balanceSheetData['total_long_term_liabilities'] : '' }}</td>
                     </tr>
                     @endforeach
-                    <tr height="28" style="height: 28pt; background-color: #fee2e2;"><td bgcolor="#fee2e2" style="font-weight: bold; color: #9f1239;">SUBTOTAL</td><td bgcolor="#fee2e2" style="font-weight: bold; color: #9f1239;">Total Long-Term Liabilities</td><td></td><td bgcolor="#fee2e2" style="text-align: right; font-weight: bold; color: #9f1239; mso-number-format: '\#\,\#\#0\.00';">{{ $balanceSheetData['total_long_term_liabilities'] }}</td></tr>
-                    <tr height="28" style="height: 28pt; background-color: #ffe4e6;"><td bgcolor="#ffe4e6" style="font-weight: bold; color: #be123c;">TOTAL (B)</td><td bgcolor="#ffe4e6" style="font-weight: bold; color: #be123c;">TOTAL LIABILITIES</td><td></td><td bgcolor="#ffe4e6" style="text-align: right; font-weight: bold; color: #be123c; mso-number-format: '\#\,\#\#0\.00';">{{ $balanceSheetData['total_liabilities'] }}</td></tr>
+                    <tr height="25" style="height: 25pt;" data-bs-meta="1"><td bgcolor="#FDF8EE" style="background-color: #FDF8EE; font-weight: bold; color: #854D0E; text-align: center;">SUBTOTAL</td><td bgcolor="#FDF8EE" style="background-color: #FDF8EE; font-weight: bold; color: #854D0E;">Total Long-Term Liabilities</td><td bgcolor="#FDF8EE" style="background-color: #FDF8EE;"></td><td bgcolor="#FDF8EE" style="background-color: #FDF8EE; text-align: right; font-weight: bold; color: #854D0E; mso-number-format: '\#\,\#\#0\.00';">{{ $balanceSheetData['total_long_term_liabilities'] }}</td></tr>
+                    <tr height="25" style="height: 25pt;" data-bs-meta="1"><td bgcolor="#FDF8EE" style="background-color: #FDF8EE; font-weight: bold; color: #854D0E; text-align: center;">TOTAL (B)</td><td bgcolor="#FDF8EE" style="background-color: #FDF8EE; font-weight: bold; color: #854D0E;">TOTAL LIABILITIES</td><td bgcolor="#FDF8EE" style="background-color: #FDF8EE;"></td><td bgcolor="#FDF8EE" style="background-color: #FDF8EE; text-align: right; font-weight: bold; color: #854D0E; mso-number-format: '\#\,\#\#0\.00';">{{ $balanceSheetData['total_liabilities'] }}</td></tr>
 
-                    <tr height="25" style="height: 25pt;"><td style="font-weight: bold; color: #7c3aed;">3000</td><td colspan="3" style="font-weight: bold; color: #7c3aed;">EQUITY & PARTNER CAPITAL</td></tr>
+                    <tr height="23" style="height: 23pt;" data-bs-meta="1"><td bgcolor="#FDF8EE" style="background-color: #FDF8EE; font-weight: bold; color: #854D0E; text-align: center;">3000</td><td colspan="3" bgcolor="#FDF8EE" style="background-color: #FDF8EE; font-weight: bold; color: #854D0E;">EQUITY &amp; PARTNER CAPITAL</td></tr>
                     @foreach($balanceSheetData['equity'] as $idx => $item)
-                    <tr height="24" style="height: 24pt;">
-                        <td>{{ $item['code'] }}</td>
-                        <td>{{ $item['name'] }}</td>
-                        <td style="text-align: right; mso-number-format: '\#\,\#\#0\.00'; {{ $item['amount'] < 0 ? 'color: #e11d48;' : '' }}">{{ $item['amount'] }}</td>
-                        <td style="text-align: right; font-weight: bold; mso-number-format: '\#\,\#\#0\.00';">{{ $loop->last ? $balanceSheetData['total_equity'] : '' }}</td>
+                    <tr height="23" style="height: 23pt;" data-bs-row="1" data-bs-code="{{ $item['code'] }}" data-bs-name="{{ $item['name'] }}" data-bs-amt="{{ (float)$item['amount'] }}">
+                        <td bgcolor="{{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}" style="background-color: {{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}; text-align: center; color: #475569;">{{ $item['code'] }}</td>
+                        <td bgcolor="{{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}" style="background-color: {{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}; font-weight: bold; color: #0F172A;">{{ $item['name'] }}</td>
+                        <td bgcolor="{{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}" style="background-color: {{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}; text-align: right; color: {{ $item['amount'] < 0 ? '#B91C1C' : '#047857' }}; mso-number-format: '\#\,\#\#0\.00';">{{ $item['amount'] }}</td>
+                        <td bgcolor="{{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}" style="background-color: {{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}; text-align: right; font-weight: bold; color: #1E40AF; mso-number-format: '\#\,\#\#0\.00';">{{ $loop->last ? $balanceSheetData['total_equity'] : '' }}</td>
                     </tr>
                     @endforeach
-                    <tr height="28" style="height: 28pt; background-color: #f3e8ff;"><td bgcolor="#f3e8ff" style="font-weight: bold; color: #6b21a8;">TOTAL (C)</td><td bgcolor="#f3e8ff" style="font-weight: bold; color: #6b21a8;">Total Equity & Owners' Reserves</td><td></td><td bgcolor="#f3e8ff" style="text-align: right; font-weight: bold; color: #6b21a8; mso-number-format: '\#\,\#\#0\.00';">{{ $balanceSheetData['total_equity'] }}</td></tr>
-                    <tr height="30" style="height: 30pt; background-color: #e0e7ff;"><td bgcolor="#e0e7ff" style="font-weight: bold; color: #3730a3;">CHECK</td><td bgcolor="#e0e7ff" style="font-weight: bold; color: #3730a3;">TOTAL LIABILITIES & EQUITY (B + C)</td><td></td><td bgcolor="#e0e7ff" style="text-align: right; font-weight: bold; color: #3730a3; mso-number-format: '\#\,\#\#0\.00';">{{ $balanceSheetData['total_liabilities_equity'] }}</td></tr>
+                    <tr height="25" style="height: 25pt;" data-bs-meta="1"><td bgcolor="#FDF8EE" style="background-color: #FDF8EE; font-weight: bold; color: #854D0E; text-align: center;">TOTAL (C)</td><td bgcolor="#FDF8EE" style="background-color: #FDF8EE; font-weight: bold; color: #854D0E;">Total Equity &amp; Owners' Reserves</td><td bgcolor="#FDF8EE" style="background-color: #FDF8EE;"></td><td bgcolor="#FDF8EE" style="background-color: #FDF8EE; text-align: right; font-weight: bold; color: #854D0E; mso-number-format: '\#\,\#\#0\.00';">{{ $balanceSheetData['total_equity'] }}</td></tr>
+                    <tr height="28" style="height: 28pt;" data-bs-dark-border="1"><td bgcolor="#2C3E50" style="background-color: #2C3E50; font-weight: bold; color: #FFFFFF; text-align: center;">CHECK</td><td bgcolor="#2C3E50" style="background-color: #2C3E50; font-weight: bold; color: #FFFFFF;">TOTAL LIABILITIES &amp; EQUITY (B + C)</td><td bgcolor="#2C3E50" style="background-color: #2C3E50;"></td><td bgcolor="#2C3E50" style="background-color: #2C3E50; text-align: right; font-weight: bold; color: #FFFFFF; mso-number-format: '\#\,\#\#0\.00';">{{ $balanceSheetData['total_liabilities_equity'] }}</td></tr>
                 </tbody>
             </table>
         </div>
@@ -782,6 +812,38 @@ function balanceSheetApp() {
             });
         },
 
+        exportPdf() {
+            const payload = {
+                project_id: this.selectedProjectId || '',
+                financial_year: this.selectedFinancialYear || 'All',
+                date_as_on: this.dateAsOn || '',
+                hide_zero: this.hideZero ? '1' : '0',
+                search: this.searchQuery || '',
+            };
+
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = '{{ route('reports.balance_sheet.export_pdf') }}';
+            form.target = '_blank';
+            form.style.display = 'none';
+
+            const tokenInput = document.createElement('input');
+            tokenInput.type = 'hidden';
+            tokenInput.name = '_token';
+            tokenInput.value = document.getElementsByName('csrf-token')[0]?.getAttribute('content') || '{{ csrf_token() }}';
+            form.appendChild(tokenInput);
+
+            const payloadInput = document.createElement('input');
+            payloadInput.type = 'hidden';
+            payloadInput.name = 'payload';
+            payloadInput.value = JSON.stringify(payload);
+            form.appendChild(payloadInput);
+
+            document.body.appendChild(form);
+            form.submit();
+            document.body.removeChild(form);
+        },
+
         printReport() {
             window.print();
         },
@@ -790,8 +852,10 @@ function balanceSheetApp() {
             const table = document.querySelector('#balanceSheetExcelTable');
             if (!table) return;
             const workbook = new ExcelJS.Workbook();
-            const worksheet = workbook.addWorksheet('Balance Sheet');
-            worksheet.views = [{ showGridLines: true }];
+            workbook.creator = 'Tabasco Hindustan ERP';
+            const worksheet = workbook.addWorksheet('Balance Sheet', {
+                views: [{ state: 'frozen', ySplit: 5, showGridLines: true }]
+            });
             worksheet.autoFilter = null;
 
             const cols = table.querySelectorAll('colgroup col');
@@ -818,6 +882,15 @@ function balanceSheetApp() {
                     if (hex.length === 3) hex = hex.split('').map(c => c + c).join('');
                     return 'FF' + hex.toUpperCase();
                 }
+                if (cssColor.startsWith('rgb')) {
+                    const parts = cssColor.match(/\d+/g);
+                    if (parts && parts.length >= 3) {
+                        const r = parseInt(parts[0]).toString(16).padStart(2, '0');
+                        const g = parseInt(parts[1]).toString(16).padStart(2, '0');
+                        const b = parseInt(parts[2]).toString(16).padStart(2, '0');
+                        return 'FF' + (r + g + b).toUpperCase();
+                    }
+                }
                 return null;
             }
 
@@ -827,8 +900,17 @@ function balanceSheetApp() {
                 return mergedCells.some(m => r >= m.s.r && r <= m.e.r && c >= m.s.c && c <= m.e.c);
             }
 
+            const hideZero = !!this.hideZero;
+            const searchQ = (this.searchQuery || '').toLowerCase().trim();
+
             let sheetRowIdx = 1;
             rows.forEach((tr) => {
+                if (tr.getAttribute('data-bs-row') === '1') {
+                    const amt = parseFloat(tr.getAttribute('data-bs-amt') || '0');
+                    const textHaystack = ((tr.getAttribute('data-bs-name') || '') + ' ' + (tr.getAttribute('data-bs-code') || '')).toLowerCase();
+                    if (hideZero && Math.abs(amt) <= 0) return;
+                    if (searchQ && !textHaystack.includes(searchQ)) return;
+                }
                 const sheetRow = worksheet.getRow(sheetRowIdx);
                 const heightAttr = tr.getAttribute('height') || tr.style.height;
                 if (heightAttr) {
@@ -878,17 +960,33 @@ function balanceSheetApp() {
                         excelCell.value = rawVal;
                     }
 
+                    const isSpacer = tr.getAttribute('data-bs-spacer') === '1';
+                    const isDarkBorder = tr.getAttribute('data-bs-dark-border') === '1';
+                    const cellBorder = isDarkBorder
+                        ? {
+                            top: { style: 'thin', color: { argb: 'FF475569' } },
+                            left: { style: 'thin', color: { argb: 'FF475569' } },
+                            bottom: { style: 'thin', color: { argb: 'FF475569' } },
+                            right: { style: 'thin', color: { argb: 'FF475569' } }
+                          }
+                        : {
+                            top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+                            left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+                            bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+                            right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
+                          };
+
                     excelCell.font = { name: 'Calibri', size: 10, bold: isBold, color: { argb: textColorHex } };
-                    if (bgColorHex) {
-                        excelCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bgColorHex } };
-                    }
                     excelCell.alignment = { horizontal: horizAlign, vertical: 'middle', wrapText: true };
-                    excelCell.border = {
-                        top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
-                        left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
-                        bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
-                        right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
-                    };
+                    if (!isSpacer) {
+                        for (let spanC = colIdx; spanC < colIdx + colspan; spanC++) {
+                            const targetCell = worksheet.getCell(sheetRowIdx, spanC);
+                            if (bgColorHex) {
+                                targetCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bgColorHex } };
+                            }
+                            targetCell.border = cellBorder;
+                        }
+                    }
                     colIdx += colspan;
                 }
                 sheetRowIdx++;
@@ -899,13 +997,15 @@ function balanceSheetApp() {
                 const url = window.URL.createObjectURL(blob);
                 const anchor = document.createElement('a');
                 anchor.href = url;
-                anchor.download = 'Balance_Sheet_Summary.xlsx';
-                anchor.click();
-                window.URL.revokeObjectURL(url);
-            });
-        }
-    };
-}
-</script>
+                    anchor.download = 'Balance_Sheet_Summary.xlsx';
+                    anchor.click();
+                    window.URL.revokeObjectURL(url);
+                });
+            }
+        };
+    }
+    </script>
 
-</x-erp-layout>
+    @include('partials.amount-words-tooltip')
+
+    </x-erp-layout>
