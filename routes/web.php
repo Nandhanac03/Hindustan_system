@@ -410,6 +410,7 @@ Route::middleware(['auth', 'system.active', 'module.permission'])->group(functio
 
     // Chart of Accounts Master Module
     Route::get('/chart-of-accounts', [\App\Http\Controllers\ChartOfAccountController::class, 'index'])->name('chart-of-accounts.index');
+    Route::match(['get', 'post'], '/chart-of-accounts/export-pdf', [\App\Http\Controllers\ChartOfAccountController::class, 'exportPdf'])->name('chart-of-accounts.export-pdf');
     Route::post('/chart-of-accounts', [\App\Http\Controllers\ChartOfAccountController::class, 'store'])->name('chart-of-accounts.store');
     Route::post('/chart-of-accounts/{chartOfAccount}/update', [\App\Http\Controllers\ChartOfAccountController::class, 'update'])->name('chart-of-accounts.update');
     Route::post('/chart-of-accounts/{chartOfAccount}/delete', [\App\Http\Controllers\ChartOfAccountController::class, 'destroy'])->name('chart-of-accounts.destroy');

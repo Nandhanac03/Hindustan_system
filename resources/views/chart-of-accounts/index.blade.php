@@ -23,7 +23,16 @@
                 </svg>
                 <span>Export Excel</span>
             </button>
-            <button type="button" @click="openAddModal = true" class="inline-flex items-center gap-2 px-4 py-2.5 bg-[#a38c29] hover:bg-[#8a7522] text-white text-xs font-black uppercase tracking-wider rounded-xl shadow-md transition cursor-pointer">
+            <button type="button" @click="exportPdf()" class="inline-flex items-center gap-2 px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-black uppercase tracking-wider rounded-xl shadow-md transition cursor-pointer">
+                <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                    <polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                    <rect x="3" y="11.5" width="18" height="7.5" rx="1.5" fill="currentColor"/>
+                    <text x="12" y="17" text-anchor="middle" font-size="5.8" font-weight="900" font-family="Arial, Helvetica, sans-serif" fill="#e11d48">PDF</text>
+                </svg>
+                <span>Export PDF</span>
+            </button>
+            <button type="button" @click="addAccountType = 'ASSET'; addAccountTypeOpen = false; openAddModal = true" class="inline-flex items-center gap-2 px-4 py-2.5 bg-[#a38c29] hover:bg-[#8a7522] text-white text-xs font-black uppercase tracking-wider rounded-xl shadow-md transition cursor-pointer">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/>
                 </svg>
@@ -412,13 +421,13 @@
 
     <!-- Add Modal -->
     <div x-show="openAddModal" x-cloak x-transition.opacity style="display: none;" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
-        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden transform transition-all" @click.outside="openAddModal = false">
-            <div class="bg-[#2a2415] p-5 text-white flex items-center justify-between relative overflow-hidden">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl" @click.outside="openAddModal = false; addAccountTypeOpen = false">
+            <div class="bg-[#2a2415] p-5 text-white flex items-center justify-between relative overflow-hidden rounded-t-2xl">
                 <div>
                     <span class="inline-block px-2.5 py-0.5 bg-[#a38c29]/30 text-[#f3e5ab] text-[9px] font-black uppercase tracking-wider rounded border border-[#a38c29]/40 mb-1">CHART OF ACCOUNTS</span>
                     <h3 class="font-black text-base uppercase tracking-wider text-white">ADD ACCOUNT HEAD</h3>
                 </div>
-                <button type="button" @click="openAddModal = false" class="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center font-bold text-xs transition cursor-pointer">✕</button>
+                <button type="button" @click="openAddModal = false; addAccountTypeOpen = false" class="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center font-bold text-xs transition cursor-pointer">✕</button>
             </div>
             <form action="{{ route('chart-of-accounts.store') }}" method="POST" class="p-6 space-y-4 text-xs font-sans">
                 @csrf
@@ -430,18 +439,40 @@
                     <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">ACCOUNT NAME <span class="text-rose-500 font-bold">*</span></label>
                     <input type="text" name="account_name" required placeholder="e.g., Office Reserve Fund" class="w-full px-3.5 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 focus:bg-white focus:ring-2 focus:ring-[#a38c29] focus:outline-none">
                 </div>
-                <div>
+                <div class="relative" @click.outside="addAccountTypeOpen = false">
                     <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">ACCOUNT TYPE <span class="text-rose-500 font-bold">*</span></label>
-                    <select name="account_type" required class="w-full px-3.5 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#a38c29] cursor-pointer">
-                        <option value="ASSET">ASSET</option>
-                        <option value="LIABILITY">LIABILITY</option>
-                        <option value="REVENUE">REVENUE</option>
-                        <option value="EXPENSE">EXPENSE</option>
-                        <option value="EQUITY">EQUITY</option>
-                    </select>
+                    <input type="hidden" name="account_type" :value="addAccountType">
+                    <button type="button"
+                            @click="addAccountTypeOpen = !addAccountTypeOpen"
+                            class="erp-dropdown-trigger"
+                            :class="addAccountTypeOpen ? 'active' : ''"
+                            style="height: 38px;">
+                        <span class="truncate text-xs font-bold text-slate-900" x-text="addAccountType || 'ASSET'"></span>
+                        <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200 shrink-0 ml-2" :class="addAccountTypeOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                        </svg>
+                    </button>
+                    <div x-show="addAccountTypeOpen" x-cloak
+                         x-transition:enter="transition ease-out duration-150"
+                         x-transition:enter-start="opacity-0 translate-y-1"
+                         x-transition:enter-end="opacity-100 translate-y-0"
+                         x-transition:leave="transition ease-in duration-100"
+                         x-transition:leave-start="opacity-100 translate-y-0"
+                         x-transition:leave-end="opacity-0 translate-y-1"
+                         class="erp-dropdown-popover" style="display: none;">
+                        <div class="overflow-y-auto divide-y divide-slate-100 max-h-56">
+                            <template x-for="tOpt in accountTypeOptions" :key="tOpt">
+                                <div @click="addAccountType = tOpt; addAccountTypeOpen = false"
+                                     class="erp-dropdown-option"
+                                     :class="addAccountType === tOpt ? 'selected' : ''">
+                                    <span x-text="tOpt"></span>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
                 </div>
                 <div class="flex justify-end gap-3 pt-3 border-t border-slate-100">
-                    <button type="button" @click="openAddModal = false" class="px-5 py-2.5 bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-black uppercase rounded-xl transition cursor-pointer">CANCEL</button>
+                    <button type="button" @click="openAddModal = false; addAccountTypeOpen = false" class="px-5 py-2.5 bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-black uppercase rounded-xl transition cursor-pointer">CANCEL</button>
                     <button type="submit" class="px-5 py-2.5 bg-[#a38c29] hover:bg-[#8a7522] text-white text-xs font-black uppercase tracking-wider rounded-xl transition shadow-md cursor-pointer">SAVE ACCOUNT</button>
                 </div>
             </form>
@@ -450,13 +481,13 @@
 
     <!-- Edit Modal -->
     <div x-show="openEditModal" x-cloak x-transition.opacity style="display: none;" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
-        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden transform transition-all" @click.outside="openEditModal = false">
-            <div class="bg-[#2a2415] p-5 text-white flex items-center justify-between relative overflow-hidden">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl" @click.outside="openEditModal = false; editAccountTypeOpen = false">
+            <div class="bg-[#2a2415] p-5 text-white flex items-center justify-between relative overflow-hidden rounded-t-2xl">
                 <div>
                     <span class="inline-block px-2.5 py-0.5 bg-[#a38c29]/30 text-[#f3e5ab] text-[9px] font-black uppercase tracking-wider rounded border border-[#a38c29]/40 mb-1">CHART OF ACCOUNTS</span>
                     <h3 class="font-black text-base uppercase tracking-wider text-white">EDIT ACCOUNT HEAD</h3>
                 </div>
-                <button type="button" @click="openEditModal = false" class="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center font-bold text-xs transition cursor-pointer">✕</button>
+                <button type="button" @click="openEditModal = false; editAccountTypeOpen = false" class="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center font-bold text-xs transition cursor-pointer">✕</button>
             </div>
             <form :action="'{{ url('/chart-of-accounts') }}/' + editAccount.id + '/update'" method="POST" class="p-6 space-y-4 text-xs font-sans">
                 @csrf
@@ -468,18 +499,40 @@
                     <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">ACCOUNT NAME <span class="text-rose-500 font-bold">*</span></label>
                     <input type="text" name="account_name" x-model="editAccount.account_name" required class="w-full px-3.5 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 focus:bg-white focus:ring-2 focus:ring-[#a38c29] focus:outline-none">
                 </div>
-                <div>
+                <div class="relative" @click.outside="editAccountTypeOpen = false">
                     <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">ACCOUNT TYPE <span class="text-rose-500 font-bold">*</span></label>
-                    <select name="account_type" x-model="editAccount.account_type" required class="w-full px-3.5 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#a38c29] cursor-pointer">
-                        <option value="ASSET">ASSET</option>
-                        <option value="LIABILITY">LIABILITY</option>
-                        <option value="REVENUE">REVENUE</option>
-                        <option value="EXPENSE">EXPENSE</option>
-                        <option value="EQUITY">EQUITY</option>
-                    </select>
+                    <input type="hidden" name="account_type" :value="editAccount.account_type">
+                    <button type="button"
+                            @click="editAccountTypeOpen = !editAccountTypeOpen"
+                            class="erp-dropdown-trigger"
+                            :class="editAccountTypeOpen ? 'active' : ''"
+                            style="height: 38px;">
+                        <span class="truncate text-xs font-bold text-slate-900" x-text="editAccount.account_type || 'ASSET'"></span>
+                        <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200 shrink-0 ml-2" :class="editAccountTypeOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                        </svg>
+                    </button>
+                    <div x-show="editAccountTypeOpen" x-cloak
+                         x-transition:enter="transition ease-out duration-150"
+                         x-transition:enter-start="opacity-0 translate-y-1"
+                         x-transition:enter-end="opacity-100 translate-y-0"
+                         x-transition:leave="transition ease-in duration-100"
+                         x-transition:leave-start="opacity-100 translate-y-0"
+                         x-transition:leave-end="opacity-0 translate-y-1"
+                         class="erp-dropdown-popover" style="display: none;">
+                        <div class="overflow-y-auto divide-y divide-slate-100 max-h-56">
+                            <template x-for="tOpt in accountTypeOptions" :key="tOpt">
+                                <div @click="editAccount.account_type = tOpt; editAccountTypeOpen = false"
+                                     class="erp-dropdown-option"
+                                     :class="editAccount.account_type === tOpt ? 'selected' : ''">
+                                    <span x-text="tOpt"></span>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
                 </div>
                 <div class="flex justify-end gap-3 pt-3 border-t border-slate-100">
-                    <button type="button" @click="openEditModal = false" class="px-5 py-2.5 bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-black uppercase rounded-xl transition cursor-pointer">CANCEL</button>
+                    <button type="button" @click="openEditModal = false; editAccountTypeOpen = false" class="px-5 py-2.5 bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-black uppercase rounded-xl transition cursor-pointer">CANCEL</button>
                     <button type="submit" class="px-5 py-2.5 bg-[#a38c29] hover:bg-[#8a7522] text-white text-xs font-black uppercase tracking-wider rounded-xl transition shadow-md cursor-pointer">UPDATE ACCOUNT</button>
                 </div>
             </form>
@@ -519,6 +572,10 @@ function chartOfAccountsMasterData(initialAccounts) {
         openEditModal: false,
         openDeleteModal: false,
         openViewModal: false,
+        addAccountType: 'ASSET',
+        addAccountTypeOpen: false,
+        editAccountTypeOpen: false,
+        accountTypeOptions: ['ASSET', 'LIABILITY', 'REVENUE', 'EXPENSE', 'EQUITY'],
         viewAccount: { id: null, account_code: '', account_name: '', account_type: 'ASSET', is_active: true },
         editAccount: { id: null, account_code: '', account_name: '', account_type: 'ASSET', is_active: true },
         deleteAccount: { id: null, account_name: '' },
@@ -559,6 +616,7 @@ function chartOfAccountsMasterData(initialAccounts) {
         },
         initEdit(acc) {
             this.editAccount = Object.assign({}, acc);
+            this.editAccountTypeOpen = false;
             this.openEditModal = true;
         },
         initDelete(acc) {
@@ -569,6 +627,43 @@ function chartOfAccountsMasterData(initialAccounts) {
             this.search = '';
             this.accountTypeFilter = '';
             this.statusFilter = '';
+        },
+
+        exportPdf() {
+            const payload = {
+                account_type: this.accountTypeFilter || '',
+                status: this.statusFilter || '',
+                search: this.search || '',
+                rows: (this.filteredAccounts || []).map(acc => ({
+                    account_code: acc.account_code || '',
+                    account_name: acc.account_name || '',
+                    account_type: acc.account_type || 'ASSET',
+                    is_active: !!acc.is_active,
+                    is_locked: !!(acc.is_historical || acc.is_editable === false),
+                })),
+            };
+
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = '{{ route('chart-of-accounts.export-pdf') }}';
+            form.target = '_blank';
+            form.style.display = 'none';
+
+            const tokenInput = document.createElement('input');
+            tokenInput.type = 'hidden';
+            tokenInput.name = '_token';
+            tokenInput.value = document.getElementsByName('csrf-token')[0]?.getAttribute('content') || '{{ csrf_token() }}';
+            form.appendChild(tokenInput);
+
+            const payloadInput = document.createElement('input');
+            payloadInput.type = 'hidden';
+            payloadInput.name = 'payload';
+            payloadInput.value = JSON.stringify(payload);
+            form.appendChild(payloadInput);
+
+            document.body.appendChild(form);
+            form.submit();
+            document.body.removeChild(form);
         },
 
         async exportExcel() {
@@ -746,4 +841,7 @@ function chartOfAccountsMasterData(initialAccounts) {
     };
 }
 </script>
+
+@include('partials.amount-words-tooltip')
+
 </x-erp-layout>

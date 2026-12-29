@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Models\ChartOfAccount;
+use App\Services\PdfExportService;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
 
 class ChartOfAccountController extends Controller
@@ -113,5 +115,97 @@ class ChartOfAccountController extends Controller
         $statusStr = $chartOfAccount->is_active ? 'activated' : 'deactivated';
         return redirect()->route('chart-of-accounts.index')
             ->with('success', "Account '{$chartOfAccount->account_name}' {$statusStr}.");
+    }
+
+    public function exportPdf(Request $request, PdfExportService $pdf): Response
+    {
+        $rawPayload = (string) $request->input('payload', '{}');
+        $payload = json_decode($rawPayload, true);
+        if (!is_array($payload)) {
+            $payload = [];
+        }
+
+        $rows = [];
+        if (isset($payload['rows']) && is_array($payload['rows'])) {
+            foreach ($payload['rows'] as $row) {
+                if (!is_array($row)) {
+                    continue;
+                }
+                $rows[] = [
+                    'account_code' => (string) ($row['account_code'] ?? ''),
+                    'account_name' => (string) ($row['account_name'] ?? ''),
+                    'account_type' => strtoupper((string) ($row['account_type'] ?? 'ASSET')),
+                    'is_active' => (bool) ($row['is_active'] ?? true),
+                    'is_locked' => (bool) (($row['is_historical'] ?? false) || ($row['is_editable'] ?? true) === false || ($row['is_locked'] ?? false)),
+                ];
+            }
+        } else {
+            $typeFilter = strtoupper(trim((string) $request->input('account_type', '')));
+            $statusFilter = strtolower(trim((string) $request->input('status', '')));
+            $searchFilter = strtolower(trim((string) $request->input('search', '')));
+
+            $accounts = ChartOfAccount::orderBy('account_code')->get();
+            foreach ($accounts as $acc) {
+                if ($typeFilter !== '' && strtoupper((string) $acc->account_type) !== $typeFilter) {
+                    continue;
+                }
+                if ($statusFilter === 'active' && !$acc->is_active) {
+                    continue;
+                }
+                if ($statusFilter === 'inactive' && $acc->is_active) {
+                    continue;
+                }
+                if ($searchFilter !== '') {
+                    $blob = strtolower(($acc->account_code ?? '') . ' ' . ($acc->account_name ?? '') . ' ' . ($acc->account_type ?? ''));
+                    if (!str_contains($blob, $searchFilter)) {
+                        continue;
+                    }
+                }
+                $rows[] = [
+                    'account_code' => (string) $acc->account_code,
+                    'account_name' => (string) $acc->account_name,
+                    'account_type' => strtoupper((string) $acc->account_type),
+                    'is_active' => (bool) $acc->is_active,
+                    'is_locked' => (bool) ($acc->is_historical || $acc->is_editable === false),
+                ];
+            }
+        }
+
+        $typeCounts = [
+            'ASSET' => 0,
+            'LIABILITY' => 0,
+            'REVENUE' => 0,
+            'EXPENSE' => 0,
+            'EQUITY' => 0,
+        ];
+        foreach ($rows as $r) {
+            $t = $r['account_type'] ?? '';
+            if (isset($typeCounts[$t])) {
+                $typeCounts[$t]++;
+            }
+        }
+
+        $activeProject = \App\Models\Project::where('is_active', true)->first() ?? \App\Models\Project::first();
+        $filename = 'Chart_of_Accounts_Master_' . now('Asia/Kolkata')->format('Y-m-d') . '.pdf';
+
+        return $pdf->streamView(
+            'pdf.chart_of_accounts_register',
+            [
+                'rows' => $rows,
+                'typeCounts' => $typeCounts,
+                'project' => $activeProject,
+                'projectName' => $activeProject?->name ?? 'All Projects',
+                'reportTitle' => 'CHART OF ACCOUNTS MASTER',
+            ],
+            $filename,
+            [
+                'format' => 'A4-L',
+                'margin_left' => 7,
+                'margin_right' => 7,
+                'margin_top' => 34,
+                'margin_bottom' => 13,
+                'download' => $request->boolean('download'),
+            ]
+        );
     }
 }
