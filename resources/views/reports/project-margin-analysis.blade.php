@@ -135,7 +135,7 @@
                     </div>
                 </div>
                 <div class="relative z-10 mt-1">
-                    <span class="text-2xl font-black text-emerald-600 font-mono tracking-tight block group-hover:text-emerald-700 transition-colors duration-300">
+                    <span class="text-2xl font-black text-emerald-600 font-mono tracking-tight block group-hover:text-emerald-700 transition-colors duration-300 cursor-help" data-amt-words="{{ (float)$projData->realized_collections }}">
                         ₹ {{ number_format($projData->realized_collections, 2) }}
                     </span>
                     <p class="text-[9px] text-slate-400 mt-1.5 font-medium">Received from buyers to date</p>
@@ -153,7 +153,7 @@
                     </div>
                 </div>
                 <div class="relative z-10 mt-1">
-                    <span class="text-2xl font-black text-indigo-600 font-mono tracking-tight block group-hover:text-indigo-700 transition-colors duration-300">
+                    <span class="text-2xl font-black text-indigo-600 font-mono tracking-tight block group-hover:text-indigo-700 transition-colors duration-300 cursor-help" data-amt-words="{{ (float)$projData->pending_receivables }}">
                         ₹ {{ number_format($projData->pending_receivables, 2) }}
                     </span>
                     <p class="text-[9px] text-slate-400 mt-1.5 font-medium">Remaining balance due from buyers</p>
@@ -171,11 +171,11 @@
                     </div>
                 </div>
                 <div class="relative z-10 mt-1">
-                    <span class="text-2xl font-black text-slate-900 font-mono tracking-tight block group-hover:text-amber-600 transition-colors duration-300">
+                    <span class="text-2xl font-black text-slate-900 font-mono tracking-tight block group-hover:text-amber-600 transition-colors duration-300 cursor-help" data-amt-words="{{ (float)$projData->projected_unsold_val }}">
                         ₹ {{ number_format($projData->projected_unsold_val, 2) }}
                     </span>
                     <p class="text-[9px] text-amber-700 font-bold mt-1.5">
-                        <span class="bg-amber-50 px-2 py-0.5 rounded border border-amber-200/60 inline-block">{{ number_format($projData->unsold_area, 0) }} Sq.Ft left @ ₹{{ number_format($projData->current_market_rate, 0) }}/Sq.Ft</span>
+                        <span class="bg-amber-50 px-2 py-0.5 rounded border border-amber-200/60 inline-block cursor-help" data-amt-words="{{ (float)$projData->current_market_rate }}">{{ number_format($projData->unsold_area, 0) }} Sq.Ft left @ ₹{{ number_format($projData->current_market_rate, 0) }}/Sq.Ft</span>
                     </p>
                 </div>
             </div>
@@ -191,11 +191,11 @@
                     </div>
                 </div>
                 <div class="relative z-10 mt-1">
-                    <span class="text-2xl font-black text-slate-900 font-mono tracking-tight block group-hover:text-[#a38c29] transition-colors duration-300">
+                    <span class="text-2xl font-black text-slate-900 font-mono tracking-tight block group-hover:text-[#a38c29] transition-colors duration-300 cursor-help" data-amt-words="{{ (float)$projData->total_gross_revenue }}">
                         ₹ {{ number_format($projData->total_gross_revenue, 2) }}
                     </span>
                     <div class="flex items-center justify-between text-[9px] text-slate-400 mt-1.5 font-medium">
-                        <span>Cost: ₹{{ number_format($projData->cost_per_sqft, 0) }}/Sq.Ft</span>
+                        <span class="cursor-help" data-amt-words="{{ (float)$projData->cost_per_sqft }}">Cost: ₹{{ number_format($projData->cost_per_sqft, 0) }}/Sq.Ft</span>
                     </div>
                 </div>
             </div>
@@ -247,16 +247,16 @@
                                 <td class="px-5 py-3.5 font-bold text-slate-900 whitespace-nowrap">
                                     {{ $row['category'] }}
                                 </td>
-                                <td class="px-5 py-3.5 text-right font-mono font-bold text-slate-900 whitespace-nowrap">
+                                <td class="px-5 py-3.5 text-right font-mono font-bold text-slate-900 whitespace-nowrap cursor-help" data-amt-words="{{ (float)$row['incurred'] }}">
                                     ₹{{ number_format($row['incurred'], 2) }}
                                 </td>
-                                <td class="px-5 py-3.5 text-right font-mono font-bold text-emerald-700 whitespace-nowrap">
+                                <td class="px-5 py-3.5 text-right font-mono font-bold text-emerald-700 whitespace-nowrap cursor-help" data-amt-words="{{ (float)$row['spent'] }}">
                                     ₹{{ number_format($row['spent'], 2) }}
                                 </td>
-                                <td class="px-5 py-3.5 text-right font-mono font-bold whitespace-nowrap {{ $row['payable'] > 0 ? 'text-rose-700' : 'text-slate-400' }}">
+                                <td class="px-5 py-3.5 text-right font-mono font-bold whitespace-nowrap cursor-help {{ $row['payable'] > 0 ? 'text-rose-700' : 'text-slate-400' }}" data-amt-words="{{ (float)$row['payable'] }}">
                                     ₹{{ number_format($row['payable'], 2) }}
                                 </td>
-                                <td class="px-5 py-3.5 text-right font-mono font-bold text-slate-900 whitespace-nowrap">
+                                <td class="px-5 py-3.5 text-right font-mono font-bold text-slate-900 whitespace-nowrap cursor-help" data-amt-words="{{ (float)$row['cost_per_sqft'] }}">
                                     ₹{{ number_format($row['cost_per_sqft'], 2) }}
                                 </td>
                             </tr>
@@ -267,16 +267,16 @@
                             <td class="px-5 py-3.5 text-slate-900 font-black tracking-wider text-xs">
                                 TOTAL PROJECT EXPENSES & COST BENCHMARK
                             </td>
-                            <td class="px-5 py-3.5 text-right font-mono font-black text-slate-900 text-xs whitespace-nowrap">
+                            <td class="px-5 py-3.5 text-right font-mono font-black text-slate-900 text-xs whitespace-nowrap cursor-help" data-amt-words="{{ (float)$projData->total_incurred_cost }}">
                                 ₹{{ number_format($projData->total_incurred_cost, 2) }}
                             </td>
-                            <td class="px-5 py-3.5 text-right font-mono font-black text-emerald-800 text-xs whitespace-nowrap">
+                            <td class="px-5 py-3.5 text-right font-mono font-black text-emerald-800 text-xs whitespace-nowrap cursor-help" data-amt-words="{{ (float)$projData->total_cash_paid }}">
                                 ₹{{ number_format($projData->total_cash_paid, 2) }}
                             </td>
-                            <td class="px-5 py-3.5 text-right font-mono font-black text-rose-700 text-xs whitespace-nowrap">
+                            <td class="px-5 py-3.5 text-right font-mono font-black text-rose-700 text-xs whitespace-nowrap cursor-help" data-amt-words="{{ (float)$projData->total_pending_payable }}">
                                 ₹{{ number_format($projData->total_pending_payable, 2) }}
                             </td>
-                            <td class="px-5 py-3.5 text-right font-mono font-black text-[#a38c29] text-xs whitespace-nowrap">
+                            <td class="px-5 py-3.5 text-right font-mono font-black text-[#a38c29] text-xs whitespace-nowrap cursor-help" data-amt-words="{{ (float)$projData->cost_per_sqft }}">
                                 ₹{{ number_format($projData->cost_per_sqft, 2) }} <span class="text-[10px] text-[#7a671b] font-bold whitespace-nowrap">/ Sq.Ft.</span>
                             </td>
                         </tr>
@@ -303,11 +303,11 @@
                 <div class="flex items-center gap-3 shrink-0">
                     <div class="px-3.5 py-1.5 bg-slate-50 rounded-xl border border-slate-200 text-right">
                         <span class="text-[8.5px] font-extrabold uppercase text-slate-500 tracking-wider block">Realized Collections</span>
-                        <span class="text-xs font-mono font-black text-slate-800">₹{{ number_format($projData->realized_collections, 2) }}</span>
+                        <span class="text-xs font-mono font-black text-slate-800 cursor-help" data-amt-words="{{ (float)$projData->realized_collections }}">₹{{ number_format($projData->realized_collections, 2) }}</span>
                     </div>
                     <div class="px-3.5 py-1.5 bg-amber-50/80 rounded-xl border border-amber-200 text-right">
                         <span class="text-[8.5px] font-extrabold uppercase text-[#7a671b] tracking-wider block">Total Net Profit Pool</span>
-                        <span class="text-xs font-mono font-black text-emerald-800">₹{{ number_format($projData->net_profit, 2) }}</span>
+                        <span class="text-xs font-mono font-black text-emerald-800 cursor-help" data-amt-words="{{ (float)$projData->net_profit }}">₹{{ number_format($projData->net_profit, 2) }}</span>
                     </div>
                 </div>
             </div>
@@ -358,7 +358,7 @@
                                 <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-600">Projected Lifetime Net Profit</span>
                                 <span class="text-[9px] font-bold text-[#8a7522] uppercase bg-[#a38c29]/15 px-2 py-0.5 rounded border border-[#a38c29]/30">100% Sold Projection</span>
                             </div>
-                            <div class="text-lg sm:text-xl font-mono font-black text-slate-900 mt-1 whitespace-nowrap">
+                            <div class="text-lg sm:text-xl font-mono font-black text-slate-900 mt-1 whitespace-nowrap cursor-help" data-amt-words="{{ (float)$partner->profit_share }}">
                                 ₹{{ number_format($partner->profit_share, 2) }}
                             </div>
                         </div>
@@ -372,13 +372,13 @@
                             <div class="grid grid-cols-2 gap-3">
                                 <div class="p-2.5 bg-slate-50 rounded-xl border border-slate-200/80">
                                     <span class="text-[8.5px] font-extrabold uppercase tracking-wider text-slate-500 block">Capital Contributed</span>
-                                    <span class="text-xs font-mono font-black text-emerald-700 block mt-0.5 truncate" title="₹{{ number_format($partner->capital_contributed ?? 0, 2) }}">
+                                    <span class="text-xs font-mono font-black text-emerald-700 block mt-0.5 truncate cursor-help" data-amt-words="{{ (float)($partner->capital_contributed ?? 0) }}">
                                         ₹{{ number_format($partner->capital_contributed ?? 0, 2) }}
                                     </span>
                                 </div>
                                 <div class="p-2.5 bg-slate-50 rounded-xl border border-slate-200/80">
                                     <span class="text-[8.5px] font-extrabold uppercase tracking-wider text-slate-500 block">Total Payouts</span>
-                                    <span class="text-xs font-mono font-black text-rose-700 block mt-0.5 truncate" title="₹{{ number_format($partner->payouts_released ?? 0, 2) }}">
+                                    <span class="text-xs font-mono font-black text-rose-700 block mt-0.5 truncate cursor-help" data-amt-words="{{ (float)($partner->payouts_released ?? 0) }}">
                                         ₹{{ number_format($partner->payouts_released ?? 0, 2) }}
                                     </span>
                                 </div>
@@ -412,7 +412,7 @@
                         </div>
 
                         <div class="pt-2 text-center text-[10.5px] font-semibold text-slate-500 border-t border-slate-100">
-                            Total Incurred Cost: <span class="text-slate-900 font-mono font-bold">₹{{ number_format($projData->total_incurred_cost, 2) }}</span>
+                            Total Incurred Cost: <span class="text-slate-900 font-mono font-bold cursor-help" data-amt-words="{{ (float)$projData->total_incurred_cost }}">₹{{ number_format($projData->total_incurred_cost, 2) }}</span>
                         </div>
                     </div>
 
@@ -432,7 +432,7 @@
                         </div>
 
                         <div class="pt-2 text-center text-[10.5px] font-semibold text-slate-500 border-t border-slate-100">
-                            Total Expected Value: <span class="text-emerald-700 font-mono font-extrabold">₹{{ number_format($projData->total_gross_revenue, 2) }}</span>
+                            Total Expected Value: <span class="text-emerald-700 font-mono font-extrabold cursor-help" data-amt-words="{{ (float)$projData->total_gross_revenue }}">₹{{ number_format($projData->total_gross_revenue, 2) }}</span>
                         </div>
                     </div>
 
@@ -676,5 +676,7 @@ function exportToExcel() {
     .border { border-color: #cbd5e1 !important; }
 }
 </style>
+
+@include('partials.amount-words-tooltip')
 
 </x-erp-layout>

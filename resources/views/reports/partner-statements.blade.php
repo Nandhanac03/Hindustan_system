@@ -102,7 +102,7 @@
                     </div>
                 </div>
                 <div class="relative z-10 mt-1">
-                    <span class="text-2xl font-black text-emerald-600 font-mono tracking-tight block group-hover:text-emerald-700 transition-colors duration-300" x-text="formatCurrency(totalCapitalContributed)">
+                    <span :data-amt-words="totalCapitalContributed ?? 0" class="text-2xl font-black text-emerald-600 font-mono tracking-tight block group-hover:text-emerald-700 transition-colors duration-300 cursor-help" x-text="formatCurrency(totalCapitalContributed)">
                         Rs. {{ number_format($totalCapitalContributed, 0) }}
                     </span>
                     <p class="text-[10px] text-slate-400 mt-1.5 font-medium">Total capital injected into projects</p>
@@ -120,7 +120,7 @@
                     </div>
                 </div>
                 <div class="relative z-10 mt-1">
-                    <span class="text-2xl font-black text-rose-600 font-mono tracking-tight block group-hover:text-rose-700 transition-colors duration-300" x-text="formatCurrency(totalPayoutsReleased)">
+                    <span :data-amt-words="totalPayoutsReleased ?? 0" class="text-2xl font-black text-rose-600 font-mono tracking-tight block group-hover:text-rose-700 transition-colors duration-300 cursor-help" x-text="formatCurrency(totalPayoutsReleased)">
                         Rs. {{ number_format($totalPayoutsReleased, 0) }}
                     </span>
                     <p class="text-[10px] text-slate-400 mt-1.5 font-medium">Total profit payouts / drawings released to date</p>
@@ -503,8 +503,8 @@
                                         <span class="text-slate-400 text-[10px]">—</span>
                                     </template>
                                 </td>
-                                <td class="px-2.5 py-2.5 text-left font-mono font-bold text-rose-600 border-r border-slate-100 whitespace-nowrap text-xs" x-text="formatCurrency(entry.debit || entry.amount)"></td>
-                                <td class="px-2.5 py-2.5 text-left font-mono font-black text-slate-900 border-r border-slate-100 whitespace-nowrap text-xs" x-text="formatCurrency(entry.running_balance)"></td>
+                                <td :data-amt-words="entry.debit || entry.amount || 0" class="px-2.5 py-2.5 text-left font-mono font-bold text-rose-600 border-r border-slate-100 whitespace-nowrap text-xs cursor-help" x-text="formatCurrency(entry.debit || entry.amount)"></td>
+                                <td :data-amt-words="entry.running_balance ?? 0" class="px-2.5 py-2.5 text-left font-mono font-black text-slate-900 border-r border-slate-100 whitespace-nowrap text-xs cursor-help" x-text="formatCurrency(entry.running_balance)"></td>
                                 <td class="px-2 py-2.5 text-center whitespace-nowrap" @click.stop>
                                     <div class="inline-flex items-center justify-center gap-1">
                                         {{-- View Transaction Modal Button --}}
@@ -541,8 +541,8 @@
                     <tfoot>
                         <tr class="bg-[#a38c29]/10 font-black text-slate-900 border-t-2 border-[#a38c29]/30">
                             <td colspan="5" class="px-3 py-2.5 uppercase tracking-wider text-slate-900 border-r border-slate-200 text-xs font-bold">TOTAL PAYOUTS RELEASED</td>
-                            <td class="px-2.5 py-2.5 text-left font-mono text-rose-600 border-r border-slate-200 whitespace-nowrap text-xs font-bold" x-text="formatCurrency(totalDebit)"></td>
-                            <td class="px-2.5 py-2.5 text-left font-mono text-slate-900 font-black text-xs border-r border-slate-200 whitespace-nowrap" x-text="formatCurrency(totalDebit)"></td>
+                            <td :data-amt-words="totalDebit ?? 0" class="px-2.5 py-2.5 text-left font-mono text-rose-600 border-r border-slate-200 whitespace-nowrap text-xs font-bold cursor-help" x-text="formatCurrency(totalDebit)"></td>
+                            <td :data-amt-words="totalDebit ?? 0" class="px-2.5 py-2.5 text-left font-mono text-slate-900 font-black text-xs border-r border-slate-200 whitespace-nowrap cursor-help" x-text="formatCurrency(totalDebit)"></td>
                             <td class="px-2 py-2.5"></td>
                         </tr>
                     </tfoot>
@@ -610,8 +610,8 @@
                                     <span class="text-xs text-slate-500 font-normal" x-text="' (' + Number(pRow.share_pct).toFixed(1) + '%)'"></span>
                                 </td>
                                 <td class="px-2 py-2.5 text-left font-bold text-slate-900 border-r border-slate-100 whitespace-nowrap text-xs" x-text="Number(pRow.share_pct).toFixed(1) + '%'"></td>
-                                <td class="px-3 py-2.5 text-left font-mono font-bold text-emerald-600 border-r border-slate-100 whitespace-nowrap text-xs" x-text="formatCurrency(pRow.total_contribs || 0)"></td>
-                                <td class="px-3 py-2.5 text-left font-mono font-bold text-rose-600 border-r border-slate-100 whitespace-nowrap text-xs" x-text="formatCurrency(pRow.total_payouts)"></td>
+                                <td :data-amt-words="pRow.total_contribs || 0" class="px-3 py-2.5 text-left font-mono font-bold text-emerald-600 border-r border-slate-100 whitespace-nowrap text-xs cursor-help" x-text="formatCurrency(pRow.total_contribs || 0)"></td>
+                                <td :data-amt-words="pRow.total_payouts ?? 0" class="px-3 py-2.5 text-left font-mono font-bold text-rose-600 border-r border-slate-100 whitespace-nowrap text-xs cursor-help" x-text="formatCurrency(pRow.total_payouts)"></td>
                                 <td class="px-2.5 py-2.5 text-center whitespace-nowrap">
                                     <button type="button" @click="openPayoutModal(pRow.id)" class="px-2.5 py-1 bg-[#a38c29]/10 hover:bg-[#a38c29] text-[#a38c29] hover:text-white font-extrabold text-[10px] uppercase rounded-lg border border-[#a38c29]/30 transition-all cursor-pointer whitespace-nowrap shadow-2xs">
                                         Record Payout
@@ -624,8 +624,8 @@
                         <tr class="bg-[#a38c29]/10 font-black text-slate-900 border-t-2 border-[#a38c29]/30">
                             <td class="px-3 py-2.5 uppercase tracking-wider text-slate-900 border-r border-slate-200 text-xs font-bold">PROJECT TOTALS</td>
                             <td class="px-2 py-2.5 text-left font-mono text-slate-900 border-r border-slate-200 text-xs" x-text="totalMatrixAgreedPct.toFixed(1) + '%'"></td>
-                            <td class="px-3 py-2.5 text-left font-mono text-emerald-600 border-r border-slate-200 whitespace-nowrap text-xs" x-text="formatCurrency(totalMatrixContribs)"></td>
-                            <td class="px-3 py-2.5 text-left font-mono text-rose-600 border-r border-slate-200 whitespace-nowrap text-xs" x-text="formatCurrency(totalMatrixPayouts)"></td>
+                            <td :data-amt-words="totalMatrixContribs ?? 0" class="px-3 py-2.5 text-left font-mono text-emerald-600 border-r border-slate-200 whitespace-nowrap text-xs cursor-help" x-text="formatCurrency(totalMatrixContribs)"></td>
+                            <td :data-amt-words="totalMatrixPayouts ?? 0" class="px-3 py-2.5 text-left font-mono text-rose-600 border-r border-slate-200 whitespace-nowrap text-xs cursor-help" x-text="formatCurrency(totalMatrixPayouts)"></td>
                             <td class="px-2.5 py-2.5"></td>
                         </tr>
                     </tfoot>
@@ -718,9 +718,14 @@
                                 <span x-show="modalErrors.partner_id" x-text="modalErrors.partner_id" class="text-[10px] font-bold text-rose-600 mt-1 block"></span>
 
                                 {{-- Searchable Popover List --}}
-                                <div x-show="modalPartnerOpen" 
-                                     x-transition
-                                     class="absolute left-0 right-0 z-50 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden max-h-56 flex flex-col"
+                                <div x-show="modalPartnerOpen" x-cloak
+                                     x-transition:enter="transition ease-out duration-150"
+                                     x-transition:enter-start="opacity-0 translate-y-1"
+                                     x-transition:enter-end="opacity-100 translate-y-0"
+                                     x-transition:leave="transition ease-in duration-100"
+                                     x-transition:leave-start="opacity-100 translate-y-0"
+                                     x-transition:leave-end="opacity-0 translate-y-1"
+                                     class="erp-dropdown-popover"
                                      style="display: none;">
                                     
                                     <div class="p-2 border-b border-slate-100 bg-slate-50 sticky top-0 z-10">
@@ -730,18 +735,18 @@
                                                    x-ref="modalPartnerSearchInput"
                                                    placeholder="Search partner name..." 
                                                    class="w-full pl-7 pr-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-medium focus:outline-none focus:border-[#a38c29] focus:ring-1 focus:ring-[#a38c29]">
-                                            <svg class="w-3 h-3 text-slate-400 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                                            <svg class="w-3 h-3 text-[#a38c29] absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
                                         </div>
                                     </div>
 
                                     <div class="overflow-y-auto divide-y divide-slate-100 max-h-48">
                                         <template x-for="p in filteredModalPartners" :key="p.id">
                                             <div @click="modalData.partner_id = String(p.id); delete modalErrors.partner_id; modalPartnerOpen = false; modalPartnerSearch = ''"
-                                                 class="px-3 py-2.5 hover:bg-[#a38c29]/5 cursor-pointer flex items-center justify-between text-xs transition-colors"
-                                                 :class="String(modalData.partner_id) === String(p.id) ? 'bg-[#a38c29]/10 font-bold' : ''">
+                                                 class="erp-dropdown-option"
+                                                 :class="String(modalData.partner_id) === String(p.id) ? 'selected' : ''">
                                                 <div class="flex items-center gap-2 truncate">
-                                                    <span class="font-bold text-slate-900" x-text="p.name"></span>
-                                                    <span class="text-slate-500 font-medium text-[10px]" x-text="'(' + (p.role || 'Partner') + ')'"></span>
+                                                    <span class="truncate" x-text="p.name"></span>
+                                                    <span class="text-slate-500 font-medium text-[10px] shrink-0" x-text="'(' + (p.role || 'Partner') + ')'"></span>
                                                 </div>
                                             </div>
                                         </template>
@@ -752,53 +757,111 @@
                                 </div>
                             </div>
 
-                            <div class="space-y-1.5">
+                            <div class="space-y-1.5 relative" @click.outside="modalProjectOpen = false">
                                 <label class="block text-[10px] font-bold uppercase tracking-wider transition-colors" :class="modalErrors.project_id ? 'text-rose-600' : 'text-slate-700'">SELECT PROJECT <span class="text-rose-500">*</span></label>
-                                <div class="relative">
-                                    <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none" :class="modalErrors.project_id ? 'text-rose-400' : 'text-slate-400'">
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                                <input type="hidden" name="project_id" :value="modalData.project_id">
+                                <button type="button"
+                                        @click="modalProjectOpen = !modalProjectOpen; if(modalProjectOpen) { modalProjectSearch = ''; $nextTick(() => $refs.modalProjectSearchInput?.focus()); }"
+                                        class="erp-dropdown-trigger"
+                                        :class="modalProjectOpen ? 'active' : ''"
+                                        :style="modalErrors.project_id ? 'height: 40px; border-color: #fb7185 !important; background-color: rgba(255,241,242,0.5) !important;' : 'height: 40px;'">
+                                    <div class="flex items-center gap-2 overflow-hidden min-w-0 flex-1">
+                                        <svg class="w-4 h-4 text-[#a38c29] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                                        <span class="truncate text-xs font-bold"
+                                              :class="modalSelectedProject ? 'text-slate-900' : 'text-slate-400 font-medium'"
+                                              x-text="modalSelectedProject ? modalSelectedProject.name : '-- Choose Project --'"></span>
                                     </div>
-                                    <select name="project_id" x-model="modalData.project_id" @change="delete modalErrors.project_id"
-                                            :class="modalErrors.project_id ? 'border-rose-400 ring-2 ring-rose-400/20 bg-rose-50/20 focus:border-rose-500 focus:ring-rose-500/20 text-rose-900' : 'border-slate-200 focus:border-[#a38c29] focus:ring-[#a38c29]/20 bg-slate-50 text-slate-800'"
-                                            class="w-full pl-10 pr-8 py-2.5 hover:bg-white focus:bg-white border rounded-xl text-xs font-bold cursor-pointer focus:outline-none transition-all shadow-xs appearance-none">
-                                        <option value="">-- Choose Project --</option>
-                                        @foreach($projects as $project)
-                                            <option value="{{ $project->id }}">{{ $project->name }}</option>
-                                        @endforeach
-                                    </select>
-                                    <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none" :class="modalErrors.project_id ? 'text-rose-400' : 'text-slate-400'">
-                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                    <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200 shrink-0 ml-2" :class="modalProjectOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                    </svg>
+                                </button>
+                                <span x-show="modalErrors.project_id" x-text="modalErrors.project_id" class="text-[10px] font-bold text-rose-600 mt-1 block"></span>
+
+                                <div x-show="modalProjectOpen" x-cloak
+                                     x-transition:enter="transition ease-out duration-150"
+                                     x-transition:enter-start="opacity-0 translate-y-1"
+                                     x-transition:enter-end="opacity-100 translate-y-0"
+                                     x-transition:leave="transition ease-in duration-100"
+                                     x-transition:leave-start="opacity-100 translate-y-0"
+                                     x-transition:leave-end="opacity-0 translate-y-1"
+                                     class="erp-dropdown-popover"
+                                     style="display: none;">
+                                    <div class="p-2 border-b border-slate-100 bg-slate-50 sticky top-0 z-10" x-show="projects && projects.length > 5">
+                                        <div class="relative">
+                                            <input type="text"
+                                                   x-model="modalProjectSearch"
+                                                   x-ref="modalProjectSearchInput"
+                                                   placeholder="Search project..."
+                                                   class="w-full pl-7 pr-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-medium focus:outline-none focus:border-[#a38c29] focus:ring-1 focus:ring-[#a38c29]">
+                                            <svg class="w-3 h-3 text-[#a38c29] absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                                        </div>
+                                    </div>
+                                    <div class="overflow-y-auto divide-y divide-slate-100 max-h-48">
+                                        <div @click="modalData.project_id = ''; modalProjectOpen = false; modalProjectSearch = ''"
+                                             class="erp-dropdown-option"
+                                             :class="!modalData.project_id ? 'selected-all' : ''">
+                                            <span>-- Choose Project --</span>
+                                        </div>
+                                        <template x-for="proj in filteredModalProjects" :key="proj.id">
+                                            <div @click="modalData.project_id = String(proj.id); delete modalErrors.project_id; modalProjectOpen = false; modalProjectSearch = ''"
+                                                 class="erp-dropdown-option"
+                                                 :class="String(modalData.project_id) === String(proj.id) ? 'selected' : ''">
+                                                <span class="truncate" x-text="proj.name"></span>
+                                            </div>
+                                        </template>
+                                        <template x-if="filteredModalProjects.length === 0">
+                                            <div class="p-3 text-center text-xs text-slate-400 italic">No matching projects found.</div>
+                                        </template>
                                     </div>
                                 </div>
-                                <span x-show="modalErrors.project_id" x-text="modalErrors.project_id" class="text-[10px] font-bold text-rose-600 mt-1 block"></span>
                             </div>
                         </div>
 
                         {{-- 2. Payment Mode & Pay From Account (2 Columns) --}}
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div class="space-y-1.5">
+                            <div class="space-y-1.5 relative" @click.outside="modalPaymentModeOpen = false">
                                 <label class="block text-[10px] font-bold uppercase tracking-wider transition-colors" :class="modalErrors.payment_mode ? 'text-rose-600' : 'text-slate-700'">PAYMENT MODE <span class="text-rose-500">*</span></label>
-                                <div class="relative">
-                                    <select name="payment_mode" x-model="modalData.payment_mode" @change="delete modalErrors.payment_mode"
-                                            :class="modalErrors.payment_mode ? 'border-rose-400 ring-2 ring-rose-400/20 bg-rose-50/20 focus:border-rose-500 focus:ring-rose-500/20 text-rose-900' : 'border-slate-200 focus:border-[#a38c29] focus:ring-[#a38c29]/20 bg-slate-50 text-slate-800'"
-                                            class="w-full pl-3.5 pr-8 py-2.5 hover:bg-white focus:bg-white border rounded-xl text-xs font-bold cursor-pointer focus:outline-none transition-all shadow-xs appearance-none">
-                                        <option value="">-- Choose Payment Mode --</option>
-                                        @if(isset($paymentModes) && count($paymentModes) > 0)
-                                            @foreach($paymentModes as $pm)
-                                                <option value="{{ $pm->name }}">{{ $pm->name }}</option>
-                                            @endforeach
-                                        @else
-                                            <option value="Cash">Cash</option>
-                                            <option value="Cheque">Cheque</option>
-                                            <option value="Bank Transfer (NEFT / RTGS / IMPS)">Bank Transfer (NEFT / RTGS / IMPS)</option>
-                                            <option value="UPI / Online Payment">UPI / Online Payment</option>
-                                        @endif
-                                    </select>
-                                    <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none" :class="modalErrors.payment_mode ? 'text-rose-400' : 'text-slate-400'">
-                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                <input type="hidden" name="payment_mode" :value="modalData.payment_mode">
+                                <button type="button"
+                                        @click="modalPaymentModeOpen = !modalPaymentModeOpen"
+                                        class="erp-dropdown-trigger"
+                                        :class="modalPaymentModeOpen ? 'active' : ''"
+                                        :style="modalErrors.payment_mode ? 'height: 40px; border-color: #fb7185 !important; background-color: rgba(255,241,242,0.5) !important;' : 'height: 40px;'">
+                                    <div class="flex items-center gap-2 overflow-hidden min-w-0 flex-1">
+                                        <span class="truncate text-xs font-bold"
+                                              :class="modalData.payment_mode ? 'text-slate-900' : 'text-slate-400 font-medium'"
+                                              x-text="modalData.payment_mode || '-- Choose Payment Mode --'"></span>
+                                    </div>
+                                    <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200 shrink-0 ml-2" :class="modalPaymentModeOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                    </svg>
+                                </button>
+                                <span x-show="modalErrors.payment_mode" x-text="modalErrors.payment_mode" class="text-[10px] font-bold text-rose-600 mt-1 block"></span>
+
+                                <div x-show="modalPaymentModeOpen" x-cloak
+                                     x-transition:enter="transition ease-out duration-150"
+                                     x-transition:enter-start="opacity-0 translate-y-1"
+                                     x-transition:enter-end="opacity-100 translate-y-0"
+                                     x-transition:leave="transition ease-in duration-100"
+                                     x-transition:leave-start="opacity-100 translate-y-0"
+                                     x-transition:leave-end="opacity-0 translate-y-1"
+                                     class="erp-dropdown-popover"
+                                     style="display: none;">
+                                    <div class="overflow-y-auto divide-y divide-slate-100 max-h-56">
+                                        <div @click="modalData.payment_mode = ''; modalPaymentModeOpen = false"
+                                             class="erp-dropdown-option"
+                                             :class="!modalData.payment_mode ? 'selected-all' : ''">
+                                            <span>-- Choose Payment Mode --</span>
+                                        </div>
+                                        <template x-for="mode in modalPaymentModeOptions" :key="mode">
+                                            <div @click="modalData.payment_mode = mode; delete modalErrors.payment_mode; modalPaymentModeOpen = false"
+                                                 class="erp-dropdown-option"
+                                                 :class="modalData.payment_mode === mode ? 'selected' : ''">
+                                                <span class="truncate" x-text="mode"></span>
+                                            </div>
+                                        </template>
                                     </div>
                                 </div>
-                                <span x-show="modalErrors.payment_mode" x-text="modalErrors.payment_mode" class="text-[10px] font-bold text-rose-600 mt-1 block"></span>
                             </div>
 
                             <div class="space-y-1.5 relative" @click.outside="modalBankOpen = false">
@@ -837,9 +900,14 @@
                                 </div>
 
                                 {{-- Dropdown Popover List --}}
-                                <div x-show="modalBankOpen" 
-                                     x-transition
-                                     class="absolute left-0 right-0 z-50 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden max-h-56 flex flex-col"
+                                <div x-show="modalBankOpen" x-cloak
+                                     x-transition:enter="transition ease-out duration-150"
+                                     x-transition:enter-start="opacity-0 translate-y-1"
+                                     x-transition:enter-end="opacity-100 translate-y-0"
+                                     x-transition:leave="transition ease-in duration-100"
+                                     x-transition:leave-start="opacity-100 translate-y-0"
+                                     x-transition:leave-end="opacity-0 translate-y-1"
+                                     class="erp-dropdown-popover"
                                      style="display: none;">
                                     
                                     {{-- Search Input inside Popover --}}
@@ -850,7 +918,7 @@
                                                    x-ref="modalBankSearchInput"
                                                    placeholder="Search bank name, account no, branch..." 
                                                    class="w-full pl-7 pr-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-medium focus:outline-none focus:border-[#a38c29] focus:ring-1 focus:ring-[#a38c29]">
-                                            <svg class="w-3 h-3 text-slate-400 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                                            <svg class="w-3 h-3 text-[#a38c29] absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
                                         </div>
                                     </div>
 
@@ -858,8 +926,8 @@
                                     <div class="overflow-y-auto divide-y divide-slate-100 max-h-48">
                                         <template x-for="acc in filteredModalBankAccounts" :key="acc.id">
                                             <div @click="modalData.company_bank_account_id = String(acc.id); delete modalErrors.company_bank_account_id; modalBankOpen = false; modalBankSearch = ''"
-                                                 class="px-3 py-2 hover:bg-[#a38c29]/5 cursor-pointer flex items-center justify-between text-xs transition-colors"
-                                                 :class="String(modalData.company_bank_account_id) === String(acc.id) ? 'bg-[#a38c29]/10 font-bold' : ''">
+                                                 class="px-3 py-2 hover:bg-[#a38c29]/10 cursor-pointer flex items-center justify-between text-xs transition-colors"
+                                                 :class="String(modalData.company_bank_account_id) === String(acc.id) ? 'bg-[#a38c29]/15 border-l-4 border-[#a38c29] font-bold' : ''">
                                                 <div class="flex flex-col min-w-0 pr-2">
                                                     <div class="flex items-center gap-1.5 truncate">
                                                         <span class="font-bold text-slate-900" x-text="acc.bank_name"></span>
@@ -869,7 +937,7 @@
                                                 </div>
                                                 <div class="text-right font-mono shrink-0">
                                                     <div class="text-[8px] text-slate-400 uppercase font-sans font-bold tracking-wider">Current Balance</div>
-                                                    <div class="font-bold text-slate-800 text-[11px]" x-text="formatCurrency(acc.current_balance !== null && acc.current_balance !== undefined ? acc.current_balance : (acc.opening_balance || 0))"></div>
+                                                    <div :data-amt-words="acc.current_balance !== null && acc.current_balance !== undefined ? acc.current_balance : (acc.opening_balance || 0)" class="font-bold text-slate-800 text-[11px] cursor-help" x-text="formatCurrency(acc.current_balance !== null && acc.current_balance !== undefined ? acc.current_balance : (acc.opening_balance || 0))"></div>
                                                 </div>
                                             </div>
                                         </template>
@@ -941,17 +1009,17 @@
                                 <div class="space-y-1.5 text-xs">
                                     <div class="flex items-center justify-between gap-2">
                                         <span class="text-slate-600 font-semibold text-[11px]">Current Bank Balance:</span>
-                                        <span class="font-mono font-bold text-blue-600 text-xs" x-text="formatCurrency(modalSelectedBankBalance)">Rs. 0</span>
+                                        <span :data-amt-words="modalSelectedBankBalance ?? 0" class="font-mono font-bold text-blue-600 text-xs cursor-help" x-text="formatCurrency(modalSelectedBankBalance)">Rs. 0</span>
                                     </div>
                                     <div class="flex items-center justify-between gap-2">
                                         <span class="text-slate-600 font-semibold text-[11px]">Payout Deduction:</span>
-                                        <span class="font-mono font-bold text-xs" 
+                                        <span :data-amt-words="modalPayoutAmount ?? 0" class="font-mono font-bold text-xs cursor-help" 
                                               :class="modalData.is_historical ? 'line-through opacity-50 text-slate-400' : 'text-rose-500'" 
                                               x-text="formatCurrency(modalPayoutAmount)">Rs. 0</span>
                                     </div>
                                     <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/80">
                                         <span class="font-black text-slate-900 uppercase text-[10px] tracking-wider">Bank Balance After:</span>
-                                        <span class="font-mono font-black text-xs" :class="modalBankBalanceAfterPayout < 0 ? 'text-rose-600 font-black' : 'text-slate-900'" x-text="formatCurrency(modalBankBalanceAfterPayout)">Rs. 0</span>
+                                        <span :data-amt-words="modalBankBalanceAfterPayout ?? 0" class="font-mono font-black text-xs cursor-help" :class="modalBankBalanceAfterPayout < 0 ? 'text-rose-600 font-black' : 'text-slate-900'" x-text="formatCurrency(modalBankBalanceAfterPayout)">Rs. 0</span>
                                     </div>
                                 </div>
                             </div>
@@ -965,15 +1033,15 @@
                                 <div class="space-y-1.5 text-xs">
                                     <div class="flex items-center justify-between gap-2">
                                         <span class="text-slate-600 font-semibold text-[11px]">Net Capital Balance:</span>
-                                        <span class="font-mono font-bold text-xs" :class="modalSelectedPartnerBalance >= 0 ? 'text-emerald-600' : 'text-slate-800'" x-text="formatCurrency(modalSelectedPartnerBalance)">Rs. 0</span>
+                                        <span :data-amt-words="modalSelectedPartnerBalance ?? 0" class="font-mono font-bold text-xs cursor-help" :class="modalSelectedPartnerBalance >= 0 ? 'text-emerald-600' : 'text-slate-800'" x-text="formatCurrency(modalSelectedPartnerBalance)">Rs. 0</span>
                                     </div>
                                     <div class="flex items-center justify-between gap-2">
                                         <span class="text-slate-600 font-semibold text-[11px]">Payout Released:</span>
-                                        <span class="font-mono font-bold text-rose-500 text-xs" x-text="formatCurrency(modalPayoutAmount)">Rs. 0</span>
+                                        <span :data-amt-words="modalPayoutAmount ?? 0" class="font-mono font-bold text-rose-500 text-xs cursor-help" x-text="formatCurrency(modalPayoutAmount)">Rs. 0</span>
                                     </div>
                                     <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/80">
                                         <span class="font-black text-slate-900 uppercase text-[10px] tracking-wider">Partner Balance After:</span>
-                                        <span class="font-mono font-black text-slate-900 text-xs" x-text="formatCurrency(modalBalanceAfterPayout)">Rs. 0</span>
+                                        <span :data-amt-words="modalBalanceAfterPayout ?? 0" class="font-mono font-black text-slate-900 text-xs cursor-help" x-text="formatCurrency(modalBalanceAfterPayout)">Rs. 0</span>
                                     </div>
                                 </div>
                             </div>
@@ -1067,7 +1135,7 @@
                                     Disbursed
                                 </span>
                             </div>
-                            <div class="text-xl sm:text-2xl font-black text-rose-600 font-mono tracking-tight" 
+                            <div :data-amt-words="viewEntry?.debit || viewEntry?.amount || 0" class="text-xl sm:text-2xl font-black text-rose-600 font-mono tracking-tight cursor-help" 
                                  x-text="formatCurrency(viewEntry?.debit || viewEntry?.amount)"></div>
                             <p class="text-[10px] text-slate-400 font-medium">Drawings / profit payout released to partner</p>
                         </div>
@@ -1080,7 +1148,7 @@
                                     To Date
                                 </span>
                             </div>
-                            <div class="text-xl sm:text-2xl font-black text-slate-900 font-mono tracking-tight" 
+                            <div :data-amt-words="viewEntry?.running_balance ?? 0" class="text-xl sm:text-2xl font-black text-slate-900 font-mono tracking-tight cursor-help" 
                                  x-text="formatCurrency(viewEntry?.running_balance)"></div>
                             <p class="text-[10px] text-slate-400 font-medium">Total payouts released up to this transaction</p>
                         </div>
@@ -1145,12 +1213,12 @@
                                 <template x-if="Number(viewEntry?.credit || 0) > 0">
                                     <div class="flex justify-between items-center">
                                         <span class="text-slate-400 text-[10px] uppercase font-bold">Credit Amount:</span>
-                                        <span class="font-mono font-bold text-emerald-600" x-text="formatCurrency(viewEntry?.credit)"></span>
+                                        <span :data-amt-words="viewEntry?.credit ?? 0" class="font-mono font-bold text-emerald-600 cursor-help" x-text="formatCurrency(viewEntry?.credit)"></span>
                                     </div>
                                 </template>
                                 <div class="flex justify-between items-center">
                                     <span class="text-slate-400 text-[10px] uppercase font-bold">Disbursed Amount (Debit):</span>
-                                    <span class="font-mono font-bold text-rose-600" x-text="formatCurrency(viewEntry?.debit || viewEntry?.amount)"></span>
+                                    <span :data-amt-words="viewEntry?.debit || viewEntry?.amount || 0" class="font-mono font-bold text-rose-600 cursor-help" x-text="formatCurrency(viewEntry?.debit || viewEntry?.amount)"></span>
                                 </div>
                                 <div class="flex justify-between items-center">
                                     <span class="text-slate-400 text-[10px] uppercase font-bold">Entry Classification:</span>
@@ -1158,7 +1226,7 @@
                                 </div>
                                 <div class="flex justify-between items-center pt-1 border-t border-slate-100">
                                     <span class="text-slate-900 text-[10px] uppercase font-black">Total Payouts (To Date):</span>
-                                    <span class="font-mono font-black text-slate-900" x-text="formatCurrency(viewEntry?.running_balance)"></span>
+                                    <span :data-amt-words="viewEntry?.running_balance ?? 0" class="font-mono font-black text-slate-900 cursor-help" x-text="formatCurrency(viewEntry?.running_balance)"></span>
                                 </div>
                             </div>
                         </div>
@@ -1294,6 +1362,30 @@ function partnerStatementApp() {
 
         modalBankOpen: false,
         modalBankSearch: '',
+        modalProjectOpen: false,
+        modalProjectSearch: '',
+        modalPaymentModeOpen: false,
+
+        get filteredModalProjects() {
+            const list = this.projects || [];
+            if (!this.modalProjectSearch || !this.modalProjectSearch.trim()) {
+                return list;
+            }
+            const q = this.modalProjectSearch.toLowerCase().trim();
+            return list.filter(p => p.name && p.name.toLowerCase().includes(q));
+        },
+
+        get modalSelectedProject() {
+            if (!this.modalData.project_id) return null;
+            return (this.projects || []).find(p => String(p.id) === String(this.modalData.project_id)) || null;
+        },
+
+        get modalPaymentModeOptions() {
+            if (this.paymentModes && this.paymentModes.length > 0) {
+                return this.paymentModes.map(pm => pm.name);
+            }
+            return ['Cash', 'Cheque', 'Bank Transfer (NEFT / RTGS / IMPS)', 'UPI / Online Payment'];
+        },
 
         get filteredModalBankAccounts() {
             const accounts = this.companyBankAccounts || [];
@@ -1328,6 +1420,9 @@ function partnerStatementApp() {
             this.modalPartnerSearch = '';
             this.modalBankOpen = false;
             this.modalBankSearch = '';
+            this.modalProjectOpen = false;
+            this.modalProjectSearch = '';
+            this.modalPaymentModeOpen = false;
             this.modalData.partner_id = partnerId ? String(partnerId) : '';
             this.modalData.project_id = projectId ? String(projectId) : (this.filters.project_id ? String(this.filters.project_id) : (this.projects[0] ? String(this.projects[0].id) : ''));
             
@@ -2481,5 +2576,7 @@ function partnerStatementApp() {
 </div>
 
 @include('reports.partials.script')
+
+@include('partials.amount-words-tooltip')
 
 </x-erp-layout>

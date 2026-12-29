@@ -377,7 +377,7 @@
                                 <td class="py-3 px-3 whitespace-nowrap font-bold text-slate-800 text-center" x-text="item.formatted_date"></td>
                                 <td class="py-3 px-3 whitespace-nowrap font-bold text-slate-900" x-text="item.partner_name"></td>
                                 <td class="py-3 px-3 whitespace-nowrap text-slate-700" x-text="item.project_name"></td>
-                                <td class="py-3 px-3 whitespace-nowrap font-black text-slate-900 font-mono" x-text="'₹ ' + item.formatted_amount"></td>
+                                <td class="py-3 px-3 whitespace-nowrap font-black text-slate-900 font-mono"><span class="inline-block cursor-help" :data-amt-words="Number(item.amount ?? String(item.formatted_amount || '0').replace(/,/g, ''))" x-text="'₹ ' + item.formatted_amount"></span></td>
                                 <td class="py-3 px-3 whitespace-nowrap text-slate-600 font-medium" x-text="item.bank_name_formatted"></td>
                                 <td class="py-3 px-3 whitespace-nowrap text-slate-600 font-semibold" x-text="item.payment_mode"></td>
                                 <td class="py-3 px-3 whitespace-nowrap font-mono text-slate-500" x-text="item.reference_no"></td>
@@ -454,7 +454,7 @@
 
         {{-- ── ADD PARTNER CONTRIBUTION MODAL ── --}}
         <div x-show="openAddModal" x-cloak class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-            <div @click.outside="openAddModal = false" class="bg-white rounded-3xl shadow-2xl border-0 w-full max-w-3xl overflow-hidden transform transition-all">
+            <div @click.outside="openAddModal = false" class="bg-white rounded-3xl shadow-2xl border-0 w-full max-w-3xl overflow-hidden">
                 
                 {{-- Modal Header Bar (#232018 Dark Charcoal + Gold Badge Style) --}}
                 <div class="bg-[#232018] px-6 py-5 border-0 flex items-center justify-between shrink-0">
@@ -475,24 +475,56 @@
                         <div class="space-y-3.5">
                             <h3 class="text-xs font-black text-[#a38c29] uppercase tracking-wider border-b border-slate-100 pb-1.5">Basic Details</h3>
 
-                            <div>
+                            <div class="relative" @click.outside="modalPartnerOpen = false">
                                 <label class="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">Partner <span class="text-rose-500">*</span></label>
-                                <select name="partner_id" x-model="modalForm.partner_id" required class="w-full bg-slate-50 border border-slate-200 text-slate-800 text-xs font-semibold rounded-xl px-3 py-2 focus:bg-white focus:ring-2 focus:ring-[#a38c29] focus:border-[#a38c29] transition">
-                                    <option value="" disabled>Select Partner</option>
-                                    @foreach($partners as $part)
-                                        <option value="{{ $part->id }}">{{ $part->name }}</option>
-                                    @endforeach
-                                </select>
+                                <input type="hidden" name="partner_id" :value="modalForm.partner_id">
+                                <button type="button"
+                                        @click="modalProjectOpen = false; modalBankDropdownOpen = false; modalPaymentModeOpen = false; modalPartnerOpen = !modalPartnerOpen; if (modalPartnerOpen) { const trg = $el; $nextTick(() => { modalPartnerPopStyle = calcModalDropdownPos(trg, 220); }); }"
+                                        class="erp-dropdown-trigger"
+                                        :class="modalPartnerOpen ? 'active' : ''"
+                                        style="height: auto; padding: 0.5rem 0.75rem; line-height: 1rem; font-size: 0.75rem; background-color: #f6f5f4;">
+                                    <span class="truncate font-semibold"
+                                          :class="modalForm.partner_id ? 'text-slate-800' : 'text-slate-400'"
+                                          x-text="getModalPartnerLabel(modalForm.partner_id)">Select Partner</span>
+                                    <svg class="w-4 h-4 text-[#a38c29] transition-transform duration-200 shrink-0 ml-2" :class="modalPartnerOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                </button>
+                                <div x-show="modalPartnerOpen" x-cloak :style="modalPartnerPopStyle" class="erp-dropdown-popover" style="display: none;">
+                                    <div class="overflow-y-auto divide-y divide-slate-100">
+                                        <template x-for="part in partnersList" :key="part.id">
+                                            <div @click="modalForm.partner_id = String(part.id); modalPartnerOpen = false;"
+                                                 class="erp-dropdown-option"
+                                                 :class="String(modalForm.partner_id) === String(part.id) ? 'selected' : ''">
+                                                <span class="truncate" x-text="part.name"></span>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
                             </div>
 
-                            <div>
+                            <div class="relative" @click.outside="modalProjectOpen = false">
                                 <label class="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">Project <span class="text-rose-500">*</span></label>
-                                <select name="project_id" x-model="modalForm.project_id" required class="w-full bg-slate-50 border border-slate-200 text-slate-800 text-xs font-semibold rounded-xl px-3 py-2 focus:bg-white focus:ring-2 focus:ring-[#a38c29] focus:border-[#a38c29] transition">
-                                    <option value="" disabled>Select Project</option>
-                                    @foreach($projects as $proj)
-                                        <option value="{{ $proj->id }}">{{ $proj->name }}</option>
-                                    @endforeach
-                                </select>
+                                <input type="hidden" name="project_id" :value="modalForm.project_id">
+                                <button type="button"
+                                        @click="modalPartnerOpen = false; modalBankDropdownOpen = false; modalPaymentModeOpen = false; modalProjectOpen = !modalProjectOpen; if (modalProjectOpen) { const trg = $el; $nextTick(() => { modalProjectPopStyle = calcModalDropdownPos(trg, 220); }); }"
+                                        class="erp-dropdown-trigger"
+                                        :class="modalProjectOpen ? 'active' : ''"
+                                        style="height: auto; padding: 0.5rem 0.75rem; line-height: 1rem; font-size: 0.75rem; background-color: #f6f5f4;">
+                                    <span class="truncate font-semibold"
+                                          :class="modalForm.project_id ? 'text-slate-800' : 'text-slate-400'"
+                                          x-text="getModalProjectLabel(modalForm.project_id)">Select Project</span>
+                                    <svg class="w-4 h-4 text-[#a38c29] transition-transform duration-200 shrink-0 ml-2" :class="modalProjectOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                </button>
+                                <div x-show="modalProjectOpen" x-cloak :style="modalProjectPopStyle" class="erp-dropdown-popover" style="display: none;">
+                                    <div class="overflow-y-auto divide-y divide-slate-100">
+                                        <template x-for="proj in projectsList" :key="proj.id">
+                                            <div @click="modalForm.project_id = String(proj.id); modalProjectOpen = false;"
+                                                 class="erp-dropdown-option"
+                                                 :class="String(modalForm.project_id) === String(proj.id) ? 'selected' : ''">
+                                                <span class="truncate" x-text="proj.name"></span>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
                             </div>
 
                             <div>
@@ -573,7 +605,7 @@
                                                 </div>
                                                 <div class="text-right font-mono shrink-0">
                                                     <div class="text-[8px] text-slate-400 uppercase font-sans font-bold tracking-wider">Current Balance</div>
-                                                    <div class="font-bold text-slate-800 text-[11px]" x-text="formatCurrency(acc.balance)"></div>
+                                                    <div class="font-bold text-slate-800 text-[11px] inline-block cursor-help" :data-amt-words="Number(acc.balance || 0)" x-text="formatCurrency(acc.balance)"></div>
                                                 </div>
                                             </div>
                                         </template>
@@ -584,14 +616,30 @@
                                 </div>
                             </div>
 
-                            <div>
+                            <div class="relative" @click.outside="modalPaymentModeOpen = false">
                                 <label class="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">Payment Mode <span class="text-rose-500">*</span></label>
-                                <select name="payment_mode_id" x-model="modalForm.payment_mode_id" required class="w-full bg-slate-50 border border-slate-200 text-slate-800 text-xs font-semibold rounded-xl px-3 py-2 focus:bg-white focus:ring-2 focus:ring-[#a38c29] focus:border-[#a38c29] transition">
-                                    <option value="" disabled>Select Payment Mode</option>
-                                    @foreach($paymentModes as $pm)
-                                        <option value="{{ $pm->id }}">{{ $pm->name }}</option>
-                                    @endforeach
-                                </select>
+                                <input type="hidden" name="payment_mode_id" :value="modalForm.payment_mode_id">
+                                <button type="button"
+                                        @click="modalPartnerOpen = false; modalProjectOpen = false; modalBankDropdownOpen = false; modalPaymentModeOpen = !modalPaymentModeOpen; if (modalPaymentModeOpen) { const trg = $el; $nextTick(() => { modalPaymentModePopStyle = calcModalDropdownPos(trg, 210); }); }"
+                                        class="erp-dropdown-trigger"
+                                        :class="modalPaymentModeOpen ? 'active' : ''"
+                                        style="height: auto; padding: 0.5rem 0.75rem; line-height: 1rem; font-size: 0.75rem; background-color: #f6f5f4;">
+                                    <span class="truncate font-semibold"
+                                          :class="modalForm.payment_mode_id ? 'text-slate-800' : 'text-slate-400'"
+                                          x-text="getModalPaymentModeLabel(modalForm.payment_mode_id)">Select Payment Mode</span>
+                                    <svg class="w-4 h-4 text-[#a38c29] transition-transform duration-200 shrink-0 ml-2" :class="modalPaymentModeOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                </button>
+                                <div x-show="modalPaymentModeOpen" x-cloak :style="modalPaymentModePopStyle" class="erp-dropdown-popover" style="display: none;">
+                                    <div class="overflow-y-auto divide-y divide-slate-100">
+                                        <template x-for="pm in paymentModesList" :key="pm.id">
+                                            <div @click="modalForm.payment_mode_id = String(pm.id); modalPaymentModeOpen = false;"
+                                                 class="erp-dropdown-option"
+                                                 :class="String(modalForm.payment_mode_id) === String(pm.id) ? 'selected' : ''">
+                                                <span class="truncate" x-text="pm.name"></span>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
                             </div>
 
                             <div>
@@ -623,19 +671,20 @@
                     <div class="p-3.5 bg-slate-50/90 rounded-2xl border border-slate-200/90 space-y-2 text-xs font-semibold shadow-2xs" x-show="selectedBankObj">
                         <div class="flex items-center justify-between">
                             <span class="text-slate-600 font-bold">Bank Account Balance (<span x-text="selectedBankObj ? (selectedBankObj.bank_name + (selectedBankObj.account_number ? ' ' + selectedBankObj.account_number : '')) : '—'"></span>)</span>
-                            <span class="font-mono font-bold text-indigo-600" x-text="formatCurrency(selectedBankBalance)">₹ 0.00</span>
+                            <span class="font-mono font-bold text-indigo-600 inline-block cursor-help" :data-amt-words="Number(selectedBankBalance || 0)" x-text="formatCurrency(selectedBankBalance)">₹ 0.00</span>
                         </div>
 
                         <div class="flex items-center justify-between">
                             <span class="text-slate-600 font-bold">Contribution Amount</span>
-                            <span class="font-mono font-bold text-emerald-600" 
+                            <span class="font-mono font-bold text-emerald-600 inline-block cursor-help" 
                                   :class="modalForm.is_historical ? 'line-through opacity-60 text-slate-400' : ''" 
+                                  :data-amt-words="Number(parsedModalAmount || 0)"
                                   x-text="'+ ' + formatCurrency(parsedModalAmount)">+ ₹ 0.00</span>
                         </div>
 
                         <div class="pt-2 border-t border-slate-200/90 flex items-center justify-between text-xs font-black">
                             <span class="uppercase tracking-wider text-slate-900">BANK BALANCE AFTER CONTRIBUTION</span>
-                            <span class="font-mono text-slate-950 text-sm font-black" x-text="formatCurrency(bankBalanceAfterContribution)">₹ 0.00</span>
+                            <span class="font-mono text-slate-950 text-sm font-black inline-block cursor-help" :data-amt-words="Number(bankBalanceAfterContribution || 0)" x-text="formatCurrency(bankBalanceAfterContribution)">₹ 0.00</span>
                         </div>
                     </div>
 
@@ -680,7 +729,7 @@
                         </div>
                         <div>
                             <span class="text-slate-400 font-semibold block uppercase text-[10px]">Amount</span>
-                            <span class="font-mono font-black text-[#a38c29] text-base" x-text="'₹ ' + selectedContribution?.formatted_amount"></span>
+                            <span class="font-mono font-black text-[#a38c29] text-base inline-block cursor-help" :data-amt-words="Number(selectedContribution?.amount ?? String(selectedContribution?.formatted_amount || '0').replace(/,/g, ''))" x-text="'₹ ' + selectedContribution?.formatted_amount"></span>
                         </div>
                     </div>
 
@@ -735,6 +784,34 @@
                 projectsList: @js($projects),
                 partnersList: @js($partners),
                 paymentModesList: @js($paymentModes),
+                modalPartnerOpen: false,
+                modalPartnerPopStyle: '',
+                modalProjectOpen: false,
+                modalProjectPopStyle: '',
+                modalPaymentModeOpen: false,
+                modalPaymentModePopStyle: '',
+                calcModalDropdownPos(el, maxH = 220) {
+                    if (!el) return '';
+                    const rect = el.getBoundingClientRect();
+                    const spaceBelow = Math.max(100, window.innerHeight - rect.bottom - 12);
+                    const height = Math.min(maxH, spaceBelow);
+                    return `position: fixed; top: ${rect.bottom + 4}px; left: ${rect.left}px; right: auto; width: ${rect.width}px; max-height: ${height}px; margin-top: 0; z-index: 100005;`;
+                },
+                getModalPartnerLabel(id) {
+                    if (!id) return 'Select Partner';
+                    const found = this.partnersList.find(p => String(p.id) === String(id));
+                    return found ? found.name : 'Select Partner';
+                },
+                getModalProjectLabel(id) {
+                    if (!id) return 'Select Project';
+                    const found = this.projectsList.find(p => String(p.id) === String(id));
+                    return found ? found.name : 'Select Project';
+                },
+                getModalPaymentModeLabel(id) {
+                    if (!id) return 'Select Payment Mode';
+                    const found = this.paymentModesList.find(m => String(m.id) === String(id));
+                    return found ? found.name : 'Select Payment Mode';
+                },
                 bankAccountsList: [
                     @foreach($companyBankAccounts as $bank)
                     {
@@ -928,6 +1005,9 @@
                     };
                     this.modalBankDropdownOpen = false;
                     this.modalBankSearch = '';
+                    this.modalPartnerOpen = false;
+                    this.modalProjectOpen = false;
+                    this.modalPaymentModeOpen = false;
 
                     this.openAddModal = true;
                 },
@@ -974,5 +1054,5 @@
             };
         }
     </script>
-
+    @include('partials.amount-words-tooltip')
 </x-erp-layout>

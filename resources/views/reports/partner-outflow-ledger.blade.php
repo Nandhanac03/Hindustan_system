@@ -40,7 +40,7 @@
                 </a>
                 <div id="outflowBannerStat" class="relative z-10 bg-[#faf9f5]/90 border border-[#a38c29]/40 rounded-2xl px-5 py-2.5 text-right shadow-2xs min-w-[190px]">
                     <div class="text-[9.5px] font-black uppercase tracking-wider text-[#a38c29]">TOTAL ALLOCATED OUTFLOW</div>
-                    <div class="text-lg sm:text-xl font-black text-slate-900 font-mono mt-0.5">
+                    <div class="text-lg sm:text-xl font-black text-slate-900 font-mono mt-0.5 cursor-help" data-amt-words="{{ (float)$totalAllocatedOutflow }}">
                         ₹{{ number_format($totalAllocatedOutflow, 2) }}
                     </div>
                 </div>
@@ -65,7 +65,7 @@
                 </span>
             </div>
             <div class="relative z-10 mt-1">
-                <span class="text-2xl font-black text-rose-600 font-mono tracking-tight block group-hover:text-rose-700 transition-colors duration-300">
+                <span class="text-2xl font-black text-rose-600 font-mono tracking-tight block group-hover:text-rose-700 transition-colors duration-300 cursor-help" data-amt-words="{{ (float)$totalAllocatedOutflow }}">
                     ₹{{ number_format($totalAllocatedOutflow, 2) }}
                 </span>
                 <p class="text-[9px] text-slate-400 mt-1.5 font-medium">Total profit payouts & drawings released</p>
@@ -86,7 +86,7 @@
                 </span>
             </div>
             <div class="relative z-10 mt-1">
-                <span class="text-2xl font-black text-emerald-600 font-mono tracking-tight block group-hover:text-emerald-700 transition-colors duration-300">
+                <span class="text-2xl font-black text-emerald-600 font-mono tracking-tight block group-hover:text-emerald-700 transition-colors duration-300 cursor-help" data-amt-words="{{ (float)($totalCapitalContributed ?? 0) }}">
                     ₹{{ number_format($totalCapitalContributed ?? 0, 2) }}
                 </span>
                 <p class="text-[9px] text-slate-400 mt-1.5 font-medium">Total partner capital injected into projects</p>
@@ -130,7 +130,7 @@
                 </span>
             </div>
             <div class="relative z-10 mt-1">
-                <span class="text-2xl font-black text-teal-600 font-mono tracking-tight block group-hover:text-teal-700 transition-colors duration-300">
+                <span class="text-2xl font-black text-teal-600 font-mono tracking-tight block group-hover:text-teal-700 transition-colors duration-300 cursor-help" data-amt-words="{{ (float)($topPartner?->amount ?? 0) }}">
                     ₹{{ number_format($topPartner?->amount ?? 0, 2) }}
                 </span>
                 <p class="text-[9px] text-slate-400 mt-1.5 font-medium">
@@ -210,7 +210,7 @@
                             <span class="font-bold text-slate-800 truncate">{{ $row->partner_name }}</span>
                         </div>
                         <div class="flex items-center gap-3 shrink-0">
-                            <span class="font-mono font-bold text-slate-900">₹{{ number_format((float)$row->amount, 2) }}</span>
+                            <span class="font-mono font-bold text-slate-900 cursor-help" data-amt-words="{{ (float)$row->amount }}">₹{{ number_format((float)$row->amount, 2) }}</span>
                             <span class="px-1.5 py-0.5 rounded text-[10px] font-black text-white" style="background-color: {{ $c }};">
                                 {{ number_format($row->percentage, 1) }}%
                             </span>
@@ -524,7 +524,7 @@
                             <td class="px-5 py-4 font-medium text-slate-600">
                                 {{ $row->description }}
                             </td>
-                            <td class="px-5 py-4 text-left font-mono font-black text-rose-600 text-sm whitespace-nowrap">
+                            <td class="px-5 py-4 text-left font-mono font-black text-rose-600 text-sm whitespace-nowrap cursor-help" data-amt-words="{{ (float)$row->amount }}">
                                 ₹{{ number_format((float)$row->amount, 2) }}
                             </td>
                             <td class="px-5 py-4 text-center whitespace-nowrap">
@@ -679,7 +679,7 @@
                                 Disbursed
                             </span>
                         </div>
-                        <div class="text-base sm:text-lg font-black text-rose-600 font-mono tracking-tight">
+                        <div :data-amt-words="viewPartner?.amount ?? 0" class="text-base sm:text-lg font-black text-rose-600 font-mono tracking-tight cursor-help">
                             ₹<span x-text="formatCurrency(viewPartner?.amount)"></span>
                         </div>
                         <p class="text-[9px] text-slate-400 font-medium">Drawings &amp; profit payouts disbursed</p>
@@ -693,7 +693,7 @@
                                 Inflow
                             </span>
                         </div>
-                        <div class="text-base sm:text-lg font-black text-emerald-600 font-mono tracking-tight">
+                        <div :data-amt-words="viewPartner?.capital_contributed || 0" class="text-base sm:text-lg font-black text-emerald-600 font-mono tracking-tight cursor-help">
                             ₹<span x-text="formatCurrency(viewPartner?.capital_contributed || 0)"></span>
                         </div>
                         <p class="text-[9px] text-slate-400 font-medium">Capital invested into projects</p>
@@ -806,7 +806,7 @@
                                                 <div class="text-[9px] text-slate-500 font-mono" x-text="item.payment_mode"></div>
                                             </td>
                                             <td class="px-3 py-2 text-slate-600 max-w-[220px] truncate" x-text="item.remarks || '—'"></td>
-                                            <td class="px-3 py-2 text-left font-mono font-black text-rose-600 whitespace-nowrap">
+                                            <td :data-amt-words="item.amount ?? 0" class="px-3 py-2 text-left font-mono font-black text-rose-600 whitespace-nowrap cursor-help">
                                                 ₹<span x-text="formatCurrency(item.amount)"></span>
                                             </td>
                                         </tr>
@@ -1321,5 +1321,7 @@
         };
     }
 </script>
+
+@include('partials.amount-words-tooltip')
 
 </x-erp-layout>
