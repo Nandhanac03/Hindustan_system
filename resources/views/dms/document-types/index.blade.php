@@ -301,9 +301,9 @@
 
         <!-- Add Document Type Modal -->
         <div x-show="modals.add.open" class="fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop" style="display: none;" x-transition.opacity>
-            <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden animate-fade-in-up" @click.away="closeAddModal()">
+            <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-visible" @click.away="closeAddModal()">
                 {{-- Header --}}
-                <div class="relative overflow-hidden bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 px-6 py-5 border-b border-[#a38c29]/20">
+                <div class="relative overflow-hidden rounded-t-2xl bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 px-6 py-5 border-b border-[#a38c29]/20">
                     <div class="absolute -top-12 -right-12 w-32 h-32 bg-[#a38c29]/15 rounded-full blur-3xl pointer-events-none"></div>
                     <div class="relative z-10 flex items-center justify-between gap-4">
                         <div>
@@ -313,16 +313,45 @@
                         <button type="button" @click="closeAddModal()" class="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center font-bold text-xs transition cursor-pointer">✕</button>
                     </div>
                 </div>
-                <form action="{{ route('dms.document-types.store') }}" method="POST" class="p-6 space-y-4">
+                <form action="{{ route('dms.document-types.store') }}" method="POST" @submit="if (!forms.add.dms_category_id) { $event.preventDefault(); forms.addCategoryError = 'Please select a document category group.'; }" class="p-6 space-y-4 rounded-b-2xl">
                     @csrf
-                    <div class="space-y-1">
+                    <div class="space-y-1 relative" @click.outside="addCategoryOpen = false">
                         <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider">Document Category Group *</label>
-                        <select name="dms_category_id" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 focus:bg-white focus:border-[#a38c29] focus:ring-1 focus:ring-[#a38c29] rounded-xl outline-none transition-all text-xs font-semibold text-slate-800 cursor-pointer">
-                            <option value="">-- Select Category --</option>
-                            @foreach($categories as $category)
-                                <option value="{{ $category->id }}">{{ $category->name }}</option>
-                            @endforeach
-                        </select>
+                        <input type="hidden" name="dms_category_id" :value="forms.add.dms_category_id">
+                        <button type="button"
+                                @click="addCategoryOpen = !addCategoryOpen"
+                                class="erp-dropdown-trigger !bg-slate-50 hover:!bg-white"
+                                :class="addCategoryOpen ? 'active !bg-white' : (forms.addCategoryError ? '!border-rose-400 !bg-rose-50/30' : '')">
+                            <span class="truncate text-xs font-semibold"
+                                  :class="forms.add.dms_category_id ? 'text-slate-800' : 'text-slate-500'"
+                                  x-text="getModalCategoryName(forms.add.dms_category_id)">-- Select Category --</span>
+                            <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200 shrink-0 ml-2" :class="addCategoryOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                        </button>
+                        <div x-show="addCategoryOpen" x-cloak
+                             x-transition:enter="transition ease-out duration-150"
+                             x-transition:enter-start="opacity-0 translate-y-1"
+                             x-transition:enter-end="opacity-100 translate-y-0"
+                             x-transition:leave="transition ease-in duration-100"
+                             x-transition:leave-start="opacity-100 translate-y-0"
+                             x-transition:leave-end="opacity-0 translate-y-1"
+                             class="erp-dropdown-popover !z-[70]"
+                             style="display: none;">
+                            <div class="overflow-y-auto divide-y divide-slate-100 max-h-52">
+                                <div @click="forms.add.dms_category_id = ''; forms.addCategoryError = ''; addCategoryOpen = false;"
+                                     class="erp-dropdown-option"
+                                     :class="!forms.add.dms_category_id ? 'selected-all' : ''">
+                                    <span>-- Select Category --</span>
+                                </div>
+                                @foreach($categories as $category)
+                                    <div @click="forms.add.dms_category_id = '{{ $category->id }}'; forms.addCategoryError = ''; addCategoryOpen = false;"
+                                         class="erp-dropdown-option"
+                                         :class="String(forms.add.dms_category_id) === '{{ $category->id }}' ? 'selected' : ''">
+                                        <span class="truncate">{{ $category->name }}</span>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                        <p x-show="forms.addCategoryError" x-cloak class="text-rose-600 text-[11px] font-bold mt-1" x-text="forms.addCategoryError"></p>
                     </div>
                     <div class="space-y-1">
                         <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider">Document Type Name *</label>
@@ -338,9 +367,9 @@
 
         <!-- Edit Document Type Modal -->
         <div x-show="modals.edit.open" class="fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop" style="display: none;" x-transition.opacity>
-            <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden animate-fade-in-up" @click.away="closeEditModal()">
+            <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-visible" @click.away="closeEditModal()">
                 {{-- Header --}}
-                <div class="relative overflow-hidden bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 px-6 py-5 border-b border-[#a38c29]/20">
+                <div class="relative overflow-hidden rounded-t-2xl bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 px-6 py-5 border-b border-[#a38c29]/20">
                     <div class="absolute -top-12 -right-12 w-32 h-32 bg-[#a38c29]/15 rounded-full blur-3xl pointer-events-none"></div>
                     <div class="relative z-10 flex items-center justify-between gap-4">
                         <div>
@@ -350,17 +379,46 @@
                         <button type="button" @click="closeEditModal()" class="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center font-bold text-xs transition cursor-pointer">✕</button>
                     </div>
                 </div>
-                <form :action="editUrl" method="POST" class="p-6 space-y-4">
+                <form :action="editUrl" method="POST" @submit="if (!forms.edit.dms_category_id) { $event.preventDefault(); forms.editCategoryError = 'Please select a document category group.'; }" class="p-6 space-y-4 rounded-b-2xl">
                     @csrf
                     @method('PUT')
-                    <div class="space-y-1">
+                    <div class="space-y-1 relative" @click.outside="editCategoryOpen = false">
                         <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider">Document Category Group *</label>
-                        <select name="dms_category_id" x-model="forms.edit.dms_category_id" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 focus:bg-white focus:border-[#a38c29] focus:ring-1 focus:ring-[#a38c29] rounded-xl outline-none transition-all text-xs font-semibold text-slate-800 cursor-pointer">
-                            <option value="">-- Select Category --</option>
-                            @foreach($categories as $category)
-                                <option value="{{ $category->id }}">{{ $category->name }}</option>
-                            @endforeach
-                        </select>
+                        <input type="hidden" name="dms_category_id" :value="forms.edit.dms_category_id">
+                        <button type="button"
+                                @click="editCategoryOpen = !editCategoryOpen"
+                                class="erp-dropdown-trigger !bg-slate-50 hover:!bg-white"
+                                :class="editCategoryOpen ? 'active !bg-white' : (forms.editCategoryError ? '!border-rose-400 !bg-rose-50/30' : '')">
+                            <span class="truncate text-xs font-semibold"
+                                  :class="forms.edit.dms_category_id ? 'text-slate-800' : 'text-slate-500'"
+                                  x-text="getModalCategoryName(forms.edit.dms_category_id)">-- Select Category --</span>
+                            <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200 shrink-0 ml-2" :class="editCategoryOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                        </button>
+                        <div x-show="editCategoryOpen" x-cloak
+                             x-transition:enter="transition ease-out duration-150"
+                             x-transition:enter-start="opacity-0 translate-y-1"
+                             x-transition:enter-end="opacity-100 translate-y-0"
+                             x-transition:leave="transition ease-in duration-100"
+                             x-transition:leave-start="opacity-100 translate-y-0"
+                             x-transition:leave-end="opacity-0 translate-y-1"
+                             class="erp-dropdown-popover !z-[70]"
+                             style="display: none;">
+                            <div class="overflow-y-auto divide-y divide-slate-100 max-h-52">
+                                <div @click="forms.edit.dms_category_id = ''; forms.editCategoryError = ''; editCategoryOpen = false;"
+                                     class="erp-dropdown-option"
+                                     :class="!forms.edit.dms_category_id ? 'selected-all' : ''">
+                                    <span>-- Select Category --</span>
+                                </div>
+                                @foreach($categories as $category)
+                                    <div @click="forms.edit.dms_category_id = '{{ $category->id }}'; forms.editCategoryError = ''; editCategoryOpen = false;"
+                                         class="erp-dropdown-option"
+                                         :class="String(forms.edit.dms_category_id) === '{{ $category->id }}' ? 'selected' : ''">
+                                        <span class="truncate">{{ $category->name }}</span>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                        <p x-show="forms.editCategoryError" x-cloak class="text-rose-600 text-[11px] font-bold mt-1" x-text="forms.editCategoryError"></p>
                     </div>
                     <div class="space-y-1">
                         <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider">Document Type Name *</label>
@@ -417,6 +475,13 @@
                 filterStatus: '',
                 categoryFilterOpen: false,
                 statusFilterOpen: false,
+                addCategoryOpen: false,
+                editCategoryOpen: false,
+
+                getModalCategoryName(id) {
+                    if (!id) return '-- Select Category --';
+                    return categoriesMap[id] || '-- Select Category --';
+                },
 
                 selectCategoryFilter(catId) {
                     this.filterCategoryId = catId;
@@ -458,15 +523,22 @@
                     delete: { open: false }
                 },
                 forms: {
-                    edit: { id: '', name: '', dms_category_id: '' }
+                    add: { dms_category_id: '' },
+                    addCategoryError: '',
+                    edit: { id: '', name: '', dms_category_id: '' },
+                    editCategoryError: ''
                 },
                 deleteTarget: null,
                 deleteUrl: '',
                 editUrl: '',
                 openAddModal() {
+                    this.forms.add.dms_category_id = '';
+                    this.forms.addCategoryError = '';
+                    this.addCategoryOpen = false;
                     this.modals.add.open = true;
                 },
                 closeAddModal() {
+                    this.addCategoryOpen = false;
                     this.modals.add.open = false;
                 },
                 openEditModal(type) {
@@ -475,10 +547,13 @@
                         name: type.name,
                         dms_category_id: type.dms_category_id
                     };
+                    this.forms.editCategoryError = '';
+                    this.editCategoryOpen = false;
                     this.editUrl = `{{ url('dms/document-types') }}/${type.id}`;
                     this.modals.edit.open = true;
                 },
                 closeEditModal() {
+                    this.editCategoryOpen = false;
                     this.modals.edit.open = false;
                 },
                 openDeleteModal(type) {

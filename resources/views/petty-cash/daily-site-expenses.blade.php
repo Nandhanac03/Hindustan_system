@@ -65,8 +65,10 @@
                     </span>
                 </div>
                 <div class="relative z-10 mt-1">
-                    <span class="text-2xl font-black text-slate-900 font-mono tracking-tight block group-hover:text-blue-600 transition-colors duration-300" x-text="'₹ ' + formattedTotalAmount">
-                        ₹ {{ number_format($totalAmount, 2) }}
+                    <span class="text-2xl font-black text-slate-900 font-mono tracking-tight block group-hover:text-blue-600 transition-colors duration-300">
+                        <span class="inline-block cursor-help" :data-amt-words="Number(totalAmountRaw || 0)" x-text="'₹ ' + formattedTotalAmount">
+                            ₹ {{ number_format($totalAmount, 2) }}
+                        </span>
                     </span>
                     <p class="text-[9px] text-slate-400 mt-1.5 font-medium">Filtered Site Outflow</p>
                 </div>
@@ -86,8 +88,10 @@
                     </span>
                 </div>
                 <div class="relative z-10 mt-1">
-                    <span class="text-2xl font-black text-emerald-600 font-mono tracking-tight block group-hover:text-emerald-700 transition-colors duration-300" x-text="formatCurrency(availableBalance)">
-                        ₹ {{ number_format($availableBalance ?? 0, 2) }}
+                    <span class="text-2xl font-black text-emerald-600 font-mono tracking-tight block group-hover:text-emerald-700 transition-colors duration-300">
+                        <span class="inline-block cursor-help" :data-amt-words="Number(availableBalance || 0)" x-text="formatCurrency(availableBalance)">
+                            ₹ {{ number_format($availableBalance ?? 0, 2) }}
+                        </span>
                     </span>
                     <p class="text-[9px] text-slate-400 mt-1.5 font-medium">Current In-Hand Balance</p>
                 </div>
@@ -107,8 +111,10 @@
                     </span>
                 </div>
                 <div class="relative z-10 mt-1">
-                    <span class="text-2xl font-black text-rose-600 font-mono tracking-tight block group-hover:text-rose-700 transition-colors duration-300" x-text="formatCurrency(thisMonthTotal)">
-                        ₹ {{ number_format($thisMonthTotal ?? 0, 2) }}
+                    <span class="text-2xl font-black text-rose-600 font-mono tracking-tight block group-hover:text-rose-700 transition-colors duration-300">
+                        <span class="inline-block cursor-help" :data-amt-words="Number(thisMonthTotal || 0)" x-text="formatCurrency(thisMonthTotal)">
+                            ₹ {{ number_format($thisMonthTotal ?? 0, 2) }}
+                        </span>
                     </span>
                     <p class="text-[9px] text-slate-400 mt-1.5 font-medium">Month-to-Date Total</p>
                 </div>
@@ -479,7 +485,9 @@
                                 <td class="px-6 py-4 text-[12px] font-medium text-gray-600 truncate max-w-[200px]" :title="expense.narration" x-text="expense.narration"></td>
                                 <td class="px-6 py-4 text-[12px] font-medium text-gray-600" x-text="expense.payment_mode"></td>
                                 <td class="px-6 py-4 text-[12px] font-medium text-gray-500" x-text="expense.bill_no || '-'"></td>
-                                <td class="px-6 py-4 text-[12px] font-bold text-gray-900 text-right" x-text="expense.amount.toFixed(2)"></td>
+                                <td class="px-6 py-4 text-[12px] font-bold text-gray-900 text-right">
+                                    <span class="inline-block cursor-help" :data-amt-words="Number(expense.amount || 0)" x-text="expense.amount.toFixed(2)"></span>
+                                </td>
                                 <td class="px-6 py-4 text-center">
                                     <div class="flex items-center justify-center gap-2">
                                         <button type="button" @click="openViewModal(expense)" class="w-8 h-8 rounded-xl bg-[#f0e8d5] hover:bg-[#e4dac0] text-[#917d23] transition-all inline-flex items-center justify-center cursor-pointer shadow-2xs active:scale-95" title="View Details">
@@ -512,7 +520,9 @@
                     <tfoot x-show="expensesList.length > 0">
                         <tr class="bg-gray-50 border-t border-gray-200">
                             <td colspan="6" class="px-6 py-3 text-[11px] font-bold text-gray-700">Total</td>
-                            <td class="px-6 py-3 text-[13px] font-extrabold text-[#a38c29] text-right" x-text="formattedTotalAmount"></td>
+                            <td class="px-6 py-3 text-[13px] font-extrabold text-[#a38c29] text-right">
+                                <span class="inline-block cursor-help" :data-amt-words="Number(totalAmountRaw || 0)" x-text="formattedTotalAmount"></span>
+                            </td>
                             <td></td>
                         </tr>
                     </tfoot>
@@ -557,7 +567,7 @@
                     </div>
                 </div>
 
-                <div class="flex flex-col md:flex-row flex-1 overflow-y-auto">
+                <div class="flex flex-col md:flex-row flex-1 overflow-y-auto" @scroll.passive="closeModalDropdowns()">
                     <!-- Left Form Column -->
                     <div class="flex-1 p-6 space-y-5">
                         
@@ -583,15 +593,39 @@
                                     </p>
                                     @error('transaction_date') <span class="text-rose-500 text-[10px] mt-1 block font-bold">{{ $message }}</span> @enderror
                                 </div>
-                                <div>
+                                <div class="relative" @click.outside="addProjectOpen = false">
                                     <label class="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1.5">Project <span class="text-rose-500">*</span></label>
-                                    <select name="project_id" x-model="newExpense.project_id" @change="expenseErrors.project_id = ''"
-                                            :class="expenseErrors.project_id ? 'border-rose-400 bg-rose-50/20 focus:border-rose-500 focus:ring-rose-500/20' : 'border-slate-200 hover:border-[#a38c29]/60 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/20'"
-                                            class="w-full bg-white border rounded-xl px-3.5 h-10 text-xs font-semibold text-slate-800 outline-none transition shadow-2xs cursor-pointer">
-                                        @foreach($projects as $p)
-                                            <option value="{{ $p->id }}">{{ $p->name }}</option>
-                                        @endforeach
-                                    </select>
+                                    <input type="hidden" name="project_id" :value="newExpense.project_id">
+                                    <button type="button"
+                                            x-ref="addProjectTrigger"
+                                            @click="addCategoryOpen = false; addPaymentModeOpen = false; addProjectOpen = !addProjectOpen; if (addProjectOpen) $nextTick(() => { addProjectPopStyle = calcModalDropdownPos($refs.addProjectTrigger, 220); });"
+                                            class="erp-dropdown-trigger !h-10 !px-3.5 !bg-white !text-xs"
+                                            :class="addProjectOpen ? 'active' : (expenseErrors.project_id ? '!border-rose-400 !bg-rose-50/20' : '')">
+                                        <span class="truncate font-semibold"
+                                              :class="newExpense.project_id ? 'text-slate-800' : 'text-slate-400'"
+                                              x-text="getModalProjectName(newExpense.project_id)">-- Select Project --</span>
+                                        <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200 shrink-0 ml-2" :class="addProjectOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                    </button>
+                                    <div x-show="addProjectOpen" x-cloak
+                                         x-transition:enter="transition ease-out duration-150"
+                                         x-transition:enter-start="opacity-0 translate-y-1"
+                                         x-transition:enter-end="opacity-100 translate-y-0"
+                                         x-transition:leave="transition ease-in duration-100"
+                                         x-transition:leave-start="opacity-100 translate-y-0"
+                                         x-transition:leave-end="opacity-0 translate-y-1"
+                                         :style="addProjectPopStyle"
+                                         class="erp-dropdown-popover"
+                                         style="display: none;">
+                                        <div class="overflow-y-auto divide-y divide-slate-100">
+                                            <template x-for="p in projectsList" :key="p.id">
+                                                <div @click="newExpense.project_id = String(p.id); expenseErrors.project_id = ''; addProjectOpen = false;"
+                                                     class="erp-dropdown-option"
+                                                     :class="String(newExpense.project_id) === String(p.id) ? 'selected' : ''">
+                                                    <span class="truncate" x-text="p.name"></span>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </div>
                                     <p x-show="expenseErrors.project_id" x-cloak class="text-rose-600 text-[11px] font-bold mt-1.5 flex items-center gap-1">
                                         <svg class="w-3.5 h-3.5 text-rose-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                                         <span x-text="expenseErrors.project_id"></span>
@@ -608,25 +642,49 @@
                                 <h4 class="text-[11px] font-black uppercase tracking-wider text-slate-700">2. Payment & Outflow Details</h4>
                             </div>
                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                                <div>
+                                <div class="relative" @click.outside="addCategoryOpen = false">
                                     <label class="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1.5">Category <span class="text-rose-500">*</span></label>
-                                    <select name="category" x-model="newExpense.category" @change="expenseErrors.category = ''"
-                                            :class="expenseErrors.category ? 'border-rose-400 bg-rose-50/20 focus:border-rose-500 focus:ring-rose-500/20' : 'border-slate-200 hover:border-[#a38c29]/60 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/20'"
-                                            class="w-full bg-white border rounded-xl px-3.5 h-10 text-xs font-semibold text-slate-800 outline-none transition shadow-2xs cursor-pointer">
-                                        @if(isset($masterCategories) && count($masterCategories) > 0)
-                                            @foreach($masterCategories as $cat)
-                                                <option value="{{ $cat->category }}">{{ $cat->category }}</option>
-                                            @endforeach
-                                        @else
-                                            <option value="Refreshments">Refreshments</option>
-                                            <option value="Transport">Transport</option>
-                                            <option value="Minor Tools">Minor Tools</option>
-                                            <option value="Stationery">Stationery</option>
-                                            <option value="Labour Welfare">Labour Welfare</option>
-                                            <option value="Electrical Material">Electrical Material</option>
-                                            <option value="Others">Others</option>
-                                        @endif
-                                    </select>
+                                    <input type="hidden" name="category" :value="newExpense.category">
+                                    <button type="button"
+                                            x-ref="addCategoryTrigger"
+                                            @click="addProjectOpen = false; addPaymentModeOpen = false; addCategoryOpen = !addCategoryOpen; if (addCategoryOpen) $nextTick(() => { addCategoryPopStyle = calcModalDropdownPos($refs.addCategoryTrigger, 220); });"
+                                            class="erp-dropdown-trigger !h-10 !px-3.5 !bg-white !text-xs"
+                                            :class="addCategoryOpen ? 'active' : (expenseErrors.category ? '!border-rose-400 !bg-rose-50/20' : '')">
+                                        <span class="truncate font-semibold"
+                                              :class="newExpense.category ? 'text-slate-800' : 'text-slate-400'"
+                                              x-text="newExpense.category || '-- Select Category --'">-- Select Category --</span>
+                                        <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200 shrink-0 ml-2" :class="addCategoryOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                    </button>
+                                    <div x-show="addCategoryOpen" x-cloak
+                                         x-transition:enter="transition ease-out duration-150"
+                                         x-transition:enter-start="opacity-0 translate-y-1"
+                                         x-transition:enter-end="opacity-100 translate-y-0"
+                                         x-transition:leave="transition ease-in duration-100"
+                                         x-transition:leave-start="opacity-100 translate-y-0"
+                                         x-transition:leave-end="opacity-0 translate-y-1"
+                                         :style="addCategoryPopStyle"
+                                         class="erp-dropdown-popover"
+                                         style="display: none;">
+                                        <div class="overflow-y-auto divide-y divide-slate-100">
+                                            @if(isset($masterCategories) && count($masterCategories) > 0)
+                                                @foreach($masterCategories as $cat)
+                                                    <div @click="newExpense.category = {{ Js::from($cat->category) }}; expenseErrors.category = ''; addCategoryOpen = false;"
+                                                         class="erp-dropdown-option"
+                                                         :class="newExpense.category === {{ Js::from($cat->category) }} ? 'selected' : ''">
+                                                        <span class="truncate">{{ $cat->category }}</span>
+                                                    </div>
+                                                @endforeach
+                                            @else
+                                                @foreach(['Refreshments', 'Transport', 'Minor Tools', 'Stationery', 'Labour Welfare', 'Electrical Material', 'Others'] as $fallbackCat)
+                                                    <div @click="newExpense.category = {{ Js::from($fallbackCat) }}; expenseErrors.category = ''; addCategoryOpen = false;"
+                                                         class="erp-dropdown-option"
+                                                         :class="newExpense.category === {{ Js::from($fallbackCat) }} ? 'selected' : ''">
+                                                        <span class="truncate">{{ $fallbackCat }}</span>
+                                                    </div>
+                                                @endforeach
+                                            @endif
+                                        </div>
+                                    </div>
                                     <p x-show="expenseErrors.category" x-cloak class="text-rose-600 text-[11px] font-bold mt-1.5 flex items-center gap-1">
                                         <svg class="w-3.5 h-3.5 text-rose-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                                         <span x-text="expenseErrors.category"></span>
@@ -647,15 +705,39 @@
                                     </p>
                                     @error('amount') <span class="text-rose-500 text-[10px] mt-1 block font-bold">{{ $message }}</span> @enderror
                                 </div>
-                                <div>
+                                <div class="relative" @click.outside="addPaymentModeOpen = false">
                                     <label class="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1.5">Payment Mode <span class="text-rose-500">*</span></label>
-                                    <select name="payment_mode" x-model="newExpense.payment_mode" @change="expenseErrors.payment_mode = ''"
-                                            :class="expenseErrors.payment_mode ? 'border-rose-400 bg-rose-50/20 focus:border-rose-500 focus:ring-rose-500/20' : 'border-slate-200 hover:border-[#a38c29]/60 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/20'"
-                                            class="w-full bg-white border rounded-xl px-3.5 h-10 text-xs font-semibold text-slate-800 outline-none transition shadow-2xs cursor-pointer">
-                                        @foreach($paymentModes as $mode)
-                                            <option value="{{ $mode->name }}">{{ $mode->name }}</option>
-                                        @endforeach
-                                    </select>
+                                    <input type="hidden" name="payment_mode" :value="newExpense.payment_mode">
+                                    <button type="button"
+                                            x-ref="addPaymentModeTrigger"
+                                            @click="addProjectOpen = false; addCategoryOpen = false; addPaymentModeOpen = !addPaymentModeOpen; if (addPaymentModeOpen) $nextTick(() => { addPaymentModePopStyle = calcModalDropdownPos($refs.addPaymentModeTrigger, 200); });"
+                                            class="erp-dropdown-trigger !h-10 !px-3.5 !bg-white !text-xs"
+                                            :class="addPaymentModeOpen ? 'active' : (expenseErrors.payment_mode ? '!border-rose-400 !bg-rose-50/20' : '')">
+                                        <span class="truncate font-semibold"
+                                              :class="newExpense.payment_mode ? 'text-slate-800' : 'text-slate-400'"
+                                              x-text="newExpense.payment_mode || '-- Select Mode --'">-- Select Mode --</span>
+                                        <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200 shrink-0 ml-2" :class="addPaymentModeOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                    </button>
+                                    <div x-show="addPaymentModeOpen" x-cloak
+                                         x-transition:enter="transition ease-out duration-150"
+                                         x-transition:enter-start="opacity-0 translate-y-1"
+                                         x-transition:enter-end="opacity-100 translate-y-0"
+                                         x-transition:leave="transition ease-in duration-100"
+                                         x-transition:leave-start="opacity-100 translate-y-0"
+                                         x-transition:leave-end="opacity-0 translate-y-1"
+                                         :style="addPaymentModePopStyle"
+                                         class="erp-dropdown-popover"
+                                         style="display: none;">
+                                        <div class="overflow-y-auto divide-y divide-slate-100">
+                                            @foreach($paymentModes as $mode)
+                                                <div @click="newExpense.payment_mode = {{ Js::from($mode->name) }}; expenseErrors.payment_mode = ''; addPaymentModeOpen = false;"
+                                                     class="erp-dropdown-option"
+                                                     :class="newExpense.payment_mode === {{ Js::from($mode->name) }} ? 'selected' : ''">
+                                                    <span class="truncate">{{ $mode->name }}</span>
+                                                </div>
+                                            @endforeach
+                                        </div>
+                                    </div>
                                     <p x-show="expenseErrors.payment_mode" x-cloak class="text-rose-600 text-[11px] font-bold mt-1.5 flex items-center gap-1">
                                         <svg class="w-3.5 h-3.5 text-rose-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                                         <span x-text="expenseErrors.payment_mode"></span>
@@ -744,18 +826,19 @@
                             <div class="space-y-2.5 text-xs">
                                 <div class="flex items-center justify-between">
                                     <span class="text-slate-500 font-medium">In-Hand Cash:</span>
-                                    <span class="font-bold font-mono text-slate-900" x-text="formatCurrency(availableBalance)">₹ {{ number_format($availableBalance, 2) }}</span>
+                                    <span class="font-bold font-mono text-slate-900 inline-block cursor-help" :data-amt-words="Number(availableBalance || 0)" x-text="formatCurrency(availableBalance)">₹ {{ number_format($availableBalance, 2) }}</span>
                                 </div>
 
                                 <div class="flex items-center justify-between">
                                     <span class="text-slate-500 font-medium">Expense Payout:</span>
-                                    <span class="font-bold font-mono text-amber-700" x-text="formatCurrency(parsedAmount)">₹ 0.00</span>
+                                    <span class="font-bold font-mono text-amber-700 inline-block cursor-help" :data-amt-words="Number(parsedAmount || 0)" x-text="formatCurrency(parsedAmount)">₹ 0.00</span>
                                 </div>
 
                                 <div class="pt-2 border-t border-slate-200 flex items-center justify-between">
                                     <span class="font-bold text-slate-700">Projected Balance:</span>
-                                    <span class="font-mono font-black text-sm"
+                                    <span class="font-mono font-black text-sm inline-block cursor-help"
                                           :class="isInsufficient ? 'text-rose-600' : 'text-emerald-600'"
+                                          :data-amt-words="Number(balanceAfterPayout || 0)"
                                           x-text="formatCurrency(balanceAfterPayout)">₹ {{ number_format($availableBalance, 2) }}</span>
                                 </div>
                             </div>
@@ -821,7 +904,7 @@
                                                 @php $catTotal += $catAmount; @endphp
                                                 <tr>
                                                     <td class="text-[10px] font-medium text-slate-700 py-1">{{ $catName }}</td>
-                                                    <td class="text-[10px] font-bold font-mono text-slate-900 text-right py-1">₹ {{ number_format($catAmount, 2) }}</td>
+                                                    <td class="text-[10px] font-bold font-mono text-slate-900 text-right py-1"><span class="inline-block cursor-help" data-amt-words="{{ (float) $catAmount }}">₹ {{ number_format($catAmount, 2) }}</span></td>
                                                 </tr>
                                             @endforeach
                                         </tbody>
@@ -830,7 +913,7 @@
                             </div>
                             <div class="pt-2 border-t border-slate-200 mt-2 flex items-center justify-between">
                                 <span class="text-[10px] font-black text-slate-900 uppercase">Total Outflow</span>
-                                <span class="text-xs font-black font-mono text-[#8a7522]">₹ {{ number_format($catTotal, 2) }}</span>
+                                <span class="text-xs font-black font-mono text-[#8a7522] inline-block cursor-help" data-amt-words="{{ (float) $catTotal }}">₹ {{ number_format($catTotal, 2) }}</span>
                             </div>
                         </div>
                     </div>
@@ -890,7 +973,7 @@
                             </div>
                             <div class="sm:col-span-4 sm:border-l sm:border-slate-100 sm:pl-3">
                                 <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Expense Amount</span>
-                                <span class="text-base font-extrabold text-slate-900 font-mono mt-0.5 block" x-text="selectedExp.formatted_amount || ('₹ ' + Number(selectedExp.amount || 0).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2}))"></span>
+                                <span class="text-base font-extrabold text-slate-900 font-mono mt-0.5 inline-block cursor-help" :data-amt-words="Number(selectedExp.amount || 0)" x-text="selectedExp.formatted_amount || ('₹ ' + Number(selectedExp.amount || 0).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2}))"></span>
                             </div>
                             <div class="sm:col-span-3 sm:text-right sm:border-l sm:border-slate-100 sm:pl-3">
                                 <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Recorded By</span>
@@ -974,7 +1057,7 @@
                     </div>
                 </div>
 
-                <div class="flex flex-col md:flex-row flex-1 overflow-y-auto">
+                <div class="flex flex-col md:flex-row flex-1 overflow-y-auto" @scroll.passive="closeModalDropdowns()">
                     <!-- Left Form Column -->
                     <div class="flex-1 p-6 space-y-5">
                         
@@ -1013,25 +1096,49 @@
                                 <h4 class="text-[11px] font-black uppercase tracking-wider text-slate-700">2. Payment & Outflow Details</h4>
                             </div>
                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                                <div>
+                                <div class="relative" @click.outside="editCategoryOpen = false">
                                     <label class="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1.5">Category <span class="text-rose-500">*</span></label>
-                                    <select name="category" x-model="selectedExp.category" @change="editErrors.category = ''"
-                                            :class="editErrors.category ? 'border-rose-400 bg-rose-50/20 focus:border-rose-500 focus:ring-rose-500/20' : 'border-slate-200 hover:border-[#a38c29]/60 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/20'"
-                                            class="w-full bg-white border rounded-xl px-3.5 h-10 text-xs font-semibold text-slate-800 outline-none transition shadow-2xs cursor-pointer">
-                                        @if(isset($masterCategories) && count($masterCategories) > 0)
-                                            @foreach($masterCategories as $cat)
-                                                <option value="{{ $cat->category }}">{{ $cat->category }}</option>
-                                            @endforeach
-                                        @else
-                                            <option value="Refreshments">Refreshments</option>
-                                            <option value="Transport">Transport</option>
-                                            <option value="Minor Tools">Minor Tools</option>
-                                            <option value="Stationery">Stationery</option>
-                                            <option value="Labour Welfare">Labour Welfare</option>
-                                            <option value="Electrical Material">Electrical Material</option>
-                                            <option value="Others">Others</option>
-                                        @endif
-                                    </select>
+                                    <input type="hidden" name="category" :value="selectedExp.category">
+                                    <button type="button"
+                                            x-ref="editCategoryTrigger"
+                                            @click="editPaymentModeOpen = false; editCategoryOpen = !editCategoryOpen; if (editCategoryOpen) $nextTick(() => { editCategoryPopStyle = calcModalDropdownPos($refs.editCategoryTrigger, 220); });"
+                                            class="erp-dropdown-trigger !h-10 !px-3.5 !bg-white !text-xs"
+                                            :class="editCategoryOpen ? 'active' : (editErrors.category ? '!border-rose-400 !bg-rose-50/20' : '')">
+                                        <span class="truncate font-semibold"
+                                              :class="selectedExp.category ? 'text-slate-800' : 'text-slate-400'"
+                                              x-text="selectedExp.category || '-- Select Category --'">-- Select Category --</span>
+                                        <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200 shrink-0 ml-2" :class="editCategoryOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                    </button>
+                                    <div x-show="editCategoryOpen" x-cloak
+                                         x-transition:enter="transition ease-out duration-150"
+                                         x-transition:enter-start="opacity-0 translate-y-1"
+                                         x-transition:enter-end="opacity-100 translate-y-0"
+                                         x-transition:leave="transition ease-in duration-100"
+                                         x-transition:leave-start="opacity-100 translate-y-0"
+                                         x-transition:leave-end="opacity-0 translate-y-1"
+                                         :style="editCategoryPopStyle"
+                                         class="erp-dropdown-popover"
+                                         style="display: none;">
+                                        <div class="overflow-y-auto divide-y divide-slate-100">
+                                            @if(isset($masterCategories) && count($masterCategories) > 0)
+                                                @foreach($masterCategories as $cat)
+                                                    <div @click="selectedExp.category = {{ Js::from($cat->category) }}; editErrors.category = ''; editCategoryOpen = false;"
+                                                         class="erp-dropdown-option"
+                                                         :class="selectedExp.category === {{ Js::from($cat->category) }} ? 'selected' : ''">
+                                                        <span class="truncate">{{ $cat->category }}</span>
+                                                    </div>
+                                                @endforeach
+                                            @else
+                                                @foreach(['Refreshments', 'Transport', 'Minor Tools', 'Stationery', 'Labour Welfare', 'Electrical Material', 'Others'] as $fallbackCat)
+                                                    <div @click="selectedExp.category = {{ Js::from($fallbackCat) }}; editErrors.category = ''; editCategoryOpen = false;"
+                                                         class="erp-dropdown-option"
+                                                         :class="selectedExp.category === {{ Js::from($fallbackCat) }} ? 'selected' : ''">
+                                                        <span class="truncate">{{ $fallbackCat }}</span>
+                                                    </div>
+                                                @endforeach
+                                            @endif
+                                        </div>
+                                    </div>
                                     <p x-show="editErrors.category" x-cloak class="text-rose-600 text-[11px] font-bold mt-1.5 flex items-center gap-1">
                                         <svg class="w-3.5 h-3.5 text-rose-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                                         <span x-text="editErrors.category"></span>
@@ -1050,15 +1157,39 @@
                                         <span x-text="editErrors.amount"></span>
                                     </p>
                                 </div>
-                                <div>
+                                <div class="relative" @click.outside="editPaymentModeOpen = false">
                                     <label class="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1.5">Payment Mode <span class="text-rose-500">*</span></label>
-                                    <select name="payment_mode" x-model="selectedExp.payment_mode" @change="editErrors.payment_mode = ''"
-                                            :class="editErrors.payment_mode ? 'border-rose-400 bg-rose-50/20 focus:border-rose-500 focus:ring-rose-500/20' : 'border-slate-200 hover:border-[#a38c29]/60 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/20'"
-                                            class="w-full bg-white border rounded-xl px-3.5 h-10 text-xs font-semibold text-slate-800 outline-none transition shadow-2xs cursor-pointer">
-                                        @foreach($paymentModes as $mode)
-                                            <option value="{{ $mode->name }}">{{ $mode->name }}</option>
-                                        @endforeach
-                                    </select>
+                                    <input type="hidden" name="payment_mode" :value="selectedExp.payment_mode">
+                                    <button type="button"
+                                            x-ref="editPaymentModeTrigger"
+                                            @click="editCategoryOpen = false; editPaymentModeOpen = !editPaymentModeOpen; if (editPaymentModeOpen) $nextTick(() => { editPaymentModePopStyle = calcModalDropdownPos($refs.editPaymentModeTrigger, 200); });"
+                                            class="erp-dropdown-trigger !h-10 !px-3.5 !bg-white !text-xs"
+                                            :class="editPaymentModeOpen ? 'active' : (editErrors.payment_mode ? '!border-rose-400 !bg-rose-50/20' : '')">
+                                        <span class="truncate font-semibold"
+                                              :class="selectedExp.payment_mode ? 'text-slate-800' : 'text-slate-400'"
+                                              x-text="selectedExp.payment_mode || '-- Select Mode --'">-- Select Mode --</span>
+                                        <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200 shrink-0 ml-2" :class="editPaymentModeOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                    </button>
+                                    <div x-show="editPaymentModeOpen" x-cloak
+                                         x-transition:enter="transition ease-out duration-150"
+                                         x-transition:enter-start="opacity-0 translate-y-1"
+                                         x-transition:enter-end="opacity-100 translate-y-0"
+                                         x-transition:leave="transition ease-in duration-100"
+                                         x-transition:leave-start="opacity-100 translate-y-0"
+                                         x-transition:leave-end="opacity-0 translate-y-1"
+                                         :style="editPaymentModePopStyle"
+                                         class="erp-dropdown-popover"
+                                         style="display: none;">
+                                        <div class="overflow-y-auto divide-y divide-slate-100">
+                                            @foreach($paymentModes as $mode)
+                                                <div @click="selectedExp.payment_mode = {{ Js::from($mode->name) }}; editErrors.payment_mode = ''; editPaymentModeOpen = false;"
+                                                     class="erp-dropdown-option"
+                                                     :class="selectedExp.payment_mode === {{ Js::from($mode->name) }} ? 'selected' : ''">
+                                                    <span class="truncate">{{ $mode->name }}</span>
+                                                </div>
+                                            @endforeach
+                                        </div>
+                                    </div>
                                     <p x-show="editErrors.payment_mode" x-cloak class="text-rose-600 text-[11px] font-bold mt-1.5 flex items-center gap-1">
                                         <svg class="w-3.5 h-3.5 text-rose-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                                         <span x-text="editErrors.payment_mode"></span>
@@ -1145,24 +1276,25 @@
                             <div class="space-y-2.5 text-xs">
                                 <div class="flex items-center justify-between">
                                     <span class="text-slate-500 font-medium">Available Balance:</span>
-                                    <span class="font-bold font-mono text-slate-900" x-text="formatCurrency(availableBalance)"></span>
+                                    <span class="font-bold font-mono text-slate-900 inline-block cursor-help" :data-amt-words="Number(availableBalance || 0)" x-text="formatCurrency(availableBalance)"></span>
                                 </div>
                                 <div class="flex items-center justify-between text-slate-600" x-show="!originalEditIsHistorical">
                                     <span class="font-medium">+ Original Amount:</span>
-                                    <span class="font-bold font-mono text-slate-700" x-text="formatCurrency(originalEditAmount)"></span>
+                                    <span class="font-bold font-mono text-slate-700 inline-block cursor-help" :data-amt-words="Number(originalEditAmount || 0)" x-text="formatCurrency(originalEditAmount)"></span>
                                 </div>
                                 <div class="flex items-center justify-between text-amber-800 font-medium">
                                     <span>= Effective Capacity:</span>
-                                    <span class="font-bold font-mono text-amber-900" x-text="formatCurrency(effectiveEditBalance)"></span>
+                                    <span class="font-bold font-mono text-amber-900 inline-block cursor-help" :data-amt-words="Number(effectiveEditBalance || 0)" x-text="formatCurrency(effectiveEditBalance)"></span>
                                 </div>
                                 <div class="flex items-center justify-between">
                                     <span class="text-slate-500 font-medium">Updated Payout:</span>
-                                    <span class="font-bold font-mono text-amber-700" x-text="formatCurrency(parsedEditAmount)"></span>
+                                    <span class="font-bold font-mono text-amber-700 inline-block cursor-help" :data-amt-words="Number(parsedEditAmount || 0)" x-text="formatCurrency(parsedEditAmount)"></span>
                                 </div>
                                 <div class="pt-2 border-t border-slate-200 flex items-center justify-between font-bold">
                                     <span :class="isEditInsufficient ? 'text-rose-700' : 'text-slate-800'">Projected Balance:</span>
-                                    <span class="font-mono font-black text-sm"
+                                    <span class="font-mono font-black text-sm inline-block cursor-help"
                                           :class="isEditInsufficient ? 'text-rose-600' : 'text-emerald-600'"
+                                          :data-amt-words="Number(balanceAfterEdit || 0)"
                                           x-text="formatCurrency(balanceAfterEdit)"></span>
                                 </div>
                             </div>
@@ -1314,6 +1446,35 @@ function dailySiteExpenses() {
         fyFilterOpen: false,
         categoryFilterOpen: false,
         paymentModeFilterOpen: false,
+        addProjectOpen: false,
+        addCategoryOpen: false,
+        addPaymentModeOpen: false,
+        editCategoryOpen: false,
+        editPaymentModeOpen: false,
+        addProjectPopStyle: '',
+        addCategoryPopStyle: '',
+        addPaymentModePopStyle: '',
+        editCategoryPopStyle: '',
+        editPaymentModePopStyle: '',
+        calcModalDropdownPos(el, maxH = 220) {
+            if (!el) return '';
+            const rect = el.getBoundingClientRect();
+            const spaceBelow = Math.max(110, window.innerHeight - rect.bottom - 12);
+            const height = Math.min(maxH, spaceBelow);
+            return `position: fixed; top: ${rect.bottom + 4}px; left: ${rect.left}px; right: auto; width: ${rect.width}px; max-height: ${height}px; margin-top: 0; z-index: 100005;`;
+        },
+        closeModalDropdowns() {
+            this.addProjectOpen = false;
+            this.addCategoryOpen = false;
+            this.addPaymentModeOpen = false;
+            this.editCategoryOpen = false;
+            this.editPaymentModeOpen = false;
+        },
+        getModalProjectName(id) {
+            if (!id) return '-- Select Project --';
+            const p = this.projectsList.find(x => String(x.id) === String(id));
+            return p ? p.name : '-- Select Project --';
+        },
         projectsList: @json($projects),
         financialYearsList: [
             { value: '2026-27', label: 'FY 2026-27', from: '2026-04-01', to: '2027-03-31', range: 'Apr 26 - Mar 27' },
@@ -1440,6 +1601,7 @@ function dailySiteExpenses() {
         },
 
         openExpenseModal() {
+            this.closeModalDropdowns();
             this.expenseErrors = {
                 transaction_date: '',
                 project_id: '',
@@ -1575,6 +1737,7 @@ function dailySiteExpenses() {
 
         openEditModal(exp) {
             if (exp && exp.is_historical) return;
+            this.closeModalDropdowns();
             this.selectedExp = Object.assign({ is_historical: false }, exp, { is_historical: Boolean(exp.is_historical) });
             this.originalEditAmount = parseFloat(exp.amount) || 0;
             this.originalEditIsHistorical = Boolean(exp.is_historical);
@@ -1985,4 +2148,5 @@ function dailySiteExpenses() {
     };
 }
 </script>
+@include('partials.amount-words-tooltip')
 @endsection
