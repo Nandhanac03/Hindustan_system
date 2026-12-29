@@ -949,6 +949,24 @@ class ReportController extends Controller
         $ledgerEntries = collect();
         $customerSummaryList = collect();
 
+        $allowedPerPage = ['10', '25', '50', '100', '250', 'all'];
+        $customerPerPageKey = (string) $request->input('customer_per_page', $request->input('per_page', '10'));
+        if (!in_array($customerPerPageKey, $allowedPerPage, true)) {
+            $customerPerPageKey = '10';
+        }
+        $ledgerPerPageKey = (string) $request->input('ledger_per_page', $request->input('per_page', '10'));
+        if (!in_array($ledgerPerPageKey, $allowedPerPage, true)) {
+            $ledgerPerPageKey = '10';
+        }
+
+        $customerGrandTotalSale = 0.0;
+        $customerGrandTotalPaid = 0.0;
+        $customerGrandTotalPending = 0.0;
+        $customerGrandTotalOutstanding = 0.0;
+        $ledgerGrandDebit = 0.0;
+        $ledgerGrandCredit = 0.0;
+        $allCustomerSummaryForExport = collect();
+
         if ($request->filled('customer_id')) {
             $customerIds = is_array($request->customer_id) ? $request->customer_id : [$request->customer_id];
             $selectedCustomers = Customer::whereIn('id', $customerIds)->get();
@@ -1219,6 +1237,25 @@ class ReportController extends Controller
                 $totalCredits = max(0.0, $totalRealizedCredits - $refundDeducted); // Only realized receipts minus refunds
                 $closingBalance = max(0, $totalDebits - $totalCredits);
                 $projectedBalance = max(0, $closingBalance - $totalPendingCredits);
+
+                $ledgerGrandDebit = (float) $ledgerEntries->sum('debit');
+                $ledgerGrandCredit = (float) $ledgerEntries->sum('credit');
+                $allCustomerSummaryForExport = $customerSummaryList;
+
+                if ($paginate) {
+                    $ledgerPerPage = $ledgerPerPageKey === 'all'
+                        ? max($ledgerEntries->count(), 1)
+                        : (int) $ledgerPerPageKey;
+                    $ledgerLastPage = max(1, (int) ceil($ledgerEntries->count() / $ledgerPerPage));
+                    $ledgerPage = min(max(1, (int) $request->input('ledger_page', 1)), $ledgerLastPage);
+                    $ledgerEntries = new LengthAwarePaginator(
+                        $ledgerEntries->forPage($ledgerPage, $ledgerPerPage)->values(),
+                        $ledgerEntries->count(),
+                        $ledgerPerPage,
+                        $ledgerPage,
+                        ['path' => LengthAwarePaginator::resolveCurrentPath(), 'query' => $request->query(), 'pageName' => 'ledger_page']
+                    );
+                }
             }
         } else {
             $salesQuery = Sale::with([
@@ -1426,22 +1463,37 @@ class ReportController extends Controller
 
             $customerSummaryList = $customerSummaryList->sortByDesc('sale_id')->values();
 
+            $customerGrandTotalSale = (float) $customerSummaryList->sum('total_amount');
+            $customerGrandTotalPaid = (float) $customerSummaryList->sum('paid_amount');
+            $customerGrandTotalPending = (float) $customerSummaryList->sum('pending_amount');
+            $customerGrandTotalOutstanding = (float) $customerSummaryList->sum('outstanding');
+            $ledgerGrandDebit = (float) $ledgerEntries->sum('debit');
+            $ledgerGrandCredit = (float) $ledgerEntries->sum('credit');
+            $allCustomerSummaryForExport = $customerSummaryList;
+
             if ($paginate) {
-                $perPage = 50;
-                $customerPage = LengthAwarePaginator::resolveCurrentPage('customer_page');
+                $customerPerPage = $customerPerPageKey === 'all'
+                    ? max($customerSummaryList->count(), 1)
+                    : (int) $customerPerPageKey;
+                $customerLastPage = max(1, (int) ceil($customerSummaryList->count() / $customerPerPage));
+                $customerPage = min(max(1, (int) $request->input('customer_page', 1)), $customerLastPage);
                 $customerSummaryList = new LengthAwarePaginator(
-                    $customerSummaryList->forPage($customerPage, $perPage)->values(),
+                    $customerSummaryList->forPage($customerPage, $customerPerPage)->values(),
                     $customerSummaryList->count(),
-                    $perPage,
+                    $customerPerPage,
                     $customerPage,
                     ['path' => LengthAwarePaginator::resolveCurrentPath(), 'query' => $request->query(), 'pageName' => 'customer_page']
                 );
 
-                $ledgerPage = LengthAwarePaginator::resolveCurrentPage('ledger_page');
+                $ledgerPerPage = $ledgerPerPageKey === 'all'
+                    ? max($ledgerEntries->count(), 1)
+                    : (int) $ledgerPerPageKey;
+                $ledgerLastPage = max(1, (int) ceil($ledgerEntries->count() / $ledgerPerPage));
+                $ledgerPage = min(max(1, (int) $request->input('ledger_page', 1)), $ledgerLastPage);
                 $ledgerEntries = new LengthAwarePaginator(
-                    $ledgerEntries->forPage($ledgerPage, $perPage)->values(),
+                    $ledgerEntries->forPage($ledgerPage, $ledgerPerPage)->values(),
                     $ledgerEntries->count(),
-                    $perPage,
+                    $ledgerPerPage,
                     $ledgerPage,
                     ['path' => LengthAwarePaginator::resolveCurrentPath(), 'query' => $request->query(), 'pageName' => 'ledger_page']
                 );
@@ -1458,13 +1510,22 @@ class ReportController extends Controller
             'selectedCustomers',
             'ledgerEntries',
             'customerSummaryList',
+            'allCustomerSummaryForExport',
             'customerInstallmentsList',
             'totalDebits',
             'totalCredits',
             'closingBalance',
             'totalPendingCredits',
             'projectedBalance',
-            'refundDeductedTotal'
+            'refundDeductedTotal',
+            'customerPerPageKey',
+            'ledgerPerPageKey',
+            'customerGrandTotalSale',
+            'customerGrandTotalPaid',
+            'customerGrandTotalPending',
+            'customerGrandTotalOutstanding',
+            'ledgerGrandDebit',
+            'ledgerGrandCredit'
         );
     }
 

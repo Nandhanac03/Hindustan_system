@@ -4,8 +4,38 @@
      x-data="{
          ...reportsApp(),
          isLoading: false,
+         customerPage: {{ (int) request('customer_page', 1) }},
+         customerPerPage: @js($customerPerPageKey ?? (string) request('customer_per_page', '10')),
+         ledgerPage: {{ (int) request('ledger_page', 1) }},
+         ledgerPerPage: @js($ledgerPerPageKey ?? (string) request('ledger_per_page', '10')),
+
+         customerLedgerGoToPage(page) {
+             this.customerPage = Math.max(1, Number(page) || 1);
+             this.fetchCustomerLedger(true);
+         },
+
+         customerLedgerSetPerPage(perPage) {
+             this.customerPerPage = String(perPage || '10');
+             this.customerPage = 1;
+             this.fetchCustomerLedger(true);
+         },
+
+         ledgerLogGoToPage(page) {
+             this.ledgerPage = Math.max(1, Number(page) || 1);
+             this.fetchCustomerLedger(true);
+         },
+
+         ledgerLogSetPerPage(perPage) {
+             this.ledgerPerPage = String(perPage || '10');
+             this.ledgerPage = 1;
+             this.fetchCustomerLedger(true);
+         },
          
-         fetchCustomerLedger() {
+         fetchCustomerLedger(keepPages = false) {
+             if (!keepPages) {
+                 this.customerPage = 1;
+                 this.ledgerPage = 1;
+             }
              this.isLoading = true;
              const form = document.getElementById('customerLedgerForm');
              if (!form) {
@@ -17,8 +47,12 @@
              for (const [k, v] of formData.entries()) {
                  if (v || k === 'project_id') params.append(k, v);
              }
+             params.set('customer_page', String(this.customerPage || 1));
+             params.set('customer_per_page', String(this.customerPerPage || '10'));
+             params.set('ledger_page', String(this.ledgerPage || 1));
+             params.set('ledger_per_page', String(this.ledgerPerPage || '10'));
+
              const url = '{{ route('reports.customer_ledger') }}?' + params.toString();
-             window.history.pushState({}, '', url);
 
              fetch(url, {
                  headers: { 'X-Requested-With': 'XMLHttpRequest' }
@@ -66,7 +100,7 @@
 
     @include('reports.partials.nav')
 
-    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden p-6 space-y-6">
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-6">
         @php
             $activeCustomerName = null;
             if(isset($selectedCustomers) && $selectedCustomers->isNotEmpty()) {
@@ -246,87 +280,107 @@
                     </div>
                 </div>
 
-                <div class="overflow-x-auto border border-slate-200 rounded-xl" id="ledger-table">
-                    <table id="reportsTable" class="w-full text-xs text-left">
-                        <thead class="erp-table-header text-white uppercase text-[10px] font-extrabold tracking-wider">
-                            <tr class="erp-table-header border-b border-slate-700">
-                                <th class="px-5 py-3.5 text-white font-extrabold">Posting Date</th>
-                                @if($selectedCustomers->count() > 1)
-                                    <th class="px-5 py-3.5 text-white font-extrabold">Customer Name</th>
-                                @endif
-                                <th class="px-5 py-3.5 text-white font-extrabold">Voucher / Ref No.</th>
-                                <th class="px-5 py-3.5 text-white font-extrabold">Narrative</th>
-                                <th class="px-5 py-3.5 text-white font-extrabold">Mode</th>
-                                <th class="px-5 py-3.5 text-right text-white font-extrabold">Debit (Due)</th>
-                                <th class="px-5 py-3.5 text-right text-white font-extrabold">Credit (Receipt)</th>
-                                <th class="px-5 py-3.5 text-right text-white font-extrabold">Running Balance</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-100 text-slate-650 font-mono">
-                            @forelse($ledgerEntries as $row)
-                            <tr class="hover:bg-slate-50/60 font-semibold {{ (!empty($row['is_pending'])) ? 'bg-amber-50/20' : '' }}">
-                                <td class="px-5 py-3.5 text-slate-500 font-sans whitespace-nowrap">{{ $row['date'] }}</td>
-                                @if($selectedCustomers->count() > 1)
-                                    <td class="px-5 py-3.5 font-bold font-sans text-slate-900">{{ $row['customer_name'] ?? '-' }}</td>
-                                @endif
-                                <td class="px-5 py-3.5 font-bold text-indigo-700">{{ $row['ref_no'] }}</td>
-                                <td class="px-5 py-3.5 font-sans text-slate-800">{{ $row['description'] }}</td>
-                                <td class="px-5 py-3.5 font-sans text-slate-500">{{ $row['payment_mode'] }}</td>
-                                <td class="px-5 py-3.5 text-right text-rose-600 font-mono">
-                                    @if($row['debit'] > 0)
-                                        <span class="inline-block cursor-help" data-amt-words="{{ (float)$row['debit'] }}">₹{{ number_format($row['debit'], 2) }}</span>
-                                    @else
-                                        —
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm" id="ledger-table">
+                    <div class="overflow-x-auto rounded-t-2xl">
+                        <table id="reportsTable" class="w-full text-xs text-left">
+                            <thead class="erp-table-header text-white uppercase text-[10px] font-extrabold tracking-wider">
+                                <tr class="erp-table-header border-b border-slate-700">
+                                    <th class="px-5 py-3.5 text-white font-extrabold">Posting Date</th>
+                                    @if($selectedCustomers->count() > 1)
+                                        <th class="px-5 py-3.5 text-white font-extrabold">Customer Name</th>
                                     @endif
-                                </td>
-                                <td class="px-5 py-3.5 text-right font-mono">
-                                    @if($row['credit'] > 0)
-                                        <span class="inline-block cursor-help {{ (!empty($row['is_pending'])) ? 'text-amber-700 font-bold' : ((!empty($row['is_bounced'])) ? 'text-rose-400 line-through' : 'text-emerald-700 font-bold') }}" data-amt-words="{{ (float)$row['credit'] }}">
-                                            ₹{{ number_format($row['credit'], 2) }}
-                                        </span>
-                                    @else
-                                        <span class="text-slate-400">—</span>
+                                    <th class="px-5 py-3.5 text-white font-extrabold">Voucher / Ref No.</th>
+                                    <th class="px-5 py-3.5 text-white font-extrabold">Narrative</th>
+                                    <th class="px-5 py-3.5 text-white font-extrabold">Mode</th>
+                                    <th class="px-5 py-3.5 text-right text-white font-extrabold">Debit (Due)</th>
+                                    <th class="px-5 py-3.5 text-right text-white font-extrabold">Credit (Receipt)</th>
+                                    <th class="px-5 py-3.5 text-right text-white font-extrabold">Running Balance</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 text-slate-650 font-mono">
+                                @forelse($ledgerEntries as $row)
+                                <tr class="hover:bg-slate-50/60 font-semibold {{ (!empty($row['is_pending'])) ? 'bg-amber-50/20' : '' }}">
+                                    <td class="px-5 py-3.5 text-slate-500 font-sans whitespace-nowrap">{{ $row['date'] }}</td>
+                                    @if($selectedCustomers->count() > 1)
+                                        <td class="px-5 py-3.5 font-bold font-sans text-slate-900">{{ $row['customer_name'] ?? '-' }}</td>
                                     @endif
-                                </td>
-                                <td class="px-5 py-3.5 text-right font-mono">
-                                    <div class="text-slate-900 font-black text-xs">
-                                        <span class="inline-block cursor-help" data-amt-words="{{ (float)($row['balance'] ?? 0) }}">₹{{ number_format($row['balance'] ?? 0, 2) }}</span>
-                                    </div>
-                                    @if(!empty($row['is_pending']))
-                                        <div class="mt-1">
-                                            <a href="{{ route('cheque-realization.queue', array_filter(['customer_id' => $row['customer_id'] ?? request('customer_id')])) }}" 
-                                               class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-[10px] font-sans font-extrabold whitespace-nowrap shadow-2xs transition-all group"
-                                               title="Click to view & process in Cheque Realization Queue">
-                                                <span class="w-1.5 h-1.5 rounded-full bg-amber-600 animate-pulse"></span>
-                                                <span>Pending realization</span>
-                                                <svg class="w-3 h-3 text-amber-700 transition-transform group-hover:translate-x-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
-                                            </a>
+                                    <td class="px-5 py-3.5 font-bold text-indigo-700">{{ $row['ref_no'] }}</td>
+                                    <td class="px-5 py-3.5 font-sans text-slate-800">{{ $row['description'] }}</td>
+                                    <td class="px-5 py-3.5 font-sans text-slate-500">{{ $row['payment_mode'] }}</td>
+                                    <td class="px-5 py-3.5 text-right text-rose-600 font-mono">
+                                        @if($row['debit'] > 0)
+                                            <span class="inline-block cursor-help" data-amt-words="{{ (float)$row['debit'] }}">₹{{ number_format($row['debit'], 2) }}</span>
+                                        @else
+                                            —
+                                        @endif
+                                    </td>
+                                    <td class="px-5 py-3.5 text-right font-mono">
+                                        @if($row['credit'] > 0)
+                                            <span class="inline-block cursor-help {{ (!empty($row['is_pending'])) ? 'text-amber-700 font-bold' : ((!empty($row['is_bounced'])) ? 'text-rose-400 line-through' : 'text-emerald-700 font-bold') }}" data-amt-words="{{ (float)$row['credit'] }}">
+                                                ₹{{ number_format($row['credit'], 2) }}
+                                            </span>
+                                        @else
+                                            <span class="text-slate-400">—</span>
+                                        @endif
+                                    </td>
+                                    <td class="px-5 py-3.5 text-right font-mono">
+                                        <div class="text-slate-900 font-black text-xs">
+                                            <span class="inline-block cursor-help" data-amt-words="{{ (float)($row['balance'] ?? 0) }}">₹{{ number_format($row['balance'] ?? 0, 2) }}</span>
                                         </div>
-                                    @elseif(!empty($row['is_bounced']))
-                                        <div class="mt-1">
-                                            <a href="{{ route('cheque-realization.queue', array_filter(['customer_id' => $row['customer_id'] ?? request('customer_id'), 'status' => 'bounced'])) }}" 
-                                               class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-100 hover:bg-rose-200 text-rose-900 border border-rose-300 text-[10px] font-sans font-extrabold whitespace-nowrap shadow-2xs transition-all group"
-                                               title="Click to view bounced cheque in Cheque Realization Queue">
-                                                <span>Bounced</span>
-                                                <svg class="w-3 h-3 text-rose-700 transition-transform group-hover:translate-x-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
-                                            </a>
-                                        </div>
-                                    @endif
-                                </td>
-                            </tr>
-                            @empty
-                            <tr>
-                                <td colspan="{{ $selectedCustomers->count() > 1 ? 8 : 7 }}" class="px-5 py-12 text-center text-slate-400 italic">No chronological allocations found.</td>
-                            </tr>
-                            @endforelse
-                        </tbody>
-                    </table>
+                                        @if(!empty($row['is_pending']))
+                                            <div class="mt-1">
+                                                <a href="{{ route('cheque-realization.queue', array_filter(['customer_id' => $row['customer_id'] ?? request('customer_id')])) }}" 
+                                                   class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-[10px] font-sans font-extrabold whitespace-nowrap shadow-2xs transition-all group"
+                                                   title="Click to view & process in Cheque Realization Queue">
+                                                    <span class="w-1.5 h-1.5 rounded-full bg-amber-600 animate-pulse"></span>
+                                                    <span>Pending realization</span>
+                                                    <svg class="w-3 h-3 text-amber-700 transition-transform group-hover:translate-x-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+                                                </a>
+                                            </div>
+                                        @elseif(!empty($row['is_bounced']))
+                                            <div class="mt-1">
+                                                <a href="{{ route('cheque-realization.queue', array_filter(['customer_id' => $row['customer_id'] ?? request('customer_id'), 'status' => 'bounced'])) }}" 
+                                                   class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-100 hover:bg-rose-200 text-rose-900 border border-rose-300 text-[10px] font-sans font-extrabold whitespace-nowrap shadow-2xs transition-all group"
+                                                   title="Click to view bounced cheque in Cheque Realization Queue">
+                                                    <span>Bounced</span>
+                                                    <svg class="w-3 h-3 text-rose-700 transition-transform group-hover:translate-x-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+                                                </a>
+                                            </div>
+                                        @endif
+                                    </td>
+                                </tr>
+                                @empty
+                                <tr>
+                                    <td colspan="{{ $selectedCustomers->count() > 1 ? 8 : 7 }}" class="px-5 py-12 text-center text-slate-400 italic">No chronological allocations found.</td>
+                                </tr>
+                                @endforelse
+                            </tbody>
+                            @if(($ledgerEntries instanceof \Illuminate\Pagination\LengthAwarePaginator ? $ledgerEntries->total() : count($ledgerEntries)) > 0)
+                            <tfoot>
+                                <tr class="bg-slate-100/90 font-black text-slate-900 border-t-2 border-[#a38c29]">
+                                    <td colspan="{{ $selectedCustomers->count() > 1 ? 5 : 4 }}" class="px-5 py-3 text-right uppercase tracking-wider text-[10.5px] text-slate-700 font-bold border-r border-slate-200/40">Grand Totals:</td>
+                                    <td class="px-5 py-3 text-right font-mono text-xs text-rose-700 whitespace-nowrap font-black border-r border-slate-200/40">
+                                        <span class="inline-block cursor-help" data-amt-words="{{ (float)($ledgerGrandDebit ?? $totalDebits) }}">₹{{ number_format($ledgerGrandDebit ?? $totalDebits, 2) }}</span>
+                                    </td>
+                                    <td class="px-5 py-3 text-right font-mono text-xs text-emerald-700 whitespace-nowrap font-black border-r border-slate-200/40">
+                                        <span class="inline-block cursor-help" data-amt-words="{{ (float)($ledgerGrandCredit ?? $totalCredits) }}">₹{{ number_format($ledgerGrandCredit ?? $totalCredits, 2) }}</span>
+                                    </td>
+                                    <td class="px-5 py-3 text-right font-mono text-xs text-slate-900 whitespace-nowrap font-black">
+                                        <span class="inline-block cursor-help" data-amt-words="{{ (float)$closingBalance }}">₹{{ number_format($closingBalance, 2) }}</span>
+                                    </td>
+                                </tr>
+                            </tfoot>
+                            @endif
+                        </table>
+                    </div>
+                    @include('reports.partials.treasury-paginator', [
+                        'paginator' => $ledgerEntries,
+                        'entityLabel' => 'transactions',
+                        'activePerPage' => $ledgerPerPageKey ?? '10',
+                        'goToPageFn' => 'ledgerLogGoToPage',
+                        'setPerPageFn' => 'ledgerLogSetPerPage',
+                    ])
                 </div>
-                @if($ledgerEntries instanceof \Illuminate\Pagination\LengthAwarePaginator && $ledgerEntries->hasPages())
-                <div class="px-5 py-3 border-t border-slate-200 bg-slate-50">
-                    {{ $ledgerEntries->appends(request()->query())->links() }}
-                </div>
-                @endif
                 @else
                 {{-- DEFAULT FULL DISPLAY — ALL CUSTOMERS LEDGER SUMMARY --}}
                 <div class="space-y-6">
@@ -421,8 +475,8 @@
                         </div>
                     </div>
 
-                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                        <div class="px-6 py-4 bg-white flex items-center justify-between border-b border-slate-200/80">
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm">
+                        <div class="px-6 py-4 bg-white flex items-center justify-between border-b border-slate-200/80 rounded-t-2xl">
                             <div>
                                 <h4 class="text-xs font-black uppercase tracking-wider text-slate-900">All Customers Account Balances Directory</h4>
                                 <p class="text-[10px] text-slate-500 font-medium mt-0.5">Overview of customer agreements, total payments received, and current outstanding dues.</p>
@@ -538,77 +592,43 @@
                                     </tr>
                                     @endforelse
                                 </tbody>
+                                @if(($customerSummaryList instanceof \Illuminate\Pagination\LengthAwarePaginator ? $customerSummaryList->total() : count($customerSummaryList)) > 0)
+                                <tfoot>
+                                    <tr class="bg-slate-100/90 font-black text-slate-900 border-t-2 border-[#a38c29]">
+                                        <td colspan="3" class="px-5 py-3 text-right uppercase tracking-wider text-[10.5px] text-slate-700 font-bold border-r border-slate-200/40">Grand Totals:</td>
+                                        <td class="px-5 py-3 text-right font-mono text-xs text-slate-900 whitespace-nowrap font-black border-r border-slate-200/40">
+                                            <span class="inline-block cursor-help" data-amt-words="{{ (float)($customerGrandTotalSale ?? $totalDebits) }}">₹{{ number_format($customerGrandTotalSale ?? $totalDebits, 2) }}</span>
+                                        </td>
+                                        <td class="px-5 py-3 text-right font-mono text-xs text-emerald-700 whitespace-nowrap font-black border-r border-slate-200/40">
+                                            <div class="leading-tight">
+                                                <span class="inline-block cursor-help" data-amt-words="{{ (float)($customerGrandTotalPaid ?? $totalCredits) }}">₹{{ number_format($customerGrandTotalPaid ?? $totalCredits, 2) }}</span>
+                                            </div>
+                                            @if(($customerGrandTotalPending ?? 0) > 0)
+                                                <div class="mt-0.5 text-[9px] font-extrabold text-amber-800 font-sans">
+                                                    ⏳ ₹{{ number_format($customerGrandTotalPending, 2) }} Pending
+                                                </div>
+                                            @endif
+                                        </td>
+                                        <td class="px-5 py-3 text-right font-mono text-xs text-rose-700 whitespace-nowrap font-black border-r border-slate-200/40">
+                                            <span class="inline-block cursor-help" data-amt-words="{{ (float)($customerGrandTotalOutstanding ?? $closingBalance) }}">₹{{ number_format($customerGrandTotalOutstanding ?? $closingBalance, 2) }}</span>
+                                        </td>
+                                        <td colspan="2" class="px-5 py-3"></td>
+                                    </tr>
+                                </tfoot>
+                                @endif
                             </table>
                         </div>
-                        @php
-                            $isPaginator = $customerSummaryList instanceof \Illuminate\Pagination\LengthAwarePaginator;
-                            $hasCustomerPages = $isPaginator && $customerSummaryList->hasPages();
-                            $totalCustomerCount = $isPaginator ? $customerSummaryList->total() : count($customerSummaryList);
-                            $currentCustomerCount = $isPaginator ? $customerSummaryList->count() : count($customerSummaryList);
-                            $firstCustomerItem = $isPaginator ? ($customerSummaryList->firstItem() ?? ($totalCustomerCount > 0 ? 1 : 0)) : ($totalCustomerCount > 0 ? 1 : 0);
-                            $lastCustomerItem = $isPaginator ? ($customerSummaryList->lastItem() ?? $currentCustomerCount) : $currentCustomerCount;
-                        @endphp
-                        @if($totalCustomerCount > 0)
-                        <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50">
-                            @if($hasCustomerPages)
-                                {{ $customerSummaryList->appends(request()->query())->links() }}
-                            @else
-                                <nav role="navigation" aria-label="Pagination Navigation" class="flex flex-col sm:flex-row items-center justify-between gap-4">
-                                    {{-- Mobile View --}}
-                                    <div class="flex items-center justify-between w-full sm:hidden">
-                                        <span class="inline-flex items-center px-4 py-2 text-[10px] font-extrabold text-slate-400 bg-slate-50 border border-slate-200 cursor-not-allowed rounded-xl uppercase tracking-wider">
-                                            Previous
-                                        </span>
-                                        <span class="inline-flex items-center px-4 py-2 text-[10px] font-extrabold text-slate-400 bg-slate-50 border border-slate-200 cursor-not-allowed rounded-xl uppercase tracking-wider">
-                                            Next
-                                        </span>
-                                    </div>
-
-                                    {{-- Desktop View --}}
-                                    <div class="hidden sm:flex sm:flex-1 sm:items-center sm:justify-between w-full">
-                                        <div>
-                                            <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                                                Showing
-                                                <span class="font-extrabold text-slate-800">{{ $firstCustomerItem }}</span>
-                                                to
-                                                <span class="font-extrabold text-slate-800">{{ $lastCustomerItem }}</span>
-                                                of
-                                                <span class="font-extrabold text-slate-800">{{ $totalCustomerCount }}</span>
-                                                results
-                                            </p>
-                                        </div>
-
-                                        <div>
-                                            <span class="inline-flex gap-1.5 shadow-sm rounded-xl p-1.5 bg-slate-50/80 border border-slate-200/80 backdrop-blur-sm">
-                                                {{-- Previous Disabled --}}
-                                                <span aria-disabled="true" aria-label="Previous">
-                                                    <span class="inline-flex items-center justify-center w-8 h-8 text-slate-400 bg-transparent cursor-not-allowed rounded-lg" aria-hidden="true">
-                                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
-                                                    </span>
-                                                </span>
-
-                                                {{-- Active Page 1 --}}
-                                                <span aria-current="page">
-                                                    <span class="inline-flex items-center justify-center w-8 h-8 text-xs font-black text-white bg-[#a38c29] border border-[#a38c29] rounded-lg shadow-sm shadow-[#a38c29]/40">1</span>
-                                                </span>
-
-                                                {{-- Next Disabled --}}
-                                                <span aria-disabled="true" aria-label="Next">
-                                                    <span class="inline-flex items-center justify-center w-8 h-8 text-slate-400 bg-transparent cursor-not-allowed rounded-lg" aria-hidden="true">
-                                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
-                                                    </span>
-                                                </span>
-                                            </span>
-                                        </div>
-                                    </div>
-                                </nav>
-                            @endif
-                        </div>
-                        @endif
+                        @include('reports.partials.treasury-paginator', [
+                            'paginator' => $customerSummaryList,
+                            'entityLabel' => 'customers',
+                            'activePerPage' => $customerPerPageKey ?? '10',
+                            'goToPageFn' => 'customerLedgerGoToPage',
+                            'setPerPageFn' => 'customerLedgerSetPerPage',
+                        ])
                     </div>
 
-                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                        <div class="px-6 py-4 bg-white flex items-center justify-between border-b border-slate-200/80">
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm">
+                        <div class="px-6 py-4 bg-white flex items-center justify-between border-b border-slate-200/80 rounded-t-2xl">
                             <div>
                                 <h4 class="text-xs font-black uppercase tracking-wider text-slate-900">System-Wide Customer Ledger Transaction Log</h4>
                                 <p class="text-[10px] text-slate-500 font-medium mt-0.5">Chronological transaction history combining sale agreements and receipts across all customers.</p>
@@ -618,8 +638,8 @@
                             </span>
                         </div>
 
-                        <div class="overflow-x-auto max-h-[500px]">
-                            <table id="reportsTable" class="w-full text-xs text-left border-collapse">
+                        <div class="overflow-x-auto">
+                            <table id="reportsTableLedgerLog" class="w-full text-xs text-left border-collapse">
                                 <thead class="erp-table-header text-white uppercase text-[10px] font-extrabold tracking-wider sticky top-0 z-10">
                                     <tr class="erp-table-header border-b border-slate-700">
                                         <th class="px-5 py-3.5 text-white font-extrabold">Posting Date</th>
@@ -675,13 +695,28 @@
                                     </tr>
                                     @endforelse
                                 </tbody>
+                                @if(($ledgerEntries instanceof \Illuminate\Pagination\LengthAwarePaginator ? $ledgerEntries->total() : count($ledgerEntries)) > 0)
+                                <tfoot>
+                                    <tr class="bg-slate-100/90 font-black text-slate-900 border-t-2 border-[#a38c29]">
+                                        <td colspan="5" class="px-5 py-3 text-right uppercase tracking-wider text-[10.5px] text-slate-700 font-bold border-r border-slate-200/40">Grand Totals:</td>
+                                        <td class="px-5 py-3 text-right font-mono text-xs text-rose-700 whitespace-nowrap font-black border-r border-slate-200/40">
+                                            <span class="inline-block cursor-help" data-amt-words="{{ (float)($ledgerGrandDebit ?? $totalDebits) }}">₹{{ number_format($ledgerGrandDebit ?? $totalDebits, 2) }}</span>
+                                        </td>
+                                        <td class="px-5 py-3 text-right font-mono text-xs text-emerald-700 whitespace-nowrap font-black">
+                                            <span class="inline-block cursor-help" data-amt-words="{{ (float)($ledgerGrandCredit ?? $totalCredits) }}">₹{{ number_format($ledgerGrandCredit ?? $totalCredits, 2) }}</span>
+                                        </td>
+                                    </tr>
+                                </tfoot>
+                                @endif
                             </table>
                         </div>
-                        @if($ledgerEntries instanceof \Illuminate\Pagination\LengthAwarePaginator && $ledgerEntries->hasPages())
-                        <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50">
-                            {{ $ledgerEntries->appends(request()->query())->links() }}
-                        </div>
-                        @endif
+                        @include('reports.partials.treasury-paginator', [
+                            'paginator' => $ledgerEntries,
+                            'entityLabel' => 'transactions',
+                            'activePerPage' => $ledgerPerPageKey ?? '10',
+                            'goToPageFn' => 'ledgerLogGoToPage',
+                            'setPerPageFn' => 'ledgerLogSetPerPage',
+                        ])
                     </div>
                 </div>
                 @endif
@@ -855,7 +890,7 @@
                                     <td colspan="2" bgcolor="#FFF1F2" style="background-color: #FFF1F2; font-weight: bold; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-size: 10pt; color: #BE123C;">NET OUTSTANDING DUES:</td>
                                     <td colspan="2" bgcolor="#FFF1F2" style="background-color: #FFF1F2; font-weight: bold; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-size: 11pt; color: #BE123C;" data-format="₹#,##0.00">₹{{ number_format($closingBalance, 2) }}</td>
                                     <td colspan="2" bgcolor="#FEF3C7" style="background-color: #FEF3C7; font-weight: bold; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-size: 10pt; color: #B45309;">ACTIVE CUSTOMER ACCOUNTS:</td>
-                                    <td colspan="4" bgcolor="#FEF3C7" style="background-color: #FEF3C7; font-weight: bold; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-size: 11pt; color: #B45309;">{{ count($customerSummaryList) }} Accounts</td>
+                                    <td colspan="4" bgcolor="#FEF3C7" style="background-color: #FEF3C7; font-weight: bold; text-align: center; vertical-align: middle; border: 0.5pt solid #cbd5e1; font-size: 11pt; color: #B45309;">{{ count($allCustomerSummaryForExport ?? $customerSummaryList) }} Accounts</td>
                                 </tr>
                                 <tr height="15" style="height: 15pt;" data-no-border="true">
                                     <th colspan="10" style="background-color: #ffffff; border: none;"></th>
@@ -874,7 +909,7 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                @foreach($customerSummaryList as $idx => $cs)
+                                @foreach(($allCustomerSummaryForExport ?? $customerSummaryList) as $idx => $cs)
                                 @php
                                     $bgColor = $loop->iteration % 2 == 0 ? '#FFFFFF' : '#F8FAF5';
                                     $maxOverdueVal = (int)($cs['max_overdue_days'] ?? 0);
