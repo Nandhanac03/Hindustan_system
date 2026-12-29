@@ -140,7 +140,7 @@
 
     {{-- Add Floor Modal --}}
     <div x-show="showAddModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs" style="display: none;" x-transition.opacity>
-        <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden flex flex-col border-0 ring-0 outline-none" @click.away="showAddModal = false">
+        <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl flex flex-col border-0 ring-0 outline-none" @click.away="showAddModal = false; projectDropdownOpen = false">
             {{-- Dark Header --}}
             <div class="relative overflow-hidden rounded-t-2xl bg-gradient-to-br from-slate-900 to-slate-800 px-6 py-5 flex-shrink-0">
                 <div class="absolute -top-10 -right-10 w-40 h-40 bg-[#a38c29]/20 rounded-full blur-3xl pointer-events-none"></div>
@@ -157,17 +157,47 @@
 
             <form action="{{ route('floors.store') }}" method="POST" @submit="submitAddFloor($event)" novalidate class="flex flex-col">
                 @csrf
-                <div class="p-6 space-y-4 max-h-[70vh] overflow-y-auto font-sans text-xs bg-white">
-                    <div>
+                <div class="p-6 space-y-4 font-sans text-xs bg-white">
+                    <div class="relative" @click.outside="projectDropdownOpen = false">
                         <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Project <span class="text-rose-500">*</span></label>
-                        <select name="project_id" x-model="addForm.project_id" required
-                                :class="errors.project_id ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/30' : 'border-slate-200 bg-slate-50'"
-                                class="w-full px-3.5 py-2.5 border focus:bg-white focus:ring-2 focus:ring-[#a38c29]/40 focus:border-[#a38c29] rounded-xl text-xs text-slate-800 cursor-pointer focus:outline-none transition-all font-bold">
-                            @foreach($projects as $p)
-                                <option value="{{ $p->id }}">{{ $p->name }}</option>
-                            @endforeach
-                        </select>
+                        <input type="hidden" name="project_id" :value="addForm.project_id">
+                        <button type="button"
+                                @click="projectDropdownOpen = !projectDropdownOpen"
+                                class="erp-dropdown-trigger w-full"
+                                :class="projectDropdownOpen ? 'active' : ''"
+                                :style="errors.project_id ? 'border-color: #f43f5e !important; background-color: rgba(255,241,242,0.4) !important;' : ''">
+                            <div class="flex items-center gap-2 truncate min-w-0 flex-1">
+                                <svg class="w-4 h-4 text-[#a38c29] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                                </svg>
+                                <span class="truncate text-xs font-bold text-slate-800" x-text="selectedAddProjectName"></span>
+                            </div>
+                            <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200 shrink-0 ml-2" :class="projectDropdownOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                            </svg>
+                        </button>
                         <template x-if="errors.project_id"><p class="text-[10px] text-rose-600 font-semibold mt-1" x-text="Array.isArray(errors.project_id) ? errors.project_id[0] : errors.project_id"></p></template>
+
+                        <div x-show="projectDropdownOpen" x-cloak
+                             x-transition:enter="transition ease-out duration-150"
+                             x-transition:enter-start="opacity-0 translate-y-1"
+                             x-transition:enter-end="opacity-100 translate-y-0"
+                             x-transition:leave="transition ease-in duration-100"
+                             x-transition:leave-start="opacity-100 translate-y-0"
+                             x-transition:leave-end="opacity-0 translate-y-1"
+                             class="erp-dropdown-popover w-full z-[70]"
+                             style="display: none;">
+                            <div class="overflow-y-auto divide-y divide-slate-100 max-h-52">
+                                <template x-for="p in projectsList" :key="'floor_p_' + p.id">
+                                    <div @click="addForm.project_id = String(p.id); delete errors.project_id; projectDropdownOpen = false"
+                                         class="erp-dropdown-option"
+                                         :class="String(addForm.project_id) === String(p.id) ? 'selected' : ''">
+                                        <span class="truncate" x-text="p.name"></span>
+                                        <span x-show="p.is_active" class="text-[10px] text-emerald-600 font-bold shrink-0 ml-2">Active</span>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
                     </div>
 
 
@@ -189,7 +219,7 @@
                     </div>
                 </div>
 
-                <div class="px-6 py-4 border-t border-slate-200 flex items-center justify-end gap-3 bg-slate-50">
+                <div class="px-6 py-4 border-t border-slate-200 flex items-center justify-end gap-3 bg-slate-50 rounded-b-2xl">
                     <button type="button" @click="showAddModal = false" class="px-5 py-2.5 border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold rounded-xl uppercase transition cursor-pointer">CANCEL</button>
                     <button type="submit" class="px-5 py-2.5 bg-[#a38c29] hover:bg-[#8a7522] text-white text-xs font-bold rounded-xl uppercase transition shadow-sm cursor-pointer">SAVE FLOOR LEVEL</button>
                 </div>
@@ -235,7 +265,7 @@
                     </div>
                 </div>
 
-                <div class="px-6 py-4 border-t border-slate-200 flex items-center justify-end gap-3 bg-slate-50">
+                <div class="px-6 py-4 border-t border-slate-200 flex items-center justify-end gap-3 bg-slate-50 rounded-b-2xl">
                     <button type="button" @click="showEditModal = false" class="px-5 py-2.5 border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold rounded-xl uppercase transition cursor-pointer">CANCEL</button>
                     <button type="submit" class="px-5 py-2.5 bg-[#a38c29] hover:bg-[#8a7522] text-white text-xs font-bold rounded-xl uppercase transition shadow-sm cursor-pointer">UPDATE FLOOR LEVEL</button>
                 </div>
@@ -303,10 +333,16 @@ function floorMasterApp() {
         showAddModal: false,
         showEditModal: false,
         showViewModal: false,
+        projectDropdownOpen: false,
+        projectsList: @json($projects->map(fn($p) => ['id' => (string)$p->id, 'name' => $p->name, 'is_active' => (bool)($p->is_active ?? false)])->values()),
         addForm: {
             project_id: '',
             floor_number: '',
             name: ''
+        },
+        get selectedAddProjectName() {
+            const found = (this.projectsList || []).find(p => String(p.id) === String(this.addForm.project_id));
+            return found ? found.name : 'Select Project';
         },
         editForm: {
             action: '',
@@ -322,7 +358,9 @@ function floorMasterApp() {
             units_url: ''
         },
         openAddModal(defaultProjectId) {
-            this.addForm.project_id = defaultProjectId || '{{ $projects->first()?->id }}';
+            this.errors = {};
+            this.projectDropdownOpen = false;
+            this.addForm.project_id = defaultProjectId ? String(defaultProjectId) : '{{ $projects->first()?->id }}';
             this.addForm.floor_number = '';
             this.addForm.name = '';
             this.showAddModal = true;

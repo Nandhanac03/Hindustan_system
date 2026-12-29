@@ -154,9 +154,13 @@
                 <span>EXPORT EXCEL</span>
             </button>
             <button type="button" @click.stop.prevent="exportToPdf()" 
-                    class="inline-flex items-center gap-2 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-extrabold uppercase tracking-wide transition shadow hover:shadow-md cursor-pointer active:scale-[0.98]"
-                    title="Export / Print Loan Repayment Schedule to PDF">
-                <svg class="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                    class="inline-flex items-center gap-2 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-extrabold uppercase tracking-wide transition shadow hover:shadow-md cursor-pointer active:scale-[0.98]">
+                <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                    <polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                    <rect x="3" y="11.5" width="18" height="7.5" rx="1.5" fill="currentColor"/>
+                    <text x="12" y="17" text-anchor="middle" font-size="5.8" font-weight="900" font-family="Arial, Helvetica, sans-serif" fill="#e11d48">PDF</text>
+                </svg>
                 <span>EXPORT PDF</span>
             </button>
         </div>
@@ -282,10 +286,10 @@
                         @php if (!$firstDueMarked && $isUrgent) { $firstDueMarked = true; } @endphp
                             <td class="px-4 py-3.5 border font-bold text-slate-400">{{ $inst->installment_no }}</td>
                             <td class="px-4 py-3.5 border {{ $isUrgent ? 'text-rose-700 font-extrabold' : 'text-slate-650' }}">{{ $inst->due_date ? \Carbon\Carbon::parse($inst->due_date)->format('d M Y') : '—' }}</td>
-                            <td class="px-4 py-3.5 border font-mono text-slate-600"><span data-amt-words="{{ (float)$inst->principal_component }}" class="inline-block cursor-help">₹{{ number_format((float)$inst->principal_component, 2) }}</span></td>
-                            <td class="px-4 py-3.5 border font-mono text-slate-600"><span data-amt-words="{{ (float)$inst->interest_component }}" class="inline-block cursor-help">₹{{ number_format((float)$inst->interest_component, 2) }}</span></td>
-                            <td class="px-4 py-3.5 border font-mono {{ $isUrgent ? 'text-rose-600 font-extrabold text-[13px]' : 'text-slate-900 font-bold' }}"><span data-amt-words="{{ (float)$emiAmount }}" class="inline-block cursor-help">₹{{ number_format($emiAmount, 2) }}</span></td>
-                            <td class="px-4 py-3.5 border font-mono font-bold">
+                            <td class="px-4 py-3.5 border font-mono text-slate-600 cursor-help" data-amt-words="{{ (float)$inst->principal_component }}">₹{{ number_format((float)$inst->principal_component, 2) }}</td>
+                            <td class="px-4 py-3.5 border font-mono text-slate-600 cursor-help" data-amt-words="{{ (float)$inst->interest_component }}">₹{{ number_format((float)$inst->interest_component, 2) }}</td>
+                            <td class="px-4 py-3.5 border font-mono cursor-help {{ $isUrgent ? 'text-rose-600 font-extrabold text-[13px]' : 'text-slate-900 font-bold' }}" data-amt-words="{{ (float)$emiAmount }}">₹{{ number_format($emiAmount, 2) }}</td>
+                            <td class="px-4 py-3.5 border font-mono font-bold {{ $isPartial ? '' : 'cursor-help' }}" @if(!$isPartial) data-amt-words="{{ (float)$amtPaid }}" @endif>
                                 @if($isPartial)
                                     <div class="flex flex-col items-center gap-0.5">
                                         <span data-amt-words="{{ (float)$amtPaid }}" class="text-emerald-700 cursor-help">₹{{ number_format($amtPaid, 2) }}</span>
@@ -294,7 +298,7 @@
                                         <span class="text-[9px] font-bold text-rose-400 uppercase tracking-wider">Balance Due</span>
                                     </div>
                                 @else
-                                    <span data-amt-words="{{ (float)$amtPaid }}" class="{{ $inst->status === 'Paid' ? 'text-emerald-800' : 'text-slate-400' }} cursor-help">₹{{ number_format($amtPaid, 2) }}</span>
+                                    <span class="{{ $inst->status === 'Paid' ? 'text-emerald-800' : 'text-slate-400' }}">₹{{ number_format($amtPaid, 2) }}</span>
                                 @endif
                             </td>
                             <td class="px-4 py-3.5 border text-slate-500">{{ $inst->paid_date ? \Carbon\Carbon::parse($inst->paid_date)->format('d M Y') : '—' }}</td>
@@ -353,9 +357,9 @@
                         @foreach($loan->prepayments as $log)
                             <tr>
                                 <td class="px-4 py-3 border font-mono text-slate-600">{{ $log->prepayment_date ? \Carbon\Carbon::parse($log->prepayment_date)->format('d M Y') : '—' }}</td>
-                                <td class="px-4 py-3 border font-mono text-emerald-800"><span data-amt-words="{{ (float)$log->prepayment_amount }}" class="inline-block cursor-help">₹{{ number_format((float)$log->prepayment_amount, 2) }}</span></td>
-                                <td class="px-4 py-3 border font-mono text-slate-550"><span data-amt-words="{{ (float)$log->previous_outstanding }}" class="inline-block cursor-help">₹{{ number_format((float)$log->previous_outstanding, 2) }}</span></td>
-                                <td class="px-4 py-3 border font-mono text-rose-700 font-bold"><span data-amt-words="{{ (float)$log->new_outstanding }}" class="inline-block cursor-help">₹{{ number_format((float)$log->new_outstanding, 2) }}</span></td>
+                                <td class="px-4 py-3 border font-mono text-emerald-800 cursor-help" data-amt-words="{{ (float)$log->prepayment_amount }}">₹{{ number_format((float)$log->prepayment_amount, 2) }}</td>
+                                <td class="px-4 py-3 border font-mono text-slate-550 cursor-help" data-amt-words="{{ (float)$log->previous_outstanding }}">₹{{ number_format((float)$log->previous_outstanding, 2) }}</td>
+                                <td class="px-4 py-3 border font-mono text-rose-700 font-bold cursor-help" data-amt-words="{{ (float)$log->new_outstanding }}">₹{{ number_format((float)$log->new_outstanding, 2) }}</td>
                                 <td class="px-4 py-3 border text-slate-600 uppercase text-[10px]">{{ $log->reschedule_option === 'reduce_emi' ? 'Reduce EMI' : 'Reduce Tenure' }}</td>
                             </tr>
                         @endforeach
@@ -539,31 +543,54 @@
                             </div>
 
                             {{-- Payment Mode --}}
-                            <div>
+                            <div class="relative" x-data="{ modeOpen: false }" @click.outside="modeOpen = false">
                                 <label class="block font-bold mb-1 uppercase tracking-wide text-[9px]" :class="payErrors.payment_mode ? 'text-rose-600' : 'text-slate-700'">
                                     Payment Mode <span class="text-rose-500">*</span>
                                 </label>
-                                <div class="relative">
-                                    <select x-model="payForm.payment_mode"
-                                            @change="delete payErrors.payment_mode"
-                                            :class="payErrors.payment_mode ? 'border-rose-400 ring-2 ring-rose-400/20 bg-rose-50/20 focus:border-rose-500' : 'border-slate-200 bg-slate-50 hover:bg-white focus:bg-white'"
-                                            class="w-full h-9 pl-3 pr-8 rounded-xl text-xs font-bold text-slate-800 cursor-pointer focus:outline-none transition shadow-2xs appearance-none">
+                                <input type="hidden" name="payment_mode" :value="payForm.payment_mode">
+                                <button type="button"
+                                        @click="modeOpen = !modeOpen; bankOpen = false"
+                                        class="erp-dropdown-trigger"
+                                        :class="modeOpen ? 'active' : ''"
+                                        :style="payErrors.payment_mode ? 'height: 36px; border-color: #f43f5e !important; background-color: rgba(255,241,242,0.4) !important;' : 'height: 36px;'">
+                                    <span class="truncate text-xs font-bold"
+                                          :class="payForm.payment_mode ? 'text-slate-800' : 'text-slate-400 font-normal'"
+                                          x-text="payForm.payment_mode || '— Select Payment Mode —'"></span>
+                                    <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200 shrink-0 ml-2" :class="modeOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                    </svg>
+                                </button>
+                                <span x-show="payErrors.payment_mode" x-text="payErrors.payment_mode" class="text-[10px] font-bold text-rose-600 mt-1 block" style="display: none;"></span>
+
+                                <div x-show="modeOpen" x-cloak
+                                     x-transition:enter="transition ease-out duration-150"
+                                     x-transition:enter-start="opacity-0 translate-y-1"
+                                     x-transition:enter-end="opacity-100 translate-y-0"
+                                     x-transition:leave="transition ease-in duration-100"
+                                     x-transition:leave-start="opacity-100 translate-y-0"
+                                     x-transition:leave-end="opacity-0 translate-y-1"
+                                     class="erp-dropdown-popover z-[70]"
+                                     style="display: none;">
+                                    <div class="overflow-y-auto divide-y divide-slate-100 max-h-56">
                                         @if(isset($paymentModes) && count($paymentModes) > 0)
                                             @foreach($paymentModes as $pm)
-                                                <option value="{{ $pm->name }}">{{ $pm->name }}</option>
+                                                <div @click="payForm.payment_mode = {{ \Illuminate\Support\Js::from($pm->name) }}; delete payErrors.payment_mode; modeOpen = false"
+                                                     class="erp-dropdown-option"
+                                                     :class="payForm.payment_mode === {{ \Illuminate\Support\Js::from($pm->name) }} ? 'selected' : ''">
+                                                    <span class="truncate">{{ $pm->name }}</span>
+                                                </div>
                                             @endforeach
                                         @else
-                                            <option value="Bank Transfer (NEFT / RTGS / IMPS)">Bank Transfer (NEFT / RTGS / IMPS)</option>
-                                            <option value="Cheque">Cheque</option>
-                                            <option value="Cash">Cash</option>
-                                            <option value="UPI / Online Payment">UPI / Online Payment</option>
+                                            @foreach(['Bank Transfer (NEFT / RTGS / IMPS)', 'Cheque', 'Cash', 'UPI / Online Payment'] as $pmName)
+                                                <div @click="payForm.payment_mode = {{ \Illuminate\Support\Js::from($pmName) }}; delete payErrors.payment_mode; modeOpen = false"
+                                                     class="erp-dropdown-option"
+                                                     :class="payForm.payment_mode === {{ \Illuminate\Support\Js::from($pmName) }} ? 'selected' : ''">
+                                                    <span class="truncate">{{ $pmName }}</span>
+                                                </div>
+                                            @endforeach
                                         @endif
-                                    </select>
-                                    <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-slate-400">
-                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                                     </div>
                                 </div>
-                                <span x-show="payErrors.payment_mode" x-text="payErrors.payment_mode" class="text-[10px] font-bold text-rose-600 mt-1 block" style="display: none;"></span>
                             </div>
 
                             {{-- ROW 4 (Paid From & Remarks aligned) --}}
@@ -574,7 +601,7 @@
                                 </label>
                                 
                                 <div @click="bankOpen = !bankOpen; if(bankOpen) $nextTick(() => $refs.payBankSearch?.focus())"
-                                     :class="payErrors.bank_account_id ? 'border-rose-400 ring-2 ring-rose-400/20 bg-rose-50/20' : 'border-slate-200 hover:border-slate-300 bg-slate-50 hover:bg-white focus:bg-white'"
+                                     :class="payErrors.bank_account_id ? 'border-rose-400 ring-2 ring-rose-400/20 bg-rose-50/20' : (bankOpen ? 'border-[#a38c29] ring-2 ring-[#a38c29]/20 bg-white' : 'border-slate-200 hover:border-slate-300 bg-slate-50 hover:bg-white focus:bg-white')"
                                      class="w-full h-9 px-3 border rounded-xl text-xs font-bold text-slate-800 cursor-pointer flex items-center justify-between transition shadow-2xs">
                                      <template x-if="selectedAccount">
                                          <div class="flex items-center gap-2 truncate">
@@ -586,7 +613,7 @@
                                      <template x-if="!selectedAccount">
                                          <span class="text-slate-400 font-normal">Select Company Bank Account...</span>
                                      </template>
-                                     <svg class="w-3.5 h-3.5 text-slate-400 transition-transform shrink-0" :class="bankOpen ? 'rotate-180 text-[#a38c29]' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                     <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform shrink-0" :class="bankOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                                 </div>
                                 <span x-show="payErrors.bank_account_id" x-text="payErrors.bank_account_id" class="text-[10px] font-bold text-rose-600 mt-1 block" style="display: none;"></span>
 
@@ -598,7 +625,7 @@
                                 </div>
 
                                 <!-- Dropdown Search Menu -->
-                                <div x-show="bankOpen" x-transition class="absolute z-50 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden max-h-56 flex flex-col" style="display: none;">
+                                <div x-show="bankOpen" x-transition class="erp-dropdown-popover z-[70] max-h-56" style="display: none;">
                                     <div class="p-2 border-b border-slate-100 bg-slate-50 sticky top-0">
                                         <div class="relative">
                                             <input type="text" x-ref="payBankSearch" x-model="bankSearch" placeholder="Search bank name, account no, branch..." class="w-full pl-7 pr-3 py-1 bg-white border border-slate-200 rounded-lg text-xs font-medium focus:outline-none focus:border-[#a38c29] focus:ring-1 focus:ring-[#a38c29]">
@@ -854,17 +881,43 @@
                             </div>
 
                             {{-- Row 2 Col 2: Rescheduling Mode --}}
-                            <div>
+                            <div class="relative" x-data="{ rescheduleOpen: false }" @click.outside="rescheduleOpen = false">
                                 <label class="block font-bold text-slate-700 mb-1 uppercase tracking-wide text-[9px]">
                                     Rescheduling Mode <span class="text-rose-500">*</span>
                                 </label>
-                                <div class="relative">
-                                    <select x-model="prepayForm.reschedule_option" class="w-full h-9 pl-3 pr-8 bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 cursor-pointer focus:outline-none transition shadow-2xs appearance-none">
-                                        <option value="reduce_emi">Reduce monthly installment (EMI), keep tenure same</option>
-                                        <option value="reduce_tenure">Reduce remaining tenure (months), keep EMI same</option>
-                                    </select>
-                                    <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-slate-400">
-                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                <input type="hidden" name="reschedule_option" :value="prepayForm.reschedule_option">
+                                <button type="button"
+                                        @click="rescheduleOpen = !rescheduleOpen; prepayBankOpen = false"
+                                        class="erp-dropdown-trigger"
+                                        :class="rescheduleOpen ? 'active' : ''"
+                                        style="height: 36px;">
+                                    <span class="truncate text-xs font-bold text-slate-800"
+                                          x-text="prepayForm.reschedule_option === 'reduce_tenure' ? 'Reduce remaining tenure (months), keep EMI same' : 'Reduce monthly installment (EMI), keep tenure same'"></span>
+                                    <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200 shrink-0 ml-2" :class="rescheduleOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                    </svg>
+                                </button>
+
+                                <div x-show="rescheduleOpen" x-cloak
+                                     x-transition:enter="transition ease-out duration-150"
+                                     x-transition:enter-start="opacity-0 translate-y-1"
+                                     x-transition:enter-end="opacity-100 translate-y-0"
+                                     x-transition:leave="transition ease-in duration-100"
+                                     x-transition:leave-start="opacity-100 translate-y-0"
+                                     x-transition:leave-end="opacity-0 translate-y-1"
+                                     class="erp-dropdown-popover z-[70]"
+                                     style="display: none;">
+                                    <div class="overflow-y-auto divide-y divide-slate-100 max-h-56">
+                                        <div @click="prepayForm.reschedule_option = 'reduce_emi'; rescheduleOpen = false"
+                                             class="erp-dropdown-option"
+                                             :class="prepayForm.reschedule_option === 'reduce_emi' ? 'selected' : ''">
+                                            <span class="truncate">Reduce monthly installment (EMI), keep tenure same</span>
+                                        </div>
+                                        <div @click="prepayForm.reschedule_option = 'reduce_tenure'; rescheduleOpen = false"
+                                             class="erp-dropdown-option"
+                                             :class="prepayForm.reschedule_option === 'reduce_tenure' ? 'selected' : ''">
+                                            <span class="truncate">Reduce remaining tenure (months), keep EMI same</span>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -876,7 +929,7 @@
                                 </label>
                                 
                                 <div @click="prepayBankOpen = !prepayBankOpen; if(prepayBankOpen) $nextTick(() => $refs.prepayBankSearch?.focus())"
-                                     :class="prepayErrors.bank_account_id ? 'border-rose-400 ring-2 ring-rose-400/20 bg-rose-50/20' : 'border-slate-200 hover:border-slate-300 bg-slate-50 hover:bg-white focus:bg-white'"
+                                     :class="prepayErrors.bank_account_id ? 'border-rose-400 ring-2 ring-rose-400/20 bg-rose-50/20' : (prepayBankOpen ? 'border-[#a38c29] ring-2 ring-[#a38c29]/20 bg-white' : 'border-slate-200 hover:border-slate-300 bg-slate-50 hover:bg-white focus:bg-white')"
                                      class="w-full h-9 px-3 border rounded-xl text-xs font-bold text-slate-800 cursor-pointer flex items-center justify-between transition shadow-2xs">
                                     <template x-if="selectedPrepayAccount">
                                         <div class="flex items-center gap-2 truncate">
@@ -888,7 +941,7 @@
                                     <template x-if="!selectedPrepayAccount">
                                         <span class="text-slate-400 font-normal">Select Company Bank Account...</span>
                                     </template>
-                                    <svg class="w-3.5 h-3.5 text-slate-400 transition-transform shrink-0" :class="prepayBankOpen ? 'rotate-180 text-[#a38c29]' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                    <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform shrink-0" :class="prepayBankOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                                 </div>
                                 <span x-show="prepayErrors.bank_account_id" x-text="prepayErrors.bank_account_id" class="text-[10px] font-bold text-rose-600 mt-1 block" style="display: none;"></span>
 
@@ -900,7 +953,7 @@
                                 </div>
 
                                 <!-- Dropdown Search Menu -->
-                                <div x-show="prepayBankOpen" x-transition class="absolute z-50 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden max-h-56 flex flex-col" style="display: none;">
+                                <div x-show="prepayBankOpen" x-transition class="erp-dropdown-popover z-[70] max-h-56" style="display: none;">
                                     <div class="p-2 border-b border-slate-100 bg-slate-50 sticky top-0">
                                         <div class="relative">
                                             <input type="text" x-ref="prepayBankSearch" x-model="prepayBankSearch" placeholder="Search bank name, account no, branch..." class="w-full pl-7 pr-3 py-1 bg-white border border-slate-200 rounded-lg text-xs font-medium focus:outline-none focus:border-[#a38c29] focus:ring-1 focus:ring-[#a38c29]">
@@ -1582,7 +1635,7 @@ function scheduleApp() {
         },
 
         exportToPdf() {
-            window.print();
+            window.open('{{ route('loans.schedule.export-pdf', $loan) }}', '_blank');
         },
 
         async exportToExcel() {

@@ -10,8 +10,10 @@ use App\Models\LoanPrepayment;
 use App\Models\LoanInterestLog;
 use App\Models\Project;
 use App\Models\Account;
+use App\Services\PdfExportService;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
@@ -305,6 +307,51 @@ class LoanController extends Controller
             ->orderByRaw("CASE WHEN code = 'BANK_TRANSFER' OR name LIKE '%Bank Transfer%' THEN 0 ELSE 1 END, id ASC")
             ->get();
         return view('loans.schedule', compact('loan', 'assetAccounts', 'companyBankAccounts', 'paymentModes'));
+    }
+
+    public function exportSchedulePdf(Loan $loan, Request $request, PdfExportService $pdf): Response
+    {
+        $loan->load([
+            'project',
+            'emiSchedules' => fn ($q) => $q->orderBy('installment_no'),
+            'prepayments' => fn ($q) => $q->orderByDesc('prepayment_date'),
+        ]);
+
+        $schedules = $loan->emiSchedules;
+        $totalPrincipal = (float) $schedules->sum('principal_component');
+        $totalInterest = (float) $schedules->sum('interest_component');
+        $totalEmi = (float) $schedules->sum('emi_amount');
+        $totalPaid = (float) $schedules->sum('amount_paid');
+        $totalBalance = (float) $schedules->sum(fn ($inst) => max(0.0, (float) $inst->emi_amount - (float) $inst->amount_paid));
+
+        $safeAcc = preg_replace('/[^A-Za-z0-9_\-]+/', '_', trim((string) $loan->loan_account_no)) ?: (string) $loan->id;
+        $filename = 'Loan_' . $safeAcc . '_Repayment_Schedule_' . now('Asia/Kolkata')->format('Y-m-d') . '.pdf';
+
+        return $pdf->streamView(
+            'pdf.loan_repayment_schedule',
+            [
+                'loan' => $loan,
+                'schedules' => $schedules,
+                'prepayments' => $loan->prepayments,
+                'totalPrincipal' => $totalPrincipal,
+                'totalInterest' => $totalInterest,
+                'totalEmi' => $totalEmi,
+                'totalPaid' => $totalPaid,
+                'totalBalance' => $totalBalance,
+                'project' => $loan->project,
+                'projectName' => $loan->project?->name ?? 'All Projects',
+                'reportTitle' => 'LOAN REPAYMENT SCHEDULE',
+            ],
+            $filename,
+            [
+                'format' => 'A4-L',
+                'margin_left' => 7,
+                'margin_right' => 7,
+                'margin_top' => 34,
+                'margin_bottom' => 13,
+                'download' => $request->boolean('download'),
+            ]
+        );
     }
 
     /**
@@ -1010,6 +1057,172 @@ class LoanController extends Controller
             'emiPaymentHistory',
             'allEmiPaymentHistory'
         ));
+    }
+
+    public function exportReportsPdf(Request $request, PdfExportService $pdf): Response
+    {
+        $rawPayload = (string) $request->input('payload', '{}');
+        $payload = json_decode($rawPayload, true);
+        if (!is_array($payload)) {
+            $payload = [];
+        }
+
+        $projectId = array_key_exists('project_id', $payload)
+            ? trim((string) ($payload['project_id'] ?? ''))
+            : trim((string) $request->input('project_id', ''));
+        $lenderName = trim((string) ($payload['lender_name'] ?? $request->input('lender_name', '')));
+        $financialYear = trim((string) ($payload['financial_year'] ?? $request->input('financial_year', 'All')));
+        $statusFilter = trim((string) ($payload['status'] ?? $request->input('status', '')));
+        $search = strtolower(trim((string) ($payload['search'] ?? $request->input('search', ''))));
+
+        $loansQuery = Loan::with('project')->orderBy('lender_name')->orderBy('loan_account_no');
+        if ($projectId !== '' && $projectId !== 'all') {
+            $loansQuery->where('project_id', (int) $projectId);
+        }
+        if ($lenderName !== '') {
+            $loansQuery->whereRaw('LOWER(lender_name) = ?', [strtolower($lenderName)]);
+        }
+        $loans = $loansQuery->get();
+
+        $totalOutstanding = 0.0;
+        $totalPaidPrincipal = 0.0;
+        $totalInterestPaid = 0.0;
+        $totalLoansAmount = 0.0;
+
+        $paidByLoan = EmiSchedule::whereIn('loan_id', $loans->pluck('id')->all())
+            ->where('status', 'Paid')
+            ->selectRaw('loan_id, SUM(principal_component) as sum_princ, SUM(interest_component) as sum_int')
+            ->groupBy('loan_id')
+            ->get()
+            ->keyBy('loan_id');
+
+        foreach ($loans as $loan) {
+            $principal = (float) $loan->principal_amount;
+            $outstanding = (float) $loan->outstanding_balance;
+            $totalLoansAmount += $principal;
+            $totalOutstanding += $outstanding;
+
+            $agg = $paidByLoan->get($loan->id);
+            $paidPrincipal = $agg ? (float) $agg->sum_princ : max(0.0, $principal - $outstanding);
+            $interestPaid = $agg ? (float) $agg->sum_int : 0.0;
+
+            $loan->pdf_paid_principal = $paidPrincipal;
+            $totalPaidPrincipal += $paidPrincipal;
+            $totalInterestPaid += $interestPaid;
+        }
+
+        $today = \Carbon\Carbon::today()->toDateString();
+        $startOfMonth = \Carbon\Carbon::now()->startOfMonth()->toDateString();
+        $endOfMonth = \Carbon\Carbon::now()->endOfMonth()->toDateString();
+
+        $emiDueQuery = EmiSchedule::with('loan.project')->where('status', '!=', 'Paid');
+        if ($projectId !== '' && $projectId !== 'all') {
+            $emiDueQuery->whereHas('loan', fn ($q) => $q->where('project_id', (int) $projectId));
+        }
+        if ($lenderName !== '') {
+            $emiDueQuery->whereHas('loan', fn ($q) => $q->whereRaw('LOWER(lender_name) = ?', [strtolower($lenderName)]));
+        }
+
+        $emiDueToday = (clone $emiDueQuery)->where('due_date', $today)->get();
+        $emiDueThisMonth = (clone $emiDueQuery)->whereBetween('due_date', [$startOfMonth, $endOfMonth])->get();
+
+        $historyQuery = EmiSchedule::with('loan.project')
+            ->where(function ($q) {
+                $q->where('status', 'Paid')
+                    ->orWhere('amount_paid', '>', 0)
+                    ->orWhereNotNull('paid_date');
+            })
+            ->orderByRaw('COALESCE(paid_date, due_date) DESC')
+            ->orderByDesc('id');
+
+        if ($projectId !== '' && $projectId !== 'all') {
+            $historyQuery->whereHas('loan', fn ($q) => $q->where('project_id', (int) $projectId));
+        }
+        if ($lenderName !== '') {
+            $historyQuery->whereHas('loan', fn ($q) => $q->whereRaw('LOWER(lender_name) = ?', [strtolower($lenderName)]));
+        }
+
+        $historyRows = $historyQuery->get()->filter(function ($p) use ($search, $financialYear, $statusFilter) {
+            if ($search !== '') {
+                $acc = strtolower((string) ($p->loan?->loan_account_no ?? ''));
+                $proj = strtolower((string) ($p->loan?->project?->name ?? ''));
+                $bank = strtolower((string) ($p->loan?->lender_name ?? ''));
+                $inst = strtolower('inst #' . (string) $p->installment_no);
+                if (
+                    !str_contains($acc, $search)
+                    && !str_contains($proj, $search)
+                    && !str_contains($bank, $search)
+                    && !str_contains($inst, $search)
+                ) {
+                    return false;
+                }
+            }
+
+            if ($financialYear !== '' && $financialYear !== 'All') {
+                $fyClean = str_replace('FY ', '', $financialYear);
+                $parts = explode('-', $fyClean);
+                if (count($parts) === 2 && is_numeric($parts[0])) {
+                    $startYear = (int) $parts[0];
+                    $fyFrom = sprintf('%04d-04-01', $startYear);
+                    $fyTo = sprintf('%04d-03-31', $startYear + 1);
+                    $rawDate = $p->paid_date
+                        ? \Carbon\Carbon::parse($p->paid_date)->format('Y-m-d')
+                        : ($p->due_date ? \Carbon\Carbon::parse($p->due_date)->format('Y-m-d') : ($p->updated_at ? $p->updated_at->format('Y-m-d') : ''));
+                    if ($rawDate === '' || $rawDate < $fyFrom || $rawDate > $fyTo) {
+                        return false;
+                    }
+                }
+            }
+
+            if ($statusFilter !== '' && ($p->status ?? 'Paid') !== $statusFilter) {
+                return false;
+            }
+
+            return true;
+        })->values();
+
+        $project = ($projectId !== '' && $projectId !== 'all')
+            ? Project::find((int) $projectId)
+            : null;
+        $projectName = $project?->name ?? 'All Projects';
+
+        $fyLabel = ($financialYear === '' || $financialYear === 'All')
+            ? 'All Financial Years'
+            : (str_starts_with($financialYear, 'FY ') ? $financialYear : 'FY ' . $financialYear);
+
+        $slugPrefix = $project
+            ? trim((string) preg_replace('/[^A-Za-z0-9]+/', '_', trim($project->name)), '_')
+            : 'All_Projects';
+        $filename = ($slugPrefix ?: 'All_Projects') . '_Loan_Analytics_Report_' . now('Asia/Kolkata')->format('Y-m-d') . '.pdf';
+
+        return $pdf->streamView(
+            'pdf.loans_reports',
+            [
+                'project' => $project,
+                'projectName' => $projectName,
+                'reportTitle' => 'LOAN OUTSTANDING & REPAYMENT SUMMARY',
+                'lenderFilter' => $lenderName !== '' ? $lenderName : 'All Lending Banks',
+                'fyLabel' => $fyLabel,
+                'statusFilter' => $statusFilter !== '' ? $statusFilter : 'All Statuses',
+                'loans' => $loans,
+                'totalLoansAmount' => $totalLoansAmount,
+                'totalPaidPrincipal' => $totalPaidPrincipal,
+                'totalOutstanding' => $totalOutstanding,
+                'totalInterestPaid' => $totalInterestPaid,
+                'emiDueToday' => $emiDueToday,
+                'emiDueThisMonth' => $emiDueThisMonth,
+                'paymentHistory' => $historyRows,
+            ],
+            $filename,
+            [
+                'format' => 'A4-L',
+                'margin_left' => 7,
+                'margin_right' => 7,
+                'margin_top' => 34,
+                'margin_bottom' => 13,
+                'download' => $request->boolean('download'),
+            ]
+        );
     }
 
     public function updateInterest(Request $request, Loan $loan): JsonResponse

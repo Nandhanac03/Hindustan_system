@@ -499,7 +499,9 @@ Route::middleware(['auth', 'system.active', 'module.permission'])->group(functio
     Route::get('/loans', [\App\Http\Controllers\LoanController::class, 'index'])->name('loans.index');
     Route::post('/loans', [\App\Http\Controllers\LoanController::class, 'store'])->name('loans.store');
     Route::get('/loans/reports', [\App\Http\Controllers\LoanController::class, 'reports'])->name('loans.reports');
+    Route::match(['get', 'post'], '/loans/reports/export-pdf', [\App\Http\Controllers\LoanController::class, 'exportReportsPdf'])->name('loans.reports.export-pdf');
     Route::get('/loans/{loan}/schedule', [\App\Http\Controllers\LoanController::class, 'showSchedule'])->name('loans.schedule');
+    Route::match(['get', 'post'], '/loans/{loan}/schedule/export-pdf', [\App\Http\Controllers\LoanController::class, 'exportSchedulePdf'])->name('loans.schedule.export-pdf');
     Route::post('/loans/{loan}/pay-emi/{installment}', [\App\Http\Controllers\LoanController::class, 'payEmi'])->name('loans.pay-emi');
     Route::post('/loans/{loan}/prepay', [\App\Http\Controllers\LoanController::class, 'prepay'])->name('loans.prepay');
     Route::post('/loans/{loan}/update-interest', [\App\Http\Controllers\LoanController::class, 'updateInterest'])->name('loans.update-interest');

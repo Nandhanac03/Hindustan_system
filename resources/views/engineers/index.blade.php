@@ -7,10 +7,14 @@ function engineerMasterComponent() {
         openDeleteModal: false,
         openViewModal: false,
         search: '',
-        selectedProjectId: '',
+        defaultProjectId: @js($defaultProjectId ?? ''),
+        selectedProjectId: @js($defaultProjectId ?? ''),
         selectedStatus: '',
         projectOpen: false,
         statusOpen: false,
+        addProjectOpen: false,
+        editProjectOpen: false,
+        addProjectId: @js($defaultProjectId ?? ''),
         projects: @json($projectsArray),
         engineers: @json($engineersArray),
 
@@ -65,6 +69,18 @@ function engineerMasterComponent() {
             return p ? p.name : 'All Projects';
         },
 
+        get addProjectName() {
+            if (!this.addProjectId) return '-- Global / Unassigned --';
+            const p = this.projects.find(x => String(x.id) === String(this.addProjectId));
+            return p ? p.name : '-- Global / Unassigned --';
+        },
+
+        get editProjectName() {
+            if (!this.editEngineer.project_id) return '-- Global / Unassigned --';
+            const p = this.projects.find(x => String(x.id) === String(this.editEngineer.project_id));
+            return p ? p.name : '-- Global / Unassigned --';
+        },
+
         get selectedStatusName() {
             if (this.selectedStatus === 'active') return 'Active';
             if (this.selectedStatus === 'inactive') return 'Inactive';
@@ -73,7 +89,7 @@ function engineerMasterComponent() {
 
         resetFilters() {
             this.search = '';
-            this.selectedProjectId = '';
+            this.selectedProjectId = this.defaultProjectId;
             this.selectedStatus = '';
             this.projectOpen = false;
             this.statusOpen = false;
@@ -95,6 +111,7 @@ function engineerMasterComponent() {
                 ...eng,
                 project_id: eng.project_id ? String(eng.project_id) : ''
             };
+            this.editProjectOpen = false;
             this.openEditModal = true;
         },
         initDelete(eng) {
@@ -122,7 +139,7 @@ function engineerMasterComponent() {
             </div>
         </div>
         <div>
-            <button @click="openAddModal = true" class="inline-flex items-center gap-2 px-4 py-2.5 bg-[#a38c29] hover:bg-[#8a7522] text-white text-xs font-black uppercase tracking-wider rounded-xl shadow-md transition cursor-pointer">
+            <button @click="addProjectId = defaultProjectId; addProjectOpen = false; openAddModal = true" class="inline-flex items-center gap-2 px-4 py-2.5 bg-[#a38c29] hover:bg-[#8a7522] text-white text-xs font-black uppercase tracking-wider rounded-xl shadow-md transition cursor-pointer">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/>
                 </svg>
@@ -191,13 +208,20 @@ function engineerMasterComponent() {
                     <div @click="projectOpen = !projectOpen; statusOpen = false"
                          class="erp-dropdown-trigger cursor-pointer"
                          :class="projectOpen ? 'active' : ''">
-                        <div class="flex items-center gap-2 truncate">
+                        <div class="flex items-center gap-2 truncate min-w-0 flex-1">
                             <svg class="w-4 h-4 text-[#a38c29] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5m3 0h1m-4-8h1m-1-4h1m-5 4h1m-1-4h1m8 8v-4m0 4h-4m4-4h-4"/>
                             </svg>
                             <span class="truncate font-bold text-slate-800" x-text="selectedProjectName"></span>
                         </div>
-                        <svg class="w-3.5 h-3.5 transition-transform duration-200 text-[#a38c29] shrink-0" :class="projectOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                        <div class="flex items-center gap-1.5 shrink-0 ml-2">
+                            <template x-if="selectedProjectId">
+                                <span @click.stop="selectedProjectId = ''; projectOpen = false; currentPage = 1" class="p-0.5 text-slate-400 hover:text-rose-600 rounded-full hover:bg-slate-100 transition cursor-pointer" title="Clear Project">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                                </span>
+                            </template>
+                            <svg class="w-3.5 h-3.5 transition-transform duration-200 text-[#a38c29] shrink-0" :class="projectOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                        </div>
                     </div>
                     <div x-show="projectOpen" x-cloak class="erp-dropdown-popover" style="display: none;">
                         <div class="overflow-y-auto divide-y divide-slate-100 max-h-52">
@@ -210,7 +234,8 @@ function engineerMasterComponent() {
                                 <div @click="selectedProjectId = p.id; projectOpen = false; currentPage = 1"
                                      class="erp-dropdown-option cursor-pointer"
                                      :class="String(selectedProjectId) === String(p.id) ? 'selected' : ''">
-                                    <span x-text="p.name"></span>
+                                    <span x-text="p.name" class="truncate"></span>
+                                    <span x-show="p.is_active" class="text-[10px] text-emerald-600 font-bold shrink-0 ml-2">Active</span>
                                 </div>
                             </template>
                         </div>
@@ -431,8 +456,8 @@ function engineerMasterComponent() {
 
     <!-- Add Modal (No outer border) -->
     <div x-show="openAddModal" x-cloak x-transition.opacity style="display: none;" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
-        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden border-0 ring-0 outline-none transform transition-all flex flex-col" @click.outside="openAddModal = false">
-            <div class="bg-[#2a2415] p-5 text-white flex items-center justify-between relative overflow-hidden border-b border-[#a38c29]/30">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border-0 ring-0 outline-none transform transition-all flex flex-col" @click.outside="openAddModal = false; addProjectOpen = false">
+            <div class="bg-[#2a2415] p-5 text-white flex items-center justify-between relative overflow-hidden border-b border-[#a38c29]/30 rounded-t-2xl">
                 <div>
                     <span class="inline-block px-2.5 py-0.5 bg-[#a38c29]/30 text-[#f3e5ab] text-[9px] font-black uppercase tracking-wider rounded border border-[#a38c29]/40 mb-1">ENGINEER MASTER</span>
                     <h3 class="font-black text-base uppercase tracking-wider text-white">ADD SITE ENGINEER</h3>
@@ -470,14 +495,49 @@ function engineerMasterComponent() {
                             <input type="text" name="specialization" placeholder="e.g. Civil / RA Bills" class="w-full px-3.5 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 focus:bg-white focus:ring-2 focus:ring-[#a38c29] focus:outline-none transition">
                         </div>
                     </div>
-                    <div>
+                    <div class="relative" @click.outside="addProjectOpen = false">
                         <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">ASSIGNED PROJECT</label>
-                        <select name="project_id" class="w-full px-3.5 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#a38c29] cursor-pointer">
-                            @foreach($projects as $p)
-                            <option value="{{ $p->id }}" {{ $loop->first ? 'selected' : '' }}>{{ $p->name }}</option>
-                            @endforeach
-                            <option value="">-- Global / Unassigned --</option>
-                        </select>
+                        <input type="hidden" name="project_id" :value="addProjectId">
+                        <button type="button"
+                                @click="addProjectOpen = !addProjectOpen"
+                                class="erp-dropdown-trigger w-full"
+                                :class="addProjectOpen ? 'active' : ''">
+                            <div class="flex items-center gap-2 truncate min-w-0 flex-1">
+                                <svg class="w-4 h-4 text-[#a38c29] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5m3 0h1m-4-8h1m-1-4h1m-5 4h1m-1-4h1m8 8v-4m0 4h-4m4-4h-4"/>
+                                </svg>
+                                <span class="truncate text-xs font-bold text-slate-900" x-text="addProjectName"></span>
+                            </div>
+                            <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200 shrink-0 ml-2" :class="addProjectOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                            </svg>
+                        </button>
+
+                        <div x-show="addProjectOpen" x-cloak
+                             x-transition:enter="transition ease-out duration-150"
+                             x-transition:enter-start="opacity-0 translate-y-1"
+                             x-transition:enter-end="opacity-100 translate-y-0"
+                             x-transition:leave="transition ease-in duration-100"
+                             x-transition:leave-start="opacity-100 translate-y-0"
+                             x-transition:leave-end="opacity-0 translate-y-1"
+                             class="erp-dropdown-popover w-full z-[70]"
+                             style="display: none;">
+                            <div class="overflow-y-auto divide-y divide-slate-100 max-h-48">
+                                <template x-for="p in projects" :key="'add_p_' + p.id">
+                                    <div @click="addProjectId = String(p.id); addProjectOpen = false"
+                                         class="erp-dropdown-option"
+                                         :class="String(addProjectId) === String(p.id) ? 'selected' : ''">
+                                        <span class="truncate" x-text="p.name"></span>
+                                        <span x-show="p.is_active" class="text-[10px] text-emerald-600 font-bold shrink-0 ml-2">Active</span>
+                                    </div>
+                                </template>
+                                <div @click="addProjectId = ''; addProjectOpen = false"
+                                     class="erp-dropdown-option"
+                                     :class="!addProjectId ? 'selected-all' : ''">
+                                    <span>-- Global / Unassigned --</span>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                     <div class="flex items-center gap-2 pt-1">
                         <input type="checkbox" name="is_active" id="eng_add_active" value="1" checked class="w-4 h-4 rounded border-slate-300 text-[#a38c29] focus:ring-[#a38c29] cursor-pointer">
@@ -494,8 +554,8 @@ function engineerMasterComponent() {
 
     <!-- Edit Modal (No outer border) -->
     <div x-show="openEditModal" x-cloak x-transition.opacity style="display: none;" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
-        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden border-0 ring-0 outline-none transform transition-all flex flex-col" @click.outside="openEditModal = false">
-            <div class="bg-[#2a2415] p-5 text-white flex items-center justify-between relative overflow-hidden border-b border-[#a38c29]/30">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border-0 ring-0 outline-none transform transition-all flex flex-col" @click.outside="openEditModal = false; editProjectOpen = false">
+            <div class="bg-[#2a2415] p-5 text-white flex items-center justify-between relative overflow-hidden border-b border-[#a38c29]/30 rounded-t-2xl">
                 <div>
                     <span class="inline-block px-2.5 py-0.5 bg-[#a38c29]/30 text-[#f3e5ab] text-[9px] font-black uppercase tracking-wider rounded border border-[#a38c29]/40 mb-1">ENGINEER MASTER</span>
                     <h3 class="font-black text-base uppercase tracking-wider text-white">EDIT SITE ENGINEER</h3>
@@ -534,14 +594,49 @@ function engineerMasterComponent() {
                             <input type="text" name="specialization" x-model="editEngineer.specialization" class="w-full px-3.5 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 focus:bg-white focus:ring-2 focus:ring-[#a38c29] focus:outline-none transition">
                         </div>
                     </div>
-                    <div>
+                    <div class="relative" @click.outside="editProjectOpen = false">
                         <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">ASSIGNED PROJECT</label>
-                        <select name="project_id" x-model="editEngineer.project_id" class="w-full px-3.5 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#a38c29] cursor-pointer">
-                            <option value="">-- Global / Unassigned --</option>
-                            @foreach($projects as $p)
-                            <option value="{{ $p->id }}">{{ $p->name }}</option>
-                            @endforeach
-                        </select>
+                        <input type="hidden" name="project_id" :value="editEngineer.project_id">
+                        <button type="button"
+                                @click="editProjectOpen = !editProjectOpen"
+                                class="erp-dropdown-trigger w-full"
+                                :class="editProjectOpen ? 'active' : ''">
+                            <div class="flex items-center gap-2 truncate min-w-0 flex-1">
+                                <svg class="w-4 h-4 text-[#a38c29] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5m3 0h1m-4-8h1m-1-4h1m-5 4h1m-1-4h1m8 8v-4m0 4h-4m4-4h-4"/>
+                                </svg>
+                                <span class="truncate text-xs font-bold text-slate-900" x-text="editProjectName"></span>
+                            </div>
+                            <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200 shrink-0 ml-2" :class="editProjectOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                            </svg>
+                        </button>
+
+                        <div x-show="editProjectOpen" x-cloak
+                             x-transition:enter="transition ease-out duration-150"
+                             x-transition:enter-start="opacity-0 translate-y-1"
+                             x-transition:enter-end="opacity-100 translate-y-0"
+                             x-transition:leave="transition ease-in duration-100"
+                             x-transition:leave-start="opacity-100 translate-y-0"
+                             x-transition:leave-end="opacity-0 translate-y-1"
+                             class="erp-dropdown-popover w-full z-[70]"
+                             style="display: none;">
+                            <div class="overflow-y-auto divide-y divide-slate-100 max-h-48">
+                                <div @click="editEngineer.project_id = ''; editProjectOpen = false"
+                                     class="erp-dropdown-option"
+                                     :class="!editEngineer.project_id ? 'selected-all' : ''">
+                                    <span>-- Global / Unassigned --</span>
+                                </div>
+                                <template x-for="p in projects" :key="'edit_p_' + p.id">
+                                    <div @click="editEngineer.project_id = String(p.id); editProjectOpen = false"
+                                         class="erp-dropdown-option"
+                                         :class="String(editEngineer.project_id) === String(p.id) ? 'selected' : ''">
+                                        <span class="truncate" x-text="p.name"></span>
+                                        <span x-show="p.is_active" class="text-[10px] text-emerald-600 font-bold shrink-0 ml-2">Active</span>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
                     </div>
                     <div class="flex items-center gap-2 pt-1">
                         <input type="checkbox" name="is_active" id="eng_edit_active" value="1" :checked="editEngineer.is_active" class="w-4 h-4 rounded border-slate-300 text-[#a38c29] focus:ring-[#a38c29] cursor-pointer">

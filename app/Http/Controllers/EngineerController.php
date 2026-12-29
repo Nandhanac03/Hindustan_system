@@ -16,6 +16,8 @@ class EngineerController extends Controller
     {
         $engineers = Engineer::with('project')->orderBy('id', 'desc')->get();
         $projects  = Project::orderBy('name')->get();
+        $activeProject = $projects->firstWhere('is_active', true) ?? $projects->first();
+        $defaultProjectId = $activeProject ? (string) $activeProject->id : '';
 
         $totalEngineers  = $engineers->count();
         $activeEngineers = $engineers->where('is_active', true)->count();
@@ -38,7 +40,12 @@ class EngineerController extends Controller
                 ];
             })->values()->toArray(),
             'projects' => $projects,
-            'projectsArray' => $projects->map(fn($p) => ['id' => (string)$p->id, 'name' => $p->name])->values()->toArray(),
+            'projectsArray' => $projects->map(fn($p) => [
+                'id' => (string)$p->id,
+                'name' => $p->name,
+                'is_active' => (bool) ($p->is_active ?? false),
+            ])->values()->toArray(),
+            'defaultProjectId' => $defaultProjectId,
             'totalEngineers' => $totalEngineers,
             'activeEngineers' => $activeEngineers,
             'assignedCount' => $assignedCount,
