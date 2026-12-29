@@ -33,6 +33,8 @@ use Illuminate\Support\Facades\Auth;
 use Carbon\Carbon;
 
 use App\Models\SiteExpenseCategory;
+use App\Services\PdfExportService;
+use Symfony\Component\HttpFoundation\Response;
 
 class SiteExpenseController extends Controller
 {
@@ -187,6 +189,154 @@ class SiteExpenseController extends Controller
             'statusTab',
             'tabCounts'
         ));
+    }
+
+    /**
+     * Export filtered Site Expenses Register as an mPDF report.
+     */
+    public function exportPdf(Request $request, PdfExportService $pdf): Response
+    {
+        $projects          = Project::orderBy('name')->get();
+        $expenseCategories = $this->getExpenseCategories();
+
+        if ($request->has('project_id')) {
+            $projectId = $request->filled('project_id') ? (string) $request->input('project_id') : '';
+        } else {
+            $projectId = (string) (($projects->firstWhere('is_active', true) ?? $projects->first())?->id ?? '');
+        }
+
+        $financialYear = (string) $request->input('financial_year', 'All');
+        $fyFrom = null;
+        $fyTo = null;
+        if ($financialYear && $financialYear !== 'All') {
+            if (preg_match('/^(\d{4})-(\d{2,4})$/', $financialYear, $matches)) {
+                $startYr = (int) $matches[1];
+                $endYr = strlen($matches[2]) === 2
+                    ? (int) (substr((string) $startYr, 0, 2) . $matches[2])
+                    : (int) $matches[2];
+                $fyFrom = sprintf('%04d-04-01', $startYr);
+                $fyTo   = sprintf('%04d-03-31', $endYr);
+            }
+        }
+
+        $categoryCode  = trim((string) $request->input('category_code', ''));
+        $expectedCat   = ($categoryCode !== '' && isset($expenseCategories[$categoryCode]))
+            ? strtolower(trim((string) $expenseCategories[$categoryCode]))
+            : '';
+        $paymentSource = trim((string) $request->input('payment_source', ''));
+        $paymentMode   = strtolower(trim((string) $request->input('payment_mode', '')));
+        $statusTab     = strtolower(trim((string) $request->input('status', 'all')));
+        $search        = strtolower(trim((string) $request->input('search', '')));
+
+        $allExpenses = SiteExpense::with([
+            'project', 'floor', 'payee', 'vendor', 'companyBankAccount', 'loan', 'creator'
+        ])
+            ->orderByDesc('voucher_date')
+            ->orderByDesc('id')
+            ->get();
+
+        $filtered = $allExpenses->filter(function (SiteExpense $exp) use (
+            $projectId,
+            $fyFrom,
+            $fyTo,
+            $categoryCode,
+            $expectedCat,
+            $paymentSource,
+            $paymentMode,
+            $statusTab,
+            $search
+        ) {
+            $s = strtolower((string) ($exp->status ?? ''));
+            if ($statusTab === 'draft' && $s !== 'draft') {
+                return false;
+            }
+            if ($statusTab === 'pending' && $s !== 'pending') {
+                return false;
+            }
+            if (($statusTab === 'approved' || $statusTab === 'posted') && !in_array($s, ['approved', 'posted'], true)) {
+                return false;
+            }
+            if ($statusTab === 'rejected' && $s !== 'rejected') {
+                return false;
+            }
+
+            $rawDate = $exp->voucher_date ? Carbon::parse($exp->voucher_date)->format('Y-m-d') : '';
+            if ($fyFrom && $fyTo && (!$rawDate || $rawDate < $fyFrom || $rawDate > $fyTo)) {
+                return false;
+            }
+
+            if ($projectId !== '' && (string) $exp->project_id !== $projectId) {
+                return false;
+            }
+
+            if ($categoryCode !== '') {
+                $matchesCode = (string) ($exp->expense_category_code ?? '') === $categoryCode;
+                $matchesName = $expectedCat !== '' && str_contains(strtolower((string) ($exp->expense_category_name ?? '')), $expectedCat);
+                if (!$matchesCode && !$matchesName) {
+                    return false;
+                }
+            }
+
+            if ($paymentSource !== '' && (string) $exp->company_bank_account_id !== $paymentSource) {
+                return false;
+            }
+
+            if ($paymentMode !== '' && strtolower((string) ($exp->payment_mode ?? '')) !== $paymentMode) {
+                return false;
+            }
+
+            if ($search !== '') {
+                $searchBlob = strtolower(
+                    ($exp->voucher_number ?? '') . ' ' .
+                    ($exp->payee_display_name ?? '') . ' ' .
+                    ($exp->project?->name ?? '') . ' ' .
+                    ($exp->expense_category_name ?? '') . ' ' .
+                    ($exp->transaction_reference_no ?? '') . ' ' .
+                    ($exp->payment_source_display_name ?? '')
+                );
+                if (!str_contains($searchBlob, $search)) {
+                    return false;
+                }
+            }
+
+            return true;
+        })->values();
+
+        $totalAmount    = (float) $filtered->sum('net_amount');
+        $approvedAmount = (float) $filtered->filter(fn($e) => in_array(strtolower((string) $e->status), ['approved', 'posted'], true))->sum('net_amount');
+        $pendingAmount  = (float) $filtered->filter(fn($e) => strtolower((string) $e->status) === 'pending')->sum('net_amount');
+        $unpostedAmount = (float) $filtered->filter(fn($e) => strtolower((string) $e->status) === 'rejected')->sum('net_amount');
+
+        $project = $projectId !== '' ? $projects->firstWhere('id', (int) $projectId) : null;
+        $projectName = $project?->name ?? 'All Projects';
+
+        $slugPrefix = $project
+            ? trim((string) preg_replace('/[^A-Za-z0-9]+/', '_', trim($project->name)), '_')
+            : 'All_Projects';
+        $filename = $slugPrefix . '_Site_Expenses_Register_' . now('Asia/Kolkata')->format('Y-m-d') . '.pdf';
+
+        return $pdf->streamView(
+            'pdf.site_expenses_register',
+            [
+                'rows'           => $filtered,
+                'totalAmount'    => $totalAmount,
+                'approvedAmount' => $approvedAmount,
+                'pendingAmount'  => $pendingAmount,
+                'unpostedAmount' => $unpostedAmount,
+                'project'        => $project,
+                'projectName'    => $projectName,
+                'reportTitle'    => 'SITE EXPENSES REGISTER',
+            ],
+            $filename,
+            [
+                'format'        => 'A4-L',
+                'margin_left'   => 7,
+                'margin_right'  => 7,
+                'margin_top'    => 34,
+                'margin_bottom' => 13,
+                'download'      => $request->boolean('download'),
+            ]
+        );
     }
 
     /**

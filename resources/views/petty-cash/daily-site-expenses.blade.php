@@ -599,8 +599,9 @@
                                     <button type="button"
                                             x-ref="addProjectTrigger"
                                             @click="addCategoryOpen = false; addPaymentModeOpen = false; addProjectOpen = !addProjectOpen; if (addProjectOpen) $nextTick(() => { addProjectPopStyle = calcModalDropdownPos($refs.addProjectTrigger, 220); });"
-                                            class="erp-dropdown-trigger !h-10 !px-3.5 !bg-white !text-xs"
-                                            :class="addProjectOpen ? 'active' : (expenseErrors.project_id ? '!border-rose-400 !bg-rose-50/20' : '')">
+                                            class="erp-dropdown-trigger"
+                                            :class="addProjectOpen ? 'active' : ''"
+                                            :style="'height: 2.5rem; padding: 0 0.875rem; font-size: 0.75rem; ' + (expenseErrors.project_id ? 'background-color: #fff1f2; border-color: #fb7185 !important;' : 'background-color: #ffffff;')">
                                         <span class="truncate font-semibold"
                                               :class="newExpense.project_id ? 'text-slate-800' : 'text-slate-400'"
                                               x-text="getModalProjectName(newExpense.project_id)">-- Select Project --</span>
@@ -648,8 +649,9 @@
                                     <button type="button"
                                             x-ref="addCategoryTrigger"
                                             @click="addProjectOpen = false; addPaymentModeOpen = false; addCategoryOpen = !addCategoryOpen; if (addCategoryOpen) $nextTick(() => { addCategoryPopStyle = calcModalDropdownPos($refs.addCategoryTrigger, 220); });"
-                                            class="erp-dropdown-trigger !h-10 !px-3.5 !bg-white !text-xs"
-                                            :class="addCategoryOpen ? 'active' : (expenseErrors.category ? '!border-rose-400 !bg-rose-50/20' : '')">
+                                            class="erp-dropdown-trigger"
+                                            :class="addCategoryOpen ? 'active' : ''"
+                                            :style="'height: 2.5rem; padding: 0 0.875rem; font-size: 0.75rem; ' + (expenseErrors.category ? 'background-color: #fff1f2; border-color: #fb7185 !important;' : 'background-color: #ffffff;')">
                                         <span class="truncate font-semibold"
                                               :class="newExpense.category ? 'text-slate-800' : 'text-slate-400'"
                                               x-text="newExpense.category || '-- Select Category --'">-- Select Category --</span>
@@ -711,8 +713,9 @@
                                     <button type="button"
                                             x-ref="addPaymentModeTrigger"
                                             @click="addProjectOpen = false; addCategoryOpen = false; addPaymentModeOpen = !addPaymentModeOpen; if (addPaymentModeOpen) $nextTick(() => { addPaymentModePopStyle = calcModalDropdownPos($refs.addPaymentModeTrigger, 200); });"
-                                            class="erp-dropdown-trigger !h-10 !px-3.5 !bg-white !text-xs"
-                                            :class="addPaymentModeOpen ? 'active' : (expenseErrors.payment_mode ? '!border-rose-400 !bg-rose-50/20' : '')">
+                                            class="erp-dropdown-trigger"
+                                            :class="addPaymentModeOpen ? 'active' : ''"
+                                            :style="'height: 2.5rem; padding: 0 0.875rem; font-size: 0.75rem; ' + (expenseErrors.payment_mode ? 'background-color: #fff1f2; border-color: #fb7185 !important;' : 'background-color: #ffffff;')">
                                         <span class="truncate font-semibold"
                                               :class="newExpense.payment_mode ? 'text-slate-800' : 'text-slate-400'"
                                               x-text="newExpense.payment_mode || '-- Select Mode --'">-- Select Mode --</span>
@@ -1102,8 +1105,9 @@
                                     <button type="button"
                                             x-ref="editCategoryTrigger"
                                             @click="editPaymentModeOpen = false; editCategoryOpen = !editCategoryOpen; if (editCategoryOpen) $nextTick(() => { editCategoryPopStyle = calcModalDropdownPos($refs.editCategoryTrigger, 220); });"
-                                            class="erp-dropdown-trigger !h-10 !px-3.5 !bg-white !text-xs"
-                                            :class="editCategoryOpen ? 'active' : (editErrors.category ? '!border-rose-400 !bg-rose-50/20' : '')">
+                                            class="erp-dropdown-trigger"
+                                            :class="editCategoryOpen ? 'active' : ''"
+                                            :style="'height: 2.5rem; padding: 0 0.875rem; font-size: 0.75rem; ' + (editErrors.category ? 'background-color: #fff1f2; border-color: #fb7185 !important;' : 'background-color: #ffffff;')">
                                         <span class="truncate font-semibold"
                                               :class="selectedExp.category ? 'text-slate-800' : 'text-slate-400'"
                                               x-text="selectedExp.category || '-- Select Category --'">-- Select Category --</span>
@@ -1163,8 +1167,9 @@
                                     <button type="button"
                                             x-ref="editPaymentModeTrigger"
                                             @click="editCategoryOpen = false; editPaymentModeOpen = !editPaymentModeOpen; if (editPaymentModeOpen) $nextTick(() => { editPaymentModePopStyle = calcModalDropdownPos($refs.editPaymentModeTrigger, 200); });"
-                                            class="erp-dropdown-trigger !h-10 !px-3.5 !bg-white !text-xs"
-                                            :class="editPaymentModeOpen ? 'active' : (editErrors.payment_mode ? '!border-rose-400 !bg-rose-50/20' : '')">
+                                            class="erp-dropdown-trigger"
+                                            :class="editPaymentModeOpen ? 'active' : ''"
+                                            :style="'height: 2.5rem; padding: 0 0.875rem; font-size: 0.75rem; ' + (editErrors.payment_mode ? 'background-color: #fff1f2; border-color: #fb7185 !important;' : 'background-color: #ffffff;')">
                                         <span class="truncate font-semibold"
                                               :class="selectedExp.payment_mode ? 'text-slate-800' : 'text-slate-400'"
                                               x-text="selectedExp.payment_mode || '-- Select Mode --'">-- Select Mode --</span>

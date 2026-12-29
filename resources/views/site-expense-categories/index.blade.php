@@ -1,4 +1,12 @@
 <x-erp-layout title="Site Expense Category Master">
+@php
+    $coaAccountsForJs = ($coaAccounts ?? collect([]))->map(function ($coa) {
+        return [
+            'id' => (string) $coa->id,
+            'label' => trim(($coa->account_code ?? '') . ' — ' . ($coa->account_name ?? '')),
+        ];
+    })->values();
+@endphp
 <script>
 function siteExpenseCategoryComponent() {
     return {
@@ -8,6 +16,17 @@ function siteExpenseCategoryComponent() {
         search: '',
         filterStatus: '',
         statusFilterOpen: false,
+        addCoaOpen: false,
+        addCoaSearch: '',
+        addCoaPopStyle: '',
+        addStatusOpen: false,
+        addStatusPopStyle: '',
+        editCoaOpen: false,
+        editCoaSearch: '',
+        editCoaPopStyle: '',
+        editStatusOpen: false,
+        editStatusPopStyle: '',
+        coaAccounts: {{ Js::from($coaAccountsForJs) }},
         addCategory: { category_code: '', category_name: '', chart_of_account_id: '', description: '', status: 'active' },
         viewCategory: { id: null, category_code: '', category_name: '', chart_of_account_id: '', coa_code: '', coa_name: '', description: '', status: 'active', created_at: '' },
         editCategory: { id: null, category_code: '', category_name: '', chart_of_account_id: '', description: '', status: 'active' },
@@ -36,6 +55,29 @@ function siteExpenseCategoryComponent() {
             if (this.filterStatus === 'inactive') return 'Inactive';
             return 'All Statuses';
         },
+        calcModalDropdownPos(el, maxH = 220) {
+            if (!el) return '';
+            const rect = el.getBoundingClientRect();
+            const spaceBelow = Math.max(100, window.innerHeight - rect.bottom - 12);
+            const height = Math.min(maxH, spaceBelow);
+            return `position: fixed; top: ${rect.bottom + 4}px; left: ${rect.left}px; right: auto; width: ${rect.width}px; max-height: ${height}px; margin-top: 0; z-index: 100005;`;
+        },
+        closeModalDropdowns() {
+            this.addCoaOpen = false;
+            this.addStatusOpen = false;
+            this.editCoaOpen = false;
+            this.editStatusOpen = false;
+        },
+        getCoaLabel(id) {
+            if (!id) return '-- Select Parent COA Account --';
+            const found = this.coaAccounts.find(c => String(c.id) === String(id));
+            return found ? found.label : '-- Select Parent COA Account --';
+        },
+        filterCoaList(q) {
+            const s = (q || '').trim().toLowerCase();
+            if (!s) return this.coaAccounts;
+            return this.coaAccounts.filter(c => c.label.toLowerCase().includes(s));
+        },
         submitAdd() {
             this.hasAttemptedAdd = true;
             return !!(this.addCategory.category_name && this.addCategory.chart_of_account_id);
@@ -46,6 +88,7 @@ function siteExpenseCategoryComponent() {
             return !!(this.editCategory.category_name && this.editCategory.chart_of_account_id);
         },
         initAdd() {
+            this.closeModalDropdowns();
             this.hasAttemptedAdd = false;
             this.addCategory = { category_code: '', category_name: '', chart_of_account_id: '', description: '', status: 'active' };
             this.openAddModal = true;
@@ -60,6 +103,7 @@ function siteExpenseCategoryComponent() {
             this.openViewModal = true;
         },
         initEdit(cat) {
+            this.closeModalDropdowns();
             this.hasAttemptedEdit = false;
             this.editCategory = { 
                 ...cat,
@@ -415,7 +459,7 @@ function siteExpenseCategoryComponent() {
                 </div>
             </div>
 
-            <form action="{{ route('site-expense-categories.store') }}" method="POST" novalidate @submit="if(!submitAdd()) { $event.preventDefault(); }" class="p-6 space-y-4 text-xs overflow-y-auto">
+            <form action="{{ route('site-expense-categories.store') }}" method="POST" novalidate @submit="if(!submitAdd()) { $event.preventDefault(); }" @scroll.passive="closeModalDropdowns()" class="p-6 space-y-4 text-xs overflow-y-auto">
                 @csrf
 
                 <div>
@@ -426,19 +470,47 @@ function siteExpenseCategoryComponent() {
                     <p x-show="hasAttemptedAdd && !addCategory.category_name" class="mt-1 text-[10px] font-bold text-rose-600">The category name is required.</p>
                 </div>
 
-                <div>
+                <div class="relative" @click.outside="addCoaOpen = false">
                     <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Parent COA Account (COA Mapping) <span class="text-rose-500">*</span></label>
-                    <div class="relative">
-                        <select name="chart_of_account_id" x-model="addCategory.chart_of_account_id" required
-                                class="w-full bg-slate-50 hover:bg-white focus:bg-white border rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-800 outline-none transition cursor-pointer shadow-2xs appearance-none pr-8"
-                                :class="(hasAttemptedAdd && !addCategory.chart_of_account_id) ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/30' : 'border-slate-300 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/20'">
-                            <option value="">-- Select Parent COA Account --</option>
-                            @foreach($coaAccounts as $coa)
-                                <option value="{{ $coa->id }}">{{ $coa->account_code }} &mdash; {{ $coa->account_name }}</option>
-                            @endforeach
-                        </select>
-                        <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none transition-colors" :class="(hasAttemptedAdd && !addCategory.chart_of_account_id) ? 'text-rose-500' : 'text-slate-400'">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                    <input type="hidden" name="chart_of_account_id" :value="addCategory.chart_of_account_id">
+                    <button type="button"
+                            x-ref="addCoaTrigger"
+                            @click="addStatusOpen = false; addCoaOpen = !addCoaOpen; if (addCoaOpen) { addCoaSearch = ''; $nextTick(() => { addCoaPopStyle = calcModalDropdownPos($refs.addCoaTrigger, 230); $refs.addCoaSearchInput?.focus(); }); }"
+                            class="erp-dropdown-trigger"
+                            :class="addCoaOpen ? 'active' : ''"
+                            :style="'height: auto; padding: 0.625rem 0.875rem; line-height: 1rem; font-size: 0.75rem; ' + ((hasAttemptedAdd && !addCategory.chart_of_account_id) ? 'background-color: rgba(255, 241, 242, 0.4); border-color: #f43f5e !important;' : 'background-color: #f6f5f4;')">
+                        <span class="truncate font-bold"
+                              :class="addCategory.chart_of_account_id ? 'text-slate-900' : 'text-slate-500'"
+                              x-text="getCoaLabel(addCategory.chart_of_account_id)">-- Select Parent COA Account --</span>
+                        <svg class="w-4 h-4 text-[#a38c29] transition-transform duration-200 shrink-0 ml-2" :class="addCoaOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                    </button>
+                    <div x-show="addCoaOpen" x-cloak
+                         :style="addCoaPopStyle"
+                         class="erp-dropdown-popover"
+                         style="display: none;">
+                        <div class="p-2 bg-slate-50/90 border-b border-slate-100 sticky top-0 z-10 shrink-0">
+                            <input type="text"
+                                   x-model="addCoaSearch"
+                                   x-ref="addCoaSearchInput"
+                                   placeholder="Search COA code or account..."
+                                   class="w-full px-3 py-1.5 bg-white border border-slate-200 focus:border-[#a38c29] rounded-lg text-xs font-medium text-slate-800 outline-none">
+                        </div>
+                        <div class="overflow-y-auto divide-y divide-slate-100">
+                            <div @click="addCategory.chart_of_account_id = ''; addCoaOpen = false;"
+                                 class="erp-dropdown-option"
+                                 :class="!addCategory.chart_of_account_id ? 'selected-all' : ''">
+                                <span>-- Select Parent COA Account --</span>
+                            </div>
+                            <template x-for="coa in filterCoaList(addCoaSearch)" :key="coa.id">
+                                <div @click="addCategory.chart_of_account_id = String(coa.id); addCoaOpen = false;"
+                                     class="erp-dropdown-option"
+                                     :class="String(addCategory.chart_of_account_id) === String(coa.id) ? 'selected' : ''">
+                                    <span class="truncate" x-text="coa.label"></span>
+                                </div>
+                            </template>
+                            <div x-show="filterCoaList(addCoaSearch).length === 0" class="py-4 px-3 text-center text-slate-400 text-xs font-semibold">
+                                No COA accounts found
+                            </div>
                         </div>
                     </div>
                     <p x-show="hasAttemptedAdd && !addCategory.chart_of_account_id" class="mt-1 text-[10px] font-bold text-rose-600">The parent COA account is required.</p>
@@ -450,15 +522,30 @@ function siteExpenseCategoryComponent() {
                               class="w-full bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/20 rounded-xl px-3.5 py-2 text-xs font-medium text-slate-900 outline-none transition shadow-2xs"></textarea>
                 </div>
 
-                <div>
+                <div class="relative" @click.outside="addStatusOpen = false">
                     <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Status</label>
-                    <div class="relative">
-                        <select name="status" x-model="addCategory.status" class="w-full bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/20 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-800 outline-none transition cursor-pointer shadow-2xs appearance-none pr-8">
-                            <option value="active">Active</option>
-                            <option value="inactive">Inactive</option>
-                        </select>
-                        <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-slate-400">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                    <input type="hidden" name="status" :value="addCategory.status">
+                    <button type="button"
+                            x-ref="addStatusTrigger"
+                            @click="addCoaOpen = false; addStatusOpen = !addStatusOpen; if (addStatusOpen) $nextTick(() => { addStatusPopStyle = calcModalDropdownPos($refs.addStatusTrigger, 140); });"
+                            class="erp-dropdown-trigger"
+                            :class="addStatusOpen ? 'active' : ''"
+                            style="height: auto; padding: 0.625rem 0.875rem; line-height: 1rem; font-size: 0.75rem; background-color: #f6f5f4;">
+                        <span class="truncate font-bold text-slate-900" x-text="String(addCategory.status).toLowerCase() === 'inactive' ? 'Inactive' : 'Active'">Active</span>
+                        <svg class="w-4 h-4 text-[#a38c29] transition-transform duration-200 shrink-0 ml-2" :class="addStatusOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                    </button>
+                    <div x-show="addStatusOpen" x-cloak :style="addStatusPopStyle" class="erp-dropdown-popover" style="display: none;">
+                        <div class="overflow-y-auto divide-y divide-slate-100">
+                            <div @click="addCategory.status = 'active'; addStatusOpen = false;"
+                                 class="erp-dropdown-option"
+                                 :class="String(addCategory.status).toLowerCase() !== 'inactive' ? 'selected' : ''">
+                                <span>Active</span>
+                            </div>
+                            <div @click="addCategory.status = 'inactive'; addStatusOpen = false;"
+                                 class="erp-dropdown-option"
+                                 :class="String(addCategory.status).toLowerCase() === 'inactive' ? 'selected' : ''">
+                                <span>Inactive</span>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -491,7 +578,7 @@ function siteExpenseCategoryComponent() {
                 </div>
             </div>
 
-            <form :action="'{{ url('/site-expense-categories') }}/' + editCategory.id" method="POST" novalidate @submit="if(!submitEdit()) { $event.preventDefault(); }" class="p-6 space-y-4 text-xs overflow-y-auto">
+            <form :action="'{{ url('/site-expense-categories') }}/' + editCategory.id" method="POST" novalidate @submit="if(!submitEdit()) { $event.preventDefault(); }" @scroll.passive="closeModalDropdowns()" class="p-6 space-y-4 text-xs overflow-y-auto">
                 @csrf
                 <input type="hidden" name="_method" value="PUT">
                 <input type="hidden" name="category_code" :value="editCategory.category_code">
@@ -504,19 +591,47 @@ function siteExpenseCategoryComponent() {
                     <p x-show="hasAttemptedEdit && !editCategory.category_name" class="mt-1 text-[10px] font-bold text-rose-600">The category name is required.</p>
                 </div>
 
-                <div>
+                <div class="relative" @click.outside="editCoaOpen = false">
                     <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Parent COA Account (COA Mapping) <span class="text-rose-500">*</span></label>
-                    <div class="relative">
-                        <select name="chart_of_account_id" x-model="editCategory.chart_of_account_id" required
-                                class="w-full bg-slate-50 hover:bg-white focus:bg-white border rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-800 outline-none transition cursor-pointer shadow-2xs appearance-none pr-8"
-                                :class="(hasAttemptedEdit && !editCategory.chart_of_account_id) ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/30' : 'border-slate-300 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/20'">
-                            <option value="">-- Select Parent COA Account --</option>
-                            @foreach($coaAccounts as $coa)
-                                <option value="{{ $coa->id }}">{{ $coa->account_code }} &mdash; {{ $coa->account_name }}</option>
-                            @endforeach
-                        </select>
-                        <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none transition-colors" :class="(hasAttemptedEdit && !editCategory.chart_of_account_id) ? 'text-rose-500' : 'text-slate-400'">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                    <input type="hidden" name="chart_of_account_id" :value="editCategory.chart_of_account_id">
+                    <button type="button"
+                            x-ref="editCoaTrigger"
+                            @click="editStatusOpen = false; editCoaOpen = !editCoaOpen; if (editCoaOpen) { editCoaSearch = ''; $nextTick(() => { editCoaPopStyle = calcModalDropdownPos($refs.editCoaTrigger, 230); $refs.editCoaSearchInput?.focus(); }); }"
+                            class="erp-dropdown-trigger"
+                            :class="editCoaOpen ? 'active' : ''"
+                            :style="'height: auto; padding: 0.625rem 0.875rem; line-height: 1rem; font-size: 0.75rem; ' + ((hasAttemptedEdit && !editCategory.chart_of_account_id) ? 'background-color: rgba(255, 241, 242, 0.4); border-color: #f43f5e !important;' : 'background-color: #f6f5f4;')">
+                        <span class="truncate font-bold"
+                              :class="editCategory.chart_of_account_id ? 'text-slate-900' : 'text-slate-500'"
+                              x-text="getCoaLabel(editCategory.chart_of_account_id)">-- Select Parent COA Account --</span>
+                        <svg class="w-4 h-4 text-[#a38c29] transition-transform duration-200 shrink-0 ml-2" :class="editCoaOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                    </button>
+                    <div x-show="editCoaOpen" x-cloak
+                         :style="editCoaPopStyle"
+                         class="erp-dropdown-popover"
+                         style="display: none;">
+                        <div class="p-2 bg-slate-50/90 border-b border-slate-100 sticky top-0 z-10 shrink-0">
+                            <input type="text"
+                                   x-model="editCoaSearch"
+                                   x-ref="editCoaSearchInput"
+                                   placeholder="Search COA code or account..."
+                                   class="w-full px-3 py-1.5 bg-white border border-slate-200 focus:border-[#a38c29] rounded-lg text-xs font-medium text-slate-800 outline-none">
+                        </div>
+                        <div class="overflow-y-auto divide-y divide-slate-100">
+                            <div @click="editCategory.chart_of_account_id = ''; editCoaOpen = false;"
+                                 class="erp-dropdown-option"
+                                 :class="!editCategory.chart_of_account_id ? 'selected-all' : ''">
+                                <span>-- Select Parent COA Account --</span>
+                            </div>
+                            <template x-for="coa in filterCoaList(editCoaSearch)" :key="coa.id">
+                                <div @click="editCategory.chart_of_account_id = String(coa.id); editCoaOpen = false;"
+                                     class="erp-dropdown-option"
+                                     :class="String(editCategory.chart_of_account_id) === String(coa.id) ? 'selected' : ''">
+                                    <span class="truncate" x-text="coa.label"></span>
+                                </div>
+                            </template>
+                            <div x-show="filterCoaList(editCoaSearch).length === 0" class="py-4 px-3 text-center text-slate-400 text-xs font-semibold">
+                                No COA accounts found
+                            </div>
                         </div>
                     </div>
                     <p x-show="hasAttemptedEdit && !editCategory.chart_of_account_id" class="mt-1 text-[10px] font-bold text-rose-600">The parent COA account is required.</p>
@@ -528,15 +643,30 @@ function siteExpenseCategoryComponent() {
                               class="w-full bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/20 rounded-xl px-3.5 py-2 text-xs font-medium text-slate-900 outline-none transition shadow-2xs"></textarea>
                 </div>
 
-                <div>
+                <div class="relative" @click.outside="editStatusOpen = false">
                     <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Status</label>
-                    <div class="relative">
-                        <select name="status" x-model="editCategory.status" class="w-full bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/20 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-800 outline-none transition cursor-pointer shadow-2xs appearance-none pr-8">
-                            <option value="active">Active</option>
-                            <option value="inactive">Inactive</option>
-                        </select>
-                        <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-slate-400">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                    <input type="hidden" name="status" :value="editCategory.status">
+                    <button type="button"
+                            x-ref="editStatusTrigger"
+                            @click="editCoaOpen = false; editStatusOpen = !editStatusOpen; if (editStatusOpen) $nextTick(() => { editStatusPopStyle = calcModalDropdownPos($refs.editStatusTrigger, 140); });"
+                            class="erp-dropdown-trigger"
+                            :class="editStatusOpen ? 'active' : ''"
+                            style="height: auto; padding: 0.625rem 0.875rem; line-height: 1rem; font-size: 0.75rem; background-color: #f6f5f4;">
+                        <span class="truncate font-bold text-slate-900" x-text="String(editCategory.status).toLowerCase() === 'inactive' ? 'Inactive' : 'Active'">Active</span>
+                        <svg class="w-4 h-4 text-[#a38c29] transition-transform duration-200 shrink-0 ml-2" :class="editStatusOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                    </button>
+                    <div x-show="editStatusOpen" x-cloak :style="editStatusPopStyle" class="erp-dropdown-popover" style="display: none;">
+                        <div class="overflow-y-auto divide-y divide-slate-100">
+                            <div @click="editCategory.status = 'active'; editStatusOpen = false;"
+                                 class="erp-dropdown-option"
+                                 :class="String(editCategory.status).toLowerCase() !== 'inactive' ? 'selected' : ''">
+                                <span>Active</span>
+                            </div>
+                            <div @click="editCategory.status = 'inactive'; editStatusOpen = false;"
+                                 class="erp-dropdown-option"
+                                 :class="String(editCategory.status).toLowerCase() === 'inactive' ? 'selected' : ''">
+                                <span>Inactive</span>
+                            </div>
                         </div>
                     </div>
                 </div>

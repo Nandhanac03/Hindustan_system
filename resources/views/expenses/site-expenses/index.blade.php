@@ -108,6 +108,37 @@
 }
 </style>
 
+@php
+    $modalProjectsForJs = ($projects->isEmpty()
+        ? collect([(object)['id' => 1, 'name' => 'Skyline Heights']])
+        : $projects
+    )->map(fn ($p) => ['id' => (string) $p->id, 'name' => (string) $p->name])->values();
+
+    $modalCategoriesForJs = collect($expenseCategories ?? [])->map(function ($name, $code) {
+        return ['code' => (string) $code, 'name' => (string) $name];
+    })->values();
+
+    $modalVendorsForJs = ($vendors ?? collect([]))->map(function ($v) {
+        $label = $v->name . ' (' . $v->vendor_code . ')' . ($v->gstin ? ' • GST: ' . $v->gstin : '');
+        return ['id' => (string) $v->id, 'label' => $label];
+    })->values();
+
+    $modalLoansForJs = ($loans ?? collect([]))->map(function ($l) {
+        return [
+            'id' => (string) $l->id,
+            'label' => $l->lender_name . ' — Loan A/C: ' . $l->account_number . ' (Outstanding: ₹' . number_format((float) $l->outstanding_balance, 2) . ')',
+        ];
+    })->values();
+
+    $modalPaymentModesForJs = collect($paymentModes ?? ['Cheque', 'RTGS', 'NEFT', 'IMPS', 'UPI', 'Cash', 'Net Banking'])
+        ->map(function ($pm) {
+            return [
+                'code' => (string) (is_object($pm) ? ($pm->code ?? $pm->name) : $pm),
+                'name' => (string) (is_object($pm) ? ($pm->name ?? $pm->code) : $pm),
+            ];
+        })->values();
+@endphp
+
 <div x-data="siteExpensesDashboard()" class="max-w-[1800px] mx-auto space-y-6 text-slate-800">
 
     {{-- ── EXECUTIVE PRINT HEADER (ONLY VISIBLE IN PRINT/PDF) ── --}}
@@ -206,7 +237,7 @@
                 </div>
             </div>
             <div>
-                <div class="text-xl font-mono font-black text-slate-900 tracking-tight group-hover:text-slate-800 transition-colors">₹ {{ number_format($totalAmount, 0) }}</div>
+                <div class="text-xl font-mono font-black text-slate-900 tracking-tight group-hover:text-slate-800 transition-colors"><span class="inline-block cursor-help" data-amt-words="{{ (float) $totalAmount }}">₹ {{ number_format($totalAmount, 0) }}</span></div>
                 <div class="flex items-center justify-between mt-1.5 pt-1.5 ">
                     <div class="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full flex items-center gap-0.5 border border-emerald-100">
                         <i data-lucide="trending-up" class="w-3 h-3"></i> 12.6%
@@ -225,7 +256,7 @@
                 </div>
             </div>
             <div>
-                <div class="text-xl font-mono font-black text-amber-600 tracking-tight group-hover:text-amber-700 transition-colors">₹ {{ number_format($pendingAmount, 0) }}</div>
+                <div class="text-xl font-mono font-black text-amber-600 tracking-tight group-hover:text-amber-700 transition-colors"><span class="inline-block cursor-help" data-amt-words="{{ (float) $pendingAmount }}">₹ {{ number_format($pendingAmount, 0) }}</span></div>
                 <div class="text-[10px] text-amber-600 font-bold mt-1.5 pt-1.5 ">9.4% of Total</div>
             </div>
         </div>
@@ -239,7 +270,7 @@
                 </div>
             </div>
             <div>
-                <div class="text-xl font-mono font-black text-emerald-600 tracking-tight group-hover:text-emerald-700 transition-colors">₹ {{ number_format($approvedAmount, 0) }}</div>
+                <div class="text-xl font-mono font-black text-emerald-600 tracking-tight group-hover:text-emerald-700 transition-colors"><span class="inline-block cursor-help" data-amt-words="{{ (float) $approvedAmount }}">₹ {{ number_format($approvedAmount, 0) }}</span></div>
                 <div class="text-[10px] text-emerald-600 font-bold mt-1.5 pt-1.5 ">84.8% of Total</div>
             </div>
         </div>
@@ -258,7 +289,7 @@
                     <div class="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
                         <div class="bg-[#a38c29] h-full rounded-full" style="width: {{ min(100, $budgetUtilizationPct) }}%"></div>
                     </div>
-                    <div class="text-[10px] font-semibold text-slate-400">of ₹ 78,00,000</div>
+                    <div class="text-[10px] font-semibold text-slate-400"><span class="inline-block cursor-help" data-amt-words="7800000">of ₹ 78,00,000</span></div>
                 </div>
             </div>
         </div>
@@ -272,7 +303,7 @@
                 </div>
             </div>
             <div>
-                <div class="text-xl font-mono font-black text-rose-600 tracking-tight group-hover:text-rose-700 transition-colors">₹ {{ number_format($unpostedAmount, 0) }}</div>
+                <div class="text-xl font-mono font-black text-rose-600 tracking-tight group-hover:text-rose-700 transition-colors"><span class="inline-block cursor-help" data-amt-words="{{ (float) $unpostedAmount }}">₹ {{ number_format($unpostedAmount, 0) }}</span></div>
                 <div class="mt-1.5 pt-1.5  space-y-1">
                     <div class="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
                         <div class="bg-rose-500 h-full rounded-full" style="width: {{ min(100, $unpostedPct) }}%"></div>
@@ -308,7 +339,16 @@
                         <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                         <span>EXPORT EXCEL</span>
                     </button>
-                    
+                    <button type="button" @click.stop.prevent="exportToPdf()"
+                            class="h-[36px] px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold rounded-xl transition-all shadow hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer active:scale-[0.98]">
+                        <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                            <polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                            <rect x="3" y="11.5" width="18" height="7.5" rx="1.5" fill="currentColor"/>
+                            <text x="12" y="17" text-anchor="middle" font-size="5.8" font-weight="900" font-family="Arial, Helvetica, sans-serif" fill="#e11d48">PDF</text>
+                        </svg>
+                        <span>EXPORT PDF</span>
+                    </button>
                 </div>
             </div>
 
@@ -701,7 +741,7 @@
                                     {{ $expense->payee_display_name }}
                                 </td>
                                 <td class="py-3 px-4 text-right font-mono font-black text-slate-950 whitespace-nowrap">
-                                    ₹&nbsp;{{ number_format($expense->net_amount, 0) }}
+                                    <span class="inline-block cursor-help" data-amt-words="{{ (float) $expense->net_amount }}">₹&nbsp;{{ number_format($expense->net_amount, 0) }}</span>
                                 </td>
                                 <td class="py-3 px-4 text-slate-600">
                                     {{ $expense->payment_source_display_name }}
@@ -972,7 +1012,7 @@
                 </template>
 
                 {{-- Scrollable Form Content (Strictly bounds scrolling so footer stays pinned!) --}}
-                <div class="p-4 sm:p-6 space-y-5 text-xs bg-slate-50/40 overflow-y-auto flex-1 max-h-[75vh]" x-ref="expenseModalScroll">
+                <div class="p-4 sm:p-6 space-y-5 text-xs bg-slate-50/40 overflow-y-auto flex-1 max-h-[75vh]" x-ref="expenseModalScroll" @scroll.passive="closeModalDropdowns()">
 
                     {{-- SECTION 1: PROJECT ASSOCIATION & EXPENSE CATEGORY --}}
                     <div class="p-4 sm:p-5 rounded-2xl bg-white shadow-xs border border-slate-200/80 space-y-4">
@@ -987,39 +1027,80 @@
 
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
                             {{-- Project Name (col-6) --}}
-                            <div>
+                            <div class="relative" @click.outside="modalProjectOpen = false">
                                 <label class="block font-bold text-slate-700 mb-1.5 text-xs">Project Name <span class="text-rose-500">*</span></label>
-                                <select name="project_id" x-model="projectId" required
-                                        class="w-full text-xs font-bold rounded-xl border bg-white py-2.5 px-3.5 text-slate-900 transition shadow-2xs focus:outline-none"
-                                        :class="(hasAttemptedExpenseSubmit && !projectId) ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/30' : 'border-slate-200 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/20'">
-                                    @if($projects->count() !== 1)
-                                        <option value="">-- Select Project --</option>
-                                    @endif
-                                    @foreach($projects as $proj)
-                                        <option value="{{ $proj->id }}" {{ ($projects->count() === 1 || old('project_id', $selectedProjectId ?? '') == $proj->id) ? 'selected' : '' }}>
-                                            {{ $proj->name }}
-                                        </option>
-                                    @endforeach
-                                    @if($projects->isEmpty())
-                                        <option value="1" selected>Skyline Heights</option>
-                                    @endif
-                                </select>
+                                <input type="hidden" name="project_id" :value="projectId">
+                                <button type="button"
+                                        @click="modalCategoryOpen = false; bankOpen = false; modalVendorOpen = false; modalProjectOpen = !modalProjectOpen; if (modalProjectOpen) { const trg = $el; $nextTick(() => { modalProjectPopStyle = calcModalDropdownPos(trg, 220); }); }"
+                                        class="erp-dropdown-trigger"
+                                        :class="modalProjectOpen ? 'active' : ''"
+                                        :style="'height: auto; padding: 0.625rem 0.875rem; line-height: 1rem; font-size: 0.75rem; ' + ((hasAttemptedExpenseSubmit && !projectId) ? 'background-color: rgba(255, 241, 242, 0.4); border-color: #f43f5e !important;' : 'background-color: #ffffff;')">
+                                    <span class="truncate font-bold"
+                                          :class="projectId ? 'text-slate-900' : 'text-slate-400'"
+                                          x-text="getModalProjectLabel(projectId)">-- Select Project --</span>
+                                    <svg class="w-4 h-4 text-[#a38c29] transition-transform duration-200 shrink-0 ml-2" :class="modalProjectOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                </button>
+                                <div x-show="modalProjectOpen" x-cloak :style="modalProjectPopStyle" class="erp-dropdown-popover" style="display: none;">
+                                    <div class="overflow-y-auto divide-y divide-slate-100">
+                                        @if($projects->count() !== 1)
+                                            <div @click="projectId = ''; modalProjectOpen = false;"
+                                                 class="erp-dropdown-option"
+                                                 :class="!projectId ? 'selected-all' : ''">
+                                                <span>-- Select Project --</span>
+                                            </div>
+                                        @endif
+                                        <template x-for="proj in modalProjectsList" :key="proj.id">
+                                            <div @click="projectId = String(proj.id); modalProjectOpen = false;"
+                                                 class="erp-dropdown-option"
+                                                 :class="String(projectId) === String(proj.id) ? 'selected' : ''">
+                                                <span class="truncate" x-text="proj.name"></span>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
                                 <p x-show="hasAttemptedExpenseSubmit && !projectId" class="mt-1 text-[10px] font-bold text-rose-600">The project field is required.</p>
                             </div>
 
                             {{-- Site Expense Category (col-6) --}}
-                            <div>
+                            <div class="relative" @click.outside="modalCategoryOpen = false">
                                 <label class="block font-bold text-slate-700 mb-1.5 text-xs">Site Expense Category <span class="text-rose-500">*</span></label>
-                                <select name="expense_category_code" x-model="expenseCategoryCode" required
-                                        class="w-full text-xs font-bold rounded-xl border bg-white py-2.5 px-3.5 text-slate-900 transition shadow-2xs focus:outline-none"
-                                        :class="(hasAttemptedExpenseSubmit && !expenseCategoryCode) ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/30' : 'border-slate-200 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/20'">
-                                    <option value="">-- Select Site Expense Category --</option>
-                                    @foreach($expenseCategories as $code => $name)
-                                        <option value="{{ $code }}" {{ old('expense_category_code') == $code ? 'selected' : '' }}>
-                                            {{ $name }}
-                                        </option>
-                                    @endforeach
-                                </select>
+                                <input type="hidden" name="expense_category_code" :value="expenseCategoryCode">
+                                <button type="button"
+                                        @click="modalProjectOpen = false; bankOpen = false; modalVendorOpen = false; modalCategoryOpen = !modalCategoryOpen; if (modalCategoryOpen) { modalCategorySearch = ''; const trg = $el; $nextTick(() => { modalCategoryPopStyle = calcModalDropdownPos(trg, 230); $refs.modalCategorySearchInput?.focus(); }); }"
+                                        class="erp-dropdown-trigger"
+                                        :class="modalCategoryOpen ? 'active' : ''"
+                                        :style="'height: auto; padding: 0.625rem 0.875rem; line-height: 1rem; font-size: 0.75rem; ' + ((hasAttemptedExpenseSubmit && !expenseCategoryCode) ? 'background-color: rgba(255, 241, 242, 0.4); border-color: #f43f5e !important;' : 'background-color: #ffffff;')">
+                                    <span class="truncate font-bold"
+                                          :class="expenseCategoryCode ? 'text-slate-900' : 'text-slate-400'"
+                                          x-text="getModalCategoryLabel(expenseCategoryCode)">-- Select Site Expense Category --</span>
+                                    <svg class="w-4 h-4 text-[#a38c29] transition-transform duration-200 shrink-0 ml-2" :class="modalCategoryOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                </button>
+                                <div x-show="modalCategoryOpen" x-cloak :style="modalCategoryPopStyle" class="erp-dropdown-popover" style="display: none;">
+                                    <div class="p-2 bg-slate-50/90 border-b border-slate-100 sticky top-0 z-10 shrink-0">
+                                        <input type="text"
+                                               x-model="modalCategorySearch"
+                                               x-ref="modalCategorySearchInput"
+                                               placeholder="Search category..."
+                                               class="w-full px-3 py-1.5 bg-white border border-slate-200 focus:border-[#a38c29] rounded-lg text-xs font-medium text-slate-800 outline-none">
+                                    </div>
+                                    <div class="overflow-y-auto divide-y divide-slate-100">
+                                        <div @click="expenseCategoryCode = ''; modalCategoryOpen = false;"
+                                             class="erp-dropdown-option"
+                                             :class="!expenseCategoryCode ? 'selected-all' : ''">
+                                            <span>-- Select Site Expense Category --</span>
+                                        </div>
+                                        <template x-for="cat in filterModalCategories(modalCategorySearch)" :key="cat.code">
+                                            <div @click="expenseCategoryCode = String(cat.code); modalCategoryOpen = false;"
+                                                 class="erp-dropdown-option"
+                                                 :class="String(expenseCategoryCode) === String(cat.code) ? 'selected' : ''">
+                                                <span class="truncate" x-text="cat.name"></span>
+                                            </div>
+                                        </template>
+                                        <div x-show="filterModalCategories(modalCategorySearch).length === 0" class="py-3 px-3 text-center text-slate-400 text-xs font-semibold">
+                                            No categories found
+                                        </div>
+                                    </div>
+                                </div>
                                 <p x-show="hasAttemptedExpenseSubmit && !expenseCategoryCode" class="mt-1 text-[10px] font-bold text-rose-600">The expense category field is required.</p>
                             </div>
 
@@ -1085,7 +1166,7 @@
                                                 </div>
                                                 <div class="text-right font-mono shrink-0">
                                                     <div class="text-[9px] text-slate-400 uppercase font-sans font-bold">Current Balance</div>
-                                                    <div class="font-extrabold text-slate-800 text-xs sm:text-sm" x-text="'₹ ' + numberFormat(acc.current_balance || 0)"></div>
+                                                    <div class="font-extrabold text-slate-800 text-xs sm:text-sm inline-block cursor-help" :data-amt-words="Number(acc.current_balance || 0)" x-text="'₹ ' + numberFormat(acc.current_balance || 0)"></div>
                                                 </div>
                                             </div>
                                         </template>
@@ -1133,7 +1214,7 @@
                         {{-- Vendor Selector / One-Time Payee Name (col-8) --}}
                         <div class="lg:col-span-8">
                             <template x-if="payeeType === 'registered'">
-                                <div>
+                                <div class="relative" @click.outside="modalVendorOpen = false">
                                     <div class="flex items-center justify-between mb-1.5">
                                         <label class="font-bold text-slate-700 text-xs">Select Registered Vendor <span class="text-rose-500">*</span></label>
                                         <a href="{{ route('vendors.index') }}" target="_blank" 
@@ -1142,19 +1223,45 @@
                                             <span>Add New Vendor in Master</span>
                                         </a>
                                     </div>
-                                    <select name="vendor_id" x-model="vendorId" @change="onVendorChange()" :required="payeeType === 'registered'"
-                                            class="w-full text-xs font-bold rounded-xl border bg-white py-2.5 px-3.5 text-slate-900 transition shadow-2xs focus:outline-none"
-                                            :class="(hasAttemptedExpenseSubmit && payeeType === 'registered' && !vendorId) ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/30' : 'border-slate-200 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/20'">
-                                        <option value="">-- Select Vendor from Vendor Master --</option>
-                                        @foreach($vendors as $vendor)
-                                            <option value="{{ $vendor->id }}">
-                                                {{ $vendor->name }} ({{ $vendor->vendor_code }}) {{ $vendor->gstin ? '• GST: '.$vendor->gstin : '' }}
-                                            </option>
-                                        @endforeach
-                                        @if($vendors->isEmpty())
-                                            <option value="" disabled>No Vendors registered in Vendor Master yet. Click "+ Add New Vendor in Master" above.</option>
-                                        @endif
-                                    </select>
+                                    <input type="hidden" name="vendor_id" :value="vendorId">
+                                    <button type="button"
+                                            @click="modalProjectOpen = false; modalCategoryOpen = false; bankOpen = false; modalVendorOpen = !modalVendorOpen; if (modalVendorOpen) { modalVendorSearch = ''; const trg = $el; $nextTick(() => { modalVendorPopStyle = calcModalDropdownPos(trg, 230); }); }"
+                                            class="erp-dropdown-trigger"
+                                            :class="modalVendorOpen ? 'active' : ''"
+                                            :style="'height: auto; padding: 0.625rem 0.875rem; line-height: 1rem; font-size: 0.75rem; ' + ((hasAttemptedExpenseSubmit && payeeType === 'registered' && !vendorId) ? 'background-color: rgba(255, 241, 242, 0.4); border-color: #f43f5e !important;' : 'background-color: #ffffff;')">
+                                        <span class="truncate font-bold"
+                                              :class="vendorId ? 'text-slate-900' : 'text-slate-400'"
+                                              x-text="getModalVendorLabel(vendorId)">-- Select Vendor from Vendor Master --</span>
+                                        <svg class="w-4 h-4 text-[#a38c29] transition-transform duration-200 shrink-0 ml-2" :class="modalVendorOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                    </button>
+                                    <div x-show="modalVendorOpen" x-cloak :style="modalVendorPopStyle" class="erp-dropdown-popover" style="display: none;">
+                                        <div class="p-2 bg-slate-50/90 border-b border-slate-100 sticky top-0 z-10 shrink-0">
+                                            <input type="text"
+                                                   x-model="modalVendorSearch"
+                                                   placeholder="Search vendor name, code, GST..."
+                                                   class="w-full px-3 py-1.5 bg-white border border-slate-200 focus:border-[#a38c29] rounded-lg text-xs font-medium text-slate-800 outline-none">
+                                        </div>
+                                        <div class="overflow-y-auto divide-y divide-slate-100">
+                                            <div @click="vendorId = ''; onVendorChange(); modalVendorOpen = false;"
+                                                 class="erp-dropdown-option"
+                                                 :class="!vendorId ? 'selected-all' : ''">
+                                                <span>-- Select Vendor from Vendor Master --</span>
+                                            </div>
+                                            <template x-for="v in filterModalVendors(modalVendorSearch)" :key="v.id">
+                                                <div @click="vendorId = String(v.id); onVendorChange(); modalVendorOpen = false;"
+                                                     class="erp-dropdown-option"
+                                                     :class="String(vendorId) === String(v.id) ? 'selected' : ''">
+                                                    <span class="truncate" x-text="v.label"></span>
+                                                </div>
+                                            </template>
+                                            <div x-show="modalVendorsList.length === 0" class="py-3 px-3 text-center text-slate-400 text-xs italic">
+                                                No Vendors registered in Vendor Master yet.
+                                            </div>
+                                            <div x-show="modalVendorsList.length > 0 && filterModalVendors(modalVendorSearch).length === 0" class="py-3 px-3 text-center text-slate-400 text-xs font-semibold">
+                                                No matching vendors found
+                                            </div>
+                                        </div>
+                                    </div>
                                     <p x-show="hasAttemptedExpenseSubmit && payeeType === 'registered' && !vendorId" class="mt-1 text-[10px] font-bold text-rose-600">The vendor field is required.</p>
                                 </div>
                             </template>
@@ -1270,9 +1377,9 @@
                                 <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/90 shadow-2xs">
                                     <span class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Split (CGST + SGST)</span>
                                     <div class="flex items-center justify-between text-[11px] font-mono font-bold text-slate-700 py-1.5 px-2 bg-white rounded-lg border border-slate-200">
-                                        <span>C: ₹ <span x-text="numberFormat(gstAmount / 2)"></span></span>
+                                        <span class="inline-block cursor-help" :data-amt-words="Number((gstAmount / 2) || 0)">C: ₹ <span x-text="numberFormat(gstAmount / 2)"></span></span>
                                         <span class="text-slate-300">|</span>
-                                        <span>S: ₹ <span x-text="numberFormat(gstAmount / 2)"></span></span>
+                                        <span class="inline-block cursor-help" :data-amt-words="Number((gstAmount / 2) || 0)">S: ₹ <span x-text="numberFormat(gstAmount / 2)"></span></span>
                                     </div>
                                 </div>
                             </div>
@@ -1286,8 +1393,8 @@
                                     <span class="text-[10px] font-black uppercase tracking-widest text-[#d4af37]">NET TOTAL PAYABLE (GROSS + GST)</span>
                                     <span class="px-2 py-0.5 rounded text-[9px] font-bold uppercase bg-[#a38c29]/30 text-amber-200 border border-[#a38c29]/50" x-text="(gstPct !== '' && gstPct !== null ? gstPct : 0) + '% GST Included'"></span>
                                 </div>
-                                <div class="relative z-10 text-2xl sm:text-3xl font-black font-mono text-white tracking-tight" x-text="formatCurrency(netTotal)">
-                                    ₹ 0.00
+                                <div class="relative z-10 text-2xl sm:text-3xl font-black font-mono text-white tracking-tight">
+                                    <span class="inline-block cursor-help" :data-amt-words="Number(netTotal || 0)" x-text="formatCurrency(netTotal)">₹ 0.00</span>
                                 </div>
                                 <div class="relative z-10 text-[11px] font-semibold text-amber-200/80 italic line-clamp-1" x-text="inWords(Math.round(netTotal))">
                                     Rupees Zero Only
@@ -1459,13 +1566,13 @@
                                     <tbody class="divide-y divide-slate-100 font-semibold text-xs">
                                         <tr class="hover:bg-slate-50 transition">
                                             <td class="py-3 px-4 font-bold text-slate-900" x-text="selectedExpense?.category_name || 'Site Expense Account'"></td>
-                                            <td class="py-3 px-4 text-right font-mono font-black text-slate-900" x-text="'₹ ' + (selectedExpense?.net_amount || '531,000.00')"></td>
+                                            <td class="py-3 px-4 text-right font-mono font-black text-slate-900"><span class="inline-block cursor-help" :data-amt-words="Number(String(selectedExpense?.net_amount || '0').replace(/,/g, ''))" x-text="'₹ ' + (selectedExpense?.net_amount || '531,000.00')"></span></td>
                                             <td class="py-3 px-4 text-right font-mono text-slate-400">-</td>
                                         </tr>
                                         <tr class="hover:bg-slate-50 transition">
                                             <td class="py-3 px-4 font-bold text-slate-900" x-text="selectedExpense?.payment_source || 'Bank / Loan Account'"></td>
                                             <td class="py-3 px-4 text-right font-mono text-slate-400">-</td>
-                                            <td class="py-3 px-4 text-right font-mono font-black text-slate-900" x-text="'₹ ' + (selectedExpense?.net_amount || '531,000.00')"></td>
+                                            <td class="py-3 px-4 text-right font-mono font-black text-slate-900"><span class="inline-block cursor-help" :data-amt-words="Number(String(selectedExpense?.net_amount || '0').replace(/,/g, ''))" x-text="'₹ ' + (selectedExpense?.net_amount || '531,000.00')"></span></td>
                                         </tr>
                                     </tbody>
                                 </table>
@@ -1487,12 +1594,12 @@
                             <div class="space-y-3 text-xs sm:text-sm">
                                 <div class="flex items-center justify-between text-slate-600">
                                     <span class="font-bold">Gross Amount</span>
-                                    <span class="font-mono font-black text-slate-900 text-sm" x-text="'₹ ' + (selectedExpense?.gross_amount || '0.00')"></span>
+                                    <span class="font-mono font-black text-slate-900 text-sm inline-block cursor-help" :data-amt-words="Number(String(selectedExpense?.gross_amount || '0').replace(/,/g, ''))" x-text="'₹ ' + (selectedExpense?.gross_amount || '0.00')"></span>
                                 </div>
                                 <template x-if="parseFloat(selectedExpense?.gst_amount?.replace(/,/g, '') || 0) > 0">
                                     <div class="flex items-center justify-between text-slate-600">
                                         <span class="font-bold" x-text="'GST Tax Amount' + (selectedExpense?.gst_rate ? ' (' + selectedExpense.gst_rate + '%)' : '')">GST Tax Amount</span>
-                                        <span class="font-mono font-bold text-slate-800" x-text="'₹ ' + selectedExpense.gst_amount"></span>
+                                        <span class="font-mono font-bold text-slate-800 inline-block cursor-help" :data-amt-words="Number(String(selectedExpense?.gst_amount || '0').replace(/,/g, ''))" x-text="'₹ ' + selectedExpense.gst_amount"></span>
                                     </div>
                                 </template>
                                 
@@ -1502,7 +1609,7 @@
                                         <span class="text-xs font-black uppercase tracking-wider block opacity-95">Total Net Paid</span>
                                         <span class="text-[10px] opacity-80 font-bold uppercase tracking-wider">Incl. Taxes & Levies</span>
                                     </div>
-                                    <span class="font-mono text-lg sm:text-xl font-black text-white shrink-0" x-text="selectedExpense?.net_amount ? ('₹ ' + selectedExpense.net_amount) : '₹ 0.00'"></span>
+                                    <span class="font-mono text-lg sm:text-xl font-black text-white shrink-0 inline-block cursor-help" :data-amt-words="Number(String(selectedExpense?.net_amount || '0').replace(/,/g, ''))" x-text="selectedExpense?.net_amount ? ('₹ ' + selectedExpense.net_amount) : '₹ 0.00'"></span>
                                 </div>
                             </div>
                         </div>
@@ -1615,7 +1722,7 @@
                   class="flex flex-col flex-1 overflow-hidden bg-white">
                 @csrf
 
-                <div class="p-5 space-y-3 overflow-y-auto flex-1">
+                <div class="p-5 space-y-3 overflow-y-auto flex-1" @scroll.passive="closeDisburseDropdowns()">
                     <!-- Summary Card -->
                     <div class="p-3 bg-slate-50 border border-slate-200/90 rounded-xl grid grid-cols-3 gap-3 text-center text-xs">
                         <div class="border-r border-slate-200/80 pr-2">
@@ -1624,11 +1731,11 @@
                         </div>
                         <div class="border-r border-slate-200/80 pr-2">
                             <span class="block text-[9.5px] font-bold text-slate-500 uppercase tracking-wider">NET APPROVED</span>
-                            <span class="text-xs font-mono font-extrabold text-blue-900 mt-0.5 block" x-text="disburseExpense ? '₹' + numberFormat(disburseExpense?.net_amount || 0) : ''"></span>
+                            <span class="text-xs font-mono font-extrabold text-blue-900 mt-0.5 inline-block cursor-help" :data-amt-words="Number(String(disburseExpense?.net_amount || '0').replace(/,/g, ''))" x-text="disburseExpense ? '₹' + numberFormat(disburseExpense?.net_amount || 0) : ''"></span>
                         </div>
                         <div>
                             <span class="block text-[9.5px] font-bold text-rose-700 uppercase tracking-wider">OUTSTANDING BAL.</span>
-                            <span class="text-xs font-mono font-extrabold text-rose-700 mt-0.5 block" x-text="disburseExpense ? '₹' + numberFormat(disburseExpense?.balance_amount || 0) : ''"></span>
+                            <span class="text-xs font-mono font-extrabold text-rose-700 mt-0.5 inline-block cursor-help" :data-amt-words="Number(String(disburseExpense?.balance_amount || '0').replace(/,/g, ''))" x-text="disburseExpense ? '₹' + numberFormat(disburseExpense?.balance_amount || 0) : ''"></span>
                         </div>
                     </div>
 
@@ -1665,12 +1772,31 @@
                     </div>
 
                     <div class="grid grid-cols-2 gap-3.5">
-                        <div>
+                        <div class="relative" @click.outside="disburseSourceOpen = false">
                             <label class="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">PAYMENT SOURCE <span class="text-rose-500 font-bold">*</span></label>
-                            <select name="payment_source_type" x-model="disburseSourceType" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-900 focus:ring-2 focus:ring-[#a38c29]/40 focus:border-[#a38c29] focus:outline-none transition-all">
-                                <option value="bank">Company Bank Account</option>
-                                <option value="loan">Project Bank Loan</option>
-                            </select>
+                            <input type="hidden" name="payment_source_type" :value="disburseSourceType">
+                            <button type="button"
+                                    @click="disburseBankOpen = false; disburseLoanOpen = false; disburseModeOpen = false; disburseSourceOpen = !disburseSourceOpen; if (disburseSourceOpen) { const trg = $el; $nextTick(() => { disburseSourcePopStyle = calcModalDropdownPos(trg, 150); }); }"
+                                    class="erp-dropdown-trigger"
+                                    :class="disburseSourceOpen ? 'active' : ''"
+                                    style="height: auto; padding: 0.5rem 0.75rem; line-height: 1rem; font-size: 0.75rem; background-color: #f6f5f4;">
+                                <span class="truncate font-bold text-slate-900" x-text="disburseSourceType === 'loan' ? 'Project Bank Loan' : 'Company Bank Account'">Company Bank Account</span>
+                                <svg class="w-4 h-4 text-[#a38c29] transition-transform duration-200 shrink-0 ml-1.5" :class="disburseSourceOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                            </button>
+                            <div x-show="disburseSourceOpen" x-cloak :style="disburseSourcePopStyle" class="erp-dropdown-popover" style="display: none;">
+                                <div class="overflow-y-auto divide-y divide-slate-100">
+                                    <div @click="disburseSourceType = 'bank'; disburseSourceOpen = false;"
+                                         class="erp-dropdown-option"
+                                         :class="disburseSourceType === 'bank' ? 'selected' : ''">
+                                        <span>Company Bank Account</span>
+                                    </div>
+                                    <div @click="disburseSourceType = 'loan'; disburseSourceOpen = false;"
+                                         class="erp-dropdown-option"
+                                         :class="disburseSourceType === 'loan' ? 'selected' : ''">
+                                        <span>Project Bank Loan</span>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
 
                         <div x-show="disburseSourceType === 'bank'" class="relative" @click.outside="disburseBankOpen = false">
@@ -1724,7 +1850,7 @@
                                             </div>
                                             <div class="text-right font-mono shrink-0">
                                                 <div class="text-[8px] text-slate-400 uppercase font-sans">Current Balance</div>
-                                                <div class="font-bold text-slate-800 text-[11px]" x-text="'₹ ' + numberFormat(acc.current_balance || 0)"></div>
+                                                <div class="font-bold text-slate-800 text-[11px] inline-block cursor-help" :data-amt-words="Number(acc.current_balance || 0)" x-text="'₹ ' + numberFormat(acc.current_balance || 0)"></div>
                                             </div>
                                         </div>
                                     </template>
@@ -1735,36 +1861,64 @@
                             </div>
                         </div>
 
-                        <div x-show="disburseSourceType === 'loan'" style="display: none;">
+                        <div x-show="disburseSourceType === 'loan'" style="display: none;" class="relative" @click.outside="disburseLoanOpen = false">
                             <label class="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">SELECT PROJECT LOAN <span class="text-rose-500 font-bold">*</span></label>
-                            <select name="loan_id" x-model="disburseLoanId" :required="disburseSourceType === 'loan'" 
-                                    class="w-full px-3 py-2 border rounded-xl text-xs font-bold text-slate-900 focus:outline-none transition-all"
-                                    :class="(hasAttemptedDisburseSubmit && disburseSourceType === 'loan' && !disburseLoanId) ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/30' : 'bg-slate-50 border-slate-200 focus:ring-2 focus:ring-[#a38c29]/40 focus:border-[#a38c29]'">
-                                <option value="">Select Project Loan</option>
-                                @foreach($loans as $l)
-                                    <option value="{{ $l->id }}">
-                                        {{ $l->lender_name }} — Loan A/C: {{ $l->account_number }} (Outstanding: ₹{{ number_format((float)$l->outstanding_balance, 2) }})
-                                    </option>
-                                @endforeach
-                            </select>
+                            <input type="hidden" name="loan_id" :value="disburseLoanId">
+                            <button type="button"
+                                    @click="disburseSourceOpen = false; disburseBankOpen = false; disburseModeOpen = false; disburseLoanOpen = !disburseLoanOpen; if (disburseLoanOpen) { const trg = $el; $nextTick(() => { disburseLoanPopStyle = calcModalDropdownPos(trg, 220); }); }"
+                                    class="erp-dropdown-trigger"
+                                    :class="disburseLoanOpen ? 'active' : ''"
+                                    :style="'height: auto; padding: 0.5rem 0.75rem; line-height: 1rem; font-size: 0.75rem; ' + ((hasAttemptedDisburseSubmit && disburseSourceType === 'loan' && !disburseLoanId) ? 'background-color: rgba(255, 241, 242, 0.4); border-color: #f43f5e !important;' : 'background-color: #f6f5f4;')">
+                                <span class="truncate font-bold"
+                                      :class="disburseLoanId ? 'text-slate-900' : 'text-slate-400'"
+                                      x-text="getDisburseLoanLabel(disburseLoanId)">Select Project Loan</span>
+                                <svg class="w-4 h-4 text-[#a38c29] transition-transform duration-200 shrink-0 ml-1.5" :class="disburseLoanOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                            </button>
+                            <div x-show="disburseLoanOpen" x-cloak :style="disburseLoanPopStyle" class="erp-dropdown-popover" style="display: none;">
+                                <div class="overflow-y-auto divide-y divide-slate-100">
+                                    <div @click="disburseLoanId = ''; disburseLoanOpen = false;"
+                                         class="erp-dropdown-option"
+                                         :class="!disburseLoanId ? 'selected-all' : ''">
+                                        <span>Select Project Loan</span>
+                                    </div>
+                                    <template x-for="loan in modalLoansList" :key="loan.id">
+                                        <div @click="disburseLoanId = String(loan.id); disburseLoanOpen = false;"
+                                             class="erp-dropdown-option"
+                                             :class="String(disburseLoanId) === String(loan.id) ? 'selected' : ''">
+                                            <span class="truncate" x-text="loan.label"></span>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
                             <p x-show="hasAttemptedDisburseSubmit && disburseSourceType === 'loan' && !disburseLoanId" class="mt-1 text-[10px] font-bold text-rose-600">The loan account field is required.</p>
                         </div>
                     </div>
 
                     <div class="grid grid-cols-2 gap-3.5">
-                        <div>
+                        <div class="relative" @click.outside="disburseModeOpen = false">
                             <label class="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">PAYMENT MODE <span class="text-rose-500 font-bold">*</span></label>
-                            <select name="payment_mode" x-model="disbursePaymentMode" required 
-                                    class="w-full px-3 py-2 border rounded-xl text-xs font-bold text-slate-900 focus:outline-none transition-all"
-                                    :class="(hasAttemptedDisburseSubmit && !disbursePaymentMode) ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/30' : 'bg-slate-50 border-slate-200 focus:ring-2 focus:ring-[#a38c29]/40 focus:border-[#a38c29]'">
-                                @foreach(($paymentModes ?? ['Cheque', 'RTGS', 'NEFT', 'IMPS', 'UPI', 'Cash', 'Net Banking']) as $pm)
-                                    @php
-                                        $pmCode = is_object($pm) ? ($pm->code ?? $pm->name) : $pm;
-                                        $pmName = is_object($pm) ? ($pm->name ?? $pm->code) : $pm;
-                                    @endphp
-                                    <option value="{{ $pmCode }}">{{ $pmName }}</option>
-                                @endforeach
-                            </select>
+                            <input type="hidden" name="payment_mode" :value="disbursePaymentMode">
+                            <button type="button"
+                                    @click="disburseSourceOpen = false; disburseBankOpen = false; disburseLoanOpen = false; disburseModeOpen = !disburseModeOpen; if (disburseModeOpen) { const trg = $el; $nextTick(() => { disburseModePopStyle = calcModalDropdownPos(trg, 210); }); }"
+                                    class="erp-dropdown-trigger"
+                                    :class="disburseModeOpen ? 'active' : ''"
+                                    :style="'height: auto; padding: 0.5rem 0.75rem; line-height: 1rem; font-size: 0.75rem; ' + ((hasAttemptedDisburseSubmit && !disbursePaymentMode) ? 'background-color: rgba(255, 241, 242, 0.4); border-color: #f43f5e !important;' : 'background-color: #f6f5f4;')">
+                                <span class="truncate font-bold"
+                                      :class="disbursePaymentMode ? 'text-slate-900' : 'text-slate-400'"
+                                      x-text="getDisburseModeLabel(disbursePaymentMode)">Cheque</span>
+                                <svg class="w-4 h-4 text-[#a38c29] transition-transform duration-200 shrink-0 ml-1.5" :class="disburseModeOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                            </button>
+                            <div x-show="disburseModeOpen" x-cloak :style="disburseModePopStyle" class="erp-dropdown-popover" style="display: none;">
+                                <div class="overflow-y-auto divide-y divide-slate-100">
+                                    <template x-for="pm in modalPaymentModesList" :key="pm.code">
+                                        <div @click="disbursePaymentMode = String(pm.code); disburseModeOpen = false;"
+                                             class="erp-dropdown-option"
+                                             :class="String(disbursePaymentMode) === String(pm.code) ? 'selected' : ''">
+                                            <span class="truncate" x-text="pm.name"></span>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
                             <p x-show="hasAttemptedDisburseSubmit && !disbursePaymentMode" class="mt-1 text-[10px] font-bold text-rose-600">The payment mode field is required.</p>
                         </div>
 
@@ -1801,7 +1955,7 @@
                                 </span>
                                 <span x-show="!isDisburseBankSufficient()" class="px-2.5 py-1 rounded-full text-[9.5px] font-black bg-rose-100 text-rose-800 border border-rose-300 inline-flex items-center gap-1 shadow-2xs">
                                     <svg class="w-3 h-3 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
-                                    <span>Insufficient Funds: ₹<span x-text="numberFormat(getDisburseShortfall())"></span></span>
+                                    <span class="inline-block cursor-help" :data-amt-words="Number(getDisburseShortfall() || 0)">Insufficient Funds: ₹<span x-text="numberFormat(getDisburseShortfall())"></span></span>
                                 </span>
                             </div>
                         </div>
@@ -1815,12 +1969,12 @@
                                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
                                     </div>
                                 </div>
-                                <div class="font-mono font-black text-slate-900 text-xl sm:text-2xl mt-0.5" x-text="'₹ ' + numberFormat(getDisburseBankBalance())"></div>
+                                <div class="font-mono font-black text-slate-900 text-xl sm:text-2xl mt-0.5"><span class="inline-block cursor-help" :data-amt-words="Number(getDisburseBankBalance() || 0)" x-text="'₹ ' + numberFormat(getDisburseBankBalance())"></span></div>
                                 
                                 <div class="mt-3 pt-2.5 border-t border-slate-100 space-y-2">
                                     <div class="flex items-center justify-between">
                                         <span class="text-xs font-bold text-slate-600">Post-Payment:</span>
-                                        <strong class="font-mono font-black text-base sm:text-lg" :class="getDisbursePostBankBalance() >= 0 ? 'text-emerald-700' : 'text-rose-600'" x-text="'₹ ' + numberFormat(getDisbursePostBankBalance())"></strong>
+                                        <strong class="font-mono font-black text-base sm:text-lg inline-block cursor-help" :class="getDisbursePostBankBalance() >= 0 ? 'text-emerald-700' : 'text-rose-600'" :data-amt-words="Number(getDisbursePostBankBalance() || 0)" x-text="'₹ ' + numberFormat(getDisbursePostBankBalance())"></strong>
                                     </div>
                                     <div class="flex items-center justify-between text-xs pt-1.5 border-t border-slate-50">
                                         <span class="text-slate-500 font-semibold">Bank:</span>
@@ -1837,12 +1991,12 @@
                                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                                     </div>
                                 </div>
-                                <div class="font-mono font-black text-xl sm:text-2xl mt-0.5" :class="getDisburseRemaining() == 0 ? 'text-emerald-700' : 'text-rose-700'" x-text="'₹ ' + numberFormat(getDisburseRemaining())"></div>
+                                <div class="font-mono font-black text-xl sm:text-2xl mt-0.5" :class="getDisburseRemaining() == 0 ? 'text-emerald-700' : 'text-rose-700'"><span class="inline-block cursor-help" :data-amt-words="Number(getDisburseRemaining() || 0)" x-text="'₹ ' + numberFormat(getDisburseRemaining())"></span></div>
                                 
                                 <div class="mt-3 pt-2.5 border-t border-slate-100 space-y-2">
                                     <div class="flex items-center justify-between">
                                         <span class="text-xs font-bold text-slate-600">Current Due:</span>
-                                        <span class="font-mono font-black text-base sm:text-lg text-slate-800" x-text="'₹ ' + numberFormat(disburseExpense ? disburseExpense.balance_amount : 0)"></span>
+                                        <span class="font-mono font-black text-base sm:text-lg text-slate-800 inline-block cursor-help" :data-amt-words="Number(String(disburseExpense?.balance_amount || '0').replace(/,/g, ''))" x-text="'₹ ' + numberFormat(disburseExpense ? disburseExpense.balance_amount : 0)"></span>
                                     </div>
                                     <div class="flex items-center justify-between text-xs pt-1.5 border-t border-slate-50">
                                         <span class="text-slate-500 font-semibold">Voucher:</span>
@@ -2190,6 +2344,79 @@ function siteExpensesDashboard() {
         showCreateModal: {{ request()->has('create') ? 'true' : 'false' }},
         showViewModal: false,
         selectedExpense: null,
+        modalProjectsList: {{ Js::from($modalProjectsForJs) }},
+        modalCategoriesList: {{ Js::from($modalCategoriesForJs) }},
+        modalVendorsList: {{ Js::from($modalVendorsForJs) }},
+        modalLoansList: {{ Js::from($modalLoansForJs) }},
+        modalPaymentModesList: {{ Js::from($modalPaymentModesForJs) }},
+        modalProjectOpen: false,
+        modalProjectPopStyle: '',
+        modalCategoryOpen: false,
+        modalCategorySearch: '',
+        modalCategoryPopStyle: '',
+        modalVendorOpen: false,
+        modalVendorSearch: '',
+        modalVendorPopStyle: '',
+        disburseSourceOpen: false,
+        disburseSourcePopStyle: '',
+        disburseLoanOpen: false,
+        disburseLoanPopStyle: '',
+        disburseModeOpen: false,
+        disburseModePopStyle: '',
+        calcModalDropdownPos(el, maxH = 220) {
+            if (!el) return '';
+            const rect = el.getBoundingClientRect();
+            const spaceBelow = Math.max(110, window.innerHeight - rect.bottom - 12);
+            const height = Math.min(maxH, spaceBelow);
+            return `position: fixed; top: ${rect.bottom + 4}px; left: ${rect.left}px; right: auto; width: ${rect.width}px; max-height: ${height}px; margin-top: 0; z-index: 100005;`;
+        },
+        closeModalDropdowns() {
+            this.modalProjectOpen = false;
+            this.modalCategoryOpen = false;
+            this.modalVendorOpen = false;
+            this.bankOpen = false;
+        },
+        closeDisburseDropdowns() {
+            this.disburseSourceOpen = false;
+            this.disburseBankOpen = false;
+            this.disburseLoanOpen = false;
+            this.disburseModeOpen = false;
+        },
+        getModalProjectLabel(id) {
+            if (!id) return '-- Select Project --';
+            const found = this.modalProjectsList.find(p => String(p.id) === String(id));
+            return found ? found.name : '-- Select Project --';
+        },
+        getModalCategoryLabel(code) {
+            if (!code) return '-- Select Site Expense Category --';
+            const found = this.modalCategoriesList.find(c => String(c.code) === String(code));
+            return found ? found.name : '-- Select Site Expense Category --';
+        },
+        filterModalCategories(q) {
+            const s = (q || '').trim().toLowerCase();
+            if (!s) return this.modalCategoriesList;
+            return this.modalCategoriesList.filter(c => c.name.toLowerCase().includes(s) || c.code.toLowerCase().includes(s));
+        },
+        getModalVendorLabel(id) {
+            if (!id) return '-- Select Vendor from Vendor Master --';
+            const found = this.modalVendorsList.find(v => String(v.id) === String(id));
+            return found ? found.label : '-- Select Vendor from Vendor Master --';
+        },
+        filterModalVendors(q) {
+            const s = (q || '').trim().toLowerCase();
+            if (!s) return this.modalVendorsList;
+            return this.modalVendorsList.filter(v => v.label.toLowerCase().includes(s));
+        },
+        getDisburseLoanLabel(id) {
+            if (!id) return 'Select Project Loan';
+            const found = this.modalLoansList.find(l => String(l.id) === String(id));
+            return found ? found.label : 'Select Project Loan';
+        },
+        getDisburseModeLabel(code) {
+            if (!code) return '-- Select Payment Mode --';
+            const found = this.modalPaymentModesList.find(m => String(m.code) === String(code));
+            return found ? found.name : String(code);
+        },
         projectId: '{{ old('project_id', $projects->first()?->id ?? '') }}',
         voucherDate: '{{ old('voucher_date', date('Y-m-d')) }}',
         expenseCategoryCode: '{{ old('expense_category_code', '') }}',
@@ -2263,6 +2490,7 @@ function siteExpensesDashboard() {
             );
         },
         openDisburseModal(exp) {
+            this.closeDisburseDropdowns();
             this.disburseExpense = exp;
             this.disbursePaidAmount = '';
             this.disbursePaymentDate = '{{ date("Y-m-d") }}';
@@ -2343,6 +2571,7 @@ function siteExpensesDashboard() {
         },
 
         openCreateModal() {
+            this.closeModalDropdowns();
             this.hasAttemptedExpenseSubmit = false;
             this.selectedExpense = null;
             this.projectId = '{{ $projects->first()?->id ?? '' }}';
@@ -2367,6 +2596,7 @@ function siteExpensesDashboard() {
         },
 
         openEditModal(exp) {
+            this.closeModalDropdowns();
             this.hasAttemptedExpenseSubmit = false;
             this.selectedExpense = exp;
             if (exp.project_id) this.projectId = exp.project_id;
@@ -2763,20 +2993,40 @@ function siteExpensesDashboard() {
             }
         },
 
-        _isPrintingPdf: false,
         exportToPdf() {
-            if (this._isPrintingPdf) return;
-            this._isPrintingPdf = true;
-            window.print();
-            setTimeout(() => {
-                this._isPrintingPdf = false;
-            }, 1200);
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = '{{ route('site-expenses.export-pdf') }}';
+            form.target = '_blank';
+            form.style.display = 'none';
+
+            const addField = (name, value) => {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = name;
+                input.value = value ?? '';
+                form.appendChild(input);
+            };
+
+            addField('_token', document.getElementsByName('csrf-token')[0]?.getAttribute('content') || '{{ csrf_token() }}');
+            addField('project_id', this.filterProjectId || '');
+            if (this.filterFinancialYear && this.filterFinancialYear !== 'All') {
+                addField('financial_year', this.filterFinancialYear);
+            }
+            if (this.filterCategoryCode) addField('category_code', this.filterCategoryCode);
+            if (this.filterPaymentSource) addField('payment_source', this.filterPaymentSource);
+            if (this.filterPaymentMode) addField('payment_mode', this.filterPaymentMode);
+            if (this.filterStatusTab && this.filterStatusTab !== 'all') addField('status', this.filterStatusTab);
+            if (this.filterSearch && this.filterSearch.trim()) addField('search', this.filterSearch.trim());
+
+            document.body.appendChild(form);
+            form.submit();
+            document.body.removeChild(form);
         }
     };
 }
 
 // Global window fallbacks for direct button clicks
-let _globalPrintLock = false;
 window.exportSiteExpensesExcel = function() {
     const el = document.querySelector('[x-data]');
     if (el && el._x_dataStack && el._x_dataStack[0] && typeof el._x_dataStack[0].exportToExcel === 'function') {
@@ -2785,12 +3035,11 @@ window.exportSiteExpensesExcel = function() {
 };
 
 window.exportSiteExpensesPdf = function() {
-    if (_globalPrintLock) return;
-    _globalPrintLock = true;
-    window.print();
-    setTimeout(() => {
-        _globalPrintLock = false;
-    }, 1200);
+    const el = document.querySelector('[x-data]');
+    if (el && el._x_dataStack && el._x_dataStack[0] && typeof el._x_dataStack[0].exportToPdf === 'function') {
+        el._x_dataStack[0].exportToPdf();
+    }
 };
 </script>
+@include('partials.amount-words-tooltip')
 @endsection

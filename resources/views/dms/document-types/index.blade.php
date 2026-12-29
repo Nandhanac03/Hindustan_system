@@ -320,8 +320,9 @@
                         <input type="hidden" name="dms_category_id" :value="forms.add.dms_category_id">
                         <button type="button"
                                 @click="addCategoryOpen = !addCategoryOpen"
-                                class="erp-dropdown-trigger !bg-slate-50 hover:!bg-white"
-                                :class="addCategoryOpen ? 'active !bg-white' : (forms.addCategoryError ? '!border-rose-400 !bg-rose-50/30' : '')">
+                                class="erp-dropdown-trigger"
+                                :class="addCategoryOpen ? 'active' : ''"
+                                :style="'height: auto; padding: 0.5rem 0.75rem; line-height: 1rem; font-size: 0.75rem; ' + (forms.addCategoryError ? 'background-color: #fff1f2; border-color: #fb7185 !important;' : 'background-color: #f6f5f4;')">
                             <span class="truncate text-xs font-semibold"
                                   :class="forms.add.dms_category_id ? 'text-slate-800' : 'text-slate-500'"
                                   x-text="getModalCategoryName(forms.add.dms_category_id)">-- Select Category --</span>
@@ -334,8 +335,8 @@
                              x-transition:leave="transition ease-in duration-100"
                              x-transition:leave-start="opacity-100 translate-y-0"
                              x-transition:leave-end="opacity-0 translate-y-1"
-                             class="erp-dropdown-popover !z-[70]"
-                             style="display: none;">
+                             class="erp-dropdown-popover"
+                             style="display: none; z-index: 70;">
                             <div class="overflow-y-auto divide-y divide-slate-100 max-h-52">
                                 <div @click="forms.add.dms_category_id = ''; forms.addCategoryError = ''; addCategoryOpen = false;"
                                      class="erp-dropdown-option"
@@ -387,8 +388,9 @@
                         <input type="hidden" name="dms_category_id" :value="forms.edit.dms_category_id">
                         <button type="button"
                                 @click="editCategoryOpen = !editCategoryOpen"
-                                class="erp-dropdown-trigger !bg-slate-50 hover:!bg-white"
-                                :class="editCategoryOpen ? 'active !bg-white' : (forms.editCategoryError ? '!border-rose-400 !bg-rose-50/30' : '')">
+                                class="erp-dropdown-trigger"
+                                :class="editCategoryOpen ? 'active' : ''"
+                                :style="'height: auto; padding: 0.5rem 0.75rem; line-height: 1rem; font-size: 0.75rem; ' + (forms.editCategoryError ? 'background-color: #fff1f2; border-color: #fb7185 !important;' : 'background-color: #f6f5f4;')">
                             <span class="truncate text-xs font-semibold"
                                   :class="forms.edit.dms_category_id ? 'text-slate-800' : 'text-slate-500'"
                                   x-text="getModalCategoryName(forms.edit.dms_category_id)">-- Select Category --</span>
@@ -401,8 +403,8 @@
                              x-transition:leave="transition ease-in duration-100"
                              x-transition:leave-start="opacity-100 translate-y-0"
                              x-transition:leave-end="opacity-0 translate-y-1"
-                             class="erp-dropdown-popover !z-[70]"
-                             style="display: none;">
+                             class="erp-dropdown-popover"
+                             style="display: none; z-index: 70;">
                             <div class="overflow-y-auto divide-y divide-slate-100 max-h-52">
                                 <div @click="forms.edit.dms_category_id = ''; forms.editCategoryError = ''; editCategoryOpen = false;"
                                      class="erp-dropdown-option"

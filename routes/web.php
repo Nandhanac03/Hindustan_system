@@ -502,6 +502,7 @@ Route::middleware(['auth', 'system.active', 'module.permission'])->group(functio
 
     // Site Expenses Module (Dedicated Direct Operational Expenses & Workflow)
     Route::get('/site-expenses', [\App\Http\Controllers\SiteExpenseController::class, 'index'])->name('site-expenses.index');
+    Route::match(['get', 'post'], '/site-expenses/export-pdf', [\App\Http\Controllers\SiteExpenseController::class, 'exportPdf'])->name('site-expenses.export-pdf');
     Route::get('/site-expenses/payment-release', [\App\Http\Controllers\SiteExpenseController::class, 'paymentRelease'])->name('site-expenses.payment-release');
     Route::match(['put', 'post'], '/site-expenses/{id}/disburse', [\App\Http\Controllers\SiteExpenseController::class, 'disburse'])->name('site-expenses.disburse');
     Route::get('/site-expenses/workflow', [\App\Http\Controllers\SiteExpenseController::class, 'workflow'])->name('site-expenses.workflow');
@@ -771,6 +772,7 @@ Route::middleware(['auth', 'system.active', 'module.permission'])->group(functio
     // Site Expenses Module
     Route::get('/site-expenses', [SiteExpenseController::class, 'index'])->name('site-expenses.index');
     Route::get('/expenses/site-expenses', [SiteExpenseController::class, 'index']);
+    Route::match(['get', 'post'], '/site-expenses/export-pdf', [SiteExpenseController::class, 'exportPdf'])->name('site-expenses.export-pdf');
     Route::get('/site-expenses/workflow', [SiteExpenseController::class, 'workflow'])->name('site-expenses.workflow');
     Route::get('/site-expenses/create', [SiteExpenseController::class, 'create'])->name('site-expenses.create');
     Route::post('/site-expenses', [SiteExpenseController::class, 'store'])->name('site-expenses.store');
