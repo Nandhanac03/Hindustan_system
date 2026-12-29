@@ -562,7 +562,7 @@
                         <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-emerald-200/80 text-emerald-900">Audited</span>
                     </h3>
                     <p class="text-xs text-emerald-800 font-medium mt-0.5">
-                        Total debits and credits are equal (<strong class="font-mono font-bold">₹ {{ number_format($grandTotalDebit, 2) }}</strong>) for the selected period.
+                        Total debits and credits are equal (<strong class="font-mono font-bold cursor-help" data-amt-words="{{ (float)$grandTotalDebit }}">₹ {{ number_format($grandTotalDebit, 2) }}</strong>) for the selected period.
                     </p>
                 </div>
             </div>
@@ -582,13 +582,13 @@
                         TRIAL BALANCE VARIANCE DETECTED
                     </h3>
                     <p class="text-xs text-rose-800 font-medium mt-0.5">
-                        Total debits (₹ {{ number_format($grandTotalDebit, 2) }}) and credits (₹ {{ number_format($grandTotalCredit, 2) }}) differ by ₹ {{ number_format($diff, 2) }}.
+                        Total debits (<span class="font-bold cursor-help" data-amt-words="{{ (float)$grandTotalDebit }}">₹ {{ number_format($grandTotalDebit, 2) }}</span>) and credits (<span class="font-bold cursor-help" data-amt-words="{{ (float)$grandTotalCredit }}">₹ {{ number_format($grandTotalCredit, 2) }}</span>) differ by <span class="font-bold cursor-help" data-amt-words="{{ (float)$diff }}">₹ {{ number_format($diff, 2) }}</span>.
                     </p>
                 </div>
             </div>
             <div class="text-right shrink-0 bg-white/90 px-4 py-2 rounded-xl border border-rose-200 shadow-2xs">
                 <span class="text-[10px] font-bold text-rose-500 uppercase tracking-wider block">Variance Amount</span>
-                <span class="text-sm font-mono font-black text-rose-700">₹ {{ number_format($diff, 2) }}</span>
+                <span class="text-sm font-mono font-black text-rose-700 cursor-help" data-amt-words="{{ (float)$diff }}">₹ {{ number_format($diff, 2) }}</span>
             </div>
         </div>
         @endif
@@ -631,8 +631,13 @@
                     <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                     <span>EXPORT EXCEL</span>
                 </button>
-                <button type="button" onclick="window.print()" class="h-[38px] px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold rounded-xl transition-all shadow hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer active:scale-[0.98]">
-                    <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                <button type="button" @click="exportPdf()" class="h-[38px] px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold rounded-xl transition-all shadow hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer active:scale-[0.98]">
+                    <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                        <polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                        <rect x="3" y="11.5" width="18" height="7.5" rx="1.5" fill="currentColor"/>
+                        <text x="12" y="17" text-anchor="middle" font-size="5.8" font-weight="900" font-family="Arial, Helvetica, sans-serif" fill="#e11d48">PDF</text>
+                    </svg>
                     <span>EXPORT PDF</span>
                 </button>
             </div>
@@ -698,19 +703,19 @@
                                 </div>
                             </td>
 
-                            <td class="px-5 py-3 text-left font-mono font-black text-slate-900">
+                            <td class="px-5 py-3 text-left font-mono font-black text-slate-900 cursor-help" data-amt-words="{{ (float)$grp['opening_balance'] }}">
                                 ₹{{ number_format($grp['opening_balance'], 2) }} <span class="font-extrabold {{ ($grp['opening_side'] ?? 'Dr') === 'Dr' ? 'text-blue-700' : 'text-rose-700' }}">{{ $grp['opening_side'] ?? 'Dr' }}</span>
                             </td>
 
-                            <td class="px-5 py-3 text-left font-mono font-black text-slate-900">
+                            <td class="px-5 py-3 text-left font-mono font-black text-slate-900 cursor-help" data-amt-words="{{ (float)$grp['period_debit'] }}">
                                 ₹{{ number_format($grp['period_debit'], 2) }}
                             </td>
 
-                            <td class="px-5 py-3 text-left font-mono font-black text-slate-900">
+                            <td class="px-5 py-3 text-left font-mono font-black text-slate-900 cursor-help" data-amt-words="{{ (float)$grp['period_credit'] }}">
                                 ₹{{ number_format($grp['period_credit'], 2) }}
                             </td>
 
-                            <td class="px-5 py-3 text-left font-mono font-black text-xs {{ $grp['closing_side'] === 'Dr' ? 'text-blue-700' : 'text-rose-700' }}">
+                            <td class="px-5 py-3 text-left font-mono font-black text-xs cursor-help {{ $grp['closing_side'] === 'Dr' ? 'text-blue-700' : 'text-rose-700' }}" data-amt-words="{{ (float)$grp['closing_balance'] }}">
                                 ₹{{ number_format($grp['closing_balance'], 2) }} <span class="font-extrabold">{{ $grp['closing_side'] }}</span>
                             </td>
                         </tr>
@@ -729,19 +734,19 @@
                                     <span class="font-semibold text-slate-800">{{ $acc['name'] }}</span>
                                 </td>
 
-                                <td class="px-5 py-2.5 text-left font-mono font-bold text-slate-700 text-xs">
+                                <td class="px-5 py-2.5 text-left font-mono font-bold text-slate-700 text-xs cursor-help" data-amt-words="{{ (float)abs($acc['opening_balance']) }}">
                                     {{ number_format(abs($acc['opening_balance']), 2) }}@if($acc['opening_balance'] != 0) <span class="font-extrabold {{ $acc['opening_side'] === 'Dr' ? 'text-blue-700' : 'text-rose-700' }}">{{ $acc['opening_side'] }}</span>@endif
                                 </td>
 
-                                <td class="px-5 py-2.5 text-left font-mono font-bold text-indigo-700 text-xs">
+                                <td class="px-5 py-2.5 text-left font-mono font-bold text-indigo-700 text-xs cursor-help" data-amt-words="{{ (float)$acc['period_debit'] }}">
                                     {{ $acc['period_debit'] > 0 ? '₹'.number_format($acc['period_debit'], 2) : '0.00' }}
                                 </td>
 
-                                <td class="px-5 py-2.5 text-left font-mono font-bold text-amber-700 text-xs">
+                                <td class="px-5 py-2.5 text-left font-mono font-bold text-amber-700 text-xs cursor-help" data-amt-words="{{ (float)$acc['period_credit'] }}">
                                     {{ $acc['period_credit'] > 0 ? '₹'.number_format($acc['period_credit'], 2) : '0.00' }}
                                 </td>
 
-                                <td class="px-5 py-2.5 text-left font-mono font-black text-xs {{ $acc['closing_side'] === 'Dr' ? 'text-blue-700' : 'text-rose-700' }}">
+                                <td class="px-5 py-2.5 text-left font-mono font-black text-xs cursor-help {{ $acc['closing_side'] === 'Dr' ? 'text-blue-700' : 'text-rose-700' }}" data-amt-words="{{ (float)$acc['closing_balance'] }}">
                                     @if($acc['closing_balance'] > 0)
                                         ₹{{ number_format($acc['closing_balance'], 2) }} <span class="font-extrabold">{{ $acc['closing_side'] }}</span>
                                     @else
@@ -761,13 +766,13 @@
                         <td class="px-5 py-4 text-left font-black tracking-wider text-slate-900 text-xs" colspan="2">
                             TOTAL
                         </td>
-                        <td class="px-5 py-4 text-left font-mono font-black text-slate-900 text-xs">
+                        <td class="px-5 py-4 text-left font-mono font-black text-slate-900 text-xs cursor-help" data-amt-words="{{ (float)$grandTotalOpening }}">
                             ₹{{ number_format($grandTotalOpening, 2) }} <span class="font-extrabold">{{ $grandTotalOpeningSide ?? '' }}</span>
                         </td>
-                        <td class="px-5 py-4 text-left font-mono font-black text-slate-900 text-xs">
+                        <td class="px-5 py-4 text-left font-mono font-black text-slate-900 text-xs cursor-help" data-amt-words="{{ (float)$grandTotalDebit }}">
                             ₹{{ number_format($grandTotalDebit, 2) }}
                         </td>
-                        <td class="px-5 py-4 text-left font-mono font-black text-slate-900 text-xs">
+                        <td class="px-5 py-4 text-left font-mono font-black text-slate-900 text-xs cursor-help" data-amt-words="{{ (float)$grandTotalCredit }}">
                             ₹{{ number_format($grandTotalCredit, 2) }}
                         </td>
                         <td class="px-5 py-4 text-left font-mono font-black text-slate-400 text-xs">
@@ -1091,6 +1096,41 @@ function trialBalanceApp() {
             this.fetchData();
         },
 
+        exportPdf() {
+            const payload = {
+                project_id: this.selectedProjectId || 'all',
+                period_type: this.periodType || 'fy',
+                financial_year: this.selectedFinancialYear || '',
+                from_date: this.fromDate || '',
+                to_date: this.toDate || '',
+                view_mode: this.viewMode || 'detailed',
+                hide_zero: this.hideZero ? '1' : '0',
+                search: this.searchQuery || '',
+            };
+
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = '{{ route('reports.trial_balance.export_pdf') }}';
+            form.target = '_blank';
+            form.style.display = 'none';
+
+            const tokenInput = document.createElement('input');
+            tokenInput.type = 'hidden';
+            tokenInput.name = '_token';
+            tokenInput.value = document.getElementsByName('csrf-token')[0]?.getAttribute('content') || '{{ csrf_token() }}';
+            form.appendChild(tokenInput);
+
+            const payloadInput = document.createElement('input');
+            payloadInput.type = 'hidden';
+            payloadInput.name = 'payload';
+            payloadInput.value = JSON.stringify(payload);
+            form.appendChild(payloadInput);
+
+            document.body.appendChild(form);
+            form.submit();
+            document.body.removeChild(form);
+        },
+
         // ── EXECUTIVE CLIENT-SIDE EXCEL EXPORT (EXCELJS) ──
         async exportToExcel() {
             if (typeof ExcelJS === 'undefined') {
@@ -1350,6 +1390,8 @@ window.exportTrialBalanceToExcel = function() {
     }
 };
 </script>
+
+@include('partials.amount-words-tooltip')
 
 </x-erp-layout>
 

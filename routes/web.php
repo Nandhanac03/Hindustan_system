@@ -337,6 +337,7 @@ Route::middleware(['auth', 'system.active', 'module.permission'])->group(functio
         Route::get('/petty-cash/reports', [\App\Http\Controllers\ReportController::class, 'pettyCashReports'])->name('petty_cash.reports');
         Route::get('/loan-schedules', [\App\Http\Controllers\ReportController::class, 'loanSchedules'])->name('loan_schedules');
         Route::get('/trial-balance', [\App\Http\Controllers\ReportController::class, 'trialBalance'])->name('trial_balance');
+        Route::match(['get', 'post'], '/trial-balance/export-pdf', [\App\Http\Controllers\ReportController::class, 'exportTrialBalancePdf'])->name('trial_balance.export_pdf');
         Route::get('/profit-loss', [\App\Http\Controllers\ReportController::class, 'profitLoss'])->name('profit_loss');
         Route::get('/balance-sheet', [\App\Http\Controllers\ReportController::class, 'balanceSheet'])->name('balance_sheet');
         Route::get('/audit-trail', [\App\Http\Controllers\ReportController::class, 'auditTrail'])->name('audit_trail');

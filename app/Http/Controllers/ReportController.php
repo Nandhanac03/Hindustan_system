@@ -3554,6 +3554,107 @@ class ReportController extends Controller
 
    public function trialBalance(Request $request): View
     {
+        return view('reports.trial-balance', $this->buildTrialBalanceData($request));
+    }
+
+    public function exportTrialBalancePdf(Request $request, PdfExportService $pdf): Response
+    {
+        $rawPayload = (string) $request->input('payload', '{}');
+        $payload = json_decode($rawPayload, true);
+        if (!is_array($payload)) {
+            $payload = [];
+        }
+
+        $filterRequest = new Request(array_merge($request->all(), [
+            'project_id' => $payload['project_id'] ?? $request->input('project_id'),
+            'period_type' => $payload['period_type'] ?? $request->input('period_type', 'fy'),
+            'financial_year' => $payload['financial_year'] ?? $request->input('financial_year', ''),
+            'from_date' => $payload['from_date'] ?? $request->input('from_date'),
+            'to_date' => $payload['to_date'] ?? $request->input('to_date'),
+            'view_mode' => $payload['view_mode'] ?? $request->input('view_mode', 'detailed'),
+            'hide_zero' => $payload['hide_zero'] ?? $request->boolean('hide_zero', false),
+        ]));
+
+        $data = $this->buildTrialBalanceData($filterRequest);
+        $hideZero = (bool) ($data['hideZero'] ?? false);
+        $search = strtolower(trim((string) ($payload['search'] ?? $request->input('search', ''))));
+
+        $groupsData = [];
+        foreach ($data['groupsData'] as $grp) {
+            $accounts = array_values(array_filter($grp['accounts'] ?? [], function ($acc) use ($hideZero, $search) {
+                if ($hideZero && !empty($acc['is_zero'])) {
+                    return false;
+                }
+                if ($search !== '') {
+                    $codeMatch = str_contains(strtolower((string) ($acc['code'] ?? '')), $search);
+                    $nameMatch = str_contains(strtolower((string) ($acc['name'] ?? '')), $search);
+                    if (!$codeMatch && !$nameMatch) {
+                        return false;
+                    }
+                }
+                return true;
+            }));
+
+            if ($hideZero || $search !== '') {
+                $grpMatchesSearch = $search !== '' && (
+                    str_contains(strtolower((string) ($grp['code'] ?? '')), $search) ||
+                    str_contains(strtolower((string) ($grp['name'] ?? '')), $search)
+                );
+                if (empty($accounts) && !$grpMatchesSearch) {
+                    continue;
+                }
+            }
+
+            $grp['accounts'] = $accounts;
+            $groupsData[] = $grp;
+        }
+
+        $selectedProjectId = (string) ($data['selectedProjectId'] ?? 'all');
+        $project = ($selectedProjectId !== '' && $selectedProjectId !== 'all')
+            ? $data['allProjects']->firstWhere('id', (int) $selectedProjectId)
+            : null;
+        $projectName = $project?->name ?? 'All Projects';
+
+        $slugPrefix = $project
+            ? trim((string) preg_replace('/[^A-Za-z0-9]+/', '_', trim($project->name)), '_')
+            : 'All_Projects';
+        $filename = ($slugPrefix ?: 'All_Projects') . '_Trial_Balance_Register_' . now('Asia/Kolkata')->format('Y-m-d') . '.pdf';
+
+        return $pdf->streamView(
+            'pdf.trial_balance_register',
+            [
+                'groupsData' => $groupsData,
+                'viewMode' => $data['viewMode'],
+                'financialYearLabel' => $data['financialYearLabel'],
+                'grandTotalOpening' => $data['grandTotalOpening'],
+                'grandTotalOpeningSide' => $data['grandTotalOpeningSide'],
+                'grandTotalDebit' => $data['grandTotalDebit'],
+                'grandTotalCredit' => $data['grandTotalCredit'],
+                'isBalanced' => $data['isBalanced'],
+                'diff' => $data['diff'],
+                'project' => $project,
+                'projectName' => $projectName,
+                'reportTitle' => 'TRIAL BALANCE REGISTER',
+            ],
+            $filename,
+            [
+                'format' => 'A4-L',
+                'margin_left' => 7,
+                'margin_right' => 7,
+                'margin_top' => 34,
+                'margin_bottom' => 13,
+                'download' => $request->boolean('download'),
+            ]
+        );
+    }
+
+    /**
+     * Build shared Trial Balance data for both interactive view and mPDF export.
+     *
+     * @return array<string, mixed>
+     */
+    private function buildTrialBalanceData(Request $request): array
+    {
         $activeTab = 'trial_balance';
 
         $allProjects = Project::orderBy('name')->get();
@@ -3616,7 +3717,7 @@ class ReportController extends Controller
         $financialYearLabel = "{$formattedFrom} to {$formattedTo}";
 
         // Fetch all active Chart of Accounts directly from database (100% dynamic, no hardcoded values)
-        $coas = ChartOfAccount::where('is_active', true)->orderBy('account_code')->get();
+        $coas = ChartOfAccount::where('is_active', true)->orderBy('account_code')->toBase()->get();
 
         // 1. Fetch Dynamic Movements from journal_entries
         $jeQuery = JournalEntry::join('journal_vouchers', 'journal_entries.voucher_id', '=', 'journal_vouchers.id')
@@ -3671,7 +3772,7 @@ class ReportController extends Controller
             'journal_vouchers.voucher_no',
             'journal_vouchers.is_historical',
             'journal_vouchers.id as jv_id'
-        )->get();
+        )->toBase()->get();
 
         // 2. Fetch Dynamic Movements from voucher_lines & vouchers (excluding duplicates already covered in journal_entries)
         $vlQuery = VoucherLine::join('vouchers', 'voucher_lines.voucher_id', '=', 'vouchers.id')
@@ -3709,12 +3810,17 @@ class ReportController extends Controller
             'voucher_lines.debit',
             'voucher_lines.credit',
             'vouchers.date as voucher_date'
-        )->get();
+        )->toBase()->get();
 
-        // Map Account Code to standard COA Code
+        // Map Account Code to standard COA Code (O(1) lookup set)
+        $coaCodeSet = [];
+        foreach ($coas as $coaRow) {
+            $coaCodeSet[(string) $coaRow->account_code] = true;
+        }
+
         // Dynamic Resolver: Map database Account codes to standard Chart of Accounts (COA) codes
-        $resolveCoaCode = function (string $accCode, string $accName = '') use ($coas): string {
-            if ($coas->contains('account_code', $accCode)) {
+        $resolveCoaCode = function (string $accCode, string $accName = '') use ($coaCodeSet): string {
+            if (isset($coaCodeSet[$accCode])) {
                 return $accCode;
             }
             $upper = strtoupper(trim($accCode));
@@ -3833,18 +3939,83 @@ class ReportController extends Controller
         // Ensure all groups are visible even when empty (so grand totals balance)
         // Note: groups with zero amounts will be hidden if hideZero is on
 
-        // Precompute unbacked sales booking contract amounts on 1010 to reflect realized collections
+        // Precompute unbacked sales booking contract amounts on 1010 in a single linear pass
+        $sbTotals = [];
+        foreach ($allJe as $e) {
+            $vNo = (string) ($e->voucher_no ?? '');
+            if (str_starts_with($vNo, 'JV-SB-')) {
+                $jvId = $e->jv_id;
+                if (!isset($sbTotals[$jvId])) {
+                    $sbTotals[$jvId] = [0.0, 0.0];
+                }
+                $accId = (string) $e->account_id;
+                if ($accId === '1010') {
+                    $sbTotals[$jvId][0] += (float) $e->debit_amount;
+                } elseif ($accId === '2021' || $accId === '2022') {
+                    $sbTotals[$jvId][1] += (float) $e->credit_amount;
+                }
+            }
+        }
         $sbUnbacked = [];
-        $sbVouchers = $allJe->filter(fn($e) => str_starts_with((string)($e->voucher_no ?? ''), 'JV-SB-'))->groupBy('jv_id');
-        foreach ($sbVouchers as $jvId => $entries) {
-            $dr1010 = (float)$entries->where('account_id', '1010')->sum('debit_amount');
-            $taxCr = (float)$entries->whereIn('account_id', ['2021', '2022'])->sum('credit_amount');
+        foreach ($sbTotals as $jvId => [$dr1010, $taxCr]) {
             if ($dr1010 > $taxCr) {
                 $sbUnbacked[$jvId] = round($dr1010 - $taxCr, 2);
             }
         }
 
-        // Process each COA account
+        // Pre-aggregate all journal entry & voucher line movements by COA code in O(J + V)
+        $normalizeYmd = static function ($raw): ?string {
+            if (!$raw) {
+                return null;
+            }
+            $s = (string) $raw;
+            if (strlen($s) >= 10 && $s[4] === '-' && $s[7] === '-') {
+                return substr($s, 0, 10);
+            }
+            return Carbon::parse($s)->format('Y-m-d');
+        };
+
+        $movementsByCode = [];
+        $appliedSb = [];
+        foreach ($allJe as $je) {
+            $accCode = (string) $je->account_id;
+            $dr = (float) $je->debit_amount;
+            if ($accCode === '1010' && isset($sbUnbacked[$je->jv_id]) && !isset($appliedSb[$je->jv_id])) {
+                $dr = max(0.0, $dr - $sbUnbacked[$je->jv_id]);
+                $appliedSb[$je->jv_id] = true;
+            }
+            $cr = (float) $je->credit_amount;
+            $vDate = $normalizeYmd($je->voucher_date);
+            $isHistOb = !empty($je->is_historical) && str_ends_with((string) ($je->voucher_no ?? ''), '-OB');
+
+            if (!isset($movementsByCode[$accCode])) {
+                $movementsByCode[$accCode] = ['prior_dr' => 0.0, 'prior_cr' => 0.0, 'period_dr' => 0.0, 'period_cr' => 0.0];
+            }
+            if ($isHistOb || ($vDate && $vDate < $fromDate)) {
+                $movementsByCode[$accCode]['prior_dr'] += $dr;
+                $movementsByCode[$accCode]['prior_cr'] += $cr;
+            } elseif (!$vDate || ($vDate >= $fromDate && $vDate <= $toDate)) {
+                $movementsByCode[$accCode]['period_dr'] += $dr;
+                $movementsByCode[$accCode]['period_cr'] += $cr;
+            }
+        }
+
+        foreach ($allVl as $vl) {
+            $mappedCode = $resolveCoaCode((string) $vl->acc_code, (string) ($vl->acc_name ?? ''));
+            $vDate = $normalizeYmd($vl->voucher_date);
+            if (!isset($movementsByCode[$mappedCode])) {
+                $movementsByCode[$mappedCode] = ['prior_dr' => 0.0, 'prior_cr' => 0.0, 'period_dr' => 0.0, 'period_cr' => 0.0];
+            }
+            if ($vDate && $vDate < $fromDate) {
+                $movementsByCode[$mappedCode]['prior_dr'] += (float) $vl->debit;
+                $movementsByCode[$mappedCode]['prior_cr'] += (float) $vl->credit;
+            } elseif (!$vDate || ($vDate >= $fromDate && $vDate <= $toDate)) {
+                $movementsByCode[$mappedCode]['period_dr'] += (float) $vl->debit;
+                $movementsByCode[$mappedCode]['period_cr'] += (float) $vl->credit;
+            }
+        }
+
+        // Process each COA account in O(C)
         foreach ($coas as $coa) {
             $code = (string) $coa->account_code;
             $name = (string) $coa->account_name;
@@ -3883,50 +4054,11 @@ class ReportController extends Controller
             $initialOb = (float) $coa->opening_balance;
             $obSide = strtoupper((string) ($coa->opening_balance_type ?: 'DR'));
 
-            // Accumulate prior movements (before $fromDate)
-            $priorDr = 0.0;
-            $priorCr = 0.0;
-
-            // Movements within period ($fromDate to $toDate)
-            $periodDr = 0.0;
-            $periodCr = 0.0;
-
-            // 1. From Journal Entries
-            $appliedSb = [];
-            foreach ($allJe as $je) {
-                if ($je->account_id === $code) {
-                    $dr = (float) $je->debit_amount;
-                    if ($code === '1010' && isset($sbUnbacked[$je->jv_id]) && !isset($appliedSb[$je->jv_id])) {
-                        $dr = max(0.0, $dr - $sbUnbacked[$je->jv_id]);
-                        $appliedSb[$je->jv_id] = true;
-                    }
-                    $cr = (float) $je->credit_amount;
-                    $vDate = $je->voucher_date ? Carbon::parse($je->voucher_date)->format('Y-m-d') : null;
-                    $isHistOb = $je->is_historical && str_ends_with((string) ($je->voucher_no ?? ''), '-OB');
-                    if ($isHistOb || ($vDate && $vDate < $fromDate)) {
-                        $priorDr += $dr;
-                        $priorCr += $cr;
-                    } elseif (!$vDate || ($vDate >= $fromDate && $vDate <= $toDate)) {
-                        $periodDr += $dr;
-                        $periodCr += $cr;
-                    }
-                }
-            }
-
-            // 2. From Voucher Lines
-            foreach ($allVl as $vl) {
-                $mappedCode = $resolveCoaCode($vl->acc_code, (string) ($vl->acc_name ?? ''));
-                if ($mappedCode === $code) {
-                    $vDate = $vl->voucher_date ? Carbon::parse($vl->voucher_date)->format('Y-m-d') : null;
-                    if ($vDate && $vDate < $fromDate) {
-                        $priorDr += (float) $vl->debit;
-                        $priorCr += (float) $vl->credit;
-                    } elseif (!$vDate || ($vDate >= $fromDate && $vDate <= $toDate)) {
-                        $periodDr += (float) $vl->debit;
-                        $periodCr += (float) $vl->credit;
-                    }
-                }
-            }
+            $m = $movementsByCode[$code] ?? ['prior_dr' => 0.0, 'prior_cr' => 0.0, 'period_dr' => 0.0, 'period_cr' => 0.0];
+            $priorDr  = $m['prior_dr'];
+            $priorCr  = $m['prior_cr'];
+            $periodDr = $m['period_dr'];
+            $periodCr = $m['period_cr'];
 
             // Compute Net Opening Balance
             // Signed convention: Debit positive (+), Credit negative (-)
@@ -3999,7 +4131,7 @@ class ReportController extends Controller
         $diff = abs($grandTotalDebit - $grandTotalCredit);
         $isBalanced = ($diff < 0.01);
 
-        return view('reports.trial-balance', compact(
+        return compact(
             'activeTab',
             'allProjects',
             'selectedProjectId',
@@ -4017,7 +4149,7 @@ class ReportController extends Controller
             'grandTotalCredit',
             'isBalanced',
             'diff'
-        ));
+        );
     }
 
     public function profitLoss(Request $request): View

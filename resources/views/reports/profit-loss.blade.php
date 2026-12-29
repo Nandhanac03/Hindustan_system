@@ -67,7 +67,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 flex-1">
                 
                 {{-- 1. Search Particulars / Accounts --}}
-                0000<div class="relative group col-span-1 sm:col-span-2 md:col-span-1">
+                <div class="relative group col-span-1 sm:col-span-2 md:col-span-1">
                     <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
                         <svg class="w-4 h-4 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
@@ -298,7 +298,7 @@
                 </span>
             </div>
             <div class="relative z-10 mt-1">
-                <span class="text-2xl font-black text-[#385B17] font-mono tracking-tight block group-hover:text-[#a38c29] transition-colors duration-300">
+                <span class="text-2xl font-black text-[#385B17] font-mono tracking-tight block group-hover:text-[#a38c29] transition-colors duration-300 cursor-help" data-amt-words="{{ (float)($pnlData['kpis']['total_income']['curr'] ?? 0) }}">
                     Rs. {{ number_format($pnlData['kpis']['total_income']['curr'] ?? 0, 2) }}
                 </span>
                 <div class="text-[10px] font-bold mt-1.5 flex items-center gap-1.5">
@@ -332,7 +332,7 @@
                 </span>
             </div>
             <div class="relative z-10 mt-1">
-                <span class="text-2xl font-black text-emerald-600 font-mono tracking-tight block group-hover:text-emerald-700 transition-colors duration-300">
+                <span class="text-2xl font-black text-emerald-600 font-mono tracking-tight block group-hover:text-emerald-700 transition-colors duration-300 cursor-help" data-amt-words="{{ (float)($pnlData['kpis']['total_expenses']['curr'] ?? 0) }}">
                     Rs. {{ number_format($pnlData['kpis']['total_expenses']['curr'] ?? 0, 2) }}
                 </span>
                 <div class="text-[10px] font-bold mt-1.5 flex items-center gap-1.5">
@@ -361,7 +361,7 @@
                 </span>
             </div>
             <div class="relative z-10 mt-1">
-                <span class="text-2xl font-black text-purple-600 font-mono tracking-tight block group-hover:text-purple-700 transition-colors duration-300">
+                <span class="text-2xl font-black text-purple-600 font-mono tracking-tight block group-hover:text-purple-700 transition-colors duration-300 cursor-help" data-amt-words="{{ (float)($pnlData['kpis']['gross_profit']['curr'] ?? 0) }}">
                     Rs. {{ number_format($pnlData['kpis']['gross_profit']['curr'] ?? 0, 2) }}
                 </span>
                 <div class="text-[10px] font-bold mt-1.5 flex items-center gap-1.5">
@@ -384,7 +384,7 @@
                 </span>
             </div>
             <div class="relative z-10 mt-1">
-                <span class="text-2xl font-black text-amber-600 font-mono tracking-tight block group-hover:text-amber-700 transition-colors duration-300">
+                <span class="text-2xl font-black text-amber-600 font-mono tracking-tight block group-hover:text-amber-700 transition-colors duration-300 cursor-help" data-amt-words="{{ (float)($pnlData['kpis']['net_profit']['curr'] ?? 0) }}">
                     Rs. {{ number_format($pnlData['kpis']['net_profit']['curr'] ?? 0, 2) }}
                 </span>
                 <div class="text-[10px] font-bold mt-1.5 flex items-center gap-1.5">
@@ -505,7 +505,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
                 <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3 shadow-2xs">
                     <span class="text-slate-500 text-[10px] font-bold uppercase tracking-wider block">Customer Cash Collected</span>
-                    <span class="text-base font-black text-slate-900 font-mono mt-0.5 block">Rs. {{ number_format($pnlData['kpis']['total_income']['cash_collected'] ?? 0, 2) }}</span>
+                    <span class="text-base font-black text-slate-900 font-mono mt-0.5 block cursor-help" data-amt-words="{{ (float)($pnlData['kpis']['total_income']['cash_collected'] ?? 0) }}">Rs. {{ number_format($pnlData['kpis']['total_income']['cash_collected'] ?? 0, 2) }}</span>
                 </div>
                 <div class="bg-emerald-50/50 border border-emerald-200/80 rounded-xl p-3 shadow-2xs">
                     <span class="text-emerald-800 text-[10px] font-bold uppercase tracking-wider block">Cash Realization Rate</span>
@@ -513,7 +513,7 @@
                 </div>
                 <div class="bg-[#FDFBF7] border border-[#D5C28A] rounded-xl p-3 shadow-2xs">
                     <span class="text-[#8C6D27] text-[10px] font-bold uppercase tracking-wider block">Accounts Receivable</span>
-                    <span class="text-base font-black text-[#8C6D27] font-mono mt-0.5 block">Rs. {{ number_format(max(0, ($pnlData['kpis']['total_income']['curr'] ?? 0) - ($pnlData['kpis']['total_income']['cash_collected'] ?? 0)), 2) }}</span>
+                    <span class="text-base font-black text-[#8C6D27] font-mono mt-0.5 block cursor-help" data-amt-words="{{ (float)max(0, ($pnlData['kpis']['total_income']['curr'] ?? 0) - ($pnlData['kpis']['total_income']['cash_collected'] ?? 0)) }}">Rs. {{ number_format(max(0, ($pnlData['kpis']['total_income']['curr'] ?? 0) - ($pnlData['kpis']['total_income']['cash_collected'] ?? 0)), 2) }}</span>
                 </div>
             </div>
         </div>
@@ -522,7 +522,7 @@
         <div class="xl:w-[480px] bg-[#FEFDF9] rounded-xl p-4 border border-[#E6DEC9] flex flex-col justify-between space-y-3 shadow-2xs">
             <div class="flex items-center justify-between">
                 <span class="text-xs font-black uppercase tracking-wider text-slate-800">Expense Allocation Breakdown</span>
-                <span class="text-xs font-black text-[#8C6D27] font-mono px-2.5 py-0.5 rounded-full bg-amber-50 border border-[#E6DEC9]">
+                <span class="text-xs font-black text-[#8C6D27] font-mono px-2.5 py-0.5 rounded-full bg-amber-50 border border-[#E6DEC9] cursor-help" data-amt-words="{{ (float)($pnlData['kpis']['total_expenses']['curr'] ?? 0) }}">
                     Rs. {{ number_format($pnlData['kpis']['total_expenses']['curr'] ?? 0, 2) }}
                 </span>
             </div>
@@ -592,7 +592,7 @@
                                         <span class="text-[10px] transition-transform duration-200" :class="{ '-rotate-90': !showTrading }">▼</span>
                                         <span>TRADING ACCOUNT (DIRECT PROJECT COST &amp; WIP INVENTORY)</span>
                                     </div>
-                                    <span class="text-[10px] font-mono text-[#7C5E1A]/90 font-bold">Closing WIP: Rs. {{ number_format($pnlData['trading']['closing_curr'] ?? 0, 2) }}</span>
+                                    <span class="text-[10px] font-mono text-[#7C5E1A]/90 font-bold cursor-help" data-amt-words="{{ (float)($pnlData['trading']['closing_curr'] ?? 0) }}">Closing WIP: Rs. {{ number_format($pnlData['trading']['closing_curr'] ?? 0, 2) }}</span>
                                 </div>
                             </td>
                         </tr>
@@ -607,10 +607,10 @@
                                 <td class="py-3 px-6 text-right font-mono font-medium text-slate-500">
                                     {{ $item['pct_of_rev'] ?? '0.00%' }}
                                 </td>
-                                <td class="py-3 px-6 text-right font-mono font-semibold text-slate-800">
+                                <td class="py-3 px-6 text-right font-mono font-semibold text-slate-800 cursor-help" data-amt-words="{{ (float)($item['curr'] ?? 0) }}">
                                     {{ number_format($item['curr'] ?? 0, 2) }}
                                 </td>
-                                <td class="py-3 px-6 text-right font-mono font-semibold text-slate-500">
+                                <td class="py-3 px-6 text-right font-mono font-semibold text-slate-500 cursor-help" data-amt-words="{{ (float)($item['prior'] ?? 0) }}">
                                     {{ number_format($item['prior'] ?? 0, 2) }}
                                 </td>
                                 <td class="py-3 px-6 text-right">
@@ -638,7 +638,7 @@
                                     <span class="text-[10px] transition-transform duration-200" :class="{ '-rotate-90': !showIncome }">▼</span>
                                     <span>A. INCOME</span>
                                 </div>
-                                <span class="text-[10px] font-mono text-[#1E4D2B]/80 font-bold">Rs. {{ number_format($pnlData['income']['total_curr'] ?? 0, 2) }}</span>
+                                <span class="text-[10px] font-mono text-[#1E4D2B]/80 font-bold cursor-help" data-amt-words="{{ (float)($pnlData['income']['total_curr'] ?? 0) }}">Rs. {{ number_format($pnlData['income']['total_curr'] ?? 0, 2) }}</span>
                             </div>
                         </td>
                     </tr>
@@ -655,10 +655,10 @@
                             <td class="py-3 px-6 text-right font-mono font-medium text-slate-500">
                                 {{ $item['pct_of_rev'] ?? '0.00%' }}
                             </td>
-                            <td class="py-3 px-6 text-right font-mono font-semibold text-slate-800">
+                            <td class="py-3 px-6 text-right font-mono font-semibold text-slate-800 cursor-help" data-amt-words="{{ (float)($item['curr'] ?? 0) }}">
                                 {{ number_format($item['curr'] ?? 0, 2) }}
                             </td>
-                            <td class="py-3 px-6 text-right font-mono font-semibold text-slate-500">
+                            <td class="py-3 px-6 text-right font-mono font-semibold text-slate-500 cursor-help" data-amt-words="{{ (float)($item['prior'] ?? 0) }}">
                                 {{ number_format($item['prior'] ?? 0, 2) }}
                             </td>
                             <td class="py-3 px-6 text-right">
@@ -683,10 +683,10 @@
                         <td class="py-3.5 px-6 text-right font-mono text-[#1E4D2B]">
                             {{ $pnlData['income']['total_pct_of_rev'] ?? '100.00%' }}
                         </td>
-                        <td class="py-3.5 px-6 text-right font-mono text-[#1E4D2B]">
+                        <td class="py-3.5 px-6 text-right font-mono text-[#1E4D2B] cursor-help" data-amt-words="{{ (float)($pnlData['income']['total_curr'] ?? 0) }}">
                             {{ number_format($pnlData['income']['total_curr'] ?? 0, 2) }}
                         </td>
-                        <td class="py-3.5 px-6 text-right font-mono text-[#1E4D2B]/80">
+                        <td class="py-3.5 px-6 text-right font-mono text-[#1E4D2B]/80 cursor-help" data-amt-words="{{ (float)($pnlData['income']['total_prior'] ?? 0) }}">
                             {{ number_format($pnlData['income']['total_prior'] ?? 0, 2) }}
                         </td>
                         <td class="py-3.5 px-6 text-right">
@@ -712,7 +712,7 @@
                                     <span class="text-[10px] transition-transform duration-200" :class="{ '-rotate-90': !showExpenses }">▼</span>
                                     <span>B. EXPENSES</span>
                                 </div>
-                                <span class="text-[10px] font-mono text-[#881337]/80 font-bold">Rs. {{ number_format($pnlData['expenses']['total_curr'] ?? 0, 2) }}</span>
+                                <span class="text-[10px] font-mono text-[#881337]/80 font-bold cursor-help" data-amt-words="{{ (float)($pnlData['expenses']['total_curr'] ?? 0) }}">Rs. {{ number_format($pnlData['expenses']['total_curr'] ?? 0, 2) }}</span>
                             </div>
                         </td>
                     </tr>
@@ -729,10 +729,10 @@
                             <td class="py-3 px-6 text-right font-mono font-medium text-slate-500">
                                 {{ $item['pct_of_rev'] ?? '0.00%' }}
                             </td>
-                            <td class="py-3 px-6 text-right font-mono font-semibold text-slate-800">
+                            <td class="py-3 px-6 text-right font-mono font-semibold text-slate-800 cursor-help" data-amt-words="{{ (float)($item['curr'] ?? 0) }}">
                                 {{ number_format($item['curr'] ?? 0, 2) }}
                             </td>
-                            <td class="py-3 px-6 text-right font-mono font-semibold text-slate-500">
+                            <td class="py-3 px-6 text-right font-mono font-semibold text-slate-500 cursor-help" data-amt-words="{{ (float)($item['prior'] ?? 0) }}">
                                 {{ number_format($item['prior'] ?? 0, 2) }}
                             </td>
                             <td class="py-3 px-6 text-right">
@@ -757,10 +757,10 @@
                         <td class="py-3.5 px-6 text-right font-mono text-[#DC2626]">
                             {{ $pnlData['expenses']['total_pct_of_rev'] ?? '0.00%' }}
                         </td>
-                        <td class="py-3.5 px-6 text-right font-mono text-[#DC2626]">
+                        <td class="py-3.5 px-6 text-right font-mono text-[#DC2626] cursor-help" data-amt-words="{{ (float)($pnlData['expenses']['total_curr'] ?? 0) }}">
                             {{ number_format($pnlData['expenses']['total_curr'] ?? 0, 2) }}
                         </td>
-                        <td class="py-3.5 px-6 text-right font-mono text-[#DC2626]/80">
+                        <td class="py-3.5 px-6 text-right font-mono text-[#DC2626]/80 cursor-help" data-amt-words="{{ (float)($pnlData['expenses']['total_prior'] ?? 0) }}">
                             {{ number_format($pnlData['expenses']['total_prior'] ?? 0, 2) }}
                         </td>
                         <td class="py-3.5 px-6 text-right">
@@ -784,10 +784,10 @@
                         <td class="py-3.5 px-6 text-right font-mono text-[#1E4D2B]">
                             {{ $pnlData['profit_before_tax']['pct_of_rev'] ?? '0.00%' }}
                         </td>
-                        <td class="py-3.5 px-6 text-right font-mono text-[#1E4D2B]">
+                        <td class="py-3.5 px-6 text-right font-mono text-[#1E4D2B] cursor-help" data-amt-words="{{ (float)($pnlData['profit_before_tax']['curr'] ?? 0) }}">
                             {{ number_format($pnlData['profit_before_tax']['curr'] ?? 0, 2) }}
                         </td>
-                        <td class="py-3.5 px-6 text-right font-mono text-[#1E4D2B]/80">
+                        <td class="py-3.5 px-6 text-right font-mono text-[#1E4D2B]/80 cursor-help" data-amt-words="{{ (float)($pnlData['profit_before_tax']['prior'] ?? 0) }}">
                             {{ number_format($pnlData['profit_before_tax']['prior'] ?? 0, 2) }}
                         </td>
                         <td class="py-3.5 px-6 text-right">
@@ -816,10 +816,10 @@
                         <td class="py-3.5 px-6 text-right font-mono text-slate-600">
                             {{ $pnlData['tax_expense']['pct_of_rev'] ?? '0.00%' }}
                         </td>
-                        <td class="py-3.5 px-6 text-right font-mono text-slate-800">
+                        <td class="py-3.5 px-6 text-right font-mono text-slate-800 cursor-help" data-amt-words="{{ (float)($pnlData['tax_expense']['curr'] ?? 0) }}">
                             {{ number_format($pnlData['tax_expense']['curr'] ?? 0, 2) }}
                         </td>
-                        <td class="py-3.5 px-6 text-right font-mono text-slate-500">
+                        <td class="py-3.5 px-6 text-right font-mono text-slate-500 cursor-help" data-amt-words="{{ (float)($pnlData['tax_expense']['prior'] ?? 0) }}">
                             {{ number_format($pnlData['tax_expense']['prior'] ?? 0, 2) }}
                         </td>
                         <td class="py-3.5 px-6 text-right">
@@ -846,10 +846,10 @@
                         <td class="py-4 px-6 text-right font-mono text-[#1E4D2B]">
                             {{ $pnlData['net_profit_after_tax']['pct_of_rev'] ?? '0.00%' }}
                         </td>
-                        <td class="py-4 px-6 text-right font-mono text-[#1E4D2B]">
+                        <td class="py-4 px-6 text-right font-mono text-[#1E4D2B] cursor-help" data-amt-words="{{ (float)($pnlData['net_profit_after_tax']['curr'] ?? 0) }}">
                             {{ number_format($pnlData['net_profit_after_tax']['curr'] ?? 0, 2) }}
                         </td>
-                        <td class="py-4 px-6 text-right font-mono text-[#1E4D2B]/80">
+                        <td class="py-4 px-6 text-right font-mono text-[#1E4D2B]/80 cursor-help" data-amt-words="{{ (float)($pnlData['net_profit_after_tax']['prior'] ?? 0) }}">
                             {{ number_format($pnlData['net_profit_after_tax']['prior'] ?? 0, 2) }}
                         </td>
                         <td class="py-4 px-6 text-right">
@@ -1106,5 +1106,7 @@ function pnlReportApp() {
     };
 }
 </script>
+
+@include('partials.amount-words-tooltip')
 
 </x-erp-layout>
