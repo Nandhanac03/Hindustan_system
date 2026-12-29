@@ -769,12 +769,10 @@ class SiteExpenseController extends Controller
     }
 
     /**
-     * Treasury Desk: Site Expense Payment Release & Disbursement Register
+     * Build shared filtered dataset for the Payment Release view and mPDF export.
      */
-    public function paymentRelease(Request $request): View
+    protected function buildPaymentReleaseData(Request $request): array
     {
-        $systemId = Auth::user()->system_id ?? 1;
-
         $query = SiteExpense::with([
             'project',
             'floor',
@@ -800,7 +798,7 @@ class SiteExpenseController extends Controller
         $fyFrom = null;
         $fyTo = null;
         if ($financialYear && $financialYear !== 'All') {
-            $fyClean = str_replace('FY ', '', $financialYear);
+            $fyClean = str_replace('FY ', '', (string) $financialYear);
             $parts = explode('-', $fyClean);
             if (count($parts) === 2) {
                 $startYear = (int) $parts[0];
@@ -842,7 +840,7 @@ class SiteExpenseController extends Controller
         }
 
         if ($request->filled('search')) {
-            $s = '%' . trim($request->search) . '%';
+            $s = '%' . trim((string) $request->search) . '%';
             $query->where(function ($q) use ($s) {
                 $q->where('voucher_number', 'like', $s)
                   ->orWhere('casual_payee_name', 'like', $s)
@@ -900,7 +898,7 @@ class SiteExpenseController extends Controller
                 'narration' => $exp->narration ?? '',
                 'payments' => $payments,
             ];
-        });
+        })->values();
 
         // Summary KPI Calculations
         $allApproved = SiteExpense::where('status', 'Approved');
@@ -923,7 +921,6 @@ class SiteExpenseController extends Controller
         $totalBalance  = (float) (clone $allApproved)->sum('balance_amount');
         $readyCount    = (clone $allApproved)->where('balance_amount', '>', 0)->count();
 
-        // Payee/Vendor pending balance lookup for real-time intelligence strip
         $payeeBalances = (clone $allApproved)->get()->groupBy(function($item) {
             if ($item->vendor_id) return 'v_' . $item->vendor_id;
             if ($item->payee_id) return 'p_' . $item->payee_id;
@@ -946,7 +943,7 @@ class SiteExpenseController extends Controller
             ]);
         }
 
-        return view('expenses.site-expenses.payment-release', compact(
+        return compact(
             'siteExpenses',
             'exportExpenses',
             'projects',
@@ -964,7 +961,62 @@ class SiteExpenseController extends Controller
             'readyCount',
             'payeeBalances',
             'financialYear'
-        ));
+        );
+    }
+
+    /**
+     * Treasury Desk: Site Expense Payment Release & Disbursement Register
+     */
+    public function paymentRelease(Request $request): View
+    {
+        return view('expenses.site-expenses.payment-release', $this->buildPaymentReleaseData($request));
+    }
+
+    /**
+     * Export filtered Site Expense Payment Release Register as an mPDF document.
+     */
+    public function exportPaymentReleasePdf(Request $request, PdfExportService $pdf): Response
+    {
+        $data = $this->buildPaymentReleaseData($request);
+        $exportExpenses = $data['exportExpenses'];
+
+        $totalNet  = (float) $exportExpenses->sum('net_amount');
+        $totalPaid = (float) $exportExpenses->sum('paid_amount');
+        $totalBal  = (float) $exportExpenses->sum('balance_amount');
+        $readyCount = (int) $exportExpenses->filter(fn($e) => (float) ($e['balance_amount'] ?? 0) > 0.001)->count();
+
+        $project = !empty($data['selectedProjectId'])
+            ? $data['projects']->firstWhere('id', (int) $data['selectedProjectId'])
+            : null;
+        $projectName = $project?->name ?? 'All Projects';
+
+        $slugPrefix = $project
+            ? trim((string) preg_replace('/[^A-Za-z0-9]+/', '_', trim($project->name)), '_')
+            : 'All_Projects';
+        $filename = $slugPrefix . '_Site_Expense_Payment_Release_' . now('Asia/Kolkata')->format('Y-m-d') . '.pdf';
+
+        return $pdf->streamView(
+            'pdf.site_expense_payment_release',
+            [
+                'entries'       => $exportExpenses,
+                'totalApproved' => $totalNet,
+                'totalPaid'     => $totalPaid,
+                'totalBalance'  => $totalBal,
+                'readyCount'    => $readyCount,
+                'project'       => $project,
+                'projectName'   => $projectName,
+                'reportTitle'   => 'SITE EXPENSE PAYMENT RELEASE REGISTER',
+            ],
+            $filename,
+            [
+                'format'        => 'A4-L',
+                'margin_left'   => 7,
+                'margin_right'  => 7,
+                'margin_top'    => 34,
+                'margin_bottom' => 13,
+                'download'      => $request->boolean('download'),
+            ]
+        );
     }
 
     /**

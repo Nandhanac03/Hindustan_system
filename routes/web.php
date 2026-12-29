@@ -504,6 +504,7 @@ Route::middleware(['auth', 'system.active', 'module.permission'])->group(functio
     Route::get('/site-expenses', [\App\Http\Controllers\SiteExpenseController::class, 'index'])->name('site-expenses.index');
     Route::match(['get', 'post'], '/site-expenses/export-pdf', [\App\Http\Controllers\SiteExpenseController::class, 'exportPdf'])->name('site-expenses.export-pdf');
     Route::get('/site-expenses/payment-release', [\App\Http\Controllers\SiteExpenseController::class, 'paymentRelease'])->name('site-expenses.payment-release');
+    Route::match(['get', 'post'], '/site-expenses/payment-release/export-pdf', [\App\Http\Controllers\SiteExpenseController::class, 'exportPaymentReleasePdf'])->name('site-expenses.payment-release.export-pdf');
     Route::match(['put', 'post'], '/site-expenses/{id}/disburse', [\App\Http\Controllers\SiteExpenseController::class, 'disburse'])->name('site-expenses.disburse');
     Route::get('/site-expenses/workflow', [\App\Http\Controllers\SiteExpenseController::class, 'workflow'])->name('site-expenses.workflow');
     Route::get('/site-expenses/create', [\App\Http\Controllers\SiteExpenseController::class, 'create'])->name('site-expenses.create');

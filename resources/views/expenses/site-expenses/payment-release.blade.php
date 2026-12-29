@@ -225,7 +225,7 @@
                 </div>
             </div>
             <div>
-                <div class="text-xl font-mono font-black text-blue-900 tracking-tight group-hover:text-blue-800 transition-colors">₹{{ number_format((float) $totalApproved, 2) }}</div>
+                <div class="text-xl font-mono font-black text-blue-900 tracking-tight group-hover:text-blue-800 transition-colors"><span class="inline-block cursor-help" data-amt-words="{{ (float) $totalApproved }}">₹{{ number_format((float) $totalApproved, 2) }}</span></div>
                 <div class="text-[10px] text-blue-600 font-bold mt-1.5 pt-1.5 ">Total Approved Site Liability</div>
             </div>
         </div>
@@ -239,7 +239,7 @@
                 </div>
             </div>
             <div>
-                <div class="text-xl font-mono font-black text-emerald-800 tracking-tight group-hover:text-emerald-700 transition-colors">₹{{ number_format((float) $totalPaid, 2) }}</div>
+                <div class="text-xl font-mono font-black text-emerald-800 tracking-tight group-hover:text-emerald-700 transition-colors"><span class="inline-block cursor-help" data-amt-words="{{ (float) $totalPaid }}">₹{{ number_format((float) $totalPaid, 2) }}</span></div>
                 <div class="text-[10px] text-emerald-600 font-bold mt-1.5 pt-1.5 ">Corporate Treasury Outflows</div>
             </div>
         </div>
@@ -253,7 +253,7 @@
                 </div>
             </div>
             <div>
-                <div class="text-xl font-mono font-black text-rose-800 tracking-tight group-hover:text-rose-700 transition-colors">₹{{ number_format((float) $totalBalance, 2) }}</div>
+                <div class="text-xl font-mono font-black text-rose-800 tracking-tight group-hover:text-rose-700 transition-colors"><span class="inline-block cursor-help" data-amt-words="{{ (float) $totalBalance }}">₹{{ number_format((float) $totalBalance, 2) }}</span></div>
                 <div class="text-[10px] text-rose-600 font-bold mt-1.5 pt-1.5 ">Outstanding Balance Remaining</div>
             </div>
         </div>
@@ -634,9 +634,13 @@
                     <span>EXPORT EXCEL</span>
                 </button>
                 <button type="button" @click.stop.prevent="exportToPdf()" 
-                        class="h-[36px] px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold rounded-xl transition-all shadow hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer active:scale-[0.98]"
-                        title="Export / Print Payment Release Register to PDF">
-                    <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                        class="h-[36px] px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold rounded-xl transition-all shadow hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer active:scale-[0.98]">
+                    <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                        <polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                        <rect x="3" y="11.5" width="18" height="7.5" rx="1.5" fill="currentColor"/>
+                        <text x="12" y="17" text-anchor="middle" font-size="5.8" font-weight="900" font-family="Arial, Helvetica, sans-serif" fill="#e11d48">PDF</text>
+                    </svg>
                     <span>EXPORT PDF</span>
                 </button>
             </div>
@@ -754,12 +758,12 @@
 
                                 <!-- Column 5: Net Approved (₹) -->
                                 <td class="px-3 py-3 text-left font-mono font-black text-[14px] text-blue-900 bg-blue-50/30 align-middle">
-                                    ₹{{ number_format($net, 2) }}
+                                    <span class="inline-block cursor-help" data-amt-words="{{ (float) $net }}">₹{{ number_format($net, 2) }}</span>
                                 </td>
 
                                 <!-- Column 6: Amount (₹) (Paid Amount) -->
                                 <td class="px-3 py-3 text-left font-mono font-bold text-[14px] text-emerald-700 align-middle">
-                                    <div>₹{{ number_format($paid, 2) }}</div>
+                                    <div><span class="inline-block cursor-help" data-amt-words="{{ (float) $paid }}">₹{{ number_format($paid, 2) }}</span></div>
                                     @if($paymentsCount > 0)
                                         <div class="text-[9px] text-[#7a681d] font-bold">{{ $paymentsCount }} Installment(s)</div>
                                     @endif
@@ -767,7 +771,7 @@
 
                                 <!-- Column 7: Balance Due (₹) -->
                                 <td class="px-3 py-3 text-left font-mono font-black text-[14px] align-middle {{ $isCleared ? 'text-slate-400' : 'text-rose-700' }}">
-                                    ₹{{ number_format($bal, 2) }}
+                                    <span class="inline-block cursor-help" data-amt-words="{{ (float) $bal }}">₹{{ number_format($bal, 2) }}</span>
                                 </td>
 
                                 <!-- Column 8: Status -->
@@ -840,7 +844,7 @@
                                                     <svg class="w-4 h-4 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
                                                     <span>PART-BY-PART PAYMENT DISBURSEMENT HISTORY — VOUCHER #{{ $expense->voucher_number }}</span>
                                                 </span>
-                                                <span class="text-[10.5px] font-bold text-slate-600">Total Outflow Disbursed: <strong class="text-emerald-700 font-mono font-black text-xs">₹{{ number_format($paid, 2) }}</strong></span>
+                                                <span class="text-[10.5px] font-bold text-slate-600">Total Outflow Disbursed: <strong class="text-emerald-700 font-mono font-black text-xs inline-block cursor-help" data-amt-words="{{ (float) $paid }}">₹{{ number_format($paid, 2) }}</strong></span>
                                             </div>
 
                                             <div class="overflow-x-auto">
@@ -885,7 +889,7 @@
                                                                     {{ $pay->remarks ?: '—' }}
                                                                 </td>
                                                                 <td class="px-3 py-2 text-right font-mono font-black text-emerald-800 bg-emerald-50/30">
-                                                                    ₹{{ number_format((float)$pay->paid_amount, 2) }}
+                                                                    <span class="inline-block cursor-help" data-amt-words="{{ (float) $pay->paid_amount }}">₹{{ number_format((float)$pay->paid_amount, 2) }}</span>
                                                                 </td>
                                                                 <td class="px-3 py-2 text-right">
                                                                     @if($pay->voucher_id)
@@ -975,10 +979,10 @@
                             <span class="text-[9px] font-extrabold uppercase tracking-wider text-slate-600">NET APPROVED</span>
                             <span class="text-[9px] font-mono text-slate-400" x-text="'GST: ' + (viewExpenseDetails?.gst_rate || 0) + '%'"></span>
                         </div>
-                        <span class="text-base sm:text-lg font-black font-mono text-blue-900 block leading-tight" x-text="'₹ ' + numberFormat(viewExpenseDetails?.net_amount || 0)">₹ 0.00</span>
+                        <span class="text-base sm:text-lg font-black font-mono text-blue-900 inline-block cursor-help leading-tight" :data-amt-words="Number(viewExpenseDetails?.net_amount || 0)" x-text="'₹ ' + numberFormat(viewExpenseDetails?.net_amount || 0)">₹ 0.00</span>
                         <div class="text-[9.5px] text-slate-500 font-medium mt-1 pt-1 border-t border-slate-100 flex justify-between">
-                            <span>Gross: <strong class="font-mono text-slate-700" x-text="'₹ ' + numberFormat(viewExpenseDetails?.gross_amount || 0)"></strong></span>
-                            <span>Tax: <strong class="font-mono text-slate-700" x-text="'₹ ' + numberFormat(viewExpenseDetails?.total_gst_amount || 0)"></strong></span>
+                            <span>Gross: <strong class="font-mono text-slate-700 inline-block cursor-help" :data-amt-words="Number(viewExpenseDetails?.gross_amount || 0)" x-text="'₹ ' + numberFormat(viewExpenseDetails?.gross_amount || 0)"></strong></span>
+                            <span>Tax: <strong class="font-mono text-slate-700 inline-block cursor-help" :data-amt-words="Number(viewExpenseDetails?.total_gst_amount || 0)" x-text="'₹ ' + numberFormat(viewExpenseDetails?.total_gst_amount || 0)"></strong></span>
                         </div>
                     </div>
 
@@ -988,7 +992,7 @@
                             <span class="text-[9px] font-extrabold uppercase tracking-wider text-slate-600">PAID / DISBURSED</span>
                             <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                         </div>
-                        <span class="text-base sm:text-lg font-black font-mono text-emerald-700 block leading-tight" x-text="'₹ ' + numberFormat(viewExpenseDetails?.paid_amount || 0)">₹ 0.00</span>
+                        <span class="text-base sm:text-lg font-black font-mono text-emerald-700 inline-block cursor-help leading-tight" :data-amt-words="Number(viewExpenseDetails?.paid_amount || 0)" x-text="'₹ ' + numberFormat(viewExpenseDetails?.paid_amount || 0)">₹ 0.00</span>
                         <div class="text-[9.5px] text-emerald-700 font-bold mt-1 pt-1 border-t border-slate-100" x-text="(viewExpenseDetails?.payments ? viewExpenseDetails.payments.length : 0) + ' Payment Installment(s)'"></div>
                     </div>
 
@@ -1000,8 +1004,9 @@
                                 <span class="text-[9px] font-bold text-emerald-600">CLEARED</span>
                             </template>
                         </div>
-                        <span class="text-base sm:text-lg font-black font-mono block leading-tight"
+                        <span class="text-base sm:text-lg font-black font-mono inline-block cursor-help leading-tight"
                               :class="viewExpenseDetails?.is_cleared ? 'text-slate-400' : 'text-rose-700'"
+                              :data-amt-words="Number(viewExpenseDetails?.balance_amount || 0)"
                               x-text="'₹ ' + numberFormat(viewExpenseDetails?.balance_amount || 0)">₹ 0.00</span>
                         <div class="text-[9.5px] font-semibold mt-1 pt-1 border-t border-slate-100"
                              :class="viewExpenseDetails?.is_cleared ? 'text-slate-400' : 'text-rose-600'"
@@ -1101,7 +1106,7 @@
 
     <!-- ── MODAL: STAGGERED DISBURSEMENT RELEASE (OPTIMIZED FOR LAPTOP & DESKTOP) ── -->
     <div x-show="disburseModalOpen" x-cloak class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-        <div class="bg-slate-900 rounded-2xl max-w-4xl w-full shadow-2xl overflow-hidden transform transition-all my-auto flex flex-col max-h-[92vh] border-0 ring-0 outline-none" @click.away="disburseModalOpen = false">
+        <div class="bg-slate-900 rounded-2xl max-w-4xl w-full shadow-2xl overflow-hidden my-auto flex flex-col max-h-[92vh] border-0 ring-0 outline-none" @click.away="disburseModalOpen = false">
             {{-- Dark Header --}}
             <div class="relative overflow-hidden bg-gradient-to-br from-slate-900 to-slate-800 px-6 py-3.5 flex-shrink-0 border-b border-amber-500/20">
                 <div class="absolute -top-10 -right-10 w-40 h-40 bg-[#a38c29]/20 rounded-full blur-3xl pointer-events-none"></div>
@@ -1119,7 +1124,7 @@
             <form :action="selectedExpense ? '{{ url('site-expenses') }}/' + selectedExpense.id + '/disburse' : '#'" method="POST" target="_blank" novalidate @submit="if(!validateDisburse()) { $event.preventDefault(); } else { disburseModalOpen = false; setTimeout(() => window.location.reload(), 1200); }" class="flex flex-col flex-1 overflow-hidden bg-white">
                 @csrf
 
-                <div class="p-5 space-y-3 overflow-y-auto flex-1">
+                <div class="p-5 space-y-3 overflow-y-auto flex-1" @scroll.passive="closeModalDropdowns()">
                     <!-- Summary Card -->
                     <div class="p-3 bg-slate-50 border border-slate-200/90 rounded-xl grid grid-cols-3 gap-3 text-center text-xs">
                         <div class="border-r border-slate-200/80 pr-2">
@@ -1128,11 +1133,11 @@
                         </div>
                         <div class="border-r border-slate-200/80 pr-2">
                             <span class="block text-[9.5px] font-bold text-slate-500 uppercase tracking-wider">NET APPROVED</span>
-                            <span class="text-xs font-mono font-extrabold text-blue-900 mt-0.5 block" x-text="selectedExpense ? '₹' + numberFormat(selectedExpense.net_amount) : ''"></span>
+                            <span class="text-xs font-mono font-extrabold text-blue-900 mt-0.5 inline-block cursor-help" :data-amt-words="Number(selectedExpense?.net_amount || 0)" x-text="selectedExpense ? '₹' + numberFormat(selectedExpense.net_amount) : ''"></span>
                         </div>
                         <div>
                             <span class="block text-[9.5px] font-bold text-rose-700 uppercase tracking-wider">OUTSTANDING BAL.</span>
-                            <span class="text-xs font-mono font-extrabold text-rose-700 mt-0.5 block" x-text="selectedExpense ? '₹' + numberFormat(selectedExpense.balance_amount) : ''"></span>
+                            <span class="text-xs font-mono font-extrabold text-rose-700 mt-0.5 inline-block cursor-help" :data-amt-words="Number(selectedExpense?.balance_amount || 0)" x-text="selectedExpense ? '₹' + numberFormat(selectedExpense.balance_amount) : ''"></span>
                         </div>
                         
                     </div>
@@ -1171,12 +1176,31 @@
                     </div>
 
                     <div class="grid grid-cols-2 gap-3.5">
-                        <div>
+                        <div class="relative" @click.outside="disburseSourceOpen = false">
                             <label class="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">PAYMENT SOURCE <span class="text-rose-500 font-bold">*</span></label>
-                            <select name="payment_source_type" x-model="sourceType" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-900 focus:ring-2 focus:ring-[#a38c29]/40 focus:border-[#a38c29] focus:outline-none transition-all">
-                                <option value="bank">Company Bank Account</option>
-                                <option value="loan">Project Bank Loan</option>
-                            </select>
+                            <input type="hidden" name="payment_source_type" :value="sourceType">
+                            <button type="button"
+                                    @click="bankOpen = false; disburseLoanOpen = false; disburseModeOpen = false; disburseSourceOpen = !disburseSourceOpen; if (disburseSourceOpen) { const trg = $el; $nextTick(() => { disburseSourcePopStyle = calcModalDropdownPos(trg, 150); }); }"
+                                    class="erp-dropdown-trigger"
+                                    :class="disburseSourceOpen ? 'active' : ''"
+                                    style="height: auto; padding: 0.5rem 0.75rem; line-height: 1rem; font-size: 0.75rem; background-color: #f6f5f4;">
+                                <span class="truncate font-bold text-slate-900" x-text="sourceType === 'loan' ? 'Project Bank Loan' : 'Company Bank Account'">Company Bank Account</span>
+                                <svg class="w-4 h-4 text-[#a38c29] transition-transform duration-200 shrink-0 ml-1.5" :class="disburseSourceOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                            </button>
+                            <div x-show="disburseSourceOpen" x-cloak :style="disburseSourcePopStyle" class="erp-dropdown-popover" style="display: none;">
+                                <div class="overflow-y-auto divide-y divide-slate-100">
+                                    <div @click="sourceType = 'bank'; disburseSourceOpen = false;"
+                                         class="erp-dropdown-option"
+                                         :class="sourceType === 'bank' ? 'selected' : ''">
+                                        <span>Company Bank Account</span>
+                                    </div>
+                                    <div @click="sourceType = 'loan'; disburseSourceOpen = false;"
+                                         class="erp-dropdown-option"
+                                         :class="sourceType === 'loan' ? 'selected' : ''">
+                                        <span>Project Bank Loan</span>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
 
                         <div x-show="sourceType === 'bank'" class="relative" @click.outside="bankOpen = false">
@@ -1230,7 +1254,7 @@
                                             </div>
                                             <div class="text-right font-mono shrink-0">
                                                 <div class="text-[8px] text-slate-400 uppercase font-sans">Current Balance</div>
-                                                <div class="font-bold text-slate-800 text-[11px]" x-text="'₹ ' + numberFormat(acc.current_balance || 0)"></div>
+                                                <div class="font-bold text-slate-800 text-[11px] inline-block cursor-help" :data-amt-words="Number(acc.current_balance || 0)" x-text="'₹ ' + numberFormat(acc.current_balance || 0)"></div>
                                             </div>
                                         </div>
                                     </template>
@@ -1241,36 +1265,64 @@
                             </div>
                         </div>
 
-                        <div x-show="sourceType === 'loan'" style="display: none;">
+                        <div x-show="sourceType === 'loan'" style="display: none;" class="relative" @click.outside="disburseLoanOpen = false">
                             <label class="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">SELECT PROJECT LOAN <span class="text-rose-500 font-bold">*</span></label>
-                            <select name="loan_id" x-model="selectedLoanId" :required="sourceType === 'loan'" 
-                                    class="w-full px-3 py-2 border rounded-xl text-xs font-bold text-slate-900 focus:outline-none transition-all"
-                                    :class="(hasAttemptedDisburseSubmit && sourceType === 'loan' && !selectedLoanId) ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/30' : 'bg-slate-50 border-slate-200 focus:ring-2 focus:ring-[#a38c29]/40 focus:border-[#a38c29]'">
-                                <option value="">Select Project Loan</option>
-                                @foreach($loans as $l)
-                                    <option value="{{ $l->id }}">
-                                        {{ $l->lender_name }} — Loan A/C: {{ $l->account_number }} (Outstanding: ₹{{ number_format((float)$l->outstanding_balance, 2) }})
-                                    </option>
-                                @endforeach
-                            </select>
+                            <input type="hidden" name="loan_id" :value="selectedLoanId">
+                            <button type="button"
+                                    @click="disburseSourceOpen = false; bankOpen = false; disburseModeOpen = false; disburseLoanOpen = !disburseLoanOpen; if (disburseLoanOpen) { const trg = $el; $nextTick(() => { disburseLoanPopStyle = calcModalDropdownPos(trg, 220); }); }"
+                                    class="erp-dropdown-trigger"
+                                    :class="disburseLoanOpen ? 'active' : ''"
+                                    :style="'height: auto; padding: 0.5rem 0.75rem; line-height: 1rem; font-size: 0.75rem; ' + ((hasAttemptedDisburseSubmit && sourceType === 'loan' && !selectedLoanId) ? 'background-color: rgba(255, 241, 242, 0.4); border-color: #f43f5e !important;' : 'background-color: #f6f5f4;')">
+                                <span class="truncate font-bold"
+                                      :class="selectedLoanId ? 'text-slate-900' : 'text-slate-400'"
+                                      x-text="getDisburseLoanLabel(selectedLoanId)">Select Project Loan</span>
+                                <svg class="w-4 h-4 text-[#a38c29] transition-transform duration-200 shrink-0 ml-1.5" :class="disburseLoanOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                            </button>
+                            <div x-show="disburseLoanOpen" x-cloak :style="disburseLoanPopStyle" class="erp-dropdown-popover" style="display: none;">
+                                <div class="overflow-y-auto divide-y divide-slate-100">
+                                    <div @click="selectedLoanId = ''; disburseLoanOpen = false;"
+                                         class="erp-dropdown-option"
+                                         :class="!selectedLoanId ? 'selected-all' : ''">
+                                        <span>Select Project Loan</span>
+                                    </div>
+                                    <template x-for="loan in modalLoansList" :key="loan.id">
+                                        <div @click="selectedLoanId = String(loan.id); disburseLoanOpen = false;"
+                                             class="erp-dropdown-option"
+                                             :class="String(selectedLoanId) === String(loan.id) ? 'selected' : ''">
+                                            <span class="truncate" x-text="loan.label"></span>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
                             <p x-show="hasAttemptedDisburseSubmit && sourceType === 'loan' && !selectedLoanId" class="mt-1 text-[10px] font-bold text-rose-600">The loan account field is required.</p>
                         </div>
                     </div>
 
                     <div class="grid grid-cols-2 gap-3.5">
-                        <div>
+                        <div class="relative" @click.outside="disburseModeOpen = false">
                             <label class="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">PAYMENT MODE <span class="text-rose-500 font-bold">*</span></label>
-                            <select name="payment_mode" x-model="disbursePaymentMode" required 
-                                    class="w-full px-3 py-2 border rounded-xl text-xs font-bold text-slate-900 focus:outline-none transition-all"
-                                    :class="(hasAttemptedDisburseSubmit && !disbursePaymentMode) ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/30' : 'bg-slate-50 border-slate-200 focus:ring-2 focus:ring-[#a38c29]/40 focus:border-[#a38c29]'">
-                                @foreach(($paymentModes ?? []) as $pm)
-                                    @php
-                                        $pmCode = is_object($pm) ? ($pm->code ?? $pm->name) : $pm;
-                                        $pmName = is_object($pm) ? ($pm->name ?? $pm->code) : $pm;
-                                    @endphp
-                                    <option value="{{ $pmCode }}">{{ $pmName }}</option>
-                                @endforeach
-                            </select>
+                            <input type="hidden" name="payment_mode" :value="disbursePaymentMode">
+                            <button type="button"
+                                    @click="disburseSourceOpen = false; bankOpen = false; disburseLoanOpen = false; disburseModeOpen = !disburseModeOpen; if (disburseModeOpen) { const trg = $el; $nextTick(() => { disburseModePopStyle = calcModalDropdownPos(trg, 210); }); }"
+                                    class="erp-dropdown-trigger"
+                                    :class="disburseModeOpen ? 'active' : ''"
+                                    :style="'height: auto; padding: 0.5rem 0.75rem; line-height: 1rem; font-size: 0.75rem; ' + ((hasAttemptedDisburseSubmit && !disbursePaymentMode) ? 'background-color: rgba(255, 241, 242, 0.4); border-color: #f43f5e !important;' : 'background-color: #f6f5f4;')">
+                                <span class="truncate font-bold"
+                                      :class="disbursePaymentMode ? 'text-slate-900' : 'text-slate-400'"
+                                      x-text="getDisburseModeLabel(disbursePaymentMode)">-- Select Mode --</span>
+                                <svg class="w-4 h-4 text-[#a38c29] transition-transform duration-200 shrink-0 ml-1.5" :class="disburseModeOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                            </button>
+                            <div x-show="disburseModeOpen" x-cloak :style="disburseModePopStyle" class="erp-dropdown-popover" style="display: none;">
+                                <div class="overflow-y-auto divide-y divide-slate-100">
+                                    <template x-for="pm in modalPaymentModesList" :key="pm.code">
+                                        <div @click="disbursePaymentMode = String(pm.code); disburseModeOpen = false;"
+                                             class="erp-dropdown-option"
+                                             :class="String(disbursePaymentMode) === String(pm.code) ? 'selected' : ''">
+                                            <span class="truncate" x-text="pm.name"></span>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
                             <p x-show="hasAttemptedDisburseSubmit && !disbursePaymentMode" class="mt-1 text-[10px] font-bold text-rose-600">The payment mode field is required.</p>
                         </div>
 
@@ -1297,7 +1349,7 @@
                                 </span>
                                 <span x-show="!isBankSufficient()" class="px-2.5 py-1 rounded-full text-[9.5px] font-black bg-rose-100 text-rose-800 border border-rose-300 inline-flex items-center gap-1 shadow-2xs">
                                     <svg class="w-3 h-3 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
-                                    <span>Insufficient Funds: ₹<span x-text="numberFormat(getShortfall())"></span>)</span>
+                                    <span class="inline-block cursor-help" :data-amt-words="Number(getShortfall() || 0)">Insufficient Funds: ₹<span x-text="numberFormat(getShortfall())"></span></span>
                                 </span>
                             </div>
                         </div>
@@ -1311,12 +1363,12 @@
                                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
                                     </div>
                                 </div>
-                                <div class="font-mono font-black text-slate-900 text-xl sm:text-2xl mt-0.5" x-text="'₹ ' + numberFormat(getBankBalance())"></div>
+                                <div class="font-mono font-black text-slate-900 text-xl sm:text-2xl mt-0.5"><span class="inline-block cursor-help" :data-amt-words="Number(getBankBalance() || 0)" x-text="'₹ ' + numberFormat(getBankBalance())"></span></div>
                                 
                                 <div class="mt-3 pt-2.5 border-t border-slate-100 space-y-2">
                                     <div class="flex items-center justify-between">
                                         <span class="text-xs font-bold text-slate-600">Post-Payment:</span>
-                                        <strong class="font-mono font-black text-base sm:text-lg" :class="getPostBankBalance() >= 0 ? 'text-emerald-700' : 'text-rose-600'" x-text="'₹ ' + numberFormat(getPostBankBalance())"></strong>
+                                        <strong class="font-mono font-black text-base sm:text-lg inline-block cursor-help" :class="getPostBankBalance() >= 0 ? 'text-emerald-700' : 'text-rose-600'" :data-amt-words="Number(getPostBankBalance() || 0)" x-text="'₹ ' + numberFormat(getPostBankBalance())"></strong>
                                     </div>
                                     <div class="flex items-center justify-between text-xs pt-1.5 border-t border-slate-50">
                                         <span class="text-slate-500 font-semibold">Bank:</span>
@@ -1333,12 +1385,12 @@
                                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                                     </div>
                                 </div>
-                                <div class="font-mono font-black text-xl sm:text-2xl mt-0.5" :class="getExpenseRemaining() == 0 ? 'text-emerald-700' : 'text-rose-700'" x-text="'₹ ' + numberFormat(getExpenseRemaining())"></div>
+                                <div class="font-mono font-black text-xl sm:text-2xl mt-0.5" :class="getExpenseRemaining() == 0 ? 'text-emerald-700' : 'text-rose-700'"><span class="inline-block cursor-help" :data-amt-words="Number(getExpenseRemaining() || 0)" x-text="'₹ ' + numberFormat(getExpenseRemaining())"></span></div>
                                 
                                 <div class="mt-3 pt-2.5 border-t border-slate-100 space-y-2">
                                     <div class="flex items-center justify-between">
                                         <span class="text-xs font-bold text-slate-600">Current Due:</span>
-                                        <span class="font-mono font-black text-base sm:text-lg text-slate-800" x-text="'₹ ' + numberFormat(selectedExpense ? selectedExpense.balance_amount : 0)"></span>
+                                        <span class="font-mono font-black text-base sm:text-lg text-slate-800 inline-block cursor-help" :data-amt-words="Number(selectedExpense?.balance_amount || 0)" x-text="'₹ ' + numberFormat(selectedExpense ? selectedExpense.balance_amount : 0)"></span>
                                     </div>
                                     <div class="flex items-center justify-between text-xs pt-1.5 border-t border-slate-50">
                                         <span class="text-slate-500 font-semibold">Voucher:</span>
@@ -1399,6 +1451,21 @@
 
 </div>
 
+@php
+    $prLoansForJs = ($loans ?? collect([]))->map(function ($l) {
+        return [
+            'id' => (string) $l->id,
+            'label' => $l->lender_name . ' — Loan A/C: ' . $l->account_number . ' (Outstanding: ₹' . number_format((float) $l->outstanding_balance, 2) . ')',
+        ];
+    })->values();
+
+    $prPaymentModesForJs = collect($paymentModes ?? [])->map(function ($pm) {
+        return [
+            'code' => (string) (is_object($pm) ? ($pm->code ?? $pm->name) : $pm),
+            'name' => (string) (is_object($pm) ? ($pm->name ?? $pm->code) : $pm),
+        ];
+    })->values();
+@endphp
 <script>
 function siteExpensePaymentRelease() {
     const projectNames = @json($projects->pluck('name', 'id'));
@@ -1422,6 +1489,37 @@ function siteExpensePaymentRelease() {
         _isPrintingPdf: false,
         bankOpen: false,
         bankSearch: '',
+        modalLoansList: {{ Js::from($prLoansForJs) }},
+        modalPaymentModesList: {{ Js::from($prPaymentModesForJs) }},
+        disburseSourceOpen: false,
+        disburseSourcePopStyle: '',
+        disburseLoanOpen: false,
+        disburseLoanPopStyle: '',
+        disburseModeOpen: false,
+        disburseModePopStyle: '',
+        calcModalDropdownPos(el, maxH = 220) {
+            if (!el) return '';
+            const rect = el.getBoundingClientRect();
+            const spaceBelow = Math.max(110, window.innerHeight - rect.bottom - 12);
+            const height = Math.min(maxH, spaceBelow);
+            return `position: fixed; top: ${rect.bottom + 4}px; left: ${rect.left}px; right: auto; width: ${rect.width}px; max-height: ${height}px; margin-top: 0; z-index: 100005;`;
+        },
+        closeModalDropdowns() {
+            this.disburseSourceOpen = false;
+            this.bankOpen = false;
+            this.disburseLoanOpen = false;
+            this.disburseModeOpen = false;
+        },
+        getDisburseLoanLabel(id) {
+            if (!id) return 'Select Project Loan';
+            const found = this.modalLoansList.find(l => String(l.id) === String(id));
+            return found ? found.label : 'Select Project Loan';
+        },
+        getDisburseModeLabel(code) {
+            if (!code) return '-- Select Mode --';
+            const found = this.modalPaymentModesList.find(m => String(m.code) === String(code));
+            return found ? found.name : String(code);
+        },
         
         filterVendorId: '{{ request('vendor_id', '') }}',
         filterProjectId: '{{ $selectedProjectId ?? "" }}',
@@ -1638,6 +1736,7 @@ function siteExpensePaymentRelease() {
         },
 
         openDisburseModal(expense) {
+            this.closeModalDropdowns();
             this.selectedExpense = expense;
             this.sourceType = expense.payment_source_type || 'bank';
             this.disbursePaidAmount = '';
@@ -1765,12 +1864,33 @@ function siteExpensePaymentRelease() {
         },
 
         exportToPdf() {
-            if (this._isPrintingPdf) return;
-            this._isPrintingPdf = true;
-            window.print();
-            setTimeout(() => {
-                this._isPrintingPdf = false;
-            }, 1200);
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = '{{ route('site-expenses.payment-release.export-pdf') }}';
+            form.target = '_blank';
+            form.style.display = 'none';
+
+            const addField = (name, value) => {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = name;
+                input.value = value ?? '';
+                form.appendChild(input);
+            };
+
+            addField('_token', document.getElementsByName('csrf-token')[0]?.getAttribute('content') || '{{ csrf_token() }}');
+            addField('project_id', this.filterProjectId || '');
+            if (this.filterFinancialYear && this.filterFinancialYear !== 'All') {
+                addField('financial_year', this.filterFinancialYear);
+            }
+            if (this.filterVendorId) addField('vendor_id', this.filterVendorId);
+            if (this.filterCategoryCode) addField('category_code', this.filterCategoryCode);
+            if (this.filterPaymentStatus) addField('payment_status', this.filterPaymentStatus);
+            if (this.searchQuery && this.searchQuery.trim()) addField('search', this.searchQuery.trim());
+
+            document.body.appendChild(form);
+            form.submit();
+            document.body.removeChild(form);
         },
 
         async exportToExcel() {
@@ -2134,14 +2254,11 @@ function siteExpensePaymentRelease() {
     };
 }
 
-let _globalSiteExpenseReleasePrintLock = false;
 window.exportSiteExpenseReleasePdf = function() {
-    if (_globalSiteExpenseReleasePrintLock) return;
-    _globalSiteExpenseReleasePrintLock = true;
-    window.print();
-    setTimeout(() => {
-        _globalSiteExpenseReleasePrintLock = false;
-    }, 1200);
+    const el = document.querySelector('[x-data]');
+    if (el && el._x_dataStack && el._x_dataStack[0] && typeof el._x_dataStack[0].exportToPdf === 'function') {
+        el._x_dataStack[0].exportToPdf();
+    }
 };
 
 window.exportSiteExpenseReleaseExcel = function() {
@@ -2151,4 +2268,5 @@ window.exportSiteExpenseReleaseExcel = function() {
     }
 };
 </script>
+@include('partials.amount-words-tooltip')
 @endsection

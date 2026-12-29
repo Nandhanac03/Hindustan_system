@@ -131,7 +131,7 @@
                 </div>
                 
                 <div class="relative z-10 mt-1">
-                    <span class="text-2xl font-black text-rose-600 font-mono tracking-tight block group-hover:text-rose-700 transition-colors duration-300" x-text="'₹' + numberFormat(getTotalBilledAmount())"></span>
+                    <span class="text-2xl font-black text-rose-600 font-mono tracking-tight block group-hover:text-rose-700 transition-colors duration-300"><span class="inline-block cursor-help" :data-amt-words="Number(getTotalBilledAmount() || 0)" x-text="'₹' + numberFormat(getTotalBilledAmount())"></span></span>
                     <p class="text-[10px] text-slate-400 mt-1.5 font-medium">Site Expenses Billed</p>
                 </div>
             </div>
@@ -436,7 +436,7 @@
                                 <td class="px-5 py-4 text-center">
                                     <div class="inline-flex flex-col items-center justify-center p-2 bg-slate-50 border border-slate-200/80 rounded-xl min-w-[90px]">
                                         <span class="text-[10px] font-black text-slate-900 font-mono" x-text="(vendor.site_expenses_count || 0) + ' Expenses'"></span>
-                                        <span class="text-[9px] font-mono font-bold text-slate-500" x-text="'₹' + numberFormat(vendor.total_billed || 0)"></span>
+                                        <span class="text-[9px] font-mono font-bold text-slate-500 inline-block cursor-help" :data-amt-words="Number(vendor.total_billed || 0)" x-text="'₹' + numberFormat(vendor.total_billed || 0)"></span>
                                     </div>
                                 </td>
 
@@ -517,7 +517,7 @@
                         <button type="button" @click="serverErrors = {}" class="text-rose-500 hover:text-rose-700 font-bold cursor-pointer">✕</button>
                     </div>
 
-                    <div class="p-5 sm:p-6 overflow-y-auto font-sans text-xs bg-slate-50/50 flex-1 space-y-4">
+                    <div class="p-5 sm:p-6 overflow-y-auto font-sans text-xs bg-slate-50/50 flex-1 space-y-4" @scroll.passive="modalStatusOpen = false">
                         
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                             
@@ -561,12 +561,31 @@
                                         <input type="email" name="email" x-model="form.email" placeholder="e.g. vendor@domain.com"
                                                class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:bg-white focus:ring-2 focus:ring-[#a38c29]/40 focus:border-[#a38c29] outline-none transition">
                                     </div>
-                                    <div>
+                                    <div class="relative" @click.outside="modalStatusOpen = false">
                                         <label class="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">Vendor Status</label>
-                                        <select name="is_active" x-model="form.is_active" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-900 focus:bg-white focus:ring-2 focus:ring-[#a38c29]/40 focus:border-[#a38c29] outline-none transition">
-                                            <option :value="1">Active</option>
-                                            <option :value="0">Inactive</option>
-                                        </select>
+                                        <input type="hidden" name="is_active" :value="form.is_active">
+                                        <button type="button"
+                                                @click="modalStatusOpen = !modalStatusOpen; if (modalStatusOpen) { const trg = $el; $nextTick(() => { modalStatusPopStyle = calcModalDropdownPos(trg, 140); }); }"
+                                                class="erp-dropdown-trigger"
+                                                :class="modalStatusOpen ? 'active' : ''"
+                                                style="height: auto; padding: 0.5rem 0.75rem; line-height: 1rem; font-size: 0.75rem; background-color: #f6f5f4;">
+                                            <span class="truncate font-bold text-slate-900" x-text="Number(form.is_active) === 1 ? 'Active' : 'Inactive'">Active</span>
+                                            <svg class="w-4 h-4 text-[#a38c29] transition-transform duration-200 shrink-0 ml-2" :class="modalStatusOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                        </button>
+                                        <div x-show="modalStatusOpen" x-cloak :style="modalStatusPopStyle" class="erp-dropdown-popover" style="display: none;">
+                                            <div class="overflow-y-auto divide-y divide-slate-100">
+                                                <div @click="form.is_active = 1; modalStatusOpen = false;"
+                                                     class="erp-dropdown-option"
+                                                     :class="Number(form.is_active) === 1 ? 'selected' : ''">
+                                                    <span>Active</span>
+                                                </div>
+                                                <div @click="form.is_active = 0; modalStatusOpen = false;"
+                                                     class="erp-dropdown-option"
+                                                     :class="Number(form.is_active) === 0 ? 'selected' : ''">
+                                                    <span>Inactive</span>
+                                                </div>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
 
@@ -785,7 +804,7 @@
                             </div>
                             <div>
                                 <p class="text-[10px] font-extrabold text-[#8a7522] uppercase tracking-wider mb-0.5">Total Expenses Billed</p>
-                                <p class="text-lg font-black text-slate-900 font-mono leading-tight" x-text="'₹ ' + numberFormat(viewVendor?.total_billed || 0)"></p>
+                                <p class="text-lg font-black text-slate-900 font-mono leading-tight"><span class="inline-block cursor-help" :data-amt-words="Number(viewVendor?.total_billed || 0)" x-text="'₹ ' + numberFormat(viewVendor?.total_billed || 0)"></span></p>
                             </div>
                         </div>
                         <div class="text-right">
@@ -838,6 +857,15 @@
                     if (this.gstStatus === 'with_gst') return 'With GSTIN Only';
                     if (this.gstStatus === 'without_gst') return 'Without GSTIN';
                     return 'All GST Status';
+                },
+                modalStatusOpen: false,
+                modalStatusPopStyle: '',
+                calcModalDropdownPos(el, maxH = 140) {
+                    if (!el) return '';
+                    const rect = el.getBoundingClientRect();
+                    const spaceBelow = Math.max(100, window.innerHeight - rect.bottom - 12);
+                    const height = Math.min(maxH, spaceBelow);
+                    return `position: fixed; top: ${rect.bottom + 4}px; left: ${rect.left}px; right: auto; width: ${rect.width}px; max-height: ${height}px; margin-top: 0; z-index: 100005;`;
                 },
 
                 form: {
@@ -1066,6 +1094,7 @@
                 },
 
                 openAddModalFunc() {
+                    this.modalStatusOpen = false;
                     this.hasAttemptedSubmit = false;
                     this.gstinTouched = false;
                     this.serverErrors = {};
@@ -1089,6 +1118,7 @@
                 },
 
                 openEditModalFunc(vendor) {
+                    this.modalStatusOpen = false;
                     this.hasAttemptedSubmit = false;
                     this.gstinTouched = false;
                     this.serverErrors = {};
@@ -1118,4 +1148,5 @@
             };
         }
     </script>
+    @include('partials.amount-words-tooltip')
 </x-erp-layout>
