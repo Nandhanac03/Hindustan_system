@@ -418,8 +418,8 @@
     </div>
 
     {{-- Customers Table Card --}}
-    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden flex flex-col">
-        <div class="overflow-x-auto">
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm flex flex-col">
+        <div class="overflow-x-auto rounded-t-2xl">
             <table id="customers-table" class="w-full text-xs text-left">
                 <thead class="erp-table-header text-white uppercase tracking-wider text-[10px] font-bold">
                     <tr class="erp-table-header border-b border-slate-700 text-center">
@@ -434,7 +434,7 @@
                     </tr>
                 </thead>
                 <tbody id="customers-tbody">
-                    <template x-for="customer in customers" :key="customer.id">
+                    <template x-for="customer in paginatedCustomers" :key="customer.id">
                         <tr class="table-row transition-colors text-center text-xs font-semibold text-slate-700">
                             <td class="px-3 py-3 border text-left">
                                 <div class="flex items-center gap-2.5">
@@ -533,7 +533,133 @@
                         <td colspan="8" class="px-6 py-10 text-center text-slate-400 italic">No customers match the query filters.</td>
                     </tr>
                 </tbody>
+
+                {{-- Table Grand Totals Footer (Live Updates via Alpine) --}}
+                <tfoot x-show="customers.length > 0" style="display: none;">
+                    <tr class="bg-slate-100/90 font-black text-slate-900 border-t-2 border-[#a38c29]">
+                        <td colspan="2" class="px-3 py-3 text-right uppercase tracking-wider text-[10.5px] text-slate-700 font-bold border-r border-slate-200/40">Grand Totals:</td>
+                        <td class="px-3 py-3 text-center whitespace-nowrap border-r border-slate-200/40">
+                            <span class="inline-flex items-center justify-center px-2.5 py-1 rounded-md bg-white border border-slate-200 text-slate-800 font-black text-[10px]" x-text="totalUnitsPurchased + ' Units'"></span>
+                        </td>
+                        <td class="px-3 py-3 text-right font-mono text-xs text-slate-900 whitespace-nowrap font-black border-r border-slate-200/40">
+                            <span class="inline-block cursor-help" :data-amt-words="totalSaleValue" x-text="'₹' + formatMoney(totalSaleValue)"></span>
+                        </td>
+                        <td class="px-3 py-3 text-right font-mono text-xs text-emerald-700 whitespace-nowrap font-black border-r border-slate-200/40">
+                            <div class="leading-tight">
+                                <span class="inline-block cursor-help" :data-amt-words="totalPaidAmount" x-text="'₹' + formatMoney(totalPaidAmount)"></span>
+                            </div>
+                            <template x-if="totalPendingAmount > 0">
+                                <div class="mt-1 text-[9px] font-extrabold text-amber-800">
+                                    ⏳ ₹<span x-text="formatMoney(totalPendingAmount)"></span> Pending
+                                </div>
+                            </template>
+                        </td>
+                        <td class="px-3 py-3 text-right font-mono text-xs whitespace-nowrap font-black border-r border-slate-200/40" :class="totalOutstandingBalance > 0 ? 'text-rose-700' : 'text-slate-600'">
+                            <span class="inline-block cursor-help" :data-amt-words="totalOutstandingBalance" x-text="'₹' + formatMoney(totalOutstandingBalance)"></span>
+                        </td>
+                        <td colspan="2" class="px-3 py-3"></td>
+                    </tr>
+                </tfoot>
             </table>
+        </div>
+
+        {{-- ── Table Pagination (Polished ERP DataTable Bar) ── --}}
+        <div class="px-5 py-3.5 border-t border-slate-200/80 bg-gradient-to-r from-slate-50/90 via-white to-amber-50/30 flex flex-wrap items-center justify-between gap-3 rounded-b-2xl" x-show="customers.length > 0" style="display: none;">
+            {{-- Left: Entries Info --}}
+            <div class="flex flex-wrap items-center gap-3">
+                <div class="inline-flex items-center px-3 py-1.5 rounded-xl bg-white border border-slate-200/90 shadow-2xs text-[11px] font-semibold text-slate-500">
+                    <span>
+                        Showing
+                        <span class="font-black text-slate-900 font-mono" x-text="customers.length > 0 ? ((currentPage - 1) * getEffectivePerPage() + 1) : 0"></span>
+                        –
+                        <span class="font-black text-slate-900 font-mono" x-text="Math.min(currentPage * getEffectivePerPage(), customers.length)"></span>
+                        of
+                        <span class="font-black text-[#8a7522] font-mono" x-text="customers.length"></span>
+                        customers
+                    </span>
+                </div>
+            </div>
+
+            {{-- Right: Rows-Per-Page Selector + Gold Pill Pagination Controls --}}
+            <div class="flex flex-wrap items-center gap-3">
+                <div class="relative flex items-center gap-2 text-[11px] font-bold text-slate-600" @click.outside="perPageDropdownOpen = false">
+                    <span class="text-[10px] uppercase tracking-wider text-slate-400 font-extrabold">Rows</span>
+                    <button type="button"
+                            @click="perPageDropdownOpen = !perPageDropdownOpen"
+                            aria-label="Rows per page"
+                            class="h-8 min-w-[82px] px-3 bg-white border rounded-xl text-xs font-extrabold text-slate-800 flex items-center justify-between gap-2 shadow-2xs transition cursor-pointer"
+                            :class="perPageDropdownOpen ? 'border-[#a38c29] ring-2 ring-[#a38c29]/15 text-[#8a7522]' : 'border-slate-200 hover:border-[#a38c29]/60'">
+                        <span class="font-mono" x-text="perPage === 'all' ? 'All' : perPage"></span>
+                        <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200 shrink-0" :class="perPageDropdownOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/>
+                        </svg>
+                    </button>
+
+                    <div x-show="perPageDropdownOpen"
+                         x-transition:enter="transition ease-out duration-150"
+                         x-transition:enter-start="opacity-0 translate-y-1 scale-95"
+                         x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                         x-transition:leave="transition ease-in duration-100"
+                         x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+                         x-transition:leave-end="opacity-0 translate-y-1 scale-95"
+                         style="display: none; bottom: calc(100% + 8px); right: 0;"
+                         class="absolute w-36 bg-white rounded-2xl border border-[#a38c29]/30 shadow-xl py-1.5 z-50">
+                        <div class="px-3 py-1 text-[9px] font-black uppercase tracking-widest text-slate-400 border-b border-slate-100 mb-1">
+                            Rows / Page
+                        </div>
+                        <template x-for="opt in [
+                            { value: 10, label: '10 rows' },
+                            { value: 25, label: '25 rows' },
+                            { value: 50, label: '50 rows' },
+                            { value: 100, label: '100 rows' },
+                            { value: 250, label: '250 rows' },
+                            { value: 'all', label: 'All rows' }
+                        ]" :key="String(opt.value)">
+                            <button type="button"
+                                    @click="perPage = opt.value; currentPage = 1; perPageDropdownOpen = false"
+                                    class="w-full px-3 py-2 text-left text-xs flex items-center justify-between transition cursor-pointer"
+                                    :class="String(perPage) === String(opt.value) ? 'bg-amber-50/90 text-[#8a7522] font-black' : 'text-slate-700 font-semibold hover:bg-slate-50'">
+                                <span x-text="opt.label"></span>
+                                <svg x-show="String(perPage) === String(opt.value)" class="w-3.5 h-3.5 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+                                </svg>
+                            </button>
+                        </template>
+                    </div>
+                </div>
+
+                <div class="inline-flex items-center gap-1 p-1 bg-white rounded-xl border border-slate-200/90 shadow-2xs">
+                    <button type="button" @click="if(currentPage > 1) currentPage--"
+                            :disabled="currentPage <= 1"
+                            class="h-7 px-2.5 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-amber-50/80 hover:text-[#8a7522] inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent cursor-pointer">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"/></svg>
+                        <span>Prev</span>
+                    </button>
+
+                    <div class="h-4 w-px bg-slate-200/80 mx-0.5"></div>
+
+                    {{-- Page Numbers --}}
+                    <template x-for="(p, idx) in getPageNumbers()" :key="'cpg-' + idx + '-' + p">
+                        <span>
+                            <span x-show="p === '...'" class="px-2 py-1 text-xs text-slate-400 font-bold select-none" x-text="p"></span>
+                            <button type="button" x-show="p !== '...'"
+                                    @click="currentPage = p"
+                                    x-text="p"
+                                    class="min-w-[28px] h-7 px-2 rounded-lg text-xs font-mono transition cursor-pointer"
+                                    :class="currentPage === p ? 'bg-gradient-to-r from-[#a38c29] to-[#8a7522] text-white font-black shadow-sm shadow-[#a38c29]/30' : 'text-slate-600 font-bold hover:bg-amber-50/80 hover:text-[#8a7522]'"></button>
+                        </span>
+                    </template>
+
+                    <div class="h-4 w-px bg-slate-200/80 mx-0.5"></div>
+
+                    <button type="button" @click="if(currentPage < getTotalPages()) currentPage++"
+                            :disabled="currentPage >= getTotalPages()"
+                            class="h-7 px-2.5 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-amber-50/80 hover:text-[#8a7522] inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent cursor-pointer">
+                        <span>Next</span>
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/></svg>
+                    </button>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -813,6 +939,9 @@ function customersApp() {
         allCustomerList: {{ Js::from($allCustomers ?? []) }},
         projectsList: {{ Js::from($projects ?? []) }},
         customers: [],
+        currentPage: 1,
+        perPage: 10,
+        perPageDropdownOpen: false,
         filters: {
             search: '',
             project_id: '{{ request('project_id', $defaultProjectId ?? '') }}',
@@ -871,6 +1000,7 @@ function customersApp() {
             .then(res => res.json())
             .then(data => {
                 this.customers = data.customers || [];
+                this.currentPage = 1;
             })
             .catch(err => {
                 console.error('Error fetching customers:', err);
@@ -883,7 +1013,81 @@ function customersApp() {
             this.filters.project_id = this.defaultProjectId || '';
             this.filters.customer_id = '';
             this.filters.status = '';
+            this.currentPage = 1;
             this.fetchCustomers();
+        },
+
+        get totalUnitsPurchased() {
+            return (this.customers || []).reduce((sum, c) => sum + (Number(c.sales_count) || 0), 0);
+        },
+
+        get totalSaleValue() {
+            return (this.customers || []).reduce((sum, c) => sum + (Number(c.total_purchase) || 0), 0);
+        },
+
+        get totalPaidAmount() {
+            return (this.customers || []).reduce((sum, c) => sum + (Number(c.total_paid) || 0), 0);
+        },
+
+        get totalPendingAmount() {
+            return (this.customers || []).reduce((sum, c) => sum + (Number(c.total_pending) || 0), 0);
+        },
+
+        get totalOutstandingBalance() {
+            return (this.customers || []).reduce((sum, c) => {
+                const bal = Math.max(0, (Number(c.total_purchase) || 0) - (Number(c.total_paid) || 0));
+                return sum + bal;
+            }, 0);
+        },
+
+        formatMoney(val) {
+            return Number(val || 0).toLocaleString('en-IN', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
+        },
+
+        getEffectivePerPage() {
+            if (this.perPage === 'all') {
+                return Math.max((this.customers || []).length, 1);
+            }
+            return Number(this.perPage) || 10;
+        },
+
+        getTotalPages() {
+            return Math.ceil((this.customers || []).length / this.getEffectivePerPage()) || 1;
+        },
+
+        get paginatedCustomers() {
+            const per = this.getEffectivePerPage();
+            const start = (this.currentPage - 1) * per;
+            return (this.customers || []).slice(start, start + per);
+        },
+
+        getPageNumbers() {
+            const totalPages = this.getTotalPages();
+            const current = this.currentPage;
+            const pages = [];
+            if (totalPages <= 7) {
+                for (let i = 1; i <= totalPages; i++) pages.push(i);
+            } else {
+                if (current <= 4) {
+                    for (let i = 1; i <= 5; i++) pages.push(i);
+                    pages.push('...');
+                    pages.push(totalPages);
+                } else if (current >= totalPages - 3) {
+                    pages.push(1);
+                    pages.push('...');
+                    for (let i = totalPages - 4; i <= totalPages; i++) pages.push(i);
+                } else {
+                    pages.push(1);
+                    pages.push('...');
+                    for (let i = current - 1; i <= current + 1; i++) pages.push(i);
+                    pages.push('...');
+                    pages.push(totalPages);
+                }
+            }
+            return pages;
         },
 
         async exportSingleCustomerStatement(customerId) {
