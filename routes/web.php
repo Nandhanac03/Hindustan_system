@@ -587,6 +587,12 @@ Route::middleware(['auth', 'system.active', 'module.permission'])->group(functio
     Route::post('/employees/{employee}/salary-revisions', [\App\Http\Controllers\EmployeeController::class, 'storeSalaryRevision'])->name('employees.salary-revisions.store');
     Route::post('/employees/{employee}/salary-revisions/{item}/delete', [\App\Http\Controllers\EmployeeController::class, 'destroySalaryRevision'])->name('employees.salary-revisions.destroy');
 
+    // Unit Assignment to Marketing Staff
+    Route::get('/marketing-unit-assignments', [\App\Http\Controllers\MarketingUnitAssignmentController::class, 'index'])->name('marketing-unit-assignments.index');
+    Route::post('/marketing-unit-assignments', [\App\Http\Controllers\MarketingUnitAssignmentController::class, 'store'])->name('marketing-unit-assignments.store');
+    Route::match(['put', 'post'], '/marketing-unit-assignments/{assignment}/update', [\App\Http\Controllers\MarketingUnitAssignmentController::class, 'update'])->name('marketing-unit-assignments.update');
+    Route::match(['post', 'delete'], '/marketing-unit-assignments/{assignment}/delete', [\App\Http\Controllers\MarketingUnitAssignmentController::class, 'destroy'])->name('marketing-unit-assignments.destroy');
+
     // Payroll Module (Financial Period, Leave Quota, Salary Head, Salary, Salary Report, Components)
     Route::prefix('payroll')->name('payroll.')->group(function () {
         Route::get('/financial-period', [\App\Http\Controllers\PayrollController::class, 'financialPeriodIndex'])->name('financial-period.index');
