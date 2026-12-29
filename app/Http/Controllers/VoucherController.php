@@ -24,8 +24,10 @@ use App\Models\Sale;
 use App\Models\PartnerAllocation;
 use App\Models\Unit;
 use App\Services\ChequeRealizationService;
+use App\Services\PdfExportService;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
  
@@ -1991,6 +1993,101 @@ class VoucherController extends Controller
         };
 
         return response()->stream($callback, 200, $headers);
+    }
+
+    public function exportContraPdf(Request $request, PdfExportService $pdf): Response
+    {
+        $rawPayload = (string) $request->input('payload', '{}');
+        $payload = json_decode($rawPayload, true);
+        if (!is_array($payload)) {
+            $payload = [];
+        }
+
+        $projectId = trim((string) ($payload['project_id'] ?? $request->input('project_id', '')));
+        $project = ($projectId !== '' && $projectId !== 'all')
+            ? Project::find($projectId)
+            : null;
+        $projectName = $project?->name ?? 'All Projects';
+
+        $rows = [];
+        if (isset($payload['rows']) && is_array($payload['rows'])) {
+            foreach ($payload['rows'] as $row) {
+                if (!is_array($row)) {
+                    continue;
+                }
+                $rows[] = [
+                    'voucher_number' => (string) ($row['voucher_number'] ?? '—'),
+                    'date' => (string) ($row['date'] ?? '—'),
+                    'from_account' => (string) ($row['from_account'] ?? '—'),
+                    'to_account' => (string) ($row['to_account'] ?? '—'),
+                    'reference_no' => (string) ($row['reference_no'] ?? '—'),
+                    'narration' => (string) ($row['narration'] ?? '—'),
+                    'amount' => (float) ($row['amount'] ?? 0),
+                ];
+            }
+        } else {
+            $user = Auth::user();
+            $systemId = $user?->system_id;
+            $query = Voucher::where('type', 'Contra')->with(['lines.account']);
+            if ($systemId) {
+                $query->where('system_id', $systemId);
+            }
+            if ($request->filled('bank')) {
+                $bankName = (string) $request->input('bank');
+                $query->whereHas('lines.account', function ($q) use ($bankName) {
+                    $q->where('name', 'like', '%' . $bankName . '%');
+                });
+            }
+            if ($request->filled('search')) {
+                $search = (string) $request->input('search');
+                $query->where(function ($q) use ($search) {
+                    $q->where('voucher_number', 'like', '%' . $search . '%')
+                        ->orWhere('reference_no', 'like', '%' . $search . '%')
+                        ->orWhere('narration', 'like', '%' . $search . '%');
+                });
+            }
+            $vouchers = $query->orderBy('id', 'desc')->get();
+            foreach ($vouchers as $v) {
+                $creditLine = $v->lines->firstWhere('credit', '>', 0);
+                $debitLine = $v->lines->firstWhere('debit', '>', 0);
+                $transferAmt = (float) ($debitLine?->debit ?? $creditLine?->credit ?? 0);
+                $rows[] = [
+                    'voucher_number' => (string) $v->voucher_number,
+                    'date' => $v->date ? \Carbon\Carbon::parse($v->date)->format('d-M-Y') : '—',
+                    'from_account' => (string) ($creditLine?->account?->name ?? '—'),
+                    'to_account' => (string) ($debitLine?->account?->name ?? '—'),
+                    'reference_no' => (string) ($v->reference_no ?? '—'),
+                    'narration' => (string) ($v->narration ?? '—'),
+                    'amount' => $transferAmt,
+                ];
+            }
+        }
+
+        $totalAmount = array_sum(array_map(fn (array $r): float => (float) ($r['amount'] ?? 0), $rows));
+        $slugPrefix = $project
+            ? trim((string) preg_replace('/[^A-Za-z0-9]+/', '_', trim($project->name)), '_')
+            : 'All_Projects';
+        $filename = ($slugPrefix ?: 'All_Projects') . '_Contra_Vouchers_Register_' . now('Asia/Kolkata')->format('Y-m-d') . '.pdf';
+
+        return $pdf->streamView(
+            'pdf.contra_register',
+            [
+                'rows' => $rows,
+                'totalAmount' => $totalAmount,
+                'project' => $project,
+                'projectName' => $projectName,
+                'reportTitle' => 'INTERNAL CONTRA TRANSFERS REGISTER',
+            ],
+            $filename,
+            [
+                'format' => 'A4-L',
+                'margin_left' => 7,
+                'margin_right' => 7,
+                'margin_top' => 34,
+                'margin_bottom' => 13,
+                'download' => $request->boolean('download'),
+            ]
+        );
     }
 
     public function createJournal()

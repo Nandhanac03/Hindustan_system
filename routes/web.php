@@ -675,6 +675,7 @@ Route::middleware(['auth', 'system.active', 'module.permission'])->group(functio
     Route::get('/vouchers/contra', [\App\Http\Controllers\VoucherController::class, 'createContra'])->name('vouchers.contra.create');
     Route::post('/vouchers/contra', [\App\Http\Controllers\VoucherController::class, 'storeContra'])->name('vouchers.contra.store');
     Route::get('/vouchers/contra/export-excel', [\App\Http\Controllers\VoucherController::class, 'exportContraExcel'])->name('vouchers.contra.export');
+    Route::match(['get', 'post'], '/vouchers/contra/export-pdf', [\App\Http\Controllers\VoucherController::class, 'exportContraPdf'])->name('vouchers.contra.export-pdf');
     Route::get('/vouchers/journal', [\App\Http\Controllers\VoucherController::class, 'createJournal'])->name('vouchers.journal.create');
     Route::post('/vouchers/journal', [\App\Http\Controllers\VoucherController::class, 'storeJournal'])->name('vouchers.journal.store');
     Route::get('/vouchers/sales-purchase', [\App\Http\Controllers\VoucherController::class, 'createSalesPurchase'])->name('vouchers.sales-purchase.create');

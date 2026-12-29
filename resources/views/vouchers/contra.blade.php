@@ -332,7 +332,7 @@
                                     </div>
                                     <div class="text-right font-mono shrink-0">
                                         <div class="text-[9px] text-slate-400 uppercase font-sans font-bold">Balance</div>
-                                        <div class="font-extrabold text-xs sm:text-sm" :class="acc.current_balance < 0 ? 'text-rose-600' : 'text-slate-800'" x-text="'₹ ' + numberFormat(acc.current_balance || 0)"></div>
+                                        <div :data-amt-words="acc.current_balance || 0" class="font-extrabold text-xs sm:text-sm cursor-help" :class="acc.current_balance < 0 ? 'text-rose-600' : 'text-slate-800'" x-text="'₹ ' + numberFormat(acc.current_balance || 0)"></div>
                                     </div>
                                 </div>
                             </template>
@@ -371,9 +371,14 @@
                         <svg class="w-4 h-4 text-white shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                         <span class="whitespace-nowrap">EXPORT EXCEL</span>
                     </button>
-                    <button type="button" @click="printTable()" 
+                    <button type="button" @click="exportPdf()" 
                             class="flex-1 sm:flex-none h-11 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-black rounded-xl transition-all shadow-sm hover:shadow-md flex items-center justify-center gap-1.5 uppercase tracking-wider cursor-pointer active:scale-[0.98] whitespace-nowrap">
-                        <svg class="w-4 h-4 text-white shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                        <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                            <polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                            <rect x="3" y="11.5" width="18" height="7.5" rx="1.5" fill="currentColor"/>
+                            <text x="12" y="17" text-anchor="middle" font-size="5.8" font-weight="900" font-family="Arial, Helvetica, sans-serif" fill="#e11d48">PDF</text>
+                        </svg>
                         <span class="whitespace-nowrap">EXPORT PDF</span>
                     </button>
                 </div>
@@ -418,7 +423,7 @@
                                 <td class="px-4 py-3.5 font-bold text-slate-900" x-text="item.from_account"></td>
                                 <td class="px-4 py-3.5 font-bold text-slate-900" x-text="item.to_account"></td>
                                 <td class="px-4 py-3.5 text-slate-600 font-semibold" x-text="item.reference_no || 'RTGS / UTR8821'"></td>
-                                <td class="px-4 py-3.5 text-right font-mono font-bold text-slate-900 text-sm" x-text="'₹ ' + formatCurrency(item.amount)"></td>
+                                <td :data-amt-words="item.amount || 0" class="px-4 py-3.5 text-right font-mono font-bold text-slate-900 text-sm cursor-help" x-text="'₹ ' + formatCurrency(item.amount)"></td>
                                 <td class="px-4 py-3.5 text-center print:hidden">
                                     <button type="button" @click="openSlipModal(item)" title="View Slip" class="w-8 h-8 rounded-xl bg-amber-50 hover:bg-[#a38c29] text-[#a38c29] hover:text-white border border-amber-200/80 transition flex items-center justify-center mx-auto shadow-2xs cursor-pointer group">
                                         <svg class="w-4 h-4 transition-transform group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -512,14 +517,39 @@
                         <span x-show="errors.date" x-cloak class="text-[10px] font-bold text-rose-500 block mt-1.5" x-text="errors.date"></span>
                     </div>
 
-                    <div>
+                    <div class="relative" @click.outside="txnTypeOpen = false">
                         <label class="block text-[10px] font-extrabold text-slate-600 uppercase tracking-widest mb-1.5">Transaction Type <span class="text-rose-500">*</span></label>
-                        <select name="transaction_type" x-model="transactionType" @change="onTransactionTypeChange()"
-                                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 focus:bg-white focus:ring-4 focus:ring-[#a38c29]/10 focus:border-[#a38c29] rounded-xl text-xs font-semibold text-slate-800 focus:outline-none transition shadow-2xs cursor-pointer">
-                            <option value="bank_to_bank">Bank to Bank Transfer</option>
-                            <option value="cash_withdrawal">Bank Cash Withdrawal (Petty Cash Refill)</option>
-                            <option value="cash_deposit">Cash Deposit (Cash Box → Bank Account)</option>
-                        </select>
+                        <input type="hidden" name="transaction_type" :value="transactionType">
+                        <button type="button"
+                                @click="txnTypeOpen = !txnTypeOpen"
+                                class="erp-dropdown-trigger"
+                                :class="txnTypeOpen ? 'active' : ''"
+                                style="height: 38px;">
+                            <span class="truncate text-xs font-semibold text-slate-800" x-text="getTransactionTypeLabel()"></span>
+                            <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200 shrink-0 ml-2" :class="txnTypeOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                            </svg>
+                        </button>
+
+                        <div x-show="txnTypeOpen" x-cloak
+                             x-transition:enter="transition ease-out duration-150"
+                             x-transition:enter-start="opacity-0 translate-y-1"
+                             x-transition:enter-end="opacity-100 translate-y-0"
+                             x-transition:leave="transition ease-in duration-100"
+                             x-transition:leave-start="opacity-100 translate-y-0"
+                             x-transition:leave-end="opacity-0 translate-y-1"
+                             class="erp-dropdown-popover"
+                             style="display: none;">
+                            <div class="overflow-y-auto divide-y divide-slate-100 max-h-56">
+                                <template x-for="opt in transactionTypeOptions" :key="opt.value">
+                                    <div @click="transactionType = opt.value; txnTypeOpen = false; onTransactionTypeChange()"
+                                         class="erp-dropdown-option"
+                                         :class="transactionType === opt.value ? 'selected' : ''">
+                                        <span class="truncate" x-text="opt.label"></span>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -555,7 +585,7 @@
                         <div class="mt-1.5 flex flex-col gap-0.5 text-[11px]" x-show="selectedFromAccount">
                             <div class="flex items-center justify-between">
                                 <span class="text-slate-500 font-medium">Selected Bank Balance:</span>
-                                <span class="font-extrabold font-mono text-xs" :class="selectedFromAccount?.current_balance < 0 ? 'text-rose-600' : 'text-slate-800'" x-text="'₹ ' + numberFormat(selectedFromAccount?.current_balance || 0)"></span>
+                                <span :data-amt-words="selectedFromAccount?.current_balance || 0" class="font-extrabold font-mono text-xs cursor-help" :class="selectedFromAccount?.current_balance < 0 ? 'text-rose-600' : 'text-slate-800'" x-text="'₹ ' + numberFormat(selectedFromAccount?.current_balance || 0)"></span>
                             </div>
                             <span class="text-[10px] text-[#8a7522] italic font-semibold text-right leading-tight" 
                                   x-text="numberToWords(selectedFromAccount?.current_balance || 0)"></span>
@@ -563,7 +593,14 @@
                         <span x-show="errors.credit_account_id" x-cloak class="text-[10px] font-bold text-rose-500 block mt-1" x-text="errors.credit_account_id"></span>
 
                         <!-- SEARCH DROPDOWN POPOVER -->
-                        <div x-show="fromBankOpen" x-transition class="absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-2xl z-50 overflow-hidden flex flex-col max-h-60" style="display: none;">
+                        <div x-show="fromBankOpen" x-cloak
+                             x-transition:enter="transition ease-out duration-150"
+                             x-transition:enter-start="opacity-0 translate-y-1"
+                             x-transition:enter-end="opacity-100 translate-y-0"
+                             x-transition:leave="transition ease-in duration-100"
+                             x-transition:leave-start="opacity-100 translate-y-0"
+                             x-transition:leave-end="opacity-0 translate-y-1"
+                             class="erp-dropdown-popover" style="display: none;">
                             <div class="p-2 border-b border-slate-100 bg-slate-50 sticky top-0 z-10">
                                 <div class="relative flex items-center">
                                     <input type="text" x-ref="fromBankSearchInput" x-model="fromBankSearch" placeholder="Search bank name, account no, branch..."
@@ -585,7 +622,7 @@
                                         </div>
                                         <div class="text-right font-mono shrink-0">
                                             <div class="text-[9px] text-slate-400 uppercase font-sans font-bold">Current Balance</div>
-                                            <div class="font-extrabold text-slate-800 text-xs sm:text-sm" :class="acc.current_balance < 0 ? 'text-rose-600' : 'text-slate-800'" x-text="'₹ ' + numberFormat(acc.current_balance || 0)"></div>
+                                            <div :data-amt-words="acc.current_balance || 0" class="font-extrabold text-slate-800 text-xs sm:text-sm cursor-help" :class="acc.current_balance < 0 ? 'text-rose-600' : 'text-slate-800'" x-text="'₹ ' + numberFormat(acc.current_balance || 0)"></div>
                                         </div>
                                     </div>
                                 </template>
@@ -626,7 +663,7 @@
                         <div class="mt-1.5 flex flex-col gap-0.5 text-[11px]" x-show="selectedToAccount">
                             <div class="flex items-center justify-between">
                                 <span class="text-slate-500 font-medium">Selected Bank Balance:</span>
-                                <span class="font-extrabold font-mono text-xs" :class="selectedToAccount?.current_balance < 0 ? 'text-rose-600' : 'text-slate-800'" x-text="'₹ ' + numberFormat(selectedToAccount?.current_balance || 0)"></span>
+                                <span :data-amt-words="selectedToAccount?.current_balance || 0" class="font-extrabold font-mono text-xs cursor-help" :class="selectedToAccount?.current_balance < 0 ? 'text-rose-600' : 'text-slate-800'" x-text="'₹ ' + numberFormat(selectedToAccount?.current_balance || 0)"></span>
                             </div>
                             <span class="text-[10px] text-[#8a7522] italic font-semibold text-right leading-tight" 
                                   x-text="numberToWords(selectedToAccount?.current_balance || 0)"></span>
@@ -634,7 +671,14 @@
                         <span x-show="errors.destination_account_id" x-cloak class="text-[10px] font-bold text-rose-500 block mt-1" x-text="errors.destination_account_id"></span>
 
                         <!-- SEARCH DROPDOWN POPOVER -->
-                        <div x-show="toBankOpen" x-transition class="absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-2xl z-50 overflow-hidden flex flex-col max-h-60" style="display: none;">
+                        <div x-show="toBankOpen" x-cloak
+                             x-transition:enter="transition ease-out duration-150"
+                             x-transition:enter-start="opacity-0 translate-y-1"
+                             x-transition:enter-end="opacity-100 translate-y-0"
+                             x-transition:leave="transition ease-in duration-100"
+                             x-transition:leave-start="opacity-100 translate-y-0"
+                             x-transition:leave-end="opacity-0 translate-y-1"
+                             class="erp-dropdown-popover" style="display: none;">
                             <div class="p-2 border-b border-slate-100 bg-slate-50 sticky top-0 z-10">
                                 <div class="relative flex items-center">
                                     <input type="text" x-ref="toBankSearchInput" x-model="toBankSearch" placeholder="Search bank name, account no, branch..."
@@ -656,7 +700,7 @@
                                         </div>
                                         <div class="text-right font-mono shrink-0">
                                             <div class="text-[9px] text-slate-400 uppercase font-sans font-bold">Current Balance</div>
-                                            <div class="font-extrabold text-slate-800 text-xs sm:text-sm" x-text="'₹ ' + numberFormat(acc.current_balance || 0)"></div>
+                                            <div :data-amt-words="acc.current_balance || 0" class="font-extrabold text-slate-800 text-xs sm:text-sm cursor-help" x-text="'₹ ' + numberFormat(acc.current_balance || 0)"></div>
                                         </div>
                                     </div>
                                 </template>
@@ -674,6 +718,7 @@
                         <label class="block text-[10px] font-extrabold uppercase tracking-widest mb-1.5" :class="errors.amount ? 'text-rose-500' : 'text-slate-600'">Transfer Amount (₹) <span class="text-rose-500">*</span></label>
                         <input type="number" name="amount" required min="1" step="1" placeholder="e.g. 25000"
                                x-model.number="form.amount" @input="delete errors.amount"
+                               :data-amt-words="form.amount || ''"
                                @keydown="if($event.key === '.' || $event.key === 'e' || $event.key === 'E' || $event.key === '-') $event.preventDefault()"
                                oninput="window.sanitizeAmountInput && window.sanitizeAmountInput(this)"
                                :class="errors.amount ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/20' : 'border-slate-200 focus:bg-white focus:ring-4 focus:ring-[#a38c29]/10 focus:border-[#a38c29] bg-slate-50'"
@@ -681,15 +726,47 @@
                         <span x-show="errors.amount" x-cloak class="text-[10px] font-bold text-rose-500 block mt-1.5" x-text="errors.amount"></span>
                     </div>
 
-                    <div>
-                        <label class="block text-[10px] font-extrabold text-slate-600 uppercase tracking-widest mb-1.5">Payment Mode <span class="text-rose-500">*</span></label>
-                        <select name="payment_mode" required x-model="form.payment_mode"
-                                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 focus:bg-white focus:ring-4 focus:ring-[#a38c29]/10 focus:border-[#a38c29] rounded-xl text-xs font-semibold text-slate-800 focus:outline-none transition shadow-2xs cursor-pointer">
-                            <option value="">— Select Payment Mode —</option>
-                            @foreach($paymentModes as $pm)
-                                <option value="{{ $pm->name }}">{{ $pm->name }}</option>
-                            @endforeach
-                        </select>
+                    <div class="relative" @click.outside="paymentModeOpen = false">
+                        <label class="block text-[10px] font-extrabold uppercase tracking-widest mb-1.5" :class="errors.payment_mode ? 'text-rose-500' : 'text-slate-600'">Payment Mode <span class="text-rose-500">*</span></label>
+                        <input type="hidden" name="payment_mode" :value="form.payment_mode">
+                        <button type="button"
+                                @click="paymentModeOpen = !paymentModeOpen"
+                                class="erp-dropdown-trigger"
+                                :class="paymentModeOpen ? 'active' : ''"
+                                :style="errors.payment_mode ? 'height: 38px; border-color: #f43f5e !important; background-color: rgba(255,241,242,0.4) !important;' : 'height: 38px;'">
+                            <span class="truncate text-xs font-semibold"
+                                  :class="form.payment_mode ? 'text-slate-800' : 'text-slate-400 font-normal'"
+                                  x-text="form.payment_mode || '— Select Payment Mode —'"></span>
+                            <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200 shrink-0 ml-2" :class="paymentModeOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                            </svg>
+                        </button>
+                        <span x-show="errors.payment_mode" x-cloak class="text-[10px] font-bold text-rose-500 block mt-1.5" x-text="errors.payment_mode"></span>
+
+                        <div x-show="paymentModeOpen" x-cloak
+                             x-transition:enter="transition ease-out duration-150"
+                             x-transition:enter-start="opacity-0 translate-y-1"
+                             x-transition:enter-end="opacity-100 translate-y-0"
+                             x-transition:leave="transition ease-in duration-100"
+                             x-transition:leave-start="opacity-100 translate-y-0"
+                             x-transition:leave-end="opacity-0 translate-y-1"
+                             class="erp-dropdown-popover"
+                             style="display: none;">
+                            <div class="overflow-y-auto divide-y divide-slate-100 max-h-56">
+                                <div @click="form.payment_mode = ''; paymentModeOpen = false"
+                                     class="erp-dropdown-option"
+                                     :class="!form.payment_mode ? 'selected-all' : ''">
+                                    <span>— Select Payment Mode —</span>
+                                </div>
+                                @foreach($paymentModes as $pm)
+                                    <div @click="form.payment_mode = {{ \Illuminate\Support\Js::from($pm->name) }}; delete errors.payment_mode; paymentModeOpen = false"
+                                         class="erp-dropdown-option"
+                                         :class="form.payment_mode === {{ \Illuminate\Support\Js::from($pm->name) }} ? 'selected' : ''">
+                                        <span class="truncate">{{ $pm->name }}</span>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -770,7 +847,7 @@
                     </div>
                     <div class="p-3.5 rounded-xl bg-white border border-slate-200/90 shadow-2xs space-y-1">
                         <span class="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider block">Transfer Amount</span>
-                        <div class="text-base font-mono font-black text-slate-900 tracking-tight" x-text="'₹ ' + formatCurrency(activeVoucher.amount || 0)">₹ 25,000</div>
+                        <div :data-amt-words="activeVoucher.amount || 0" class="text-base font-mono font-black text-slate-900 tracking-tight cursor-help" x-text="'₹ ' + formatCurrency(activeVoucher.amount || 0)">₹ 25,000</div>
                         <p class="text-[9.5px] text-slate-400 font-medium">Total fund movement</p>
                     </div>
                 </div>
@@ -806,7 +883,7 @@
                                         Destination (Received)
                                     </span>
                                 </td>
-                                <td class="px-4 py-3 text-right font-mono font-bold text-emerald-700 border-r border-slate-100 text-xs"
+                                <td :data-amt-words="activeVoucher.amount || 0" class="px-4 py-3 text-right font-mono font-bold text-emerald-700 border-r border-slate-100 text-xs cursor-help"
                                     x-text="activeVoucher.amount ? '₹ ' + formatCurrency(activeVoucher.amount) : '—'">
                                 </td>
                                 <td class="px-4 py-3 text-right font-mono text-slate-300 text-xs">—</td>
@@ -831,7 +908,7 @@
                                     </span>
                                 </td>
                                 <td class="px-4 py-3 text-right font-mono text-slate-300 border-r border-slate-100 text-xs">—</td>
-                                <td class="px-4 py-3 text-right font-mono font-bold text-rose-700 text-xs"
+                                <td :data-amt-words="activeVoucher.amount || 0" class="px-4 py-3 text-right font-mono font-bold text-rose-700 text-xs cursor-help"
                                     x-text="activeVoucher.amount ? '₹ ' + formatCurrency(activeVoucher.amount) : '—'">
                                 </td>
                             </tr>
@@ -847,10 +924,10 @@
                                         <span>Total:</span>
                                     </div>
                                 </td>
-                                <td class="px-4 py-2.5 text-right font-mono font-black text-slate-900 border-r border-slate-200 text-xs"
+                                <td :data-amt-words="activeVoucher.amount || 0" class="px-4 py-2.5 text-right font-mono font-black text-slate-900 border-r border-slate-200 text-xs cursor-help"
                                     x-text="activeVoucher.amount ? '₹ ' + formatCurrency(activeVoucher.amount) : '—'">
                                 </td>
-                                <td class="px-4 py-2.5 text-right font-mono font-black text-slate-900 text-xs"
+                                <td :data-amt-words="activeVoucher.amount || 0" class="px-4 py-2.5 text-right font-mono font-black text-slate-900 text-xs cursor-help"
                                     x-text="activeVoucher.amount ? '₹ ' + formatCurrency(activeVoucher.amount) : '—'">
                                 </td>
                             </tr>
@@ -991,6 +1068,13 @@ function contraVoucherWorkspace() {
         @endphp
         companyBankAccounts: {!! json_encode($formattedCompanyBanks) !!},
 
+        txnTypeOpen: false,
+        paymentModeOpen: false,
+        transactionTypeOptions: [
+            { value: 'bank_to_bank', label: 'Bank to Bank Transfer' },
+            { value: 'cash_withdrawal', label: 'Bank Cash Withdrawal (Petty Cash Refill)' },
+            { value: 'cash_deposit', label: 'Cash Deposit (Cash Box → Bank Account)' },
+        ],
         fromBankOpen: false,
         fromBankSearch: '',
         toBankOpen: false,
@@ -1000,6 +1084,11 @@ function contraVoucherWorkspace() {
         fromAccountBalance: 0,
         toAccountBalance: 0,
         projectName: '',
+
+        getTransactionTypeLabel() {
+            const found = this.transactionTypeOptions.find(o => o.value === this.transactionType);
+            return found ? found.label : 'Bank to Bank Transfer';
+        },
 
         get filteredFilterProjects() {
             const list = this.projectsList || [];
@@ -1055,6 +1144,10 @@ function contraVoucherWorkspace() {
 
         initBankDefaults() {
             // No default bank pre-selected — user must choose FROM and TO manually
+            this.txnTypeOpen = false;
+            this.paymentModeOpen = false;
+            this.fromBankOpen = false;
+            this.toBankOpen = false;
             this.selectedFromBankId = '';
             this.selectedToBankId = '';
             this.form.credit_account_id = '';
@@ -1198,6 +1291,7 @@ function contraVoucherWorkspace() {
             if (this.selectedFromAccount && Number(this.form.amount) > Number(this.selectedFromAccount.current_balance)) {
                 this.errors.amount = 'Transfer amount exceeds available balance in source account.';
             }
+            if (!this.form.payment_mode) this.errors.payment_mode = 'Please select a payment mode.';
             
             return Object.keys(this.errors).length === 0;
         },
@@ -1328,6 +1422,45 @@ function contraVoucherWorkspace() {
                     setTimeout(() => { this.isPrinting = false; }, 800);
                 }, 100);
             });
+        },
+
+        exportPdf() {
+            const payload = {
+                project_id: this.selectedProjectFilter || '',
+                bank: this.selectedBankFilter || '',
+                search: this.searchQuery || '',
+                rows: (this.filteredContras || []).map(v => ({
+                    voucher_number: v.voucher_number || '—',
+                    date: v.date || '—',
+                    from_account: v.from_account || '—',
+                    to_account: v.to_account || '—',
+                    reference_no: v.reference_no || '—',
+                    narration: v.narration || '—',
+                    amount: Number(v.amount || 0),
+                })),
+            };
+
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = '{{ route('vouchers.contra.export-pdf') }}';
+            form.target = '_blank';
+            form.style.display = 'none';
+
+            const tokenInput = document.createElement('input');
+            tokenInput.type = 'hidden';
+            tokenInput.name = '_token';
+            tokenInput.value = document.getElementsByName('csrf-token')[0]?.getAttribute('content') || '{{ csrf_token() }}';
+            form.appendChild(tokenInput);
+
+            const payloadInput = document.createElement('input');
+            payloadInput.type = 'hidden';
+            payloadInput.name = 'payload';
+            payloadInput.value = JSON.stringify(payload);
+            form.appendChild(payloadInput);
+
+            document.body.appendChild(form);
+            form.submit();
+            document.body.removeChild(form);
         },
 
         async exportExcel() {
@@ -1544,5 +1677,7 @@ function contraVoucherWorkspace() {
 </script>
 
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+
+@include('partials.amount-words-tooltip')
 
 </x-erp-layout>
