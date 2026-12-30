@@ -74,7 +74,7 @@
 
                 {{-- Register Modal --}}
                 <div x-show="open" 
-                     class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm"
+                     class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40"
                      style="display: none;">
                  <div @click.away="open = false" class="bg-white rounded-2xl shadow-2xl w-full max-w-md flex flex-col relative z-10 animate-fade-in-up">
                     <div class="relative overflow-hidden bg-gradient-to-br from-slate-900 to-slate-800 px-6 py-4 border-b border-primary-500/10 rounded-t-2xl shrink-0">
@@ -88,7 +88,7 @@
                     </div>
                     
                     <div class="p-6">
-                      <form action="{{ route('partners.store') }}" method="POST" class="space-y-4" x-data="{ errors: {}, name: '', submitPartner(e) { if(!this.name || !String(this.name).trim()){ e.preventDefault(); this.errors = { name: ['The partner name field is required.'] }; return false; } } }" @submit="submitPartner($event)" novalidate>
+                      <form action="{{ route('partners.store') }}" method="POST" class="space-y-4" x-data="{ errors: {}, name: '', regProjOpen: false, regProjId: '{{ $dashboardProject ? (string) $dashboardProject->id : (string) ($projects->first()?->id ?? '') }}', submitPartner(e) { if(!this.name || !String(this.name).trim()){ e.preventDefault(); this.errors = { name: ['The partner name field is required.'] }; return false; } } }" @submit="submitPartner($event)" novalidate>
                           @csrf
                           <div class="space-y-1.5">
                               <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wide block">Partner / Firm Name <span class="text-rose-500">*</span></label>
@@ -111,14 +111,49 @@
                               </div>
                           </div>
 
-                          <div class="space-y-1.5">
+                          <div class="space-y-1.5 relative" @click.outside="regProjOpen = false">
                               <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wide block">Assign to Project</label>
-                              <select name="project_id" class="w-full px-3 py-2.5 erp-select cursor-pointer">
-                                  <option value="">— No project assignment —</option>
-                                  @foreach($projects as $proj)
-                                      <option value="{{ $proj->id }}" {{ ($dashboardProject && $dashboardProject->id == $proj->id) ? 'selected' : ($loop->first && !$dashboardProject ? 'selected' : '') }}>{{ $proj->name }}</option>
-                                  @endforeach
-                              </select>
+                              <input type="hidden" name="project_id" :value="regProjId">
+                              <button type="button"
+                                      @click="regProjOpen = !regProjOpen"
+                                      class="erp-dropdown-trigger w-full"
+                                      :class="regProjOpen ? 'active' : ''">
+                                  <div class="flex items-center gap-2 truncate min-w-0 flex-1">
+                                      <svg class="w-4 h-4 text-[#a38c29] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                                      </svg>
+                                      <span class="truncate text-xs font-bold text-slate-800" x-text="getProjectLabel(regProjId, '— No project assignment —')"></span>
+                                  </div>
+                                  <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200 shrink-0 ml-2" :class="regProjOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                  </svg>
+                              </button>
+
+                              <div x-show="regProjOpen" x-cloak
+                                   x-transition:enter="transition ease-out duration-150"
+                                   x-transition:enter-start="opacity-0 translate-y-1"
+                                   x-transition:enter-end="opacity-100 translate-y-0"
+                                   x-transition:leave="transition ease-in duration-100"
+                                   x-transition:leave-start="opacity-100 translate-y-0"
+                                   x-transition:leave-end="opacity-0 translate-y-1"
+                                   class="erp-dropdown-popover w-full z-[70]"
+                                   style="display: none;">
+                                  <div class="overflow-y-auto divide-y divide-slate-100 max-h-52">
+                                      <div @click="regProjId = ''; regProjOpen = false"
+                                           class="erp-dropdown-option"
+                                           :class="!regProjId ? 'selected-all' : ''">
+                                          <span>— No project assignment —</span>
+                                      </div>
+                                      <template x-for="proj in projects" :key="'reg_p_' + proj.id">
+                                          <div @click="regProjId = String(proj.id); regProjOpen = false"
+                                               class="erp-dropdown-option"
+                                               :class="String(regProjId) === String(proj.id) ? 'selected' : ''">
+                                              <span class="truncate" x-text="proj.name"></span>
+                                              <span x-show="proj.is_active" class="text-[10px] text-emerald-600 font-bold shrink-0 ml-2">Active</span>
+                                          </div>
+                                      </template>
+                                  </div>
+                              </div>
                           </div>
 
                           <div class="space-y-1.5">
@@ -254,7 +289,7 @@
 
             {{-- Partner Modals (placed outside overflow-x-auto to prevent clipping) --}}
             @foreach($partners as $partner)
-                <div x-show="selectedPartner === {{ $partner->id }}" class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm transition-opacity text-left" style="display: none;">
+                <div x-show="selectedPartner === {{ $partner->id }}" class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 transition-opacity text-left" style="display: none;">
                     <div @click.away="selectedPartner = null" class="bg-white rounded-2xl shadow-2xl w-full max-w-lg text-left animate-fade-in-up flex flex-col">
                         <div class="relative overflow-hidden bg-gradient-to-br from-slate-900 to-slate-800 px-6 py-4 border-b border-primary-500/10 rounded-t-2xl shrink-0">
                             <div class="absolute -top-12 -right-12 w-48 h-48 bg-[#a38c29]/15 rounded-full blur-3xl pointer-events-none"></div>
@@ -349,7 +384,7 @@
                         </button>
                         
                         {{-- Settings Modal --}}
-                        <div x-show="shareModal" x-cloak class="fixed inset-0 z-[110] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm transition-opacity" style="display: none;">
+                        <div x-show="shareModal" x-cloak class="fixed inset-0 z-[110] flex items-center justify-center bg-slate-900/60 transition-opacity" style="display: none;">
                             <div @click.away="shareModal = false" class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl flex flex-col relative animate-fade-in-up" x-data="{
                                 total: 0,
                                 init() { this.calculateTotal(); },
@@ -547,53 +582,103 @@
                             </div>
                         </div>
 
-                        <div class="space-y-1.5">
+                        <div class="space-y-1.5 relative" @click.outside="modalProjectOpen = false">
                             <label class="block text-[10px] font-bold uppercase tracking-wider transition-colors" :class="modalErrors.project_id ? 'text-rose-600' : 'text-slate-700'">SELECT PROJECT <span class="text-rose-500">*</span></label>
-                            <div class="relative">
-                                <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none" :class="modalErrors.project_id ? 'text-rose-400' : 'text-slate-400'">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                            <input type="hidden" name="project_id" :value="modalData.project_id">
+                            <button type="button"
+                                    @click="modalProjectOpen = !modalProjectOpen; modalPartnerOpen = false; modalPaymentModeOpen = false; modalBankOpen = false"
+                                    class="erp-dropdown-trigger w-full"
+                                    :class="modalProjectOpen ? 'active' : ''"
+                                    :style="modalErrors.project_id ? 'height: 40px; border-color: #f43f5e !important; background-color: rgba(255,241,242,0.4) !important;' : 'height: 40px;'">
+                                <div class="flex items-center gap-2 truncate min-w-0 flex-1">
+                                    <svg class="w-4 h-4 text-[#a38c29] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                                    <span class="truncate text-xs font-bold"
+                                          :class="modalData.project_id ? 'text-slate-800' : 'text-slate-400 font-medium'"
+                                          x-text="getProjectLabel(modalData.project_id, '-- Choose Project --')"></span>
                                 </div>
-                                <select name="project_id" x-model="modalData.project_id" @change="delete modalErrors.project_id"
-                                        :class="modalErrors.project_id ? 'border-rose-400 ring-2 ring-rose-400/20 bg-rose-50/20 focus:border-rose-500 focus:ring-rose-500/20 text-rose-900' : 'border-slate-200 focus:border-[#a38c29] focus:ring-[#a38c29]/20 bg-slate-50 text-slate-800'"
-                                        class="w-full pl-10 pr-8 py-2.5 hover:bg-white focus:bg-white border rounded-xl text-xs font-bold cursor-pointer focus:outline-none transition-all shadow-xs appearance-none">
-                                    <option value="">-- Choose Project --</option>
-                                    @foreach($projects as $project)
-                                        <option value="{{ $project->id }}">{{ $project->name }}</option>
-                                    @endforeach
-                                </select>
-                                <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none" :class="modalErrors.project_id ? 'text-rose-400' : 'text-slate-400'">
-                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200 shrink-0 ml-2" :class="modalProjectOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                            </button>
+                            <span x-show="modalErrors.project_id" x-text="modalErrors.project_id" class="text-[10px] font-bold text-rose-600 mt-1 block"></span>
+
+                            <div x-show="modalProjectOpen" x-cloak
+                                 x-transition:enter="transition ease-out duration-150"
+                                 x-transition:enter-start="opacity-0 translate-y-1"
+                                 x-transition:enter-end="opacity-100 translate-y-0"
+                                 x-transition:leave="transition ease-in duration-100"
+                                 x-transition:leave-start="opacity-100 translate-y-0"
+                                 x-transition:leave-end="opacity-0 translate-y-1"
+                                 class="erp-dropdown-popover w-full z-[70]"
+                                 style="display: none;">
+                                <div class="overflow-y-auto divide-y divide-slate-100 max-h-52">
+                                    <div @click="modalData.project_id = ''; modalProjectOpen = false"
+                                         class="erp-dropdown-option"
+                                         :class="!modalData.project_id ? 'selected-all' : ''">
+                                        <span>-- Choose Project --</span>
+                                    </div>
+                                    <template x-for="proj in projects" :key="'payout_p_' + proj.id">
+                                        <div @click="modalData.project_id = String(proj.id); delete modalErrors.project_id; modalProjectOpen = false"
+                                             class="erp-dropdown-option"
+                                             :class="String(modalData.project_id) === String(proj.id) ? 'selected' : ''">
+                                            <span class="truncate" x-text="proj.name"></span>
+                                            <span x-show="proj.is_active" class="text-[10px] text-emerald-600 font-bold shrink-0 ml-2">Active</span>
+                                        </div>
+                                    </template>
                                 </div>
                             </div>
-                            <span x-show="modalErrors.project_id" x-text="modalErrors.project_id" class="text-[10px] font-bold text-rose-600 mt-1 block"></span>
                         </div>
                     </div>
 
                     {{-- 2. Payment Mode & Pay From Account (2 Columns) --}}
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div class="space-y-1.5">
+                        <div class="space-y-1.5 relative" @click.outside="modalPaymentModeOpen = false">
                             <label class="block text-[10px] font-bold uppercase tracking-wider transition-colors" :class="modalErrors.payment_mode ? 'text-rose-600' : 'text-slate-700'">PAYMENT MODE <span class="text-rose-500">*</span></label>
-                            <div class="relative">
-                                <select name="payment_mode" x-model="modalData.payment_mode" @change="delete modalErrors.payment_mode"
-                                        :class="modalErrors.payment_mode ? 'border-rose-400 ring-2 ring-rose-400/20 bg-rose-50/20 focus:border-rose-500 focus:ring-rose-500/20 text-rose-900' : 'border-slate-200 focus:border-[#a38c29] focus:ring-[#a38c29]/20 bg-slate-50 text-slate-800'"
-                                        class="w-full pl-3.5 pr-8 py-2.5 hover:bg-white focus:bg-white border rounded-xl text-xs font-bold cursor-pointer focus:outline-none transition-all shadow-xs appearance-none">
-                                    <option value="">-- Choose Payment Mode --</option>
+                            <input type="hidden" name="payment_mode" :value="modalData.payment_mode">
+                            <button type="button"
+                                    @click="modalPaymentModeOpen = !modalPaymentModeOpen; modalPartnerOpen = false; modalProjectOpen = false; modalBankOpen = false"
+                                    class="erp-dropdown-trigger w-full"
+                                    :class="modalPaymentModeOpen ? 'active' : ''"
+                                    :style="modalErrors.payment_mode ? 'height: 40px; border-color: #f43f5e !important; background-color: rgba(255,241,242,0.4) !important;' : 'height: 40px;'">
+                                <span class="truncate text-xs font-bold"
+                                      :class="modalData.payment_mode ? 'text-slate-800' : 'text-slate-400 font-medium'"
+                                      x-text="modalData.payment_mode || '-- Choose Payment Mode --'"></span>
+                                <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200 shrink-0 ml-2" :class="modalPaymentModeOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                            </button>
+                            <span x-show="modalErrors.payment_mode" x-text="modalErrors.payment_mode" class="text-[10px] font-bold text-rose-600 mt-1 block"></span>
+
+                            <div x-show="modalPaymentModeOpen" x-cloak
+                                 x-transition:enter="transition ease-out duration-150"
+                                 x-transition:enter-start="opacity-0 translate-y-1"
+                                 x-transition:enter-end="opacity-100 translate-y-0"
+                                 x-transition:leave="transition ease-in duration-100"
+                                 x-transition:leave-start="opacity-100 translate-y-0"
+                                 x-transition:leave-end="opacity-0 translate-y-1"
+                                 class="erp-dropdown-popover w-full z-[70]"
+                                 style="display: none;">
+                                <div class="overflow-y-auto divide-y divide-slate-100 max-h-52">
+                                    <div @click="modalData.payment_mode = ''; modalPaymentModeOpen = false"
+                                         class="erp-dropdown-option"
+                                         :class="!modalData.payment_mode ? 'selected-all' : ''">
+                                        <span>-- Choose Payment Mode --</span>
+                                    </div>
                                     @if(isset($paymentModes) && count($paymentModes) > 0)
                                         @foreach($paymentModes as $pm)
-                                            <option value="{{ $pm->name }}">{{ $pm->name }}</option>
+                                            <div @click="modalData.payment_mode = {{ \Illuminate\Support\Js::from($pm->name) }}; delete modalErrors.payment_mode; modalPaymentModeOpen = false"
+                                                 class="erp-dropdown-option"
+                                                 :class="modalData.payment_mode === {{ \Illuminate\Support\Js::from($pm->name) }} ? 'selected' : ''">
+                                                <span class="truncate">{{ $pm->name }}</span>
+                                            </div>
                                         @endforeach
                                     @else
-                                        <option value="Cash">Cash</option>
-                                        <option value="Cheque">Cheque</option>
-                                        <option value="Bank Transfer (NEFT / RTGS / IMPS)">Bank Transfer (NEFT / RTGS / IMPS)</option>
-                                        <option value="UPI / Online Payment">UPI / Online Payment</option>
+                                        @foreach(['Cash', 'Cheque', 'Bank Transfer (NEFT / RTGS / IMPS)', 'UPI / Online Payment'] as $pmName)
+                                            <div @click="modalData.payment_mode = {{ \Illuminate\Support\Js::from($pmName) }}; delete modalErrors.payment_mode; modalPaymentModeOpen = false"
+                                                 class="erp-dropdown-option"
+                                                 :class="modalData.payment_mode === {{ \Illuminate\Support\Js::from($pmName) }} ? 'selected' : ''">
+                                                <span class="truncate">{{ $pmName }}</span>
+                                            </div>
+                                        @endforeach
                                     @endif
-                                </select>
-                                <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none" :class="modalErrors.payment_mode ? 'text-rose-400' : 'text-slate-400'">
-                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                                 </div>
                             </div>
-                            <span x-show="modalErrors.payment_mode" x-text="modalErrors.payment_mode" class="text-[10px] font-bold text-rose-600 mt-1 block"></span>
                         </div>
 
                         <div class="space-y-1.5 relative" @click.outside="modalBankOpen = false">
@@ -880,7 +965,7 @@
                      x-transition:enter="ease-out duration-200" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
                      x-transition:leave="ease-in duration-150" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
                      @click="editProjectModal = false"
-                     class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm"></div>
+                     class="absolute inset-0 bg-slate-900/60"></div>
 
                 {{-- Modal panel --}}
                 <div x-show="editProjectModal"
@@ -1008,16 +1093,39 @@
                                                class="w-full px-3 py-2 bg-slate-50 border border-slate-250 focus:bg-white focus:ring-4 focus:ring-[#a38c29]/10 focus:border-[#a38c29] rounded-xl text-xs text-slate-800 font-semibold focus:outline-none transition shadow-sm cursor-pointer" />
                                     </div>
 
-                                    <div class="space-y-1.5">
-                                        <label for="edit_status_partner" class="text-[10px] font-bold text-slate-455 uppercase tracking-widest block">Project Status</label>
-                                        <select id="edit_status_partner" 
-                                                name="status" 
-                                                required 
-                                                class="w-full px-3 py-2 bg-slate-50 border border-slate-250 focus:bg-white focus:ring-4 focus:ring-[#a38c29]/10 focus:border-[#a38c29] rounded-xl text-xs text-slate-750 cursor-pointer focus:outline-none transition-all shadow-sm font-semibold">
-                                            @foreach(['planning' => 'Planning', 'ongoing' => 'Ongoing', 'completed' => 'Completed', 'on_hold' => 'On Hold'] as $value => $label)
-                                                <option value="{{ $value }}" @selected(old('status', $dashboardProject->status) == $value)>{{ $label }}</option>
-                                            @endforeach
-                                        </select>
+                                    <div class="space-y-1.5 relative" x-data="{ projStatusOpen: false, projStatus: '{{ old('status', $dashboardProject->status) }}', statusMap: { planning: 'Planning', ongoing: 'Ongoing', completed: 'Completed', on_hold: 'On Hold' } }" @click.outside="projStatusOpen = false">
+                                        <label class="text-[10px] font-bold text-slate-455 uppercase tracking-widest block">Project Status</label>
+                                        <input type="hidden" name="status" :value="projStatus">
+                                        <button type="button"
+                                                @click="projStatusOpen = !projStatusOpen"
+                                                class="erp-dropdown-trigger w-full"
+                                                :class="projStatusOpen ? 'active' : ''"
+                                                style="height: 36px;">
+                                            <span class="truncate text-xs font-semibold text-slate-800" x-text="statusMap[projStatus] || 'Planning'"></span>
+                                            <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200 shrink-0 ml-2" :class="projStatusOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                            </svg>
+                                        </button>
+
+                                        <div x-show="projStatusOpen" x-cloak
+                                             x-transition:enter="transition ease-out duration-150"
+                                             x-transition:enter-start="opacity-0 translate-y-1"
+                                             x-transition:enter-end="opacity-100 translate-y-0"
+                                             x-transition:leave="transition ease-in duration-100"
+                                             x-transition:leave-start="opacity-100 translate-y-0"
+                                             x-transition:leave-end="opacity-0 translate-y-1"
+                                             class="erp-dropdown-popover w-full z-[80]"
+                                             style="display: none;">
+                                            <div class="overflow-y-auto divide-y divide-slate-100 max-h-48">
+                                                <template x-for="[val, label] in Object.entries(statusMap)" :key="'partner_proj_st_' + val">
+                                                    <div @click="projStatus = val; projStatusOpen = false"
+                                                         class="erp-dropdown-option"
+                                                         :class="projStatus === val ? 'selected' : ''">
+                                                        <span x-text="label"></span>
+                                                    </div>
+                                                </template>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
 
@@ -1533,7 +1641,7 @@
                          x-transition:leave-start="opacity-100"
                          x-transition:leave-end="opacity-0"
                          @click="panelOpen = false" 
-                         class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity"></div>
+                         class="absolute inset-0 bg-slate-900/60 transition-opacity"></div>
 
                     <div class="pointer-events-none fixed inset-y-0 right-0 flex max-w-full pl-10">
                         <div x-show="panelOpen" 
@@ -1888,6 +1996,8 @@
                 showPayoutModal: false,
                 modalPartnerOpen: false,
                 modalPartnerSearch: '',
+                modalProjectOpen: false,
+                modalPaymentModeOpen: false,
                 modalBankOpen: false,
                 modalBankSearch: '',
                 modalErrors: {},
@@ -1915,6 +2025,12 @@
                         const pId = urlParams.get('partner_id') || '';
                         this.openPayoutModal(pId);
                     }
+                },
+
+                getProjectLabel(id, fallback = '-- Choose Project --') {
+                    if (!id) return fallback;
+                    const found = (this.projects || []).find(p => String(p.id) === String(id));
+                    return found ? found.name : fallback;
                 },
 
                 get filteredModalPartners() {
@@ -2020,6 +2136,8 @@
                     this.modalErrors = {};
                     this.modalPartnerOpen = false;
                     this.modalPartnerSearch = '';
+                    this.modalProjectOpen = false;
+                    this.modalPaymentModeOpen = false;
                     this.modalBankOpen = false;
                     this.modalBankSearch = '';
                     this.modalData.partner_id = partnerId ? String(partnerId) : '';

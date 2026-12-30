@@ -6,7 +6,18 @@
         editModalOpen: {{ $errors->any() && old('_method') === 'PUT' ? 'true' : 'false' }}, 
         createModalOpen: {{ request()->query('open_create') || ($errors->any() && old('_method') !== 'PUT') ? 'true' : 'false' }},
         deleteModalOpen: false,
+        editStatusOpen: false,
         deleteTarget: { id: null, name: '', url: '' },
+        statusOptions: [
+            { value: 'planning', label: 'Planning' },
+            { value: 'ongoing', label: 'Ongoing' },
+            { value: 'completed', label: 'Completed' },
+            { value: 'on_hold', label: 'On Hold' }
+        ],
+        getStatusLabel(val) {
+            const found = this.statusOptions.find(o => o.value === val);
+            return found ? found.label : 'Planning';
+        },
         editProject: {
             id: '{{ old('id') }}',
             name: '{{ old('name') }}',
@@ -29,6 +40,7 @@
             if (this.editProject.expected_completion_date) {
                 this.editProject.expected_completion_date = this.editProject.expected_completion_date.substring(0, 10);
             }
+            this.editStatusOpen = false;
             this.editModalOpen = true;
             this.$nextTick(() => {
                 if (window['ckEditor_ck_edit_project_description']) {
@@ -356,18 +368,39 @@
                                            class="w-full px-3 py-2 bg-slate-50 border border-slate-250 focus:bg-white focus:ring-4 focus:ring-[#a38c29]/10 focus:border-[#a38c29] rounded-xl text-xs text-slate-800 font-semibold focus:outline-none transition shadow-sm cursor-pointer" />
                                 </div>
 
-                                <div class="space-y-1.5">
-                                    <label for="edit_status" class="text-[10px] font-bold text-slate-450 uppercase tracking-widest block">Project Status</label>
-                                    <select id="edit_status" 
-                                            name="status" 
-                                            x-model="editProject.status"
-                                            required 
-                                            class="w-full px-3 py-2 bg-slate-50 border border-slate-250 focus:bg-white focus:ring-4 focus:ring-[#a38c29]/10 focus:border-[#a38c29] rounded-xl text-xs text-slate-700 cursor-pointer focus:outline-none transition-all shadow-sm font-semibold">
-                                        <option value="planning">Planning</option>
-                                        <option value="ongoing">Ongoing</option>
-                                        <option value="completed">Completed</option>
-                                        <option value="on_hold">On Hold</option>
-                                    </select>
+                                <div class="space-y-1.5 relative" @click.outside="editStatusOpen = false">
+                                    <label class="text-[10px] font-bold text-slate-450 uppercase tracking-widest block">Project Status</label>
+                                    <input type="hidden" name="status" :value="editProject.status">
+                                    <button type="button"
+                                            @click="editStatusOpen = !editStatusOpen"
+                                            class="erp-dropdown-trigger w-full"
+                                            :class="editStatusOpen ? 'active' : ''"
+                                            style="height: 36px;">
+                                        <span class="truncate text-xs font-semibold text-slate-800" x-text="getStatusLabel(editProject.status)"></span>
+                                        <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200 shrink-0 ml-2" :class="editStatusOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                        </svg>
+                                    </button>
+
+                                    <div x-show="editStatusOpen" x-cloak
+                                         x-transition:enter="transition ease-out duration-150"
+                                         x-transition:enter-start="opacity-0 translate-y-1"
+                                         x-transition:enter-end="opacity-100 translate-y-0"
+                                         x-transition:leave="transition ease-in duration-100"
+                                         x-transition:leave-start="opacity-100 translate-y-0"
+                                         x-transition:leave-end="opacity-0 translate-y-1"
+                                         class="erp-dropdown-popover w-full z-[80]"
+                                         style="display: none;">
+                                        <div class="overflow-y-auto divide-y divide-slate-100 max-h-48">
+                                            <template x-for="opt in statusOptions" :key="'edit_st_' + opt.value">
+                                                <div @click="editProject.status = opt.value; editStatusOpen = false"
+                                                     class="erp-dropdown-option"
+                                                     :class="editProject.status === opt.value ? 'selected' : ''">
+                                                    <span x-text="opt.label"></span>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
 
@@ -426,7 +459,7 @@
                     </div>
                 </div>
 
-                <form method="POST" action="{{ route('projects.store') }}" enctype="multipart/form-data" x-data="{ createName: '{{ old('name') }}', createTotalFloors: '{{ old('total_floors', 0) }}', createLocation: '{{ old('location') }}', createCity: '{{ old('city') }}', createState: '{{ old('state_or_emirate') }}', createCountry: '{{ old('country') }}', createStatus: '{{ old('status', 'planning') }}', errors: {}, submitCreate(e) { let errs = {}; if(!this.createName || !String(this.createName).trim()) errs.name = ['The project name field is required.']; if(!this.createLocation || !String(this.createLocation).trim()) errs.location = ['The address / location field is required.']; if(!this.createCity || !String(this.createCity).trim()) errs.city = ['The city field is required.']; if(!this.createState || !String(this.createState).trim()) errs.state_or_emirate = ['The state / emirate field is required.']; if(!this.createStatus) errs.status = ['The status field is required.']; if(Object.keys(errs).length > 0) { e.preventDefault(); this.errors = errs; return false; } } }" @submit="submitCreate($event)" novalidate>
+                <form method="POST" action="{{ route('projects.store') }}" enctype="multipart/form-data" x-data="{ createName: '{{ old('name') }}', createTotalFloors: '{{ old('total_floors', 0) }}', createLocation: '{{ old('location') }}', createCity: '{{ old('city') }}', createState: '{{ old('state_or_emirate') }}', createCountry: '{{ old('country') }}', createStatus: '{{ old('status', 'planning') }}', createStatusOpen: false, errors: {}, submitCreate(e) { let errs = {}; if(!this.createName || !String(this.createName).trim()) errs.name = ['The project name field is required.']; if(!this.createLocation || !String(this.createLocation).trim()) errs.location = ['The address / location field is required.']; if(!this.createCity || !String(this.createCity).trim()) errs.city = ['The city field is required.']; if(!this.createState || !String(this.createState).trim()) errs.state_or_emirate = ['The state / emirate field is required.']; if(!this.createStatus) errs.status = ['The status field is required.']; if(Object.keys(errs).length > 0) { e.preventDefault(); this.errors = errs; return false; } } }" @submit="submitCreate($event)" novalidate>
                     @csrf
                     
                     <div class="p-6 space-y-4 max-h-[70vh] overflow-y-auto font-sans text-xs bg-slate-50/50">
@@ -535,17 +568,40 @@
                                            class="w-full px-3 py-2 bg-slate-50 border border-slate-250 focus:bg-white focus:ring-4 focus:ring-[#a38c29]/10 focus:border-[#a38c29] rounded-xl text-xs text-slate-800 font-semibold focus:outline-none transition shadow-sm cursor-pointer" />
                                 </div>
 
-                                <div class="space-y-1.5">
-                                    <label for="create_status" class="inline-flex items-center gap-1 text-[10px] font-bold text-slate-455 uppercase tracking-widest">Project Status <span class="text-red-500 font-extrabold text-xs">*</span></label>
-                                    <select id="create_status" 
-                                            name="status" 
-                                            required 
-                                            class="w-full px-3 py-2 bg-slate-50 border border-slate-250 focus:bg-white focus:ring-4 focus:ring-[#a38c29]/10 focus:border-[#a38c29] rounded-xl text-xs text-slate-700 cursor-pointer focus:outline-none transition-all shadow-sm font-semibold">
-                                        <option value="planning" {{ old('status', 'planning') === 'planning' ? 'selected' : '' }}>Planning</option>
-                                        <option value="ongoing" {{ old('status') === 'ongoing' ? 'selected' : '' }}>Ongoing</option>
-                                        <option value="completed" {{ old('status') === 'completed' ? 'selected' : '' }}>Completed</option>
-                                        <option value="on_hold" {{ old('status') === 'on_hold' ? 'selected' : '' }}>On Hold</option>
-                                    </select>
+                                <div class="space-y-1.5 relative" @click.outside="createStatusOpen = false">
+                                    <label class="inline-flex items-center gap-1 text-[10px] font-bold text-slate-455 uppercase tracking-widest">Project Status <span class="text-red-500 font-extrabold text-xs">*</span></label>
+                                    <input type="hidden" name="status" :value="createStatus">
+                                    <button type="button"
+                                            @click="createStatusOpen = !createStatusOpen"
+                                            class="erp-dropdown-trigger w-full"
+                                            :class="createStatusOpen ? 'active' : ''"
+                                            :style="errors.status ? 'height: 36px; border-color: #f43f5e !important; background-color: rgba(255,241,242,0.4) !important;' : 'height: 36px;'">
+                                        <span class="truncate text-xs font-semibold text-slate-800" x-text="getStatusLabel(createStatus)"></span>
+                                        <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200 shrink-0 ml-2" :class="createStatusOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                        </svg>
+                                    </button>
+                                    <template x-if="errors.status"><p class="text-[10px] text-rose-600 font-semibold mt-1" x-text="Array.isArray(errors.status) ? errors.status[0] : errors.status"></p></template>
+
+                                    <div x-show="createStatusOpen" x-cloak
+                                         x-transition:enter="transition ease-out duration-150"
+                                         x-transition:enter-start="opacity-0 translate-y-1"
+                                         x-transition:enter-end="opacity-100 translate-y-0"
+                                         x-transition:leave="transition ease-in duration-100"
+                                         x-transition:leave-start="opacity-100 translate-y-0"
+                                         x-transition:leave-end="opacity-0 translate-y-1"
+                                         class="erp-dropdown-popover w-full z-[80]"
+                                         style="display: none;">
+                                        <div class="overflow-y-auto divide-y divide-slate-100 max-h-48">
+                                            <template x-for="opt in statusOptions" :key="'create_st_' + opt.value">
+                                                <div @click="createStatus = opt.value; delete errors.status; createStatusOpen = false"
+                                                     class="erp-dropdown-option"
+                                                     :class="createStatus === opt.value ? 'selected' : ''">
+                                                    <span x-text="opt.label"></span>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
 
