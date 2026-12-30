@@ -898,8 +898,8 @@
                 <thead class="sticky top-0 z-10 sales-desk-table-header">
                     <tr class="sales-desk-table-header text-white border-b text-center font-bold uppercase tracking-wider text-[10px]">
                         <th class="px-1 py-3.5 border sticky top-0 shadow-sm text-center sales-desk-table-header" style="width: 62px;">FLOOR</th>
-                        <th class="px-1 py-3.5 border sticky top-0 shadow-sm text-center sales-desk-table-header" style="width: 8%;">FLOOR NO.</th>
                         <th class="px-1 py-3.5 border sticky top-0 shadow-sm text-center sales-desk-table-header" style="width: 5.5%;">TYPE</th>
+                        <th class="px-1 py-3.5 border sticky top-0 shadow-sm text-center sales-desk-table-header" style="width: 8%;">FLOOR NO.</th>
                         <th class="px-1 py-3.5 border sticky top-0 shadow-sm text-center sales-desk-table-header" style="width: 6%;">DOOR NO</th>
                         <th class="px-1 py-3.5 border sticky top-0 shadow-sm text-center sales-desk-table-header" style="width: 8%;">BUILT UP AREA (In Sq Ft)</th>
                         <th class="px-1 py-3.5 border sticky top-0 shadow-sm text-center sales-desk-table-header" style="width: 8%;">CARPET AREA (In Sq Ft)</th>
@@ -3482,8 +3482,8 @@ function unitsApp() {
                     }
 
                     html += `
-                        <td class="px-1.5 py-3.5 border font-extrabold text-slate-800 whitespace-normal break-words leading-tight">${unit.floor ? unit.floor.name : ''}</td>
                         <td class="px-1.5 py-3.5 border text-slate-600 whitespace-normal break-words leading-tight">${unit.unit_type ? unit.unit_type.name : ''}</td>
+                        <td class="px-1.5 py-3.5 border font-extrabold text-slate-800 whitespace-normal break-words leading-tight">${unit.floor ? unit.floor.name : ''}</td>
                         <td class="px-1.5 py-3.5 border font-bold text-slate-900 whitespace-normal break-words leading-tight">${unit.door_no}</td>
                         <td class="px-1.5 py-3.5 border">${fmtArea(unit.built_up_area)}</td>
                         <td class="px-1.5 py-3.5 border">${fmtArea(unit.carpet_area)}</td>
@@ -4622,8 +4622,8 @@ function unitsApp() {
         // 12 Column Definitions (Without Actions column)
         worksheet.columns = [
             { header: 'FLOOR', key: 'floor', width: 15 },
-            { header: 'FLOOR NO.', key: 'floor_no', width: 16 },
             { header: 'TYPE', key: 'type', width: 14 },
+            { header: 'FLOOR NO.', key: 'floor_no', width: 16 },
             { header: 'DOOR NO', key: 'door_no', width: 14 },
             { header: 'BUILT UP AREA (IN SQ FT)', key: 'built_up_area', width: 22 },
             { header: 'CARPET AREA (IN SQ FT)', key: 'carpet_area', width: 22 },
@@ -4656,8 +4656,8 @@ function unitsApp() {
         headerRow.height = 30;
         headerRow.values = [
             'FLOOR',
-            'FLOOR NO.',
             'TYPE',
+            'FLOOR NO.',
             'DOOR NO',
             'BUILT UP AREA (IN SQ FT)',
             'CARPET AREA (IN SQ FT)',
@@ -4774,8 +4774,8 @@ function unitsApp() {
 
                 row.values = [
                     uIdx === 0 ? floorDisplayName : '', // Col 1: Floor
-                    floorName,                          // Col 2: Floor No.
-                    unitTypeName,                       // Col 3: Type
+                    unitTypeName,                       // Col 2: Type
+                    floorName,                          // Col 3: Floor No.
                     doorNo,                             // Col 4: Door No
                     builtUpArea,                        // Col 5: Built Up Area
                     carpetArea,                         // Col 6: Carpet Area
