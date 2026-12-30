@@ -4329,6 +4329,84 @@ class ReportController extends Controller
 
     public function profitLoss(Request $request): View
     {
+        return view('reports.profit-loss', $this->buildProfitLossData($request));
+    }
+
+    public function exportProfitLossPdf(Request $request, PdfExportService $pdf): Response
+    {
+        $rawPayload = (string) $request->input('payload', '{}');
+        $payload = json_decode($rawPayload, true);
+        if (!is_array($payload)) {
+            $payload = [];
+        }
+
+        $curFy = $this->currentFinancialYearInfo();
+        $filterRequest = new Request(array_merge($request->all(), [
+            'project_id' => array_key_exists('project_id', $payload) ? $payload['project_id'] : $request->input('project_id', 'all'),
+            'financial_year' => $payload['financial_year'] ?? $request->input('financial_year', $curFy['label']),
+            'date_from' => array_key_exists('date_from', $payload) ? $payload['date_from'] : $request->input('date_from'),
+            'date_to' => array_key_exists('date_to', $payload) ? $payload['date_to'] : $request->input('date_to'),
+            'cost_center' => $payload['cost_center'] ?? $request->input('cost_center', 'All Cost Centers'),
+            'report_level' => $payload['report_level'] ?? $request->input('report_level', 'Summary'),
+        ]));
+
+        $data = $this->buildProfitLossData($filterRequest);
+        $pnl = $data['pnlData'];
+
+        $search = strtolower(trim((string) ($payload['search'] ?? $request->input('search', ''))));
+        if ($search !== '') {
+            $filterItems = static function (array $items) use ($search): array {
+                return array_values(array_filter($items, static function (array $item) use ($search): bool {
+                    $haystack = strtolower((string) ($item['name'] ?? '') . ' ' . (string) ($item['account'] ?? ''));
+                    return str_contains($haystack, $search);
+                }));
+            };
+            $pnl['trading']['items'] = $filterItems($pnl['trading']['items'] ?? []);
+            $pnl['income']['items'] = $filterItems($pnl['income']['items'] ?? []);
+            $pnl['expenses']['items'] = $filterItems($pnl['expenses']['items'] ?? []);
+        }
+
+        $projectId = trim((string) ($filterRequest->input('project_id', '')));
+        $project = ($projectId !== '' && $projectId !== 'all')
+            ? Project::find((int) $projectId)
+            : null;
+        $projectName = $project?->name ?? 'All Projects';
+
+        $slugPrefix = $project
+            ? trim((string) preg_replace('/[^A-Za-z0-9]+/', '_', trim($project->name)), '_')
+            : 'All_Projects';
+        $filename = ($slugPrefix ?: 'All_Projects') . '_Profit_Loss_Statement_' . now('Asia/Kolkata')->format('Y-m-d') . '.pdf';
+
+        return $pdf->streamView(
+            'pdf.profit_loss_register',
+            [
+                'pnlData' => $pnl,
+                'project' => $project,
+                'projectName' => $projectName,
+                'reportTitle' => 'PROFIT & LOSS STATEMENT',
+                'financialYearLabel' => (string) ($filterRequest->input('financial_year') ?: 'All Financial Years'),
+                'costCenterLabel' => (string) ($filterRequest->input('cost_center') ?: 'All Cost Centers'),
+                'reportLevelLabel' => (string) ($filterRequest->input('report_level') ?: 'Summary'),
+            ],
+            $filename,
+            [
+                'format' => 'A4-L',
+                'margin_left' => 7,
+                'margin_right' => 7,
+                'margin_top' => 34,
+                'margin_bottom' => 13,
+                'download' => $request->boolean('download'),
+            ]
+        );
+    }
+
+    /**
+     * Build shared Profit & Loss data for interactive view and mPDF export.
+     *
+     * @return array<string, mixed>
+     */
+    private function buildProfitLossData(Request $request): array
+    {
         $lookups   = $this->getCommonLookups($request);
         $activeTab = 'profit_loss';
 
@@ -5036,7 +5114,7 @@ class ReportController extends Controller
             'ebitda'           => round($curr['netProfit'] + $curr['financeCosts'] + $curr['depreciation'], 2),
         ];
 
-        return view('reports.profit-loss', array_merge($lookups, compact('activeTab', 'pnlData', 'profitLossEntries')));
+        return array_merge($lookups, compact('activeTab', 'pnlData', 'profitLossEntries'));
     }
 
 

@@ -340,6 +340,7 @@ Route::middleware(['auth', 'system.active', 'module.permission'])->group(functio
         Route::get('/trial-balance', [\App\Http\Controllers\ReportController::class, 'trialBalance'])->name('trial_balance');
         Route::match(['get', 'post'], '/trial-balance/export-pdf', [\App\Http\Controllers\ReportController::class, 'exportTrialBalancePdf'])->name('trial_balance.export_pdf');
         Route::get('/profit-loss', [\App\Http\Controllers\ReportController::class, 'profitLoss'])->name('profit_loss');
+        Route::match(['get', 'post'], '/profit-loss/export-pdf', [\App\Http\Controllers\ReportController::class, 'exportProfitLossPdf'])->name('profit_loss.export_pdf');
         Route::get('/balance-sheet', [\App\Http\Controllers\ReportController::class, 'balanceSheet'])->name('balance_sheet');
         Route::match(['get', 'post'], '/balance-sheet/export-pdf', [\App\Http\Controllers\ReportController::class, 'exportBalanceSheetPdf'])->name('balance_sheet.export_pdf');
         Route::get('/audit-trail', [\App\Http\Controllers\ReportController::class, 'auditTrail'])->name('audit_trail');

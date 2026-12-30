@@ -1,52 +1,32 @@
 <x-erp-layout title="Profit & Loss (P&L) Statement" headerTitle="Business Reports Center">
 
+{{-- ExcelJS CDN Library for Executive Client-side Excel Export --}}
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+
 <div class="max-w-[1800px] mx-auto space-y-6" x-data="pnlReportApp()">
 
     {{-- TOP HEADER BAR --}}
     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
         <div>
-            <h1 class="text-2xl font-black text-slate-900 tracking-tight">Profit & Loss (P&L) Statement</h1>
+            <h1 class="text-2xl font-black text-slate-900 tracking-tight">Profit &amp; Loss (P&amp;L) Statement</h1>
             <p class="text-xs text-slate-500 mt-1">Track your company's income, expenses and profitability for the selected period.</p>
         </div>
 
-        <div class="flex flex-wrap items-center gap-3">
-            {{-- Action Button 1: P&L Statement PDF/Excel --}}
-            <button @click="printReport()" class="flex items-center gap-2.5 px-4 py-2 bg-white hover:bg-amber-50/50 border border-[#E6DEC9] rounded-xl shadow-2xs transition group text-left cursor-pointer hover:-translate-y-0.5 hover:shadow-xs">
-                <div class="w-8 h-8 rounded-lg bg-amber-50 flex items-center justify-center text-[#8C6D27] group-hover:scale-105 transition">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                    </svg>
-                </div>
-                <div>
-                    <div class="text-xs font-bold text-[#644D17] leading-snug">P&L Statement</div>
-                    <div class="text-[10px] text-slate-400 font-medium">PDF / Excel</div>
-                </div>
+        <div class="flex items-center gap-2.5 shrink-0">
+            <button type="button" @click="exportExcel()"
+                    class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-extrabold transition-all shadow-sm hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer group active:scale-95">
+                <svg class="w-4 h-4 text-white transition-transform group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                <span>Export Excel</span>
             </button>
-
-            {{-- Action Button 2: P&L Summary PDF/Excel --}}
-            <button @click="exportExcel()" class="flex items-center gap-2.5 px-4 py-2 bg-white hover:bg-amber-50/50 border border-[#E6DEC9] rounded-xl shadow-2xs transition group text-left cursor-pointer hover:-translate-y-0.5 hover:shadow-xs">
-                <div class="w-8 h-8 rounded-lg bg-amber-50 flex items-center justify-center text-[#8C6D27] group-hover:scale-105 transition">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                    </svg>
-                </div>
-                <div>
-                    <div class="text-xs font-bold text-[#644D17] leading-snug">P&L Summary</div>
-                    <div class="text-[10px] text-slate-400 font-medium">PDF / Excel</div>
-                </div>
-            </button>
-
-            {{-- Action Button 3: P&L Detailed Report PDF/Excel --}}
-            <button @click="printReport()" class="flex items-center gap-2.5 px-4 py-2 bg-white hover:bg-amber-50/50 border border-[#E6DEC9] rounded-xl shadow-2xs transition group text-left cursor-pointer hover:-translate-y-0.5 hover:shadow-xs">
-                <div class="w-8 h-8 rounded-lg bg-amber-50 flex items-center justify-center text-[#8C6D27] group-hover:scale-105 transition">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 002-2v10a2 2 0 002 2h8a2 2 0 002-2v-2"/>
-                    </svg>
-                </div>
-                <div>
-                    <div class="text-xs font-bold text-[#644D17] leading-snug">P&L Detailed Report</div>
-                    <div class="text-[10px] text-slate-400 font-medium">PDF / Excel</div>
-                </div>
+            <button type="button" @click="exportPdf()"
+                    class="px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-extrabold transition-all shadow-sm hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer active:scale-95">
+                <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                    <polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                    <rect x="3" y="11.5" width="18" height="7.5" rx="1.5" fill="currentColor"/>
+                    <text x="12" y="17" text-anchor="middle" font-size="5.8" font-weight="900" font-family="Arial, Helvetica, sans-serif" fill="#e11d48">PDF</text>
+                </svg>
+                <span>Export PDF</span>
             </button>
         </div>
     </div>
@@ -898,6 +878,135 @@
                 </button>
             </div>
         </div>
+
+        {{-- ── HIDDEN EXCEL EXPORT TABLE (PAYMENT RELEASE REPORT GENERAL THEME) ── --}}
+        @php
+            $companyHeaderBase = 'TABASCO HINDUSTAN INFRA DEVELOPERS PVT. LTD.';
+            $rawProjUpper = strtoupper(trim((string) ($selectedProjName ?? '')));
+            $isDuplicateOrAll = ($rawProjUpper === '' || $rawProjUpper === 'ALL PROJECTS' || str_contains($companyHeaderBase, $rawProjUpper));
+            $excelTitleLine = $isDuplicateOrAll
+                ? ($companyHeaderBase . ' - PROFIT & LOSS STATEMENT')
+                : ($companyHeaderBase . ' - ' . $rawProjUpper . ' - PROFIT & LOSS STATEMENT');
+            $excelScopeLabel = $rawProjUpper !== '' ? $selectedProjName : 'All Projects';
+            $excelCurrLabel = $pnlData['labels']['curr'] ?? 'Current Period';
+            $excelPriorLabel = $pnlData['labels']['prior'] ?? 'Prior Period';
+        @endphp
+        <div class="hidden" style="display: none;">
+            <table id="pnlExcelTable" border="1" style="border-collapse: collapse; font-family: 'Calibri', 'Aptos', sans-serif; font-size: 10pt;">
+                <colgroup>
+                    <col width="340" style="width: 255pt;" />
+                    <col width="140" style="width: 105pt;" />
+                    <col width="110" style="width: 82pt;" />
+                    <col width="170" style="width: 128pt;" />
+                    <col width="170" style="width: 128pt;" />
+                    <col width="130" style="width: 98pt;" />
+                </colgroup>
+                <thead>
+                    <tr height="14" style="height: 14pt;" data-pnl-spacer="1"><td colspan="6"></td></tr>
+                    <tr height="40" style="height: 40pt;" data-pnl-dark-border="1">
+                        <th colspan="6" bgcolor="#2C3E50" style="background-color: #2C3E50; color: #ffffff; font-weight: bold; font-size: 14pt; text-align: center; vertical-align: middle;">
+                            {{ $excelTitleLine }}
+                        </th>
+                    </tr>
+                    <tr height="28" style="height: 28pt;" data-pnl-dark-border="1">
+                        <th colspan="6" bgcolor="#007398" style="background-color: #007398; color: #ffffff; font-weight: bold; font-size: 11pt; text-align: center; vertical-align: middle;">
+                            Scope: {{ $excelScopeLabel }} | Current: {{ $excelCurrLabel }} | Prior: {{ $excelPriorLabel }} | Generated On: {{ date('d M Y, h:i A') }}
+                        </th>
+                    </tr>
+                    <tr height="10" style="height: 10pt;" data-pnl-spacer="1"><td colspan="6"></td></tr>
+                    <tr height="32" style="height: 32pt;" data-pnl-dark-border="1">
+                        <th bgcolor="#34495E" style="background-color: #34495E; color: #ffffff; font-weight: bold; font-size: 11pt; text-align: left;">PARTICULARS &amp; ACCOUNT DETAILS</th>
+                        <th bgcolor="#34495E" style="background-color: #34495E; color: #ffffff; font-weight: bold; font-size: 11pt; text-align: center;">ACCOUNT</th>
+                        <th bgcolor="#34495E" style="background-color: #34495E; color: #ffffff; font-weight: bold; font-size: 11pt; text-align: right;">% OF REVENUE</th>
+                        <th bgcolor="#34495E" style="background-color: #34495E; color: #ffffff; font-weight: bold; font-size: 11pt; text-align: right;">{{ strtoupper((string) $excelCurrLabel) }} (₹)</th>
+                        <th bgcolor="#34495E" style="background-color: #34495E; color: #ffffff; font-weight: bold; font-size: 11pt; text-align: right;">{{ strtoupper((string) $excelPriorLabel) }} (₹)</th>
+                        <th bgcolor="#34495E" style="background-color: #34495E; color: #ffffff; font-weight: bold; font-size: 11pt; text-align: center;">VARIANCE</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if(!empty($pnlData['trading']['has_data']))
+                        <tr height="26" style="height: 26pt;" data-pnl-meta="1">
+                            <td colspan="6" bgcolor="#FDF8EE" style="background-color: #FDF8EE; font-weight: bold; font-size: 11pt; color: #854D0E;">TRADING ACCOUNT (DIRECT PROJECT COST &amp; WIP INVENTORY) — Closing WIP: ₹{{ number_format($pnlData['trading']['closing_curr'] ?? 0, 2) }}</td>
+                        </tr>
+                        @foreach($pnlData['trading']['items'] ?? [] as $idx => $item)
+                        <tr height="23" style="height: 23pt;" data-pnl-row="1" data-pnl-search="{{ strtolower(($item['name'] ?? '') . ' ' . ($item['account'] ?? '')) }}">
+                            <td bgcolor="{{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}" style="background-color: {{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}; font-weight: bold; color: #0F172A;">{{ $item['name'] ?? '' }}</td>
+                            <td bgcolor="{{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}" style="background-color: {{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}; text-align: center; color: #475569;">{{ $item['account'] ?? '—' }}</td>
+                            <td bgcolor="{{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}" style="background-color: {{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}; text-align: right; color: #475569;">{{ $item['pct_of_rev'] ?? '0.00%' }}</td>
+                            <td bgcolor="{{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}" style="background-color: {{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}; text-align: right; color: #1E40AF; mso-number-format: '\#\,\#\#0\.00';">{{ (float)($item['curr'] ?? 0) }}</td>
+                            <td bgcolor="{{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}" style="background-color: {{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}; text-align: right; color: #475569; mso-number-format: '\#\,\#\#0\.00';">{{ (float)($item['prior'] ?? 0) }}</td>
+                            <td bgcolor="{{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}" style="background-color: {{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}; text-align: center; font-weight: bold; color: #047857;">{{ $item['var']['text'] ?? '—' }}</td>
+                        </tr>
+                        @endforeach
+                    @endif
+
+                    <tr height="26" style="height: 26pt;" data-pnl-meta="1">
+                        <td colspan="6" bgcolor="#FDF8EE" style="background-color: #FDF8EE; font-weight: bold; font-size: 11pt; color: #047857;">A. INCOME</td>
+                    </tr>
+                    @foreach($pnlData['income']['items'] ?? [] as $idx => $item)
+                    <tr height="23" style="height: 23pt;" data-pnl-row="1" data-pnl-search="{{ strtolower(($item['name'] ?? '') . ' ' . ($item['account'] ?? '')) }}">
+                        <td bgcolor="{{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}" style="background-color: {{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}; font-weight: bold; color: #0F172A;">{{ $item['name'] ?? '' }}</td>
+                        <td bgcolor="{{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}" style="background-color: {{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}; text-align: center; color: #475569;">{{ $item['account'] ?? '—' }}</td>
+                        <td bgcolor="{{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}" style="background-color: {{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}; text-align: right; color: #475569;">{{ $item['pct_of_rev'] ?? '0.00%' }}</td>
+                        <td bgcolor="{{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}" style="background-color: {{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}; text-align: right; color: #047857; font-weight: bold; mso-number-format: '\#\,\#\#0\.00';">{{ (float)($item['curr'] ?? 0) }}</td>
+                        <td bgcolor="{{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}" style="background-color: {{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}; text-align: right; color: #475569; mso-number-format: '\#\,\#\#0\.00';">{{ (float)($item['prior'] ?? 0) }}</td>
+                        <td bgcolor="{{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}" style="background-color: {{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}; text-align: center; font-weight: bold; color: {{ ($item['var']['type'] ?? '') === 'down' ? '#B91C1C' : '#047857' }};">{{ $item['var']['text'] ?? '—' }}</td>
+                    </tr>
+                    @endforeach
+                    <tr height="26" style="height: 26pt;" data-pnl-meta="1">
+                        <td colspan="2" bgcolor="#FDF8EE" style="background-color: #FDF8EE; font-weight: bold; font-size: 11pt; color: #047857;">Total Income (A)</td>
+                        <td bgcolor="#FDF8EE" style="background-color: #FDF8EE; text-align: right; font-weight: bold; font-size: 11pt; color: #047857;">{{ $pnlData['income']['total_pct_of_rev'] ?? '100.00%' }}</td>
+                        <td bgcolor="#FDF8EE" style="background-color: #FDF8EE; text-align: right; font-weight: bold; font-size: 11pt; color: #047857; mso-number-format: '\#\,\#\#0\.00';">{{ (float)($pnlData['income']['total_curr'] ?? 0) }}</td>
+                        <td bgcolor="#FDF8EE" style="background-color: #FDF8EE; text-align: right; font-weight: bold; font-size: 11pt; color: #047857; mso-number-format: '\#\,\#\#0\.00';">{{ (float)($pnlData['income']['total_prior'] ?? 0) }}</td>
+                        <td bgcolor="#FDF8EE" style="background-color: #FDF8EE; text-align: center; font-weight: bold; font-size: 11pt; color: #047857;">{{ $pnlData['income']['total_var']['text'] ?? '—' }}</td>
+                    </tr>
+
+                    <tr height="26" style="height: 26pt;" data-pnl-meta="1">
+                        <td colspan="6" bgcolor="#FDF8EE" style="background-color: #FDF8EE; font-weight: bold; font-size: 11pt; color: #B91C1C;">B. EXPENSES</td>
+                    </tr>
+                    @foreach($pnlData['expenses']['items'] ?? [] as $idx => $item)
+                    <tr height="23" style="height: 23pt;" data-pnl-row="1" data-pnl-search="{{ strtolower(($item['name'] ?? '') . ' ' . ($item['account'] ?? '')) }}">
+                        <td bgcolor="{{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}" style="background-color: {{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}; font-weight: bold; color: #0F172A;">{{ $item['name'] ?? '' }}</td>
+                        <td bgcolor="{{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}" style="background-color: {{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}; text-align: center; color: #475569;">{{ $item['account'] ?? '—' }}</td>
+                        <td bgcolor="{{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}" style="background-color: {{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}; text-align: right; color: #475569;">{{ $item['pct_of_rev'] ?? '0.00%' }}</td>
+                        <td bgcolor="{{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}" style="background-color: {{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}; text-align: right; color: #B91C1C; font-weight: bold; mso-number-format: '\#\,\#\#0\.00';">{{ (float)($item['curr'] ?? 0) }}</td>
+                        <td bgcolor="{{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}" style="background-color: {{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}; text-align: right; color: #475569; mso-number-format: '\#\,\#\#0\.00';">{{ (float)($item['prior'] ?? 0) }}</td>
+                        <td bgcolor="{{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}" style="background-color: {{ $idx % 2 === 1 ? '#F0F8FF' : '#FFFFFF' }}; text-align: center; font-weight: bold; color: {{ ($item['var']['type'] ?? '') === 'down' ? '#047857' : '#B91C1C' }};">{{ $item['var']['text'] ?? '—' }}</td>
+                    </tr>
+                    @endforeach
+                    <tr height="26" style="height: 26pt;" data-pnl-meta="1">
+                        <td colspan="2" bgcolor="#FDF8EE" style="background-color: #FDF8EE; font-weight: bold; font-size: 11pt; color: #B91C1C;">Total Expenses (B)</td>
+                        <td bgcolor="#FDF8EE" style="background-color: #FDF8EE; text-align: right; font-weight: bold; font-size: 11pt; color: #B91C1C;">{{ $pnlData['expenses']['total_pct_of_rev'] ?? '0.00%' }}</td>
+                        <td bgcolor="#FDF8EE" style="background-color: #FDF8EE; text-align: right; font-weight: bold; font-size: 11pt; color: #B91C1C; mso-number-format: '\#\,\#\#0\.00';">{{ (float)($pnlData['expenses']['total_curr'] ?? 0) }}</td>
+                        <td bgcolor="#FDF8EE" style="background-color: #FDF8EE; text-align: right; font-weight: bold; font-size: 11pt; color: #B91C1C; mso-number-format: '\#\,\#\#0\.00';">{{ (float)($pnlData['expenses']['total_prior'] ?? 0) }}</td>
+                        <td bgcolor="#FDF8EE" style="background-color: #FDF8EE; text-align: center; font-weight: bold; font-size: 11pt; color: #B91C1C;">{{ $pnlData['expenses']['total_var']['text'] ?? '—' }}</td>
+                    </tr>
+
+                    <tr height="27" style="height: 27pt;">
+                        <td colspan="2" bgcolor="#F0FDF4" style="background-color: #F0FDF4; font-weight: bold; font-size: 11pt; color: #1E4D2B;">C. Profit Before Tax (A - B)</td>
+                        <td bgcolor="#F0FDF4" style="background-color: #F0FDF4; text-align: right; font-weight: bold; font-size: 11pt; color: #1E4D2B;">{{ $pnlData['profit_before_tax']['pct_of_rev'] ?? '0.00%' }}</td>
+                        <td bgcolor="#F0FDF4" style="background-color: #F0FDF4; text-align: right; font-weight: bold; font-size: 11pt; color: #1E4D2B; mso-number-format: '\#\,\#\#0\.00';">{{ (float)($pnlData['profit_before_tax']['curr'] ?? 0) }}</td>
+                        <td bgcolor="#F0FDF4" style="background-color: #F0FDF4; text-align: right; font-weight: bold; font-size: 11pt; color: #1E4D2B; mso-number-format: '\#\,\#\#0\.00';">{{ (float)($pnlData['profit_before_tax']['prior'] ?? 0) }}</td>
+                        <td bgcolor="#F0FDF4" style="background-color: #F0FDF4; text-align: center; font-weight: bold; font-size: 11pt; color: #1E4D2B;">{{ $pnlData['profit_before_tax']['var']['text'] ?? '—' }}</td>
+                    </tr>
+                    <tr height="25" style="height: 25pt;">
+                        <td bgcolor="#FFFFFF" style="background-color: #FFFFFF; font-weight: bold; color: #0F172A;">D. Tax Provision (30% Corporate Tax Estimate)</td>
+                        <td bgcolor="#FFFFFF" style="background-color: #FFFFFF; text-align: center; color: #475569;">Statutory Tax</td>
+                        <td bgcolor="#FFFFFF" style="background-color: #FFFFFF; text-align: right; color: #475569;">{{ $pnlData['tax_expense']['pct_of_rev'] ?? '0.00%' }}</td>
+                        <td bgcolor="#FFFFFF" style="background-color: #FFFFFF; text-align: right; font-weight: bold; color: #0F172A; mso-number-format: '\#\,\#\#0\.00';">{{ (float)($pnlData['tax_expense']['curr'] ?? 0) }}</td>
+                        <td bgcolor="#FFFFFF" style="background-color: #FFFFFF; text-align: right; color: #475569; mso-number-format: '\#\,\#\#0\.00';">{{ (float)($pnlData['tax_expense']['prior'] ?? 0) }}</td>
+                        <td bgcolor="#FFFFFF" style="background-color: #FFFFFF; text-align: center; color: #475569;">{{ $pnlData['tax_expense']['var']['text'] ?? '—' }}</td>
+                    </tr>
+                    <tr height="34" style="height: 34pt;" data-pnl-dark-border="1">
+                        <td colspan="2" bgcolor="#2C3E50" style="background-color: #2C3E50; font-weight: bold; font-size: 13pt; color: #FFFFFF;">E. NET PROFIT AFTER TAX (C - D)</td>
+                        <td bgcolor="#2C3E50" style="background-color: #2C3E50; text-align: right; font-weight: bold; font-size: 13pt; color: #FFFFFF;">{{ $pnlData['net_profit_after_tax']['pct_of_rev'] ?? '0.00%' }}</td>
+                        <td bgcolor="#2C3E50" style="background-color: #2C3E50; text-align: right; font-weight: bold; font-size: 13pt; color: #FFFFFF; mso-number-format: '\#\,\#\#0\.00';">{{ (float)($pnlData['net_profit_after_tax']['curr'] ?? 0) }}</td>
+                        <td bgcolor="#2C3E50" style="background-color: #2C3E50; text-align: right; font-weight: bold; font-size: 13pt; color: #FFFFFF; mso-number-format: '\#\,\#\#0\.00';">{{ (float)($pnlData['net_profit_after_tax']['prior'] ?? 0) }}</td>
+                        <td bgcolor="#2C3E50" style="background-color: #2C3E50; text-align: center; font-weight: bold; font-size: 13pt; color: #FFFFFF;">{{ $pnlData['net_profit_after_tax']['var']['text'] ?? '—' }}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
         </div>
     </div>
 
@@ -1088,20 +1197,195 @@ function pnlReportApp() {
             });
         },
 
-        exportExcel() {
-            let table = document.getElementById('pnlStatementTable');
-            if (!table) return;
-            let html = table.outerHTML;
-            let blob = new Blob([html], { type: 'application/vnd.ms-excel' });
-            let url = URL.createObjectURL(blob);
-            let a = document.createElement('a');
-            a.href = url;
-            a.download = 'Profit_and_Loss_Statement.xls';
-            a.click();
+        exportPdf() {
+            const payload = {
+                project_id: this.selectedProjectId || 'all',
+                financial_year: this.financialYear || '{{ $curFyLabel }}',
+                date_from: this.dateFrom || '',
+                date_to: this.dateTo || '',
+                cost_center: this.costCenter || 'All Cost Centers',
+                report_level: this.reportLevel || 'Summary',
+                search: this.searchQuery || '',
+            };
+
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = '{{ route('reports.profit_loss.export_pdf') }}';
+            form.target = '_blank';
+            form.style.display = 'none';
+
+            const tokenInput = document.createElement('input');
+            tokenInput.type = 'hidden';
+            tokenInput.name = '_token';
+            tokenInput.value = document.getElementsByName('csrf-token')[0]?.getAttribute('content') || '{{ csrf_token() }}';
+            form.appendChild(tokenInput);
+
+            const payloadInput = document.createElement('input');
+            payloadInput.type = 'hidden';
+            payloadInput.name = 'payload';
+            payloadInput.value = JSON.stringify(payload);
+            form.appendChild(payloadInput);
+
+            document.body.appendChild(form);
+            form.submit();
+            document.body.removeChild(form);
         },
 
-        printReport() {
-            window.print();
+        exportExcel() {
+            const table = document.querySelector('#pnlExcelTable');
+            if (!table) return;
+            if (typeof ExcelJS === 'undefined') {
+                alert('Excel library is still loading. Please try again in a moment.');
+                return;
+            }
+
+            const workbook = new ExcelJS.Workbook();
+            workbook.creator = 'Tabasco Hindustan ERP';
+            const worksheet = workbook.addWorksheet('Profit & Loss Statement', {
+                views: [{ state: 'frozen', ySplit: 5, showGridLines: true }]
+            });
+            worksheet.autoFilter = null;
+
+            const cols = table.querySelectorAll('colgroup col');
+            if (cols.length > 0) {
+                worksheet.columns = Array.from(cols).map((col) => {
+                    const widthPt = col.style.width || col.getAttribute('width');
+                    let widthVal = 18;
+                    if (widthPt) {
+                        const match = widthPt.match(/[\d\.]+/);
+                        if (match) {
+                            const val = parseFloat(match[0]);
+                            widthVal = widthPt.includes('pt') ? val / 6.0 : val / 7.0;
+                        }
+                    }
+                    return { width: Math.max(widthVal + 6, 16) };
+                });
+            }
+
+            function cssColorToHex(cssColor) {
+                if (!cssColor) return null;
+                cssColor = cssColor.trim();
+                if (cssColor.startsWith('#')) {
+                    let hex = cssColor.substring(1);
+                    if (hex.length === 3) hex = hex.split('').map(c => c + c).join('');
+                    return 'FF' + hex.toUpperCase();
+                }
+                if (cssColor.startsWith('rgb')) {
+                    const parts = cssColor.match(/\d+/g);
+                    if (parts && parts.length >= 3) {
+                        const r = parseInt(parts[0]).toString(16).padStart(2, '0');
+                        const g = parseInt(parts[1]).toString(16).padStart(2, '0');
+                        const b = parseInt(parts[2]).toString(16).padStart(2, '0');
+                        return 'FF' + (r + g + b).toUpperCase();
+                    }
+                }
+                return null;
+            }
+
+            const rows = table.querySelectorAll('tr');
+            const mergedCells = [];
+            function isMerged(r, c) {
+                return mergedCells.some(m => r >= m.s.r && r <= m.e.r && c >= m.s.c && c <= m.e.c);
+            }
+
+            const searchQ = (this.searchQuery || '').toLowerCase().trim();
+            let sheetRowIdx = 1;
+
+            rows.forEach((tr) => {
+                if (tr.getAttribute('data-pnl-row') === '1' && searchQ) {
+                    const hay = (tr.getAttribute('data-pnl-search') || '').toLowerCase();
+                    if (!hay.includes(searchQ)) return;
+                }
+
+                const sheetRow = worksheet.getRow(sheetRowIdx);
+                const heightAttr = tr.getAttribute('height') || tr.style.height;
+                if (heightAttr) {
+                    const match = heightAttr.match(/[\d\.]+/);
+                    sheetRow.height = match ? Math.max(parseFloat(match[0]), 24) : 24;
+                } else {
+                    sheetRow.height = 24;
+                }
+
+                const cells = tr.cells;
+                let colIdx = 1;
+                for (let cIdx = 0; cIdx < cells.length; cIdx++) {
+                    const cell = cells[cIdx];
+                    while (isMerged(sheetRowIdx, colIdx)) colIdx++;
+
+                    const colspan = parseInt(cell.getAttribute('colspan')) || 1;
+                    const rowspan = parseInt(cell.getAttribute('rowspan')) || 1;
+                    if (colspan > 1 || rowspan > 1) {
+                        worksheet.mergeCells(sheetRowIdx, colIdx, sheetRowIdx + rowspan - 1, colIdx + colspan - 1);
+                        mergedCells.push({ s: { r: sheetRowIdx, c: colIdx }, e: { r: sheetRowIdx + rowspan - 1, c: colIdx + colspan - 1 } });
+                    }
+
+                    const excelCell = worksheet.getCell(sheetRowIdx, colIdx);
+                    const rawVal = cell.textContent ? cell.textContent.trim() : '';
+
+                    const bgColorAttr = cell.getAttribute('bgcolor') || cell.style.backgroundColor;
+                    const bgColorHex = cssColorToHex(bgColorAttr);
+                    const textColorAttr = cell.style.color;
+                    const textColorHex = cssColorToHex(textColorAttr) || 'FF000000';
+                    const isBold = cell.tagName === 'TH' || cell.style.fontWeight === 'bold';
+
+                    let horizAlign = cell.style.textAlign || (cell.tagName === 'TH' ? 'center' : 'left');
+                    if (horizAlign === 'start') horizAlign = 'left';
+                    if (horizAlign === 'end') horizAlign = 'right';
+
+                    const numberFormat = cell.style.msoNumberFormat || '';
+                    if (numberFormat.includes('\\#\\,\\#\\#0') || numberFormat.includes('#,##0')) {
+                        const cleanVal = rawVal.replace(/[^\d\.\-]/g, '');
+                        const parsedNum = parseFloat(cleanVal);
+                        excelCell.value = (rawVal && !isNaN(parsedNum)) ? parsedNum : '';
+                        excelCell.numFormat = '#,##0.00';
+                    } else {
+                        excelCell.value = rawVal;
+                    }
+
+                    const isSpacer = tr.getAttribute('data-pnl-spacer') === '1';
+                    const isDarkBorder = tr.getAttribute('data-pnl-dark-border') === '1';
+                    const cellBorder = isDarkBorder
+                        ? {
+                            top: { style: 'thin', color: { argb: 'FF475569' } },
+                            left: { style: 'thin', color: { argb: 'FF475569' } },
+                            bottom: { style: 'thin', color: { argb: 'FF475569' } },
+                            right: { style: 'thin', color: { argb: 'FF475569' } }
+                          }
+                        : {
+                            top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+                            left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+                            bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+                            right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
+                          };
+
+                    const fontSizeMatch = (cell.style.fontSize || '').match(/[\d\.]+/);
+                    const fontSize = fontSizeMatch ? parseFloat(fontSizeMatch[0]) : 10;
+
+                    excelCell.font = { name: 'Calibri', size: fontSize, bold: isBold, color: { argb: textColorHex } };
+                    excelCell.alignment = { horizontal: horizAlign, vertical: 'middle', wrapText: true };
+                    if (!isSpacer) {
+                        for (let spanC = colIdx; spanC < colIdx + colspan; spanC++) {
+                            const targetCell = worksheet.getCell(sheetRowIdx, spanC);
+                            if (bgColorHex) {
+                                targetCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bgColorHex } };
+                            }
+                            targetCell.border = cellBorder;
+                        }
+                    }
+                    colIdx += colspan;
+                }
+                sheetRowIdx++;
+            });
+
+            workbook.xlsx.writeBuffer().then(function (data) {
+                const blob = new Blob([data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+                const url = window.URL.createObjectURL(blob);
+                const anchor = document.createElement('a');
+                anchor.href = url;
+                anchor.download = 'Profit_and_Loss_Statement.xlsx';
+                anchor.click();
+                window.URL.revokeObjectURL(url);
+            });
         }
     };
 }
