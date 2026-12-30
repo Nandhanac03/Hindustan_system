@@ -42,6 +42,15 @@
                     <svg x-show="isExporting" class="w-4 h-4 text-white animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
                     <span x-text="isExporting ? 'Exporting...' : 'Excel Report'">Excel Report</span>
                 </button>
+                <button type="button" @click="exportPdf()" class="inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 hover:bg-rose-700 px-4 py-2.5 text-xs font-extrabold text-white shadow-md transition-all duration-200 uppercase tracking-wider cursor-pointer">
+                    <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                        <polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                        <rect x="3" y="11.5" width="18" height="7.5" rx="1.5" fill="currentColor"/>
+                        <text x="12" y="17" text-anchor="middle" font-size="5.8" font-weight="900" font-family="Arial, Helvetica, sans-serif" fill="#e11d48">PDF</text>
+                    </svg>
+                    <span>EXPORT PDF</span>
+                </button>
                 <button type="button" @click="openExpenseModal()" class="inline-flex items-center justify-center gap-2 rounded-xl bg-[#a38c29] hover:bg-[#8a741f] px-5 py-2.5 text-xs font-extrabold text-white shadow-md shadow-[#a38c29]/20 transition-all duration-200 flex-shrink-0 uppercase tracking-wider cursor-pointer">
                     <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
                     <span> New Expense</span>
@@ -1810,6 +1819,35 @@ function dailySiteExpenses() {
             this.selectedExp = exp;
             this.deleteUrl = '{{ url('petty-cash/daily-site-expenses') }}/' + exp.id;
             this.showDeleteModal = true;
+        },
+
+        exportPdf() {
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = '{{ route('petty-cash.daily-site-expenses.export-pdf') }}';
+            form.target = '_blank';
+            form.style.display = 'none';
+
+            const addField = (name, value) => {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = name;
+                input.value = value ?? '';
+                form.appendChild(input);
+            };
+
+            addField('_token', document.getElementsByName('csrf-token')[0]?.getAttribute('content') || '{{ csrf_token() }}');
+            addField('project_id', this.filters.project_id ?? '');
+            addField('financial_year', this.filters.financial_year ?? 'All');
+            addField('from_date', this.filters.from_date ?? '');
+            addField('to_date', this.filters.to_date ?? '');
+            addField('category', this.filters.category ?? 'All');
+            addField('payment_mode', this.filters.payment_mode ?? 'All');
+            addField('search', this.filters.search ?? '');
+
+            document.body.appendChild(form);
+            form.submit();
+            setTimeout(() => form.remove(), 500);
         },
 
         async exportExcel() {

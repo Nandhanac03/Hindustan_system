@@ -324,6 +324,7 @@ Route::middleware(['auth', 'system.active', 'module.permission'])->group(functio
         Route::get('/cash-book', [\App\Http\Controllers\ReportController::class, 'cashBook'])->name('cash_book');
         Route::get('/bank-reports', [\App\Http\Controllers\ReportController::class, 'bankReports'])->name('bank_reports');
         Route::get('/partner-statements', [\App\Http\Controllers\ReportController::class, 'partnerStatements'])->name('partner_statements');
+        Route::match(['get', 'post'], '/partner-statements/export-pdf', [\App\Http\Controllers\ReportController::class, 'exportPartnerStatementsPdf'])->name('partner_statements.export_pdf');
         Route::post('/partner-statements/payout', [\App\Http\Controllers\ReportController::class, 'recordPartnerPayout'])->name('partner_statements.payout');
         Route::get('/partner-outflow-ledger', [\App\Http\Controllers\ReportController::class, 'partnerOutflowLedger'])->name('partner_outflow_ledger');
         Route::get('/project-costing-summary', [\App\Http\Controllers\ReportController::class, 'projectCostingSummary'])->name('project_costing_summary');
@@ -755,6 +756,7 @@ Route::middleware(['auth', 'system.active', 'module.permission'])->group(functio
 
     // Petty Cash Module
     Route::get('/petty-cash/daily-site-expenses', [\App\Http\Controllers\PettyCashController::class, 'dailySiteExpenses'])->name('petty-cash.daily-site-expenses');
+    Route::match(['get', 'post'], '/petty-cash/daily-site-expenses/export-pdf', [\App\Http\Controllers\PettyCashController::class, 'exportDailySiteExpensesPdf'])->name('petty-cash.daily-site-expenses.export-pdf');
     Route::post('/petty-cash/daily-site-expenses', [\App\Http\Controllers\PettyCashController::class, 'storeExpense'])->name('petty-cash.store-expense');
     Route::post('/petty-cash/daily-site-expenses/{id}', [\App\Http\Controllers\PettyCashController::class, 'updateExpense'])->name('petty-cash.update-expense');
     Route::put('/petty-cash/daily-site-expenses/{id}', [\App\Http\Controllers\PettyCashController::class, 'updateExpense']);

@@ -634,7 +634,12 @@ class PettyCashController extends Controller
 
         return redirect()->route('petty-cash.balance-register')->with('success', 'Contra withdrawal entry posted successfully.');
     }
-    public function dailySiteExpenses(Request $request)
+    /**
+     * Build shared filtered Daily Site Expenses query, KPIs, and formatter.
+     *
+     * @return array<string, mixed>
+     */
+    private function buildDailySiteExpensesData(Request $request): array
     {
         $this->ensureHistoricalColumn();
         $this->backfillMissingExpenseVouchers();
@@ -656,22 +661,26 @@ class PettyCashController extends Controller
         $paymentMode = $request->input('payment_mode', 'All');
         $search = $request->input('search');
 
-        $project = ($selectedProject && $selectedProject !== 'All') ? Project::find($selectedProject) : $projects->first();
-        $siteName = $project ? $project->name : 'Green City Site';
+        $isAllProjects = ($selectedProject === 'All' || $selectedProject === '');
+        $project = !$isAllProjects ? Project::find($selectedProject) : null;
+        $headerProject = $project ?? $projects->first();
+        $siteName = $isAllProjects ? 'All Sites' : ($headerProject ? $headerProject->name : 'Green City Site');
         
-        $pettyCashBox = PettyCashBox::firstOrCreate(
-            ['project_id' => $project ? $project->id : $selectedProject],
-            [
-                'box_code' => 'PC-' . strtoupper($project ? $project->code : 'GEN') . '-001',
-                'incharge_id' => auth()->id(),
-                'current_balance' => 0
-            ]
-        );
+        $pettyCashBox = (!$isAllProjects && $headerProject)
+            ? PettyCashBox::firstOrCreate(
+                ['project_id' => $headerProject->id],
+                [
+                    'box_code' => 'PC-' . strtoupper($headerProject->code ?? 'GEN') . '-001',
+                    'incharge_id' => auth()->id(),
+                    'current_balance' => 0
+                ]
+            )
+            : null;
 
         $query = PettyCashTransaction::with(['category', 'pettyCashBox.project', 'creator'])
             ->whereIn('transaction_type', ['Site Expense', 'Expense', 'Payment']);
 
-        if ($selectedProject && $selectedProject !== 'All') {
+        if (!$isAllProjects) {
             $query->where('petty_cash_box_id', $pettyCashBox->id);
         }
             
@@ -719,15 +728,21 @@ class PettyCashController extends Controller
             (!$toDate || $now->toDateString() <= $toDate)
         );
 
+        $baseBalance = $isAllProjects
+            ? (float) PettyCashBox::sum('current_balance')
+            : (float) ($pettyCashBox->current_balance ?? 0);
+
         if (!$isDateFiltered && (!$search && ($category === 'All' || !$category) && ($paymentMode === 'All' || !$paymentMode))) {
-            $availableBalance = (float) ($pettyCashBox->current_balance ?? 0);
+            $availableBalance = $baseBalance;
         } elseif ($filteredCount === 0) {
             $availableBalance = 0.0;
         } elseif ($isCurrentPeriodSelected) {
-            $availableBalance = (float) ($pettyCashBox->current_balance ?? 0);
+            $availableBalance = $baseBalance;
         } else {
             // Historical / past FY balance calculation from Cash Book / Petty Cash Box
-            $cashBoxTxQuery = PettyCashTransaction::where('petty_cash_box_id', $pettyCashBox->id);
+            $cashBoxTxQuery = $isAllProjects
+                ? PettyCashTransaction::query()
+                : PettyCashTransaction::where('petty_cash_box_id', $pettyCashBox->id);
             if ($fromDate) {
                 $cashBoxTxQuery->whereDate('transaction_date', '>=', $fromDate);
             }
@@ -789,6 +804,73 @@ class PettyCashController extends Controller
             }
         }
 
+        $formatExpense = function ($expense) use ($category, $selectedProject, $siteName) {
+            $catName = $expense->category?->category ?? (($category && $category !== 'All' && !is_numeric($category)) ? $category : (explode('-', $expense->narration)[0] ?? 'General'));
+            $parts = explode('-', $expense->narration);
+            $particularsText = count($parts) > 1 ? trim(implode('-', array_slice($parts, 1))) : $expense->narration;
+
+            return [
+                'id' => $expense->id,
+                'voucher_number' => $expense->voucher_number,
+                'transaction_date' => Carbon::parse($expense->transaction_date)->format('Y-m-d'),
+                'formatted_date' => Carbon::parse($expense->transaction_date)->format('d-M-Y'),
+                'project_id' => $expense->pettyCashBox?->project_id ?? $selectedProject,
+                'project_name' => $expense->pettyCashBox?->project?->name ?? $siteName,
+                'category_id' => $expense->category_id,
+                'category' => trim($catName),
+                'particulars' => trim($particularsText),
+                'narration' => $expense->narration,
+                'payment_mode' => $expense->payment_mode ?? 'Cash',
+                'bill_no' => $expense->reference_no ?? '',
+                'bill_date' => $expense->bill_date ? Carbon::parse($expense->bill_date)->format('Y-m-d') : '',
+                'formatted_bill_date' => $expense->bill_date ? Carbon::parse($expense->bill_date)->format('d-M-Y') : '',
+                'amount' => (float) $expense->cash_out,
+                'formatted_amount' => '₹ ' . number_format($expense->cash_out, 2),
+                'attachment_url' => $expense->attachment_path ? asset($expense->attachment_path) : '',
+                'attachment_name' => $expense->attachment_path ? basename($expense->attachment_path) : '',
+                'created_by' => $expense->creator?->name ?? 'System Admin',
+                'is_historical' => (bool) ($expense->is_historical ?? false),
+            ];
+        };
+
+        return compact(
+            'projects',
+            'project',
+            'selectedProject',
+            'isAllProjects',
+            'financialYear',
+            'fromDate',
+            'toDate',
+            'category',
+            'paymentMode',
+            'search',
+            'siteName',
+            'query',
+            'totalAmount',
+            'filteredCount',
+            'availableBalance',
+            'thisMonthTotal',
+            'formatExpense'
+        );
+    }
+
+    public function dailySiteExpenses(Request $request)
+    {
+        $data = $this->buildDailySiteExpensesData($request);
+        $projects = $data['projects'];
+        $selectedProject = $data['selectedProject'];
+        $financialYear = $data['financialYear'];
+        $fromDate = $data['fromDate'];
+        $toDate = $data['toDate'];
+        $category = $data['category'];
+        $paymentMode = $data['paymentMode'];
+        $siteName = $data['siteName'];
+        $query = $data['query'];
+        $totalAmount = $data['totalAmount'];
+        $availableBalance = $data['availableBalance'];
+        $thisMonthTotal = $data['thisMonthTotal'];
+        $formatExpense = $data['formatExpense'];
+
         $categorySummary = (clone $query)
             ->get()
             ->groupBy(function($item) {
@@ -814,35 +896,6 @@ class PettyCashController extends Controller
         if ($masterCategories->isEmpty()) {
             $masterCategories = Category::where('status', 'active')->orderBy('category', 'asc')->get();
         }
-
-        $formatExpense = function($expense) use ($category, $selectedProject, $siteName) {
-            $catName = $expense->category?->category ?? (($category && $category !== 'All' && !is_numeric($category)) ? $category : (explode('-', $expense->narration)[0] ?? 'General'));
-            $parts = explode('-', $expense->narration);
-            $particularsText = count($parts) > 1 ? trim(implode('-', array_slice($parts, 1))) : $expense->narration;
-
-            return [
-                'id' => $expense->id,
-                'voucher_number' => $expense->voucher_number,
-                'transaction_date' => \Carbon\Carbon::parse($expense->transaction_date)->format('Y-m-d'),
-                'formatted_date' => \Carbon\Carbon::parse($expense->transaction_date)->format('d-M-Y'),
-                'project_id' => $expense->pettyCashBox?->project_id ?? $selectedProject,
-                'project_name' => $expense->pettyCashBox?->project?->name ?? $siteName,
-                'category_id' => $expense->category_id,
-                'category' => trim($catName),
-                'particulars' => trim($particularsText),
-                'narration' => $expense->narration,
-                'payment_mode' => $expense->payment_mode ?? 'Cash',
-                'bill_no' => $expense->reference_no ?? '',
-                'bill_date' => $expense->bill_date ? \Carbon\Carbon::parse($expense->bill_date)->format('Y-m-d') : '',
-                'formatted_bill_date' => $expense->bill_date ? \Carbon\Carbon::parse($expense->bill_date)->format('d-M-Y') : '',
-                'amount' => (float)$expense->cash_out,
-                'formatted_amount' => '₹ ' . number_format($expense->cash_out, 2),
-                'attachment_url' => $expense->attachment_path ? asset($expense->attachment_path) : '',
-                'attachment_name' => $expense->attachment_path ? basename($expense->attachment_path) : '',
-                'created_by' => $expense->creator?->name ?? 'System Admin',
-                'is_historical' => (bool)($expense->is_historical ?? false),
-            ];
-        };
 
         if ($request->wantsJson() || $request->ajax()) {
             if ($request->boolean('all') || $request->input('per_page') === 'all' || $request->has('export')) {
@@ -897,6 +950,59 @@ class PettyCashController extends Controller
             'thisMonthTotal', 
             'categorySummary'
         ));
+    }
+
+    /**
+     * Stream filtered Daily Site Expenses Register as an mPDF document.
+     */
+    public function exportDailySiteExpensesPdf(Request $request, PdfExportService $pdf)
+    {
+        $data = $this->buildDailySiteExpensesData($request);
+        $query = $data['query'];
+        $formatExpense = $data['formatExpense'];
+
+        $expenses = $query->orderByDesc('transaction_date')->orderByDesc('id')->get()->map($formatExpense)->values();
+
+        /** @var Project|null $project */
+        $project = $data['project'] ?? null;
+        $projectName = $project?->name ?: ($data['siteName'] ?? 'All Sites');
+        $slugPrefix = $project
+            ? trim((string) preg_replace('/[^A-Za-z0-9]+/', '_', trim($project->name)), '_')
+            : 'All_Sites';
+        $filename = $slugPrefix . '_Daily_Site_Expenses_' . now('Asia/Kolkata')->format('Y-m-d') . '.pdf';
+
+        $catLabel = $data['category'] ?: 'All';
+        if (is_numeric($catLabel)) {
+            $catLabel = Category::find($catLabel)?->category ?? $catLabel;
+        }
+
+        return $pdf->streamView(
+            'pdf.petty_cash_daily_site_expenses',
+            [
+                'expenses' => $expenses,
+                'project' => $project,
+                'projectName' => $projectName,
+                'reportTitle' => 'DAILY SITE EXPENSES REGISTER',
+                'financialYear' => $data['financialYear'] ?: 'All',
+                'fromDate' => $data['fromDate'],
+                'toDate' => $data['toDate'],
+                'categoryLabel' => $catLabel === 'All' ? 'All Categories' : $catLabel,
+                'paymentModeLabel' => ($data['paymentMode'] && $data['paymentMode'] !== 'All') ? $data['paymentMode'] : 'All Modes',
+                'searchTerm' => $data['search'] ?? '',
+                'totalAmount' => $data['totalAmount'],
+                'availableBalance' => $data['availableBalance'],
+                'thisMonthTotal' => $data['thisMonthTotal'],
+            ],
+            $filename,
+            [
+                'format' => 'A4-L',
+                'margin_left' => 8,
+                'margin_right' => 8,
+                'margin_top' => 34,
+                'margin_bottom' => 13,
+                'download' => $request->boolean('download'),
+            ]
+        );
     }
 
     public function export(Request $request)

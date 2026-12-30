@@ -13,15 +13,51 @@
         </div>
         
         <div class="flex items-center gap-2">
-            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Select Customer / Unit:</span>
-            <select onchange="window.location.href='{{ url('emi-collections/ledger') }}/' + this.value" 
-                    class="px-3.5 py-1.5 bg-white border border-slate-200/90 focus:ring-4 focus:ring-[#a38c29]/15 focus:border-[#a38c29] rounded-xl text-xs text-slate-800 font-bold focus:outline-none transition-all shadow-xs cursor-pointer">
-                @foreach($allSales as $s)
-                    <option value="{{ $s->id }}" {{ $s->id == $sale->id ? 'selected' : '' }}>
-                        {{ $s->customer?->name ?? '—' }} — Unit: {{ $s->unit?->door_no ?? '—' }} ({{ $s->sale_number }})
-                    </option>
-                @endforeach
-            </select>
+            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider shrink-0">Select Customer / Unit:</span>
+            <div class="relative min-w-[280px] sm:min-w-[330px]" x-data="{ open: false, search: '' }" @click.outside="open = false" @keydown.escape.stop="open = false">
+                <button type="button"
+                        @click="open = !open; if (open) { $nextTick(() => $refs.ledgerSaleSearch?.focus()); }"
+                        :class="open ? 'active' : ''"
+                        :style="open ? 'height: 36px; min-height: 36px; background-color: #ffffff !important;' : 'height: 36px; min-height: 36px; background-color: #ffffff !important; border-color: rgba(226, 232, 240, 0.9) !important;'"
+                        class="erp-dropdown-trigger w-full rounded-xl text-xs shadow-xs">
+                    <span class="truncate font-bold text-slate-800">
+                        {{ $sale->customer?->name ?? '—' }} — Unit: {{ $sale->unit?->door_no ?? '—' }} ({{ $sale->sale_number }})
+                    </span>
+                    <svg class="w-4 h-4 transition-transform duration-200 shrink-0 text-[#a38c29] ml-2" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                    </svg>
+                </button>
+                <div x-show="open" x-cloak
+                     x-transition:enter="transition ease-out duration-150"
+                     x-transition:enter-start="opacity-0 scale-95"
+                     x-transition:enter-end="opacity-100 scale-100"
+                     x-transition:leave="transition ease-in duration-100"
+                     x-transition:leave-start="opacity-100 scale-100"
+                     x-transition:leave-end="opacity-0 scale-95"
+                     class="erp-dropdown-popover w-full top-full z-[120] right-0 min-w-[320px]">
+                    <div class="p-2 border-b border-slate-100 bg-slate-50/80">
+                        <input type="text" x-ref="ledgerSaleSearch" x-model="search" placeholder="Search customer, unit, or sale no..."
+                               class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white focus:border-[#a38c29] focus:outline-none text-slate-700 font-medium">
+                    </div>
+                    <div class="overflow-y-auto divide-y divide-slate-100 max-h-60">
+                        @foreach($allSales as $s)
+                            @php
+                                $optLabel = ($s->customer?->name ?? '—') . ' — Unit: ' . ($s->unit?->door_no ?? '—') . ' (' . $s->sale_number . ')';
+                            @endphp
+                            <a href="{{ url('emi-collections/ledger/' . $s->id) }}"
+                               x-show="!search || {{ Js::from(strtolower($optLabel)) }}.includes(search.toLowerCase())"
+                               class="erp-dropdown-option flex items-center justify-between gap-2 {{ $s->id == $sale->id ? 'selected' : '' }}">
+                                <span class="truncate">{{ $optLabel }}</span>
+                                @if($s->id == $sale->id)
+                                    <svg class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+                                    </svg>
+                                @endif
+                            </a>
+                        @endforeach
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -580,12 +616,49 @@
 
                               <div class="space-y-1.5">
                                   <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wide block">Payment Mode <span class="text-rose-500">*</span></label>
-                                  <select x-model="form.payment_mode" @change="if(errors.payment_mode) delete errors.payment_mode;" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 hover:border-[#a38c29] focus:bg-white focus:ring-4 focus:ring-[#a38c29]/10 focus:border-[#a38c29] rounded-xl text-xs font-bold text-slate-800 cursor-pointer focus:outline-none transition-all shadow-sm" :class="errors.payment_mode ? 'border-rose-500 bg-rose-50/20' : ''">
-                                      <option value="">-- Select Payment Mode --</option>
-                                      @foreach($paymentModes as $pm)
-                                          <option value="{{ $pm->name }}">{{ $pm->name }}</option>
-                                      @endforeach
-                                  </select>
+                                  <div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.stop="open = false">
+                                      <button type="button"
+                                              @click="open = !open"
+                                              :class="open ? 'active' : ''"
+                                              :style="open ? 'height: 36px; min-height: 36px; background-color: #ffffff !important;' : (errors.payment_mode ? 'height: 36px; min-height: 36px; border-color: #f43f5e !important; background-color: rgba(255, 241, 242, 0.2) !important;' : 'height: 36px; min-height: 36px; background-color: #f8fafc !important; border-color: #e2e8f0 !important;')"
+                                              class="erp-dropdown-trigger w-full rounded-xl text-xs shadow-sm">
+                                          <span class="truncate font-bold"
+                                                :class="form.payment_mode ? 'text-slate-800' : 'text-slate-400 font-medium'"
+                                                x-text="form.payment_mode || '-- Select Payment Mode --'"></span>
+                                          <svg class="w-4 h-4 transition-transform duration-200 shrink-0 text-[#a38c29]" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                          </svg>
+                                      </button>
+                                      <div x-show="open"
+                                           x-transition:enter="transition ease-out duration-150"
+                                           x-transition:enter-start="opacity-0 scale-95"
+                                           x-transition:enter-end="opacity-100 scale-100"
+                                           x-transition:leave="transition ease-in duration-100"
+                                           x-transition:leave-start="opacity-100 scale-100"
+                                           x-transition:leave-end="opacity-0 scale-95"
+                                           class="erp-dropdown-popover w-full top-full z-[120]"
+                                           style="display: none;">
+                                          <div class="overflow-y-auto divide-y divide-slate-100 max-h-56">
+                                              <button type="button"
+                                                      @click="form.payment_mode = ''; open = false;"
+                                                      class="erp-dropdown-option w-full text-left"
+                                                      :class="!form.payment_mode ? 'selected-all' : ''">
+                                                  <span>-- Select Payment Mode --</span>
+                                              </button>
+                                              @foreach($paymentModes as $pm)
+                                                  <button type="button"
+                                                          @click="form.payment_mode = @js($pm->name); open = false; if(errors.payment_mode) delete errors.payment_mode;"
+                                                          class="erp-dropdown-option w-full text-left flex items-center justify-between gap-2"
+                                                          :class="form.payment_mode === @js($pm->name) ? 'selected' : ''">
+                                                      <span class="truncate">{{ $pm->name }}</span>
+                                                      <svg x-show="form.payment_mode === @js($pm->name)" class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+                                                      </svg>
+                                                  </button>
+                                              @endforeach
+                                          </div>
+                                      </div>
+                                  </div>
                                   <template x-if="errors.payment_mode">
                                       <span class="text-[10px] text-rose-500 font-bold block mt-1" x-text="Array.isArray(errors.payment_mode) ? errors.payment_mode[0] : errors.payment_mode"></span>
                                   </template>

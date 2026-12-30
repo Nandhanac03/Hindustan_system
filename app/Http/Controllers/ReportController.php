@@ -1972,6 +1972,164 @@ class ReportController extends Controller
 
     public function partnerStatements(Request $request): View
     {
+        $data = $this->buildPartnerStatementsData($request);
+
+        return view('reports.partner-statements', $data);
+    }
+
+    /**
+     * Stream Partner Statement & Equity Ledger as an mPDF document.
+     */
+    public function exportPartnerStatementsPdf(Request $request, PdfExportService $pdf): Response
+    {
+        $rawPayload = (string) $request->input('payload', '{}');
+        $payload = json_decode($rawPayload, true);
+        if (!is_array($payload)) {
+            $payload = [];
+        }
+
+        $filters = is_array($payload['filters'] ?? null) ? $payload['filters'] : [];
+        $partnerId = $filters['partner_id'] ?? $request->input('partner_id');
+        $projectId = $filters['project_id'] ?? $request->input('project_id');
+        $dateRange = $filters['date_range'] ?? $request->input('date_range');
+        $dateFrom = $filters['from_date'] ?? ($request->input('from_date') ?: $request->input('date_from'));
+        $dateTo = $filters['to_date'] ?? ($request->input('to_date') ?: $request->input('date_to'));
+        $search = trim((string) ($filters['search'] ?? $request->input('search', '')));
+
+        $projects = Project::orderBy('name')->get();
+        $partners = Payee::whereRaw("LOWER(type) = 'partner'")->orderBy('name')->get();
+
+        $selectedPartner = $partnerId ? $partners->firstWhere('id', $partnerId) : null;
+        $partnerLabel = $selectedPartner?->name ?: 'All Partners';
+
+        $selectedProject = ($projectId && $projectId !== 'all') ? $projects->firstWhere('id', $projectId) : null;
+        $headerProject = $selectedProject ?? ($projects->firstWhere('is_active', true) ?? $projects->first());
+        $projectName = $selectedProject?->name ?? ($headerProject?->name ?? 'All Projects');
+
+        $ledgerRows = is_array($payload['ledgerRows'] ?? null) ? $payload['ledgerRows'] : null;
+        $matrixRows = is_array($payload['matrixRows'] ?? null) ? $payload['matrixRows'] : null;
+        $kpis = is_array($payload['kpis'] ?? null) ? $payload['kpis'] : null;
+
+        if ($ledgerRows === null || $matrixRows === null || $kpis === null) {
+            $serverRequest = $request->duplicate();
+            if ($partnerId !== null) {
+                $serverRequest->merge(['partner_id' => $partnerId]);
+            }
+            if ($dateRange !== null) {
+                $serverRequest->merge(['date_range' => $dateRange]);
+            }
+            if ($dateFrom !== null) {
+                $serverRequest->merge(['from_date' => $dateFrom]);
+            }
+            if ($dateTo !== null) {
+                $serverRequest->merge(['to_date' => $dateTo]);
+            }
+
+            $data = $this->buildPartnerStatementsData($serverRequest);
+            $runningLedger = collect($data['runningLedger']);
+            $matrixPartners = collect($data['matrixPartners']);
+
+            if ($search !== '') {
+                $q = strtolower($search);
+                $runningLedger = $runningLedger->filter(function ($r) use ($q) {
+                    return str_contains(strtolower((string) ($r->partner_name ?? '')), $q)
+                        || str_contains(strtolower((string) ($r->ref_no ?? '')), $q)
+                        || str_contains(strtolower((string) ($r->description ?? '')), $q)
+                        || str_contains(strtolower((string) ($r->date ?? '')), $q)
+                        || str_contains(strtolower((string) ($r->payment_mode ?? '')), $q);
+                })->values();
+
+                $matrixPartners = $matrixPartners->filter(function ($m) use ($q) {
+                    return str_contains(strtolower((string) ($m->name ?? '')), $q)
+                        || str_contains(strtolower((string) ($m->role ?? '')), $q);
+                })->values();
+            }
+
+            $cum = 0.0;
+            $ledgerRows = $runningLedger->map(function ($r) use (&$cum) {
+                $amt = (float) ($r->debit ?? $r->amount ?? 0);
+                $cum += $amt;
+                return [
+                    'date' => (string) ($r->date ?? ''),
+                    'partner_name' => (string) ($r->partner_name ?? ''),
+                    'ref_no' => (string) ($r->ref_no ?? ''),
+                    'description' => (string) ($r->description ?? ''),
+                    'payment_mode' => (string) ($r->payment_mode ?? ''),
+                    'amount' => $amt,
+                    'running_balance' => $cum,
+                ];
+            })->all();
+
+            $matrixRows = $matrixPartners->map(function ($m) {
+                return [
+                    'name' => (string) ($m->name ?? ''),
+                    'role' => (string) ($m->role ?? ''),
+                    'share_pct' => (float) ($m->share_pct ?? 0),
+                    'total_contribs' => (float) ($m->total_contribs ?? 0),
+                    'total_payouts' => (float) ($m->total_payouts ?? 0),
+                ];
+            })->all();
+
+            $totalPayoutsReleased = array_sum(array_column($ledgerRows, 'amount'));
+            $totalCapitalContributed = $selectedPartner
+                ? (float) ($matrixPartners->firstWhere('id', $selectedPartner->id)->total_contribs ?? 0)
+                : (float) array_sum(array_column($matrixRows, 'total_contribs'));
+            $agreedSharePct = $selectedPartner
+                ? (float) ($matrixPartners->firstWhere('id', $selectedPartner->id)->share_pct ?? 0)
+                : (float) array_sum(array_column($matrixRows, 'share_pct'));
+
+            $kpis = [
+                'agreed_share_pct' => $agreedSharePct,
+                'capital_contributed' => $totalCapitalContributed,
+                'payouts_released' => $totalPayoutsReleased,
+            ];
+
+            $dateFrom = $data['dateFrom'] ?? $dateFrom;
+            $dateTo = $data['dateTo'] ?? $dateTo;
+            $dateRange = $data['dateRange'] ?? $dateRange;
+        }
+
+        $periodLabel = 'All Financial Years (Inception)';
+        if (!empty($dateFrom) && !empty($dateTo)) {
+            $periodLabel = Carbon::parse($dateFrom)->format('d M Y') . ' to ' . Carbon::parse($dateTo)->format('d M Y');
+        } elseif (!empty($dateFrom)) {
+            $periodLabel = 'From ' . Carbon::parse($dateFrom)->format('d M Y');
+        } elseif (!empty($dateTo)) {
+            $periodLabel = 'Up to ' . Carbon::parse($dateTo)->format('d M Y');
+        } elseif (!empty($dateRange) && !in_array($dateRange, ['inception', 'All'], true)) {
+            $periodLabel = 'FY ' . $dateRange;
+        }
+
+        $projSlug = trim((string) preg_replace('/[^A-Za-z0-9]+/', '_', $projectName), '_') ?: 'Partner_Statements';
+        $filename = "{$projSlug}_Partner_Statements_" . now('Asia/Kolkata')->format('Y-m-d') . '.pdf';
+
+        return $pdf->streamView('pdf.partner_statements', [
+            'project' => $headerProject,
+            'projectName' => $projectName,
+            'reportTitle' => 'PARTNER STATEMENT & EQUITY LEDGER',
+            'partnerLabel' => $partnerLabel,
+            'periodLabel' => $periodLabel,
+            'searchTerm' => $search,
+            'ledgerRows' => $ledgerRows,
+            'matrixRows' => $matrixRows,
+            'kpis' => $kpis,
+        ], $filename, [
+            'format' => 'A4-L',
+            'margin_left' => 8,
+            'margin_right' => 8,
+            'margin_top' => 34,
+            'margin_bottom' => 13,
+            'download' => $request->boolean('download'),
+        ]);
+    }
+
+    /**
+     * Build shared Partner Statement & Equity Ledger data for view & PDF export.
+     *
+     * @return array<string, mixed>
+     */
+    private function buildPartnerStatementsData(Request $request): array
+    {
         $lookups = $this->getCommonLookups($request);
         $activeTab = 'partner_statements';
 
@@ -2241,7 +2399,7 @@ class ReportController extends Controller
             $paymentModes = \App\Models\PaymentMode::orderBy('id')->get();
         }
 
-        return view('reports.partner-statements', array_merge($lookups, compact(
+        return array_merge($lookups, compact(
             'activeTab',
             'partners',
             'projects',
@@ -2267,7 +2425,7 @@ class ReportController extends Controller
             'dateRange',
             'dateFrom',
             'dateTo'
-        )));
+        ));
     }
 
     public function recordPartnerPayout(Request $request)

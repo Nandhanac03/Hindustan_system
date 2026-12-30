@@ -15,43 +15,28 @@
             
             <div class="flex flex-wrap items-center gap-2.5">
                 
-                {{-- 1. Partner Statement Export --}}
-                <button @click="exportExcel('partner_statement')" 
-                        class="group px-3.5 py-2.5 bg-white hover:bg-emerald-600 text-slate-700 hover:text-white border border-slate-250 hover:border-emerald-600 text-xs font-bold rounded-xl transition-all duration-200 shadow-2xs hover:shadow-xs flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0">
-                    <svg class="w-4 h-4 text-emerald-600 group-hover:text-white transition-colors shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                        <polyline points="14 2 14 8 20 8"></polyline>
-                        <line x1="12" y1="18" x2="12" y2="12"></line>
-                        <polyline points="9 15 12 18 15 15"></polyline>
+                {{-- 1. Combined Export Excel Button --}}
+                <button type="button" @click="exportExcel()"
+                        class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black uppercase tracking-wider rounded-xl transition-all duration-200 flex items-center gap-2 shadow-sm hover:shadow-md cursor-pointer whitespace-nowrap shrink-0">
+                    <svg class="w-4 h-4 text-white shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
                     </svg>
-                    <span>Partner Statement</span>
+                    <span>EXPORT EXCEL</span>
                 </button>
 
-                {{-- 2. Profit Sharing Summary Export --}}
-                <button @click="exportExcel('profit_sharing_summary')" 
-                        class="group px-3.5 py-2.5 bg-white hover:bg-emerald-600 text-slate-700 hover:text-white border border-slate-250 hover:border-emerald-600 text-xs font-bold rounded-xl transition-all duration-200 shadow-2xs hover:shadow-xs flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0">
-                    <svg class="w-4 h-4 text-emerald-600 group-hover:text-white transition-colors shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                        <polyline points="14 2 14 8 20 8"></polyline>
-                        <line x1="12" y1="18" x2="12" y2="12"></line>
-                        <polyline points="9 15 12 18 15 15"></polyline>
+                {{-- 2. Export PDF Button --}}
+                <button type="button" @click="exportPdf()"
+                        class="px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-black uppercase tracking-wider rounded-xl transition-all duration-200 flex items-center gap-2 shadow-sm hover:shadow-md cursor-pointer whitespace-nowrap shrink-0">
+                    <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                        <polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                        <rect x="3" y="11.5" width="18" height="7.5" rx="1.5" fill="currentColor"/>
+                        <text x="12" y="17" text-anchor="middle" font-size="5.8" font-weight="900" font-family="Arial, Helvetica, sans-serif" fill="#e11d48">PDF</text>
                     </svg>
-                    <span>Profit Sharing Summary</span>
+                    <span>EXPORT PDF</span>
                 </button>
 
-                {{-- 3. Distribution History Log Export --}}
-                <button @click="exportExcel('distribution_history_log')" 
-                        class="group px-3.5 py-2.5 bg-white hover:bg-emerald-600 text-slate-700 hover:text-white border border-slate-250 hover:border-emerald-600 text-xs font-bold rounded-xl transition-all duration-200 shadow-2xs hover:shadow-xs flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0">
-                    <svg class="w-4 h-4 text-emerald-600 group-hover:text-white transition-colors shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                        <polyline points="14 2 14 8 20 8"></polyline>
-                        <line x1="12" y1="18" x2="12" y2="12"></line>
-                        <polyline points="9 15 12 18 15 15"></polyline>
-                    </svg>
-                    <span>Distribution History Log</span>
-                </button>
-
-                {{-- 4. Record Partner Payout Button --}}
+                {{-- 3. Record Partner Payout Button --}}
                 <button @click="openPayoutModal()" 
                         class="px-4 py-2.5 bg-[#a38c29] hover:bg-[#8e7a23] text-white text-xs font-black uppercase tracking-wider rounded-xl transition-all duration-200 flex items-center gap-2 shadow-md hover:shadow-lg hover:-translate-y-0.5 cursor-pointer whitespace-nowrap shrink-0">
                     <svg class="w-4 h-4 text-white shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
@@ -1322,7 +1307,7 @@ function partnerStatementApp() {
 
         filters: {
             partner_id: '{{ request('partner_id', '') }}',
-            project_id: '{{ request('project_id', $projects->first()?->id ?? '') }}',
+            project_id: '{{ request('project_id', ($projects->firstWhere('is_active', true) ?? $projects->first())?->id ?? '') }}',
             date_range: '{{ $dateRange ?? request('date_range', ((int) date('n')) >= 4 ? sprintf('%04d-%02d', date('Y'), ((int) date('Y') + 1) % 100) : sprintf('%04d-%02d', (int) date('Y') - 1, ((int) date('Y')) % 100)) }}',
             from_date: '{{ $dateFrom ?? '' }}',
             to_date: '{{ $dateTo ?? '' }}',
@@ -1733,7 +1718,7 @@ function partnerStatementApp() {
             const now = new Date();
             const fyStart = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
             this.filters.partner_id = '';
-            this.filters.project_id = '{{ $projects->first()?->id ?? '' }}';
+            this.filters.project_id = '{{ ($projects->firstWhere('is_active', true) ?? $projects->first())?->id ?? '' }}';
             this.filters.date_range = `${fyStart}-${String(fyStart + 1).slice(-2)}`;
             this.filters.from_date = `${fyStart}-04-01`;
             this.filters.to_date = `${fyStart + 1}-03-31`;
@@ -2374,14 +2359,333 @@ function partnerStatementApp() {
             window.print();
         },
 
-        exportExcel(type = 'partner_statement') {
-            if (typeof reportsApp === 'function') {
-                const rApp = reportsApp();
-                if (rApp && typeof rApp.exportCurrentTable === 'function') {
-                    rApp.exportCurrentTable(type);
-                    return;
-                }
+        exportPdf() {
+            const agreedPct = this.filters.partner_id
+                ? Number((this.matrixList.find(m => String(m.id) === String(this.filters.partner_id))?.share_pct) || 0)
+                : Number(this.totalMatrixAgreedPct || 0);
+
+            const payload = {
+                filters: {
+                    partner_id: this.filters.partner_id || '',
+                    project_id: this.filters.project_id || '',
+                    date_range: this.filters.date_range || '',
+                    from_date: this.filters.from_date || '',
+                    to_date: this.filters.to_date || '',
+                    search: this.filters.search || ''
+                },
+                kpis: {
+                    agreed_share_pct: agreedPct,
+                    capital_contributed: Number(this.totalCapitalContributed || 0),
+                    payouts_released: Number(this.totalPayoutsReleased || 0)
+                },
+                ledgerRows: (this.filteredLedger || []).map(r => ({
+                    date: r.date || '',
+                    partner_name: r.partner_name || '',
+                    ref_no: r.ref_no || '',
+                    description: r.description || '',
+                    payment_mode: r.payment_mode || '',
+                    amount: Number(r.debit || r.amount || 0),
+                    running_balance: Number(r.running_balance || 0)
+                })),
+                matrixRows: (this.filteredMatrixList || []).map(m => ({
+                    name: m.name || '',
+                    role: m.role || '',
+                    share_pct: Number(m.share_pct || 0),
+                    total_contribs: Number(m.total_contribs || 0),
+                    total_payouts: Number(m.total_payouts || 0)
+                }))
+            };
+
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = '{{ route('reports.partner_statements.export_pdf') }}';
+            form.target = '_blank';
+            form.style.display = 'none';
+
+            const csrfInput = document.createElement('input');
+            csrfInput.type = 'hidden';
+            csrfInput.name = '_token';
+            csrfInput.value = document.getElementsByName('csrf-token')[0]?.getAttribute('content') || '{{ csrf_token() }}';
+            form.appendChild(csrfInput);
+
+            const payloadInput = document.createElement('input');
+            payloadInput.type = 'hidden';
+            payloadInput.name = 'payload';
+            payloadInput.value = JSON.stringify(payload);
+            form.appendChild(payloadInput);
+
+            document.body.appendChild(form);
+            form.submit();
+            setTimeout(() => form.remove(), 500);
+        },
+
+        async exportExcel() {
+            if (typeof window.ExcelJS === 'undefined') {
+                alert('Excel export library is still loading. Please try again.');
+                return;
             }
+
+            const workbook = new window.ExcelJS.Workbook();
+            workbook.creator = 'Hindustan Real Estate ERP';
+            workbook.created = new Date();
+
+            const projObj = (this.projects || []).find(p => String(p.id) === String(this.filters.project_id || ''))
+                         || (this.projects || []).find(p => p.is_active)
+                         || (this.projects || [])[0]
+                         || null;
+            const projectLabel = projObj ? projObj.name : 'All Projects';
+            const partObj = this.filters.partner_id
+                ? (this.partners || []).find(p => String(p.id) === String(this.filters.partner_id))
+                : null;
+            const partnerLabel = partObj ? partObj.name : 'All Partners';
+            const periodLabel = (this.filters.from_date && this.filters.to_date)
+                ? `${this.formatDate(this.filters.from_date)} to ${this.formatDate(this.filters.to_date)}`
+                : (this.filters.date_range && this.filters.date_range !== 'inception' ? this.filters.date_range : 'All Financial Years');
+            const nowStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+                + ', ' + new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+
+            const ledgerRows = this.filteredLedger || [];
+            const matrixRows = this.filteredMatrixList || [];
+            const agreedPct = this.filters.partner_id
+                ? Number((this.matrixList.find(m => String(m.id) === String(this.filters.partner_id))?.share_pct) || 0)
+                : Number(this.totalMatrixAgreedPct || 0);
+            const totalContrib = Number(this.totalCapitalContributed || 0);
+            const totalPayout = Number(this.totalPayoutsReleased || 0);
+
+            const thinBorder = {
+                top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+                left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+                bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+                right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
+            };
+            const headerBorder = {
+                top: { style: 'thin', color: { argb: 'FF1E293B' } },
+                left: { style: 'thin', color: { argb: 'FF1E293B' } },
+                bottom: { style: 'medium', color: { argb: 'FF0F172A' } },
+                right: { style: 'thin', color: { argb: 'FF1E293B' } }
+            };
+            const styleBanner = (ws, colCount, titleText, subText) => {
+                const lastCol = ws.getColumn(colCount).letter;
+                ws.mergeCells(`A1:${lastCol}1`);
+                const r1 = ws.getRow(1);
+                r1.height = 38;
+                const c1 = ws.getCell('A1');
+                c1.value = titleText;
+                c1.font = { name: 'Calibri', size: 15, bold: true, color: { argb: 'FFFFFFFF' } };
+                c1.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+                for (let c = 1; c <= colCount; c++) {
+                    ws.getCell(1, c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF17365D' } };
+                    ws.getCell(1, c).border = headerBorder;
+                }
+
+                ws.mergeCells(`A2:${lastCol}2`);
+                const r2 = ws.getRow(2);
+                r2.height = 24;
+                const c2 = ws.getCell('A2');
+                c2.value = subText;
+                c2.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+                c2.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+                for (let c = 1; c <= colCount; c++) {
+                    ws.getCell(2, c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF007398' } };
+                    ws.getCell(2, c).border = headerBorder;
+                }
+            };
+            const styleTableHeader = (row, colCount) => {
+                row.height = 28;
+                for (let c = 1; c <= colCount; c++) {
+                    const cell = row.getCell(c);
+                    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF17365D' } };
+                    cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+                    cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+                    cell.border = headerBorder;
+                }
+            };
+            const styleFooterRow = (row, colCount) => {
+                row.height = 30;
+                for (let c = 1; c <= colCount; c++) {
+                    const cell = row.getCell(c);
+                    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF17365D' } };
+                    cell.font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
+                    cell.border = headerBorder;
+                }
+            };
+
+            const buildLedgerSheet = (sheetName, titleText, subText, withKpis, footerLabel) => {
+                const ws = workbook.addWorksheet(sheetName);
+                ws.columns = [
+                    { width: 9 },
+                    { width: 15 },
+                    { width: 24 },
+                    { width: 24 },
+                    { width: 38 },
+                    { width: 24 },
+                    { width: 20 },
+                    { width: 22 }
+                ];
+                styleBanner(ws, 8, titleText, subText);
+
+                let headerRowIdx = 4;
+                if (withKpis) {
+                    ws.mergeCells('A3:B3');
+                    ws.getCell('A3').value = 'Agreed Equity Share (%)';
+                    ws.getCell('C3').value = `${agreedPct.toFixed(1)}%`;
+                    ws.mergeCells('D3:E3');
+                    ws.getCell('D3').value = 'Total Capital Contributed';
+                    ws.getCell('F3').value = totalContrib;
+                    ws.getCell('F3').numFmt = '₹#,##0';
+                    ws.getCell('G3').value = 'Total Payouts Released';
+                    ws.getCell('H3').value = totalPayout;
+                    ws.getCell('H3').numFmt = '₹#,##0';
+                    ws.getRow(3).height = 24;
+                    for (let c = 1; c <= 8; c++) {
+                        const cell = ws.getCell(3, c);
+                        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: [3, 6, 8].includes(c) ? 'FFFFFFFF' : 'FFF8FAFC' } };
+                        cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: c === 8 ? 'FFB91C1C' : (c === 6 ? 'FF047857' : 'FF17365D') } };
+                        cell.alignment = { horizontal: [3, 6, 8].includes(c) ? 'right' : 'left', vertical: 'middle' };
+                        cell.border = thinBorder;
+                    }
+                    ws.getRow(4).height = 10;
+                    headerRowIdx = 5;
+                } else {
+                    ws.getRow(3).height = 10;
+                }
+
+                const hRow = ws.getRow(headerRowIdx);
+                hRow.values = ['SL NO', 'DATE', 'PARTNER NAME', 'VOUCHER / REF NO', 'DESCRIPTION / PARTICULARS', 'PAYMENT MODE', 'PAYOUT AMOUNT (₹)', 'CUMULATIVE PAYOUT (₹)'];
+                styleTableHeader(hRow, 8);
+
+                let rIdx = headerRowIdx + 1;
+                ledgerRows.forEach((entry, idx) => {
+                    const row = ws.getRow(rIdx++);
+                    const amt = Number(entry.debit || entry.amount || 0);
+                    const cum = Number(entry.running_balance || 0);
+                    row.values = [
+                        idx + 1,
+                        this.formatDate(entry.date),
+                        entry.partner_name || '—',
+                        entry.ref_no || '—',
+                        entry.description || '—',
+                        entry.payment_mode || '—',
+                        amt,
+                        cum
+                    ];
+                    row.height = 24;
+                    for (let c = 1; c <= 8; c++) {
+                        const cell = row.getCell(c);
+                        cell.font = { name: 'Calibri', size: 10.5, bold: [3, 7, 8].includes(c), color: { argb: c === 7 ? 'FFB91C1C' : 'FF1E293B' } };
+                        cell.alignment = { horizontal: [1, 2, 6].includes(c) ? 'center' : ([7, 8].includes(c) ? 'right' : 'left'), vertical: 'middle', wrapText: true };
+                        if (idx % 2 === 1) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+                        cell.border = thinBorder;
+                        if (c === 7 || c === 8) cell.numFmt = '₹#,##0';
+                    }
+                });
+
+                ws.mergeCells(`A${rIdx}:F${rIdx}`);
+                const fRow = ws.getRow(rIdx);
+                fRow.getCell(1).value = footerLabel;
+                fRow.getCell(7).value = totalPayout;
+                fRow.getCell(8).value = totalPayout;
+                styleFooterRow(fRow, 8);
+                fRow.getCell(1).alignment = { horizontal: 'right', vertical: 'middle' };
+                fRow.getCell(7).alignment = { horizontal: 'right', vertical: 'middle' };
+                fRow.getCell(8).alignment = { horizontal: 'right', vertical: 'middle' };
+                fRow.getCell(7).numFmt = '₹#,##0';
+                fRow.getCell(8).numFmt = '₹#,##0';
+            };
+
+            // ── SHEET 1: Partner Statement ──
+            buildLedgerSheet(
+                'Partner Statement',
+                `${projectLabel.toUpperCase()} — PARTNER STATEMENT & EQUITY LEDGER`,
+                `Partner: ${partnerLabel}  |  Period: ${periodLabel}  |  Generated On: ${nowStr}`,
+                true,
+                'TOTAL PAYOUTS RELEASED'
+            );
+
+            // ── SHEET 2: Profit Sharing Summary ──
+            const ws2 = workbook.addWorksheet('Profit Sharing Summary');
+            ws2.columns = [
+                { width: 9 },
+                { width: 28 },
+                { width: 26 },
+                { width: 18 },
+                { width: 24 },
+                { width: 24 },
+                { width: 24 }
+            ];
+            styleBanner(
+                ws2,
+                7,
+                `${projectLabel.toUpperCase()} — PROFIT SHARING & EQUITY POSITION SUMMARY`,
+                `Partner: ${partnerLabel}  |  Generated On: ${nowStr}`
+            );
+            ws2.getRow(3).height = 10;
+
+            const h2 = ws2.getRow(4);
+            h2.values = ['SL NO', 'PARTNER NAME', 'ROLE / DESIGNATION', 'AGREED SHARE (%)', 'CAPITAL CONTRIBUTED (₹)', 'PAYOUTS RELEASED (₹)', 'NET CAPITAL POSITION (₹)'];
+            styleTableHeader(h2, 7);
+
+            let rIdx2 = 5;
+            matrixRows.forEach((pRow, idx) => {
+                const row = ws2.getRow(rIdx2++);
+                const pct = Number(pRow.share_pct || 0);
+                const contrib = Number(pRow.total_contribs || 0);
+                const payout = Number(pRow.total_payouts || 0);
+                const netBal = contrib - payout;
+                row.values = [
+                    idx + 1,
+                    pRow.name || '—',
+                    pRow.role || 'Partner',
+                    `${pct.toFixed(1)}%`,
+                    contrib,
+                    payout,
+                    netBal
+                ];
+                row.height = 24;
+                for (let c = 1; c <= 7; c++) {
+                    const cell = row.getCell(c);
+                    cell.font = { name: 'Calibri', size: 10.5, bold: [2, 4, 5, 6, 7].includes(c), color: { argb: c === 5 ? 'FF047857' : (c === 6 ? 'FFB91C1C' : 'FF1E293B') } };
+                    cell.alignment = { horizontal: [1, 4].includes(c) ? 'center' : (c >= 5 ? 'right' : 'left'), vertical: 'middle', wrapText: true };
+                    if (idx % 2 === 1) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+                    cell.border = thinBorder;
+                    if (c >= 5) cell.numFmt = '₹#,##0';
+                }
+            });
+
+            ws2.mergeCells(`A${rIdx2}:C${rIdx2}`);
+            const f2 = ws2.getRow(rIdx2);
+            const mContribSum = Number(this.totalMatrixContribs || 0);
+            const mPayoutSum = Number(this.totalMatrixPayouts || 0);
+            f2.getCell(1).value = 'PROJECT TOTALS';
+            f2.getCell(4).value = `${Number(this.totalMatrixAgreedPct || 0).toFixed(1)}%`;
+            f2.getCell(5).value = mContribSum;
+            f2.getCell(6).value = mPayoutSum;
+            f2.getCell(7).value = mContribSum - mPayoutSum;
+            styleFooterRow(f2, 7);
+            f2.getCell(1).alignment = { horizontal: 'right', vertical: 'middle' };
+            f2.getCell(4).alignment = { horizontal: 'center', vertical: 'middle' };
+            for (let c = 5; c <= 7; c++) {
+                f2.getCell(c).alignment = { horizontal: 'right', vertical: 'middle' };
+                f2.getCell(c).numFmt = '₹#,##0';
+            }
+
+            // ── SHEET 3: Distribution History Log ──
+            buildLedgerSheet(
+                'Distribution History Log',
+                `${projectLabel.toUpperCase()} — PAYOUT DISTRIBUTION HISTORY LOG`,
+                `Partner: ${partnerLabel}  |  Period: ${periodLabel}  |  Generated On: ${nowStr}`,
+                false,
+                'TOTAL DISTRIBUTION LOG SUMMARY'
+            );
+
+            const buffer = await workbook.xlsx.writeBuffer();
+            const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+            const url = window.URL.createObjectURL(blob);
+            const anchor = document.createElement('a');
+            anchor.href = url;
+            anchor.download = 'Partner_Statements_Report.xlsx';
+            anchor.click();
+            window.URL.revokeObjectURL(url);
         }
     }
 }
