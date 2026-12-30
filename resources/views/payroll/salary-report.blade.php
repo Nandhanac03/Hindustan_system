@@ -89,20 +89,78 @@
             ],
         ];
     }
+
+    $flatSummaryRows = [];
+    foreach ($summaryByHead as $headName => $group) {
+        foreach ($group['rows'] as $r) {
+            $flatSummaryRows[] = [
+                'id' => $r->id,
+                'head_name' => (string) $headName,
+                'from_date' => $group['from_date'] ?? null,
+                'to_date' => $group['to_date'] ?? null,
+                'salary_date' => $group['salary_date'] ?? null,
+                'head_employee_count' => (int) ($group['employee_count'] ?? 0),
+                'head_total_net' => (float) ($group['total_net'] ?? 0),
+                'payroll_month' => $r->payroll_month ?: (string) $headName,
+                'employee_code' => $r->employee?->employee_id ?? 'N/A',
+                'employee_name' => $r->employee?->name ?? 'Employee',
+                'working_days' => $r->working_days ?? 26,
+                'status' => (string) ($r->status ?? 'Pending'),
+                'net_salary' => (float) $r->net_salary,
+                'lop_amount' => (float) ($r->lop_amount ?? 0),
+            ];
+        }
+    }
 @endphp
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
 <script>
     window.__salaryReportDetailsMap = @json($reportDetailsMap);
+    window.__salaryReportFlatRows = @json($flatSummaryRows);
 </script>
 <div class="space-y-6 p-4 sm:p-6" style="font-family: 'Plus Jakarta Sans', sans-serif;" x-data="{
     openView: false,
     detailsMap: window.__salaryReportDetailsMap || {},
+    flatRows: window.__salaryReportFlatRows || [],
+    currentPage: 1,
+    perPage: 10,
+    perPageDropdownOpen: false,
     viewItem: {
         initials: 'EM', employee_name: '', employee_code: '', designation: '', status: '',
         head_name: '', salary_month: '', period_from: '', period_to: '', working_days: 26,
         total_earnings: 0, total_deductions: 0, net_salary: 0, earnings: [], deductions: [], leaves: []
+    },
+    getEffectivePerPage() {
+        if (this.perPage === 'all') {
+            return Math.max(this.flatRows.length, 1);
+        }
+        const n = parseInt(this.perPage, 10);
+        return (!isNaN(n) && n > 0) ? n : 10;
+    },
+    getTotalPages() {
+        return Math.max(1, Math.ceil(this.flatRows.length / this.getEffectivePerPage()));
+    },
+    get paginatedRows() {
+        const totalPages = this.getTotalPages();
+        const safePage = Math.min(Math.max(1, this.currentPage), totalPages);
+        const size = this.getEffectivePerPage();
+        const start = (safePage - 1) * size;
+        return this.flatRows.slice(start, start + size);
+    },
+    getPageNumbers() {
+        const total = this.getTotalPages();
+        const cur = Math.min(Math.max(1, this.currentPage), total);
+        if (total <= 7) {
+            return Array.from({ length: total }, (_, i) => i + 1);
+        }
+        if (cur <= 4) {
+            return [1, 2, 3, 4, 5, '...', total];
+        }
+        if (cur >= total - 3) {
+            return [1, '...', total - 4, total - 3, total - 2, total - 1, total];
+        }
+        return [1, '...', cur - 1, cur, cur + 1, '...', total];
     },
     initView(id) {
         if (this.detailsMap[id]) {
@@ -499,8 +557,8 @@
     </div>
 
     {{-- Grouped Summary Table --}}
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-        <div class="overflow-x-auto">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xs">
+        <div class="overflow-x-auto rounded-t-2xl">
             <table class="w-full text-left text-xs border-collapse">
                 <thead class="erp-table-header text-white uppercase text-[10px] font-extrabold tracking-wider">
                     <tr>
@@ -513,73 +571,169 @@
                         <th class="px-4 py-3.5 erp-table-header text-right">Action</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-200">
-                    @forelse($summaryByHead as $headName => $group)
-                        {{-- Head Group Banner --}}
-                        <tr class="bg-amber-50/60 border-b border-amber-200/60">
+                <template x-for="(row, idx) in paginatedRows" :key="row.id">
+                    <tbody class="divide-y divide-slate-200">
+                        <tr x-show="idx === 0 || row.head_name !== paginatedRows[idx - 1].head_name" class="bg-amber-50/60 border-b border-amber-200/60">
                             <td colspan="7" class="px-4 py-2.5">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <div class="flex items-center gap-2">
-                                        <span class="font-extrabold text-[#8a7522]">{{ $headName }}</span>
-                                        @if($group['from_date'] && $group['to_date'])
-                                            <span class="text-[11px] text-slate-500 font-medium">({{ $group['from_date'] }} &ndash; {{ $group['to_date'] }})</span>
-                                        @elseif($group['salary_date'])
-                                            <span class="text-[11px] text-slate-500 font-medium">Salary Date: {{ $group['salary_date'] }}</span>
-                                        @endif
+                                        <span class="font-extrabold text-[#8a7522]" x-text="row.head_name"></span>
+                                        <template x-if="row.from_date && row.to_date">
+                                            <span class="text-[11px] text-slate-500 font-medium" x-text="'(' + row.from_date + ' – ' + row.to_date + ')'"></span>
+                                        </template>
+                                        <template x-if="!(row.from_date && row.to_date) && row.salary_date">
+                                            <span class="text-[11px] text-slate-500 font-medium" x-text="'Salary Date: ' + row.salary_date"></span>
+                                        </template>
                                     </div>
                                     <span class="text-[11px] font-bold text-slate-600">
-                                        {{ $group['employee_count'] }} Employee(s) &bull; Net: <span class="font-mono text-emerald-700">₹{{ number_format($group['total_net'], 2) }}</span>
+                                        <span x-text="row.head_employee_count"></span> Employee(s) &bull; Net: <span class="font-mono text-emerald-700" x-text="formatMoney(row.head_total_net)"></span>
                                     </span>
                                 </div>
                             </td>
                         </tr>
-                        @foreach($group['rows'] as $idx => $r)
-                            <tr class="hover:bg-slate-50/70">
-                                <td class="px-4 py-3 text-center text-slate-400 font-bold">{{ $idx + 1 }}</td>
-                                <td class="px-4 py-3 font-semibold text-slate-700">{{ $r->payroll_month ?: $headName }}</td>
-                                <td class="px-4 py-3">
-                                    <div class="text-[10px] font-mono font-bold text-[#a38c29]">{{ $r->employee?->employee_id ?? 'N/A' }}</div>
-                                    <div class="font-bold text-slate-900">{{ $r->employee?->name ?? 'Employee' }}</div>
-                                </td>
-                                <td class="px-4 py-3 text-center font-mono font-bold text-slate-700">{{ $r->working_days ?? 26 }}</td>
-                                <td class="px-4 py-3 text-center">
-                                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold {{ $r->status === 'Paid' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : ($r->status === 'Processed' ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-amber-50 text-amber-700 border border-amber-200') }}">
-                                        {{ $r->status }}
-                                    </span>
-                                </td>
-                                <td class="px-4 py-3 text-right font-mono font-extrabold text-slate-900">
-                                    ₹{{ number_format((float)$r->net_salary, 2) }}
-                                    @if((float)($r->lop_amount ?? 0) > 0)
-                                        <div class="text-[9px] text-rose-600 font-bold">LOP: -₹{{ number_format((float)$r->lop_amount, 2) }}</div>
+                        <tr class="hover:bg-slate-50/70">
+                            <td class="px-4 py-3 text-center text-slate-400 font-bold" x-text="(currentPage - 1) * getEffectivePerPage() + idx + 1"></td>
+                            <td class="px-4 py-3 font-semibold text-slate-700" x-text="row.payroll_month"></td>
+                            <td class="px-4 py-3">
+                                <div class="text-[10px] font-mono font-bold text-[#a38c29]" x-text="row.employee_code"></div>
+                                <div class="font-bold text-slate-900" x-text="row.employee_name"></div>
+                            </td>
+                            <td class="px-4 py-3 text-center font-mono font-bold text-slate-700" x-text="row.working_days"></td>
+                            <td class="px-4 py-3 text-center">
+                                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold"
+                                      :class="row.status === 'Paid' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : (row.status === 'Processed' ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-amber-50 text-amber-700 border border-amber-200')"
+                                      x-text="row.status"></span>
+                            </td>
+                            <td class="px-4 py-3 text-right font-mono font-extrabold text-slate-900">
+                                <span x-text="formatMoney(row.net_salary)"></span>
+                                <template x-if="Number(row.lop_amount || 0) > 0">
+                                    <div class="text-[9px] text-rose-600 font-bold" x-text="'LOP: -' + formatMoney(row.lop_amount)"></div>
+                                </template>
+                            </td>
+                            <td class="px-4 py-3 text-right whitespace-nowrap">
+                                <div class="inline-flex items-center justify-end gap-1.5">
+                                    <button type="button" @click="initView(row.id)" class="p-2 rounded-lg bg-[#a38c29]/10 hover:bg-[#a38c29]/20 text-[#a38c29] hover:text-[#8a7522] transition inline-flex items-center justify-center shadow-xs cursor-pointer" title="View Salary Report">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                    </button>
+                                    @if(auth()->user()->hasModulePermission('payroll.salary_report', 'excel'))
+                                    <button type="button" @click="exportEmployeeExcel(row.id)" class="p-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 transition inline-flex items-center justify-center shadow-xs cursor-pointer" title="Export Excel (.xlsx)">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                    </button>
                                     @endif
-                                </td>
-                                <td class="px-4 py-3 text-right whitespace-nowrap">
-                                    <div class="inline-flex items-center justify-end gap-1.5">
-                                        <button type="button" @click="initView({{ $r->id }})" class="p-2 rounded-lg bg-[#a38c29]/10 hover:bg-[#a38c29]/20 text-[#a38c29] hover:text-[#8a7522] transition inline-flex items-center justify-center shadow-xs cursor-pointer" title="View Salary Report">
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                                        </button>
-                                        @if(auth()->user()->hasModulePermission('payroll.salary_report', 'excel'))
-                                        <button type="button" @click="exportEmployeeExcel({{ $r->id }})" class="p-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 transition inline-flex items-center justify-center shadow-xs cursor-pointer" title="Export Excel (.xlsx)">
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                                        </button>
-                                        @endif
-                                        @if(auth()->user()->hasModulePermission('payroll.salary_report', 'pdf'))
-                                        <button type="button" @click="downloadEmployeePdf(detailsMap[{{ $r->id }}])" class="p-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 transition inline-flex items-center justify-center shadow-xs cursor-pointer" title="Download PDF">
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-                                        </button>
-                                        @endif
-                                    </div>
-                                </td>
-                            </tr>
-                        @endforeach
-                    @empty
-                        <tr><td colspan="7" class="px-4 py-8 text-center text-slate-400 italic">No salary report data available.</td></tr>
-                    @endforelse
+                                    @if(auth()->user()->hasModulePermission('payroll.salary_report', 'pdf'))
+                                    <button type="button" @click="downloadEmployeePdf(detailsMap[row.id])" class="p-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 transition inline-flex items-center justify-center shadow-xs cursor-pointer" title="Download PDF">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                                    </button>
+                                    @endif
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </template>
+                <tbody x-show="flatRows.length === 0" style="display: none;">
+                    <tr>
+                        <td colspan="7" class="px-4 py-8 text-center text-slate-400 italic">No salary report data available.</td>
+                    </tr>
                 </tbody>
             </table>
         </div>
-        <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 text-[11px] font-semibold text-slate-500">
-            Total: <span class="font-bold text-slate-800">{{ $totals['count'] }}</span> record(s)
+
+        {{-- ── Table Pagination (Polished ERP DataTable Bar) ── --}}
+        <div class="px-5 py-3.5 border-t border-slate-200/80 bg-gradient-to-r from-slate-50/90 via-white to-amber-50/30 flex flex-wrap items-center justify-between gap-3 rounded-b-2xl" x-show="flatRows.length > 0" style="display: none;">
+            {{-- Left: Entries Info --}}
+            <div class="flex flex-wrap items-center gap-3">
+                <div class="inline-flex items-center px-3 py-1.5 rounded-xl bg-white border border-slate-200/90 shadow-2xs text-[11px] font-semibold text-slate-500">
+                    <span>
+                        Showing
+                        <span class="font-black text-slate-900 font-mono" x-text="flatRows.length > 0 ? ((currentPage - 1) * getEffectivePerPage() + 1) : 0"></span>
+                        –
+                        <span class="font-black text-slate-900 font-mono" x-text="Math.min(currentPage * getEffectivePerPage(), flatRows.length)"></span>
+                        of
+                        <span class="font-black text-[#8a7522] font-mono" x-text="flatRows.length"></span>
+                        records
+                    </span>
+                </div>
+            </div>
+
+            {{-- Right: Rows-Per-Page Selector + Gold Pill Pagination Controls --}}
+            <div class="flex flex-wrap items-center gap-3">
+                <div class="relative flex items-center gap-2 text-[11px] font-bold text-slate-600" @click.outside="perPageDropdownOpen = false">
+                    <span class="text-[10px] uppercase tracking-wider text-slate-400 font-extrabold">Rows</span>
+                    <button type="button"
+                            @click="perPageDropdownOpen = !perPageDropdownOpen"
+                            aria-label="Rows per page"
+                            class="h-8 min-w-[82px] px-3 bg-white border rounded-xl text-xs font-extrabold text-slate-800 flex items-center justify-between gap-2 shadow-2xs transition cursor-pointer"
+                            :class="perPageDropdownOpen ? 'border-[#a38c29] ring-2 ring-[#a38c29]/15 text-[#8a7522]' : 'border-slate-200 hover:border-[#a38c29]/60'">
+                        <span class="font-mono" x-text="perPage === 'all' ? 'All' : perPage"></span>
+                        <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200 shrink-0" :class="perPageDropdownOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/>
+                        </svg>
+                    </button>
+
+                    <div x-show="perPageDropdownOpen"
+                         x-transition:enter="transition ease-out duration-150"
+                         x-transition:enter-start="opacity-0 translate-y-1 scale-95"
+                         x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                         x-transition:leave="transition ease-in duration-100"
+                         x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+                         x-transition:leave-end="opacity-0 translate-y-1 scale-95"
+                         style="display: none; bottom: calc(100% + 8px); right: 0;"
+                         class="absolute w-36 bg-white rounded-2xl border border-[#a38c29]/30 shadow-xl py-1.5 z-50">
+                        <div class="px-3 py-1 text-[9px] font-black uppercase tracking-widest text-slate-400 border-b border-slate-100 mb-1">
+                            Rows / Page
+                        </div>
+                        <template x-for="opt in [
+                            { value: 10, label: '10 rows' },
+                            { value: 25, label: '25 rows' },
+                            { value: 50, label: '50 rows' },
+                            { value: 100, label: '100 rows' },
+                            { value: 250, label: '250 rows' },
+                            { value: 'all', label: 'All rows' }
+                        ]" :key="String(opt.value)">
+                            <button type="button"
+                                    @click="perPage = opt.value; currentPage = 1; perPageDropdownOpen = false"
+                                    class="w-full px-3 py-2 text-left text-xs flex items-center justify-between transition cursor-pointer"
+                                    :class="String(perPage) === String(opt.value) ? 'bg-amber-50/90 text-[#8a7522] font-black' : 'text-slate-700 font-semibold hover:bg-slate-50'">
+                                <span x-text="opt.label"></span>
+                                <svg x-show="String(perPage) === String(opt.value)" class="w-3.5 h-3.5 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+                                </svg>
+                            </button>
+                        </template>
+                    </div>
+                </div>
+
+                <div class="inline-flex items-center gap-1 p-1 bg-white rounded-xl border border-slate-200/90 shadow-2xs">
+                    <button type="button" @click="if(currentPage > 1) currentPage--"
+                            :disabled="currentPage <= 1"
+                            class="h-7 px-2.5 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-amber-50/80 hover:text-[#8a7522] inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent cursor-pointer">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"/></svg>
+                        <span>Prev</span>
+                    </button>
+
+                    <div class="h-4 w-px bg-slate-200/80 mx-0.5"></div>
+
+                    <template x-for="(p, idx) in getPageNumbers()" :key="'srpg-' + idx + '-' + p">
+                        <span>
+                            <span x-show="p === '...'" class="px-2 py-1 text-xs text-slate-400 font-bold select-none" x-text="p"></span>
+                            <button type="button" x-show="p !== '...'"
+                                    @click="currentPage = p"
+                                    x-text="p"
+                                    class="min-w-[28px] h-7 px-2 rounded-lg text-xs font-mono transition cursor-pointer"
+                                    :class="currentPage === p ? 'bg-gradient-to-r from-[#a38c29] to-[#8a7522] text-white font-black shadow-sm shadow-[#a38c29]/30' : 'text-slate-600 font-bold hover:bg-amber-50/80 hover:text-[#8a7522]'"></button>
+                        </span>
+                    </template>
+
+                    <div class="h-4 w-px bg-slate-200/80 mx-0.5"></div>
+
+                    <button type="button" @click="if(currentPage < getTotalPages()) currentPage++"
+                            :disabled="currentPage >= getTotalPages()"
+                            class="h-7 px-2.5 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-amber-50/80 hover:text-[#8a7522] inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent cursor-pointer">
+                        <span>Next</span>
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/></svg>
+                    </button>
+                </div>
+            </div>
         </div>
     </div>
 
