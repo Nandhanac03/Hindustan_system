@@ -529,7 +529,7 @@
     </div>
 
     {{-- Loans List Table Card --}}
-    <div class="relative bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden flex flex-col">
+    <div class="relative bg-white rounded-2xl border border-slate-200/80 shadow-sm flex flex-col">
         {{-- Loading Spinner Overlay --}}
         <div x-show="isLoading" x-cloak
              class="absolute inset-0 bg-white/70 backdrop-blur-[1px] flex items-center justify-center z-30 transition-opacity rounded-2xl print:hidden"
@@ -542,7 +542,7 @@
                 <span>Updating Loan Accounts Data...</span>
             </div>
         </div>
-        <div class="overflow-x-auto">
+        <div class="overflow-x-auto rounded-t-2xl">
             <table id="loans-table" class="w-full text-xs text-left border-collapse">
                 <thead>
                     <tr class="erp-table-header text-white border-b border-slate-700 text-center font-bold uppercase tracking-wider text-[10px]">
@@ -559,10 +559,10 @@
                     </tr>
                 </thead>
                 <tbody id="loans-tbody" class="divide-y divide-slate-100 text-center font-semibold text-slate-700 bg-white">
-                    <template x-for="(loan, idx) in filteredLoans" :key="loan.id">
+                    <template x-for="(loan, idx) in paginatedLoans" :key="loan.id">
                         <tr @click="openViewModal(loan)" 
                             class="transition-colors text-xs cursor-pointer hover:bg-slate-50/80 select-none">
-                            <td class="px-4 py-3.5 border font-bold text-slate-400 text-center" x-text="idx + 1"></td>
+                            <td class="px-4 py-3.5 border font-bold text-slate-400 text-center" x-text="(currentPage - 1) * getEffectivePerPage() + idx + 1"></td>
                             <td class="px-4 py-3.5 border text-left">
                                 <div class="font-bold text-slate-900 font-mono" x-text="loan.loan_account_no || '—'"></div>
                                 <div class="text-[10px] text-slate-500 font-medium mt-0.5" x-text="loan.project_name || '—'"></div>
@@ -635,17 +635,124 @@
                         </tr>
                     </template>
                 </tbody>
+
+                {{-- Table Grand Totals Footer (Live Updates via Alpine) --}}
+                <tfoot x-show="filteredLoans.length > 0" style="display: none;">
+                    <tr class="bg-slate-100/90 font-black text-slate-900 border-t-2 border-[#a38c29]">
+                        <td colspan="3" class="px-4 py-3 text-right uppercase tracking-wider text-[10.5px] text-slate-700 font-bold border-r border-slate-200/40">Grand Totals:</td>
+                        <td class="px-4 py-3 text-right font-mono text-xs text-slate-900 whitespace-nowrap font-black border-r border-slate-200/40">
+                            <span class="inline-block cursor-help" :data-amt-words="totalLoanAmount" x-text="'₹' + formatCurrency(totalLoanAmount)"></span>
+                        </td>
+                        <td class="px-4 py-3 text-right font-mono text-xs text-slate-900 whitespace-nowrap font-black border-r border-slate-200/40">
+                            <span class="inline-block cursor-help" :data-amt-words="totalCurrentEmi" x-text="'₹' + formatCurrency(totalCurrentEmi)"></span>
+                        </td>
+                        <td class="px-4 py-3 text-right font-mono text-xs text-slate-700 whitespace-nowrap font-black border-r border-slate-200/40">
+                            <span class="inline-block cursor-help" :data-amt-words="totalPrincipalComponent" x-text="'₹' + formatCurrency(totalPrincipalComponent)"></span>
+                        </td>
+                        <td class="px-4 py-3 text-right font-mono text-xs text-slate-700 whitespace-nowrap font-black border-r border-slate-200/40">
+                            <span class="inline-block cursor-help" :data-amt-words="totalInterestComponent" x-text="'₹' + formatCurrency(totalInterestComponent)"></span>
+                        </td>
+                        <td colspan="3" class="px-4 py-3"></td>
+                    </tr>
+                </tfoot>
             </table>
         </div>
 
-        {{-- Table Summary Counter Footer --}}
-        <div class="px-5 py-3 border-t border-slate-100 bg-slate-50 flex items-center justify-between">
-            <div class="text-[10px] text-slate-500 font-bold uppercase tracking-wider">
-                Showing <span class="text-slate-900" x-text="filteredLoans.length"></span> of 
-                <span class="text-slate-900" x-text="allLoans.length"></span> Loans
+        {{-- ── Table Pagination (Polished ERP DataTable Bar) ── --}}
+        <div class="px-5 py-3.5 border-t border-slate-200/80 bg-gradient-to-r from-slate-50/90 via-white to-amber-50/30 flex flex-wrap items-center justify-between gap-3 rounded-b-2xl" x-show="filteredLoans.length > 0" style="display: none;">
+            {{-- Left: Entries Info --}}
+            <div class="flex flex-wrap items-center gap-3">
+                <div class="inline-flex items-center px-3 py-1.5 rounded-xl bg-white border border-slate-200/90 shadow-2xs text-[11px] font-semibold text-slate-500">
+                    <span>
+                        Showing
+                        <span class="font-black text-slate-900 font-mono" x-text="filteredLoans.length > 0 ? ((currentPage - 1) * getEffectivePerPage() + 1) : 0"></span>
+                        –
+                        <span class="font-black text-slate-900 font-mono" x-text="Math.min(currentPage * getEffectivePerPage(), filteredLoans.length)"></span>
+                        of
+                        <span class="font-black text-[#8a7522] font-mono" x-text="filteredLoans.length"></span>
+                        loans
+                    </span>
+                </div>
             </div>
-            <div class="text-[10px] text-slate-400 font-semibold" x-show="filters.search || filters.lender_name || filters.project_id || filters.status">
-                (Filtered in-memory)
+
+            {{-- Right: Rows-Per-Page Selector + Gold Pill Pagination Controls --}}
+            <div class="flex flex-wrap items-center gap-3">
+                <div class="relative flex items-center gap-2 text-[11px] font-bold text-slate-600" @click.outside="perPageDropdownOpen = false">
+                    <span class="text-[10px] uppercase tracking-wider text-slate-400 font-extrabold">Rows</span>
+                    <button type="button"
+                            @click="perPageDropdownOpen = !perPageDropdownOpen"
+                            aria-label="Rows per page"
+                            class="h-8 min-w-[82px] px-3 bg-white border rounded-xl text-xs font-extrabold text-slate-800 flex items-center justify-between gap-2 shadow-2xs transition cursor-pointer"
+                            :class="perPageDropdownOpen ? 'border-[#a38c29] ring-2 ring-[#a38c29]/15 text-[#8a7522]' : 'border-slate-200 hover:border-[#a38c29]/60'">
+                        <span class="font-mono" x-text="perPage === 'all' ? 'All' : perPage"></span>
+                        <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200 shrink-0" :class="perPageDropdownOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/>
+                        </svg>
+                    </button>
+
+                    <div x-show="perPageDropdownOpen"
+                         x-transition:enter="transition ease-out duration-150"
+                         x-transition:enter-start="opacity-0 translate-y-1 scale-95"
+                         x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                         x-transition:leave="transition ease-in duration-100"
+                         x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+                         x-transition:leave-end="opacity-0 translate-y-1 scale-95"
+                         style="display: none; bottom: calc(100% + 8px); right: 0;"
+                         class="absolute w-36 bg-white rounded-2xl border border-[#a38c29]/30 shadow-xl py-1.5 z-50">
+                        <div class="px-3 py-1 text-[9px] font-black uppercase tracking-widest text-slate-400 border-b border-slate-100 mb-1">
+                            Rows / Page
+                        </div>
+                        <template x-for="opt in [
+                            { value: 10, label: '10 rows' },
+                            { value: 25, label: '25 rows' },
+                            { value: 50, label: '50 rows' },
+                            { value: 100, label: '100 rows' },
+                            { value: 250, label: '250 rows' },
+                            { value: 'all', label: 'All rows' }
+                        ]" :key="String(opt.value)">
+                            <button type="button"
+                                    @click="perPage = opt.value; currentPage = 1; perPageDropdownOpen = false"
+                                    class="w-full px-3 py-2 text-left text-xs flex items-center justify-between transition cursor-pointer"
+                                    :class="String(perPage) === String(opt.value) ? 'bg-amber-50/90 text-[#8a7522] font-black' : 'text-slate-700 font-semibold hover:bg-slate-50'">
+                                <span x-text="opt.label"></span>
+                                <svg x-show="String(perPage) === String(opt.value)" class="w-3.5 h-3.5 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+                                </svg>
+                            </button>
+                        </template>
+                    </div>
+                </div>
+
+                <div class="inline-flex items-center gap-1 p-1 bg-white rounded-xl border border-slate-200/90 shadow-2xs">
+                    <button type="button" @click="if(currentPage > 1) currentPage--"
+                            :disabled="currentPage <= 1"
+                            class="h-7 px-2.5 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-amber-50/80 hover:text-[#8a7522] inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent cursor-pointer">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"/></svg>
+                        <span>Prev</span>
+                    </button>
+
+                    <div class="h-4 w-px bg-slate-200/80 mx-0.5"></div>
+
+                    <template x-for="(p, idx) in getPageNumbers()" :key="'lnpg-' + idx + '-' + p">
+                        <span>
+                            <span x-show="p === '...'" class="px-2 py-1 text-xs text-slate-400 font-bold select-none" x-text="p"></span>
+                            <button type="button" x-show="p !== '...'"
+                                    @click="currentPage = p"
+                                    x-text="p"
+                                    class="min-w-[28px] h-7 px-2 rounded-lg text-xs font-mono transition cursor-pointer"
+                                    :class="currentPage === p ? 'bg-gradient-to-r from-[#a38c29] to-[#8a7522] text-white font-black shadow-sm shadow-[#a38c29]/30' : 'text-slate-600 font-bold hover:bg-amber-50/80 hover:text-[#8a7522]'"></button>
+                        </span>
+                    </template>
+
+                    <div class="h-4 w-px bg-slate-200/80 mx-0.5"></div>
+
+                    <button type="button" @click="if(currentPage < getTotalPages()) currentPage++"
+                            :disabled="currentPage >= getTotalPages()"
+                            class="h-7 px-2.5 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-amber-50/80 hover:text-[#8a7522] inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent cursor-pointer">
+                        <span>Next</span>
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/></svg>
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -2139,6 +2246,17 @@ function loanApp() {
         statusDropdownOpen: false,
         isLoading: false,
         _loadingTimer: null,
+        currentPage: 1,
+        perPage: 10,
+        perPageDropdownOpen: false,
+
+        init() {
+            this.$watch('filters.search', () => { this.currentPage = 1; });
+            this.$watch('filters.lender_name', () => { this.currentPage = 1; });
+            this.$watch('filters.project_id', () => { this.currentPage = 1; });
+            this.$watch('filters.financial_year', () => { this.currentPage = 1; });
+            this.$watch('filters.status', () => { this.currentPage = 1; });
+        },
 
         financialYearsList: (() => {
             const list = [];
@@ -2198,22 +2316,26 @@ function loanApp() {
             this.filters.lender_name = name;
             this.bankDropdownOpen = false;
             this.bankSearch = '';
+            this.currentPage = 1;
             this.triggerLoadingEffect();
         },
         selectProject(id) {
             this.filters.project_id = id;
             this.projectDropdownOpen = false;
             this.projectSearch = '';
+            this.currentPage = 1;
             this.triggerLoadingEffect();
         },
         selectFinancialYear(val) {
             this.filters.financial_year = val || 'All';
             this.fyDropdownOpen = false;
+            this.currentPage = 1;
             this.triggerLoadingEffect();
         },
         selectStatus(status) {
             this.filters.status = status;
             this.statusDropdownOpen = false;
+            this.currentPage = 1;
             this.triggerLoadingEffect();
         },
         resetFilters() {
@@ -2224,6 +2346,7 @@ function loanApp() {
             this.filters.status = '';
             this.bankSearch = '';
             this.projectSearch = '';
+            this.currentPage = 1;
             this.triggerLoadingEffect();
         },
 
@@ -2273,6 +2396,51 @@ function loanApp() {
         formatCurrency(val) {
             const num = parseFloat(val) || 0;
             return num.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        },
+
+        get totalLoanAmount() {
+            return this.filteredLoans.reduce((sum, l) => sum + (parseFloat(l.principal_amount) || 0), 0);
+        },
+        get totalCurrentEmi() {
+            return this.filteredLoans.reduce((sum, l) => sum + (l.status === 'Active' ? (parseFloat(l.current_emi) || 0) : 0), 0);
+        },
+        get totalPrincipalComponent() {
+            return this.filteredLoans.reduce((sum, l) => sum + (l.status === 'Active' ? (parseFloat(l.principal_component) || 0) : 0), 0);
+        },
+        get totalInterestComponent() {
+            return this.filteredLoans.reduce((sum, l) => sum + (l.status === 'Active' ? (parseFloat(l.interest_component) || 0) : 0), 0);
+        },
+
+        getEffectivePerPage() {
+            if (this.perPage === 'all') {
+                return Math.max(this.filteredLoans.length, 1);
+            }
+            const n = parseInt(this.perPage, 10);
+            return (!isNaN(n) && n > 0) ? n : 10;
+        },
+        getTotalPages() {
+            return Math.max(1, Math.ceil(this.filteredLoans.length / this.getEffectivePerPage()));
+        },
+        get paginatedLoans() {
+            const totalPages = this.getTotalPages();
+            const safePage = Math.min(Math.max(1, this.currentPage), totalPages);
+            const size = this.getEffectivePerPage();
+            const start = (safePage - 1) * size;
+            return this.filteredLoans.slice(start, start + size);
+        },
+        getPageNumbers() {
+            const total = this.getTotalPages();
+            const cur = Math.min(Math.max(1, this.currentPage), total);
+            if (total <= 7) {
+                return Array.from({ length: total }, (_, i) => i + 1);
+            }
+            if (cur <= 4) {
+                return [1, 2, 3, 4, 5, '...', total];
+            }
+            if (cur >= total - 3) {
+                return [1, '...', total - 4, total - 3, total - 2, total - 1, total];
+            }
+            return [1, '...', cur - 1, cur, cur + 1, '...', total];
         },
 
         viewModalOpen: false,

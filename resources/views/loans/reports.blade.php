@@ -692,8 +692,8 @@
         </div>
     </div>
 
-    {{-- Last Section: Loan EMI Payment History (50 Records Per Page) --}}
-    <div class="relative bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+    {{-- Last Section: Loan EMI Payment History --}}
+    <div class="relative bg-white rounded-2xl border border-slate-200/90 shadow-xs">
         {{-- Loading Spinner Overlay --}}
         <div x-show="isLoading" x-cloak
              class="absolute inset-0 bg-white/70 backdrop-blur-[1px] flex items-center justify-center z-30 transition-opacity rounded-2xl print:hidden"
@@ -706,7 +706,7 @@
                 <span>Updating EMI Payment History...</span>
             </div>
         </div>
-        <div class="px-6 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/60">
+        <div class="px-6 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/60 rounded-t-2xl">
             <div>
                 <div class="flex items-center gap-2.5">
                     <h3 class="text-xs font-bold text-slate-900 uppercase tracking-wider">
@@ -762,7 +762,7 @@
                 <tbody class="divide-y divide-slate-100 font-semibold text-slate-700 bg-white">
                     <template x-for="(item, idx) in paginatedPaymentHistory" :key="item.id">
                         <tr class="hover:bg-slate-50/80 transition-colors">
-                            <td class="px-4 py-3.5 border font-bold text-slate-400 text-center" x-text="((currentPage - 1) * perPage) + idx + 1"></td>
+                            <td class="px-4 py-3.5 border font-bold text-slate-400 text-center" x-text="((currentPage - 1) * getEffectivePerPage()) + idx + 1"></td>
                             <td class="px-4 py-3.5 border text-slate-900 font-bold font-mono text-center" x-text="item.loan_account_no"></td>
                             <td class="px-4 py-3.5 border text-slate-800 font-bold text-left">
                                 <div x-text="item.lender_name"></div>
@@ -803,49 +803,121 @@
                         </tr>
                     </template>
                 </tbody>
+
+                {{-- Table Grand Totals Footer (Live Updates via Alpine) --}}
+                <tfoot x-show="filteredPaymentHistory.length > 0" style="display: none;">
+                    <tr class="bg-slate-100/90 font-black text-slate-900 border-t-2 border-[#a38c29]">
+                        <td colspan="6" class="px-4 py-3 text-right uppercase tracking-wider text-[10.5px] text-slate-700 font-bold border-r border-slate-200/40">Grand Totals:</td>
+                        <td class="px-4 py-3 text-right font-mono text-xs text-emerald-700 whitespace-nowrap font-black border-r border-slate-200/40">
+                            <span class="inline-block cursor-help" :data-amt-words="totalFilteredPrincipalPaid" x-text="'₹' + formatInr(totalFilteredPrincipalPaid)"></span>
+                        </td>
+                        <td class="px-4 py-3 text-right font-mono text-xs text-[#8a7522] whitespace-nowrap font-black border-r border-slate-200/40">
+                            <span class="inline-block cursor-help" :data-amt-words="totalFilteredInterestPaid" x-text="'₹' + formatInr(totalFilteredInterestPaid)"></span>
+                        </td>
+                        <td class="px-4 py-3 text-right font-mono text-xs text-slate-900 whitespace-nowrap font-black border-r border-slate-200/40">
+                            <span class="inline-block cursor-help" :data-amt-words="totalFilteredAmountPaid" x-text="'₹' + formatInr(totalFilteredAmountPaid)"></span>
+                        </td>
+                        <td colspan="2" class="px-4 py-3"></td>
+                    </tr>
+                </tfoot>
             </table>
         </div>
 
-        {{-- Pagination Footer (Exact Match to Theme) --}}
-        <div class="px-5 py-3 border-t border-slate-100 bg-slate-50 flex flex-col sm:flex-row items-center justify-between gap-3">
-            <div class="text-[10px] text-slate-500 font-bold uppercase tracking-wider">
-                SHOWING <span class="text-slate-900 font-black" x-text="filteredPaymentHistory.length > 0 ? ((currentPage - 1) * perPage) + 1 : 0">0</span> TO
-                <span class="text-slate-900 font-black" x-text="Math.min(currentPage * perPage, filteredPaymentHistory.length)">0</span> OF
-                <span class="text-slate-900 font-black" x-text="filteredPaymentHistory.length">0</span> TRANSACTIONS
+        {{-- ── Table Pagination (Polished ERP DataTable Bar) ── --}}
+        <div class="px-5 py-3.5 border-t border-slate-200/80 bg-gradient-to-r from-slate-50/90 via-white to-amber-50/30 flex flex-wrap items-center justify-between gap-3 rounded-b-2xl print:hidden" x-show="filteredPaymentHistory.length > 0" style="display: none;">
+            {{-- Left: Entries Info --}}
+            <div class="flex flex-wrap items-center gap-3">
+                <div class="inline-flex items-center px-3 py-1.5 rounded-xl bg-white border border-slate-200/90 shadow-2xs text-[11px] font-semibold text-slate-500">
+                    <span>
+                        Showing
+                        <span class="font-black text-slate-900 font-mono" x-text="filteredPaymentHistory.length > 0 ? ((currentPage - 1) * getEffectivePerPage() + 1) : 0"></span>
+                        –
+                        <span class="font-black text-slate-900 font-mono" x-text="Math.min(currentPage * getEffectivePerPage(), filteredPaymentHistory.length)"></span>
+                        of
+                        <span class="font-black text-[#8a7522] font-mono" x-text="filteredPaymentHistory.length"></span>
+                        transactions
+                    </span>
+                </div>
             </div>
 
-            <div class="flex items-center gap-1.5 print:hidden">
-                <button type="button"
-                        @click="goToPage(currentPage - 1)"
-                        :disabled="currentPage <= 1 || filteredPaymentHistory.length === 0"
-                        :class="(currentPage <= 1 || filteredPaymentHistory.length === 0) ? 'text-slate-400 opacity-50 cursor-not-allowed' : 'text-slate-700 hover:text-slate-900 hover:bg-slate-50 cursor-pointer'"
-                        class="px-2.5 py-1 bg-white border border-slate-200 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-colors shadow-2xs select-none">
-                    PREV
-                </button>
+            {{-- Right: Rows-Per-Page Selector + Gold Pill Pagination Controls --}}
+            <div class="flex flex-wrap items-center gap-3">
+                <div class="relative flex items-center gap-2 text-[11px] font-bold text-slate-600" @click.outside="perPageDropdownOpen = false">
+                    <span class="text-[10px] uppercase tracking-wider text-slate-400 font-extrabold">Rows</span>
+                    <button type="button"
+                            @click="perPageDropdownOpen = !perPageDropdownOpen"
+                            aria-label="Rows per page"
+                            class="h-8 min-w-[82px] px-3 bg-white border rounded-xl text-xs font-extrabold text-slate-800 flex items-center justify-between gap-2 shadow-2xs transition cursor-pointer"
+                            :class="perPageDropdownOpen ? 'border-[#a38c29] ring-2 ring-[#a38c29]/15 text-[#8a7522]' : 'border-slate-200 hover:border-[#a38c29]/60'">
+                        <span class="font-mono" x-text="perPage === 'all' ? 'All' : perPage"></span>
+                        <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200 shrink-0" :class="perPageDropdownOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/>
+                        </svg>
+                    </button>
 
-                <template x-for="(p, pIdx) in visiblePages" :key="pIdx">
-                    <div>
-                        <template x-if="p === '...'">
-                            <span class="px-1 text-[10px] text-slate-400 font-bold select-none">...</span>
-                        </template>
-                        <template x-if="p !== '...' && p === currentPage">
-                            <span class="w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center rounded-lg text-[10px] font-black bg-[#a38c29] text-white border border-[#a38c29] shadow-2xs select-none" x-text="p"></span>
-                        </template>
-                        <template x-if="p !== '...' && p !== currentPage">
-                            <button type="button" @click="goToPage(p)"
-                                    class="w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center rounded-lg text-[10px] font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors shadow-2xs cursor-pointer"
-                                    x-text="p"></button>
+                    <div x-show="perPageDropdownOpen"
+                         x-transition:enter="transition ease-out duration-150"
+                         x-transition:enter-start="opacity-0 translate-y-1 scale-95"
+                         x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                         x-transition:leave="transition ease-in duration-100"
+                         x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+                         x-transition:leave-end="opacity-0 translate-y-1 scale-95"
+                         style="display: none; bottom: calc(100% + 8px); right: 0;"
+                         class="absolute w-36 bg-white rounded-2xl border border-[#a38c29]/30 shadow-xl py-1.5 z-50">
+                        <div class="px-3 py-1 text-[9px] font-black uppercase tracking-widest text-slate-400 border-b border-slate-100 mb-1">
+                            Rows / Page
+                        </div>
+                        <template x-for="opt in [
+                            { value: 10, label: '10 rows' },
+                            { value: 25, label: '25 rows' },
+                            { value: 50, label: '50 rows' },
+                            { value: 100, label: '100 rows' },
+                            { value: 250, label: '250 rows' },
+                            { value: 'all', label: 'All rows' }
+                        ]" :key="String(opt.value)">
+                            <button type="button"
+                                    @click="perPage = opt.value; currentPage = 1; perPageDropdownOpen = false"
+                                    class="w-full px-3 py-2 text-left text-xs flex items-center justify-between transition cursor-pointer"
+                                    :class="String(perPage) === String(opt.value) ? 'bg-amber-50/90 text-[#8a7522] font-black' : 'text-slate-700 font-semibold hover:bg-slate-50'">
+                                <span x-text="opt.label"></span>
+                                <svg x-show="String(perPage) === String(opt.value)" class="w-3.5 h-3.5 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+                                </svg>
+                            </button>
                         </template>
                     </div>
-                </template>
+                </div>
 
-                <button type="button"
-                        @click="goToPage(currentPage + 1)"
-                        :disabled="currentPage >= totalPages || filteredPaymentHistory.length === 0"
-                        :class="(currentPage >= totalPages || filteredPaymentHistory.length === 0) ? 'text-slate-400 opacity-50 cursor-not-allowed' : 'text-slate-700 hover:text-slate-900 hover:bg-slate-50 cursor-pointer'"
-                        class="px-2.5 py-1 bg-white border border-slate-200 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-colors shadow-2xs select-none">
-                    NEXT
-                </button>
+                <div class="inline-flex items-center gap-1 p-1 bg-white rounded-xl border border-slate-200/90 shadow-2xs">
+                    <button type="button" @click="goToPage(currentPage - 1)"
+                            :disabled="currentPage <= 1 || filteredPaymentHistory.length === 0"
+                            class="h-7 px-2.5 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-amber-50/80 hover:text-[#8a7522] inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent cursor-pointer">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"/></svg>
+                        <span>Prev</span>
+                    </button>
+
+                    <div class="h-4 w-px bg-slate-200/80 mx-0.5"></div>
+
+                    <template x-for="(p, pIdx) in getPageNumbers()" :key="'lrpg-' + pIdx + '-' + p">
+                        <span>
+                            <span x-show="p === '...'" class="px-2 py-1 text-xs text-slate-400 font-bold select-none" x-text="p"></span>
+                            <button type="button" x-show="p !== '...'"
+                                    @click="goToPage(p)"
+                                    x-text="p"
+                                    class="min-w-[28px] h-7 px-2 rounded-lg text-xs font-mono transition cursor-pointer"
+                                    :class="currentPage === p ? 'bg-gradient-to-r from-[#a38c29] to-[#8a7522] text-white font-black shadow-sm shadow-[#a38c29]/30' : 'text-slate-600 font-bold hover:bg-amber-50/80 hover:text-[#8a7522]'"></button>
+                        </span>
+                    </template>
+
+                    <div class="h-4 w-px bg-slate-200/80 mx-0.5"></div>
+
+                    <button type="button" @click="goToPage(currentPage + 1)"
+                            :disabled="currentPage >= totalPages || filteredPaymentHistory.length === 0"
+                            class="h-7 px-2.5 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-amber-50/80 hover:text-[#8a7522] inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent cursor-pointer">
+                        <span>Next</span>
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/></svg>
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -1182,7 +1254,8 @@
             isLoading: false,
             _loadingTimer: null,
             currentPage: 1,
-            perPage: 50,
+            perPage: 10,
+            perPageDropdownOpen: false,
 
             financialYearsList: (() => {
                 const list = [];
@@ -1313,38 +1386,47 @@
                     return true;
                 });
             },
+            get totalFilteredPrincipalPaid() {
+                return this.filteredPaymentHistory.reduce((sum, item) => sum + (parseFloat(item.principal_paid) || 0), 0);
+            },
+            get totalFilteredInterestPaid() {
+                return this.filteredPaymentHistory.reduce((sum, item) => sum + (parseFloat(item.interest_paid) || 0), 0);
+            },
+            get totalFilteredAmountPaid() {
+                return this.filteredPaymentHistory.reduce((sum, item) => sum + (parseFloat(item.amount_paid) || 0), 0);
+            },
+            getEffectivePerPage() {
+                if (this.perPage === 'all') {
+                    return Math.max(this.filteredPaymentHistory.length, 1);
+                }
+                const n = parseInt(this.perPage, 10);
+                return (!isNaN(n) && n > 0) ? n : 10;
+            },
             get totalPages() {
-                return Math.max(1, Math.ceil(this.filteredPaymentHistory.length / this.perPage));
+                return Math.max(1, Math.ceil(this.filteredPaymentHistory.length / this.getEffectivePerPage()));
             },
             get paginatedPaymentHistory() {
-                const start = (this.currentPage - 1) * this.perPage;
-                return this.filteredPaymentHistory.slice(start, start + this.perPage);
+                const safePage = Math.min(Math.max(1, this.currentPage), this.totalPages);
+                const size = this.getEffectivePerPage();
+                const start = (safePage - 1) * size;
+                return this.filteredPaymentHistory.slice(start, start + size);
+            },
+            getPageNumbers() {
+                const total = this.totalPages;
+                const cur = Math.min(Math.max(1, this.currentPage), total);
+                if (total <= 7) {
+                    return Array.from({ length: total }, (_, i) => i + 1);
+                }
+                if (cur <= 4) {
+                    return [1, 2, 3, 4, 5, '...', total];
+                }
+                if (cur >= total - 3) {
+                    return [1, '...', total - 4, total - 3, total - 2, total - 1, total];
+                }
+                return [1, '...', cur - 1, cur, cur + 1, '...', total];
             },
             get visiblePages() {
-                const total = this.totalPages;
-                const current = this.currentPage;
-                const pages = [];
-                let startPage = Math.max(1, current - 2);
-                let endPage = Math.min(total, current + 2);
-                if (current <= 3) {
-                    startPage = 1;
-                    endPage = Math.min(5, total);
-                } else if (current >= total - 2) {
-                    startPage = Math.max(1, total - 4);
-                    endPage = total;
-                }
-                if (startPage > 1) {
-                    pages.push(1);
-                    if (startPage > 2) pages.push('...');
-                }
-                for (let p = startPage; p <= endPage; p++) {
-                    pages.push(p);
-                }
-                if (endPage < total) {
-                    if (endPage < total - 1) pages.push('...');
-                    pages.push(total);
-                }
-                return pages;
+                return this.getPageNumbers();
             },
             goToPage(page) {
                 const target = Math.min(Math.max(1, page), this.totalPages);
