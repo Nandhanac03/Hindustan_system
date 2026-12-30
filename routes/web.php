@@ -321,6 +321,7 @@ Route::middleware(['auth', 'system.active', 'module.permission'])->group(functio
         Route::get('/customer-ledger', [\App\Http\Controllers\ReportController::class, 'customerLedger'])->name('customer_ledger');
         Route::get('/customer-ledger/export-pdf', [\App\Http\Controllers\ReportController::class, 'exportCustomerLedgerPdf'])->name('customer_ledger.export_pdf');
         Route::get('/customer-collection-dues', [\App\Http\Controllers\ReportController::class, 'customerCollectionDues'])->name('customer_collection_dues');
+        Route::match(['get', 'post'], '/customer-collection-dues/export-pdf', [\App\Http\Controllers\ReportController::class, 'exportCustomerCollectionDuesPdf'])->name('customer_collection_dues.export_pdf');
         Route::get('/cash-book', [\App\Http\Controllers\ReportController::class, 'cashBook'])->name('cash_book');
         Route::get('/bank-reports', [\App\Http\Controllers\ReportController::class, 'bankReports'])->name('bank_reports');
         Route::get('/partner-statements', [\App\Http\Controllers\ReportController::class, 'partnerStatements'])->name('partner_statements');
@@ -348,8 +349,11 @@ Route::middleware(['auth', 'system.active', 'module.permission'])->group(functio
         Route::get('/audit-trail', [\App\Http\Controllers\ReportController::class, 'auditTrail'])->name('audit_trail');
         Route::get('/approvals', [\App\Http\Controllers\ReportController::class, 'approvals'])->name('approvals');
         Route::get('/vendor-aging', [\App\Http\Controllers\ReportController::class, 'vendorAging'])->name('vendor_aging');
+        Route::match(['get', 'post'], '/vendor-aging/export-pdf', [\App\Http\Controllers\ReportController::class, 'exportVendorAgingPdf'])->name('vendor_aging.export_pdf');
         Route::get('/liquidity-forecast', [\App\Http\Controllers\ReportController::class, 'liquidityForecast'])->name('liquidity_forecast');
+        Route::match(['get', 'post'], '/liquidity-forecast/export-pdf', [\App\Http\Controllers\ReportController::class, 'exportLiquidityForecastPdf'])->name('liquidity_forecast.export_pdf');
         Route::get('/capital-statements', [\App\Http\Controllers\ReportController::class, 'capitalStatements'])->name('capital_statements');
+        Route::match(['get', 'post'], '/capital-statements/export-pdf', [\App\Http\Controllers\ReportController::class, 'exportCapitalStatementsPdf'])->name('capital_statements.export_pdf');
     });
 
     Route::get('/trial-balance', fn() => redirect()->route('reports.trial_balance'));

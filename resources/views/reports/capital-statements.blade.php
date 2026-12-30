@@ -538,9 +538,14 @@
                     <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                     <span>EXPORT EXCEL</span>
                 </button>
-                <button type="button" @click="window.print()" 
+                <button type="button" @click="exportPdf()" 
                         class="h-[38px] px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold rounded-xl transition-all shadow hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer active:scale-[0.98]">
-                    <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                    <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                        <polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                        <rect x="3" y="11.5" width="18" height="7.5" rx="1.5" fill="currentColor"/>
+                        <text x="12" y="17" text-anchor="middle" font-size="5.8" font-weight="900" font-family="Arial, Helvetica, sans-serif" fill="#e11d48">PDF</text>
+                    </svg>
                     <span>EXPORT PDF</span>
                 </button>
             </div>
@@ -1339,6 +1344,63 @@ function capitalStatementsApp() {
                     }
                 }
             });
+        },
+
+        exportPdf() {
+            const payload = {
+                filters: { ...this.filters },
+                entryTypeTab: this.activeEntryTypeTab || 'All',
+                summaryRows: (this.summaryRows || []).map(r => ({
+                    id: r.id,
+                    partner_code: r.partner_code || '',
+                    name: r.name || '—',
+                    role: r.role || 'Partner',
+                    share_pct: Number(r.share_pct || 0),
+                    opening_capital: Number(r.opening_capital || 0),
+                    capital_infusions: Number(r.capital_infusions || 0),
+                    drawings: Number(r.drawings || 0),
+                    profit_allocation: Number(r.profit_allocation || 0),
+                    closing_capital: Number(r.closing_capital || 0),
+                })),
+                summaryKPIs: this.summaryKPIs,
+                activePartnerDetail: this.activePartnerDetail ? {
+                    id: this.activePartnerDetail.id,
+                    partner_code: this.activePartnerDetail.partner_code || '',
+                    name: this.activePartnerDetail.name || '',
+                } : null,
+                partnerLedger: (this.filteredPartnerLedger || []).map(e => ({
+                    date: e.date || '—',
+                    voucher_no: e.voucher_no || '—',
+                    particulars: e.particulars || '—',
+                    reference: e.reference || '—',
+                    entry_type: e.entry_type || '',
+                    credit: Number(e.credit || 0),
+                    debit: Number(e.debit || 0),
+                    running_balance: Number(e.running_balance || 0),
+                })),
+            };
+
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = '{{ route('reports.capital_statements.export_pdf') }}';
+            form.target = '_blank';
+            form.style.display = 'none';
+
+            const csrfInput = document.createElement('input');
+            csrfInput.type = 'hidden';
+            csrfInput.name = '_token';
+            csrfInput.value = document.getElementsByName('csrf-token')[0]?.getAttribute('content') || '{{ csrf_token() }}';
+            form.appendChild(csrfInput);
+
+            const payloadInput = document.createElement('input');
+            payloadInput.type = 'hidden';
+            payloadInput.name = 'payload';
+            payloadInput.value = JSON.stringify(payload);
+            form.appendChild(payloadInput);
+
+            document.body.appendChild(form);
+            form.submit();
+            setTimeout(() => form.remove(), 500);
         },
 
         async exportToExcel() {

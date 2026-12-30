@@ -7036,6 +7036,151 @@ class ReportController extends Controller
 
     public function customerCollectionDues(Request $request, CollectionAgeingService $ageingService): View
     {
+        $data = $this->buildCustomerCollectionDuesData($request, $ageingService);
+
+        return view('reports.customer-collection-dues', $data);
+    }
+
+    /**
+     * Stream Customer Collection & Dues Report as an mPDF document.
+     */
+    public function exportCustomerCollectionDuesPdf(Request $request, CollectionAgeingService $ageingService, PdfExportService $pdf): Response
+    {
+        $rawPayload = (string) $request->input('payload', '{}');
+        $payload = json_decode($rawPayload, true);
+        if (!is_array($payload)) {
+            $payload = [];
+        }
+
+        $filters = is_array($payload['filters'] ?? null) ? $payload['filters'] : [];
+        $rows = is_array($payload['rows'] ?? null) ? $payload['rows'] : null;
+        $kpis = is_array($payload['kpis'] ?? null) ? $payload['kpis'] : null;
+
+        $projects = Project::orderBy('name')->get();
+        $activeProject = $projects->firstWhere('is_active', true) ?? $projects->first();
+        $projectName = $activeProject?->name ?? 'All Projects';
+
+        if ($rows === null || $kpis === null) {
+            $data = $this->buildCustomerCollectionDuesData($request, $ageingService);
+            $collection = collect($data['rows']);
+
+            $search = strtolower(trim((string) ($filters['search'] ?? $request->input('search', ''))));
+            $customerId = (string) ($filters['customer_id'] ?? $request->input('customer_id', 'all'));
+            $unitType = (string) ($filters['unit_type'] ?? $request->input('unit_type', 'all'));
+            $agingBucket = (string) ($filters['aging_bucket'] ?? $request->input('aging_bucket', 'all'));
+            $realizationStatus = (string) ($filters['realization_status'] ?? $request->input('realization_status', 'all'));
+            $financialYear = (string) ($filters['financial_year'] ?? $request->input('financial_year', 'all'));
+            $overdueOnly = filter_var($filters['overdue_only'] ?? $request->input('overdue_only', false), FILTER_VALIDATE_BOOLEAN);
+
+            $rows = $collection->filter(function ($r) use ($search, $customerId, $unitType, $agingBucket, $realizationStatus, $financialYear, $overdueOnly) {
+                if ($search !== '') {
+                    $haystack = strtolower(
+                        ($r['customer_name'] ?? '') . ' ' .
+                        ($r['customer_phone'] ?? '') . ' ' .
+                        ($r['customer_email'] ?? '') . ' ' .
+                        ($r['unit_display'] ?? '') . ' ' .
+                        ($r['floor_display'] ?? '') . ' ' .
+                        ($r['unit_details_display'] ?? '') . ' ' .
+                        ($r['project_name'] ?? '')
+                    );
+                    if (!str_contains($haystack, $search)) {
+                        return false;
+                    }
+                }
+                if ($customerId !== '' && $customerId !== 'all' && (string) ($r['customer_id'] ?? '') !== $customerId) {
+                    return false;
+                }
+                if ($unitType !== '' && $unitType !== 'all' && strcasecmp((string) ($r['unit_type'] ?? ''), $unitType) !== 0) {
+                    return false;
+                }
+                if ($agingBucket !== '' && $agingBucket !== 'all' && ($r['aging_bucket'] ?? '') !== $agingBucket) {
+                    return false;
+                }
+                if ($realizationStatus === 'realized_only' && (float) ($r['pending_realization'] ?? 0) > 0) {
+                    return false;
+                }
+                if ($realizationStatus === 'has_pending' && (float) ($r['pending_realization'] ?? 0) <= 0) {
+                    return false;
+                }
+                if ($financialYear !== '' && $financialYear !== 'all' && ($r['financial_year'] ?? '') !== $financialYear) {
+                    return false;
+                }
+                if ($overdueOnly && (float) ($r['overdue_amount'] ?? 0) <= 0) {
+                    return false;
+                }
+                return true;
+            })->values()->all();
+
+            $totAgr = array_sum(array_map(fn ($r) => (float) ($r['agreement_value'] ?? 0), $rows));
+            $totColl = array_sum(array_map(fn ($r) => (float) ($r['collected_amount'] ?? 0), $rows));
+            $totPending = array_sum(array_map(fn ($r) => (float) ($r['pending_realization'] ?? 0), $rows));
+            $totOut = array_sum(array_map(fn ($r) => (float) ($r['outstanding_amount'] ?? 0), $rows));
+            $totOver = array_sum(array_map(fn ($r) => (float) ($r['overdue_amount'] ?? 0), $rows));
+
+            $kpis = [
+                'total_customers'           => collect($rows)->pluck('customer_id')->filter()->unique()->count() ?: count($rows),
+                'total_agreement_value'     => $totAgr,
+                'total_collected'           => $totColl,
+                'total_collected_pct'       => $totAgr > 0 ? round(($totColl / $totAgr) * 100, 1) : 0.0,
+                'total_pending_realization' => $totPending,
+                'total_outstanding'         => $totOut,
+                'total_outstanding_pct'     => $totAgr > 0 ? round(($totOut / $totAgr) * 100, 1) : 0.0,
+                'total_overdue'             => $totOver,
+                'total_overdue_pct'         => $totOut > 0 ? round(($totOver / $totOut) * 100, 1) : 0.0,
+            ];
+        }
+
+        $customerFilterId = (string) ($filters['customer_id'] ?? $request->input('customer_id', 'all'));
+        $customerLabel = ($customerFilterId !== '' && $customerFilterId !== 'all')
+            ? (Customer::find($customerFilterId)?->name ?? 'Selected Customer')
+            : 'All Customers';
+
+        $fyLabel = (string) ($filters['financial_year'] ?? $request->input('financial_year', 'all'));
+        $fyLabel = ($fyLabel === '' || $fyLabel === 'all') ? 'All Financial Years' : $fyLabel;
+
+        $unitTypeLabel = (string) ($filters['unit_type'] ?? $request->input('unit_type', 'all'));
+        $unitTypeLabel = ($unitTypeLabel === '' || $unitTypeLabel === 'all') ? 'All Unit Types' : $unitTypeLabel;
+
+        $agingLabelMap = [
+            'current' => 'Current / Not Due',
+            '0-30'    => '0 - 30 Days',
+            '31-60'   => '31 - 60 Days',
+            '61-90'   => '61 - 90 Days',
+            '90+'     => '> 90 Days',
+        ];
+        $rawAging = (string) ($filters['aging_bucket'] ?? $request->input('aging_bucket', 'all'));
+        $agingLabel = $agingLabelMap[$rawAging] ?? 'All Ageing Buckets';
+
+        $projSlug = trim((string) preg_replace('/[^A-Za-z0-9]+/', '_', $projectName), '_') ?: 'Customer_Collection_Dues';
+        $filename = "{$projSlug}_Customer_Collection_Dues_" . now('Asia/Kolkata')->format('Y-m-d') . '.pdf';
+
+        return $pdf->streamView('pdf.customer_collection_dues', [
+            'project'        => $activeProject,
+            'projectName'    => $projectName,
+            'reportTitle'    => 'CUSTOMER COLLECTION & DUES REPORT',
+            'customerLabel'  => $customerLabel,
+            'fyLabel'        => $fyLabel,
+            'unitTypeLabel'  => $unitTypeLabel,
+            'agingLabel'     => $agingLabel,
+            'rows'           => $rows,
+            'kpis'           => $kpis,
+        ], $filename, [
+            'format'        => 'A4-L',
+            'margin_left'   => 7,
+            'margin_right'  => 7,
+            'margin_top'    => 34,
+            'margin_bottom' => 13,
+            'download'      => $request->boolean('download'),
+        ]);
+    }
+
+    /**
+     * Build shared Customer Collection & Dues dataset for view and PDF export.
+     *
+     * @return array<string, mixed>
+     */
+    private function buildCustomerCollectionDuesData(Request $request, CollectionAgeingService $ageingService): array
+    {
         $lookups = $this->getCommonLookups($request);
         $activeTab = 'customer_collection_dues';
 
@@ -7393,7 +7538,7 @@ class ReportController extends Controller
         }
         $allFinancialYears = $allFinancialYears->unique()->values();
 
-        return view('reports.customer-collection-dues', array_merge($lookups, compact(
+        return array_merge($lookups, compact(
             'activeTab',
             'allProjects',
             'allCustomers',
@@ -7405,7 +7550,7 @@ class ReportController extends Controller
             'agingSummary',
             'paymentModeTotals',
             'rows'
-        )));
+        ));
     }
 
     /**
@@ -7443,6 +7588,131 @@ class ReportController extends Controller
     }
 
     /**
+     * Stream Vendor & Sundry Creditor Aging Report as an mPDF document.
+     */
+    public function exportVendorAgingPdf(Request $request, PdfExportService $pdf): Response
+    {
+        $rawPayload = (string) $request->input('payload', '{}');
+        $payload = json_decode($rawPayload, true);
+        if (!is_array($payload)) {
+            $payload = [];
+        }
+
+        $filters = is_array($payload['filters'] ?? null) ? $payload['filters'] : [];
+        $curFy = $this->currentFinancialYearInfo();
+
+        $projectFilter = (string) ($filters['project'] ?? $request->input('project', 'all'));
+        $vendorFilter = (string) ($filters['vendor'] ?? $request->input('vendor', 'all'));
+        $bucketFilter = (string) ($filters['aging_bucket'] ?? $request->input('aging_bucket', 'all'));
+        $fyValue = (string) ($filters['financial_year'] ?? $request->input('financial_year', $curFy['short']));
+        $overdueOnly = (bool) ($filters['overdue_only'] ?? $request->boolean('overdue_only'));
+        $search = trim((string) ($filters['search'] ?? $request->input('search', '')));
+
+        $rows = is_array($payload['rows'] ?? null) ? $payload['rows'] : null;
+        $summaryKPIs = is_array($payload['summaryKPIs'] ?? null) ? $payload['summaryKPIs'] : null;
+        $asOnDate = (string) ($payload['asOnDate'] ?? $request->input('as_on_date', Carbon::now()->format('d/m/Y')));
+        $currency = '₹';
+
+        if ($rows === null || $summaryKPIs === null) {
+            $service = new \App\Services\VendorAgingReportService();
+            $serviceData = $service->getReportData([
+                'project'    => $projectFilter !== 'all' ? $projectFilter : '',
+                'vendor'     => $vendorFilter !== 'all' ? $vendorFilter : '',
+                'search'     => $search,
+                'as_on_date' => $asOnDate,
+            ]);
+
+            $currency = (string) ($serviceData['currency'] ?? '₹');
+            $asOnDate = (string) ($serviceData['asOnDate'] ?? $asOnDate);
+            $rows = $serviceData['rows'] ?? [];
+
+            if ($bucketFilter !== '' && $bucketFilter !== 'all') {
+                $bucketKeyMap = [
+                    '0-30'  => 'bucket_0_30',
+                    '31-60' => 'bucket_31_60',
+                    '61-90' => 'bucket_61_90',
+                    '90+'   => 'bucket_90_plus',
+                ];
+                if (isset($bucketKeyMap[$bucketFilter])) {
+                    $k = $bucketKeyMap[$bucketFilter];
+                    $rows = array_values(array_filter($rows, fn ($r) => (float) ($r[$k] ?? 0) > 0));
+                }
+            }
+            if ($overdueOnly) {
+                $rows = array_values(array_filter($rows, fn ($r) => (float) ($r['total_outstanding'] ?? 0) > 0));
+            }
+
+            $totOut = (float) array_sum(array_map(fn ($r) => (float) ($r['total_outstanding'] ?? 0), $rows));
+            $b0 = (float) array_sum(array_map(fn ($r) => (float) ($r['bucket_0_30'] ?? 0), $rows));
+            $b31 = (float) array_sum(array_map(fn ($r) => (float) ($r['bucket_31_60'] ?? 0), $rows));
+            $b61 = (float) array_sum(array_map(fn ($r) => (float) ($r['bucket_61_90'] ?? 0), $rows));
+            $b90 = (float) array_sum(array_map(fn ($r) => (float) ($r['bucket_90_plus'] ?? 0), $rows));
+
+            $summaryKPIs = [
+                'total_vendors'     => count($rows),
+                'total_outstanding' => $totOut,
+                'b0_30'             => $b0,
+                'b0_30_pct'         => $totOut > 0 ? number_format(($b0 / $totOut) * 100, 1, '.', '') : '0.0',
+                'b31_60'            => $b31,
+                'b31_60_pct'        => $totOut > 0 ? number_format(($b31 / $totOut) * 100, 1, '.', '') : '0.0',
+                'b61_90'            => $b61,
+                'b61_90_pct'        => $totOut > 0 ? number_format(($b61 / $totOut) * 100, 1, '.', '') : '0.0',
+                'b90_plus'          => $b90,
+                'b90_plus_pct'      => $totOut > 0 ? number_format(($b90 / $totOut) * 100, 1, '.', '') : '0.0',
+            ];
+        }
+
+        $matchedProject = ($projectFilter !== '' && strtolower($projectFilter) !== 'all' && strtolower($projectFilter) !== 'all projects')
+            ? Project::where('name', 'like', "%{$projectFilter}%")->first()
+            : null;
+        $activeProject = $matchedProject ?? Project::where('is_active', true)->first() ?? Project::orderBy('name')->first();
+        $projectName = $matchedProject?->name ?? ($activeProject?->name ?? 'All Projects');
+        $projectLabel = ($projectFilter !== '' && strtolower($projectFilter) !== 'all' && strtolower($projectFilter) !== 'all projects')
+            ? $projectFilter
+            : 'All Projects';
+        $vendorLabel = ($vendorFilter !== '' && strtolower($vendorFilter) !== 'all' && strtolower($vendorFilter) !== 'all vendors')
+            ? $vendorFilter
+            : 'All Vendors & Contractors';
+
+        $bucketLabels = [
+            '0-30'  => '0 - 30 Days',
+            '31-60' => '31 - 60 Days',
+            '61-90' => '61 - 90 Days',
+            '90+'   => '90+ Days (Critical)',
+        ];
+        $bucketLabel = $bucketLabels[$bucketFilter] ?? 'All Ageing Buckets';
+        if ($overdueOnly) {
+            $bucketLabel .= ' (Overdue Only)';
+        }
+        $fyLabel = (string) ($payload['fyLabel'] ?? (($fyValue === '' || strtolower($fyValue) === 'all') ? 'All Financial Years' : ('FY ' . ltrim($fyValue, 'FY '))));
+
+        $projSlug = trim((string) preg_replace('/[^A-Za-z0-9]+/', '_', $projectLabel), '_') ?: 'Vendor_Aging';
+        $filename = "{$projSlug}_Vendor_Aging_" . now('Asia/Kolkata')->format('Y-m-d') . '.pdf';
+
+        return $pdf->streamView('pdf.vendor_aging', [
+            'project'      => $activeProject,
+            'projectName'  => $projectName,
+            'reportTitle'  => 'VENDOR & SUNDRY CREDITOR AGING REPORT',
+            'currency'     => $currency,
+            'asOnDate'     => $asOnDate,
+            'projectLabel' => $projectLabel,
+            'vendorLabel'  => $vendorLabel,
+            'bucketLabel'  => $bucketLabel,
+            'fyLabel'      => $fyLabel,
+            'searchQuery'  => $search,
+            'summaryKPIs'  => $summaryKPIs,
+            'rows'         => $rows,
+        ], $filename, [
+            'format'        => 'A4-L',
+            'margin_left'   => 7,
+            'margin_right'  => 7,
+            'margin_top'    => 34,
+            'margin_bottom' => 13,
+            'download'      => $request->boolean('download'),
+        ]);
+    }
+
+    /**
      * Cash Flow & Liquidity Forecast Report
      */
     public function liquidityForecast(Request $request): View
@@ -7468,6 +7738,190 @@ class ReportController extends Controller
     }
 
     /**
+     * Stream Cash Flow & Liquidity Forecast Report as an mPDF document.
+     */
+    public function exportLiquidityForecastPdf(Request $request, PdfExportService $pdf): Response
+    {
+        $rawPayload = (string) $request->input('payload', '{}');
+        $payload = json_decode($rawPayload, true);
+        if (!is_array($payload)) {
+            $payload = [];
+        }
+
+        $filters = is_array($payload['filters'] ?? null) ? $payload['filters'] : [];
+        $curFy = $this->currentFinancialYearInfo();
+
+        $projects = Project::where('is_active', true)->orderBy('id', 'asc')->get();
+        if ($projects->isEmpty()) {
+            $projects = Project::orderBy('id', 'asc')->get();
+        }
+        $defaultProjectId = $projects->isNotEmpty() ? (string) $projects->first()->id : 'all';
+
+        $selectedProjectId = (string) ($filters['project_id'] ?? $request->input('project_id', $defaultProjectId));
+        if ($selectedProjectId === '') {
+            $selectedProjectId = $defaultProjectId;
+        }
+        $periodDays = (string) ($filters['period'] ?? $request->input('period', '90'));
+        $asOnDate = (string) ($filters['as_on_date'] ?? $request->input('as_on_date', Carbon::now()->format('d/m/Y')));
+        $fyValue = (string) ($filters['financial_year'] ?? $request->input('financial_year', $curFy['short']));
+        $activeTxTab = (string) ($payload['activeTxTab'] ?? $request->input('tx_tab', 'all'));
+        $txSearch = trim((string) ($payload['txSearch'] ?? $request->input('search', '')));
+
+        $kpis = is_array($payload['kpis'] ?? null) ? $payload['kpis'] : null;
+        $periods = is_array($payload['periods'] ?? null) ? $payload['periods'] : null;
+        $summaryTable = is_array($payload['summaryTable'] ?? null) ? $payload['summaryTable'] : null;
+        $categoryOutflows = is_array($payload['categoryOutflows'] ?? null) ? $payload['categoryOutflows'] : null;
+        $keyInsights = is_array($payload['keyInsights'] ?? null) ? $payload['keyInsights'] : null;
+        $transactions = is_array($payload['transactions'] ?? null) ? $payload['transactions'] : null;
+        $currency = '₹';
+
+        if ($kpis === null || $summaryTable === null) {
+            $service = new \App\Services\LiquidityForecastService();
+            $serviceData = $service->getForecastData([
+                'project_id' => $selectedProjectId,
+                'as_on_date' => $asOnDate,
+            ]);
+
+            $currency = (string) ($serviceData['currency'] ?? '₹');
+            $asOnDate = (string) ($serviceData['asOnDate'] ?? $asOnDate);
+            $kpis = $serviceData['kpis'] ?? [];
+            $periods = $serviceData['periods'] ?? [];
+            $summaryTable = $serviceData['summaryTable'] ?? [];
+            $transactions = $serviceData['upcomingTransactions'] ?? [];
+
+            if ($fyValue !== '' && strtolower($fyValue) !== 'all') {
+                $fyFrom = $curFy['from'];
+                $fyTo = $curFy['to'];
+                if (preg_match('/^(?:FY\s*)?(\d{4})-(\d{2,4})$/i', trim($fyValue), $m)) {
+                    $y1 = (int) $m[1];
+                    $fyFrom = sprintf('%04d-04-01', $y1);
+                    $fyTo = sprintf('%04d-03-31', $y1 + 1);
+                }
+                $startYear = (int) substr($fyFrom, 0, 4);
+                $t1End = sprintf('%04d-07-31', $startYear);
+                $t2End = sprintf('%04d-11-30', $startYear);
+
+                $allTime = $serviceData['allTimeTransactions'] ?? [];
+                $fyItems = array_values(array_filter($allTime, function ($tx) use ($fyFrom, $fyTo) {
+                    $d = (string) ($tx['date_raw'] ?? '');
+                    return $d !== '' && $d >= $fyFrom && $d <= $fyTo;
+                }));
+
+                $sums = [
+                    'milestones'   => [0.0, 0.0, 0.0],
+                    'receipts'     => [0.0, 0.0, 0.0],
+                    'ra_bills'     => [0.0, 0.0, 0.0],
+                    'vendor_bills' => [0.0, 0.0, 0.0],
+                    'loan_emis'    => [0.0, 0.0, 0.0],
+                    'brokerage'    => [0.0, 0.0, 0.0],
+                    'petty_cash'   => [0.0, 0.0, 0.0],
+                ];
+                foreach ($fyItems as $tx) {
+                    $sk = (string) ($tx['source_key'] ?? '');
+                    if (!isset($sums[$sk])) {
+                        continue;
+                    }
+                    $amt = (float) ($tx['amount'] ?? 0);
+                    $d = (string) ($tx['date_raw'] ?? '');
+                    if ($d <= $t1End) {
+                        $sums[$sk][0] += $amt;
+                    } elseif ($d <= $t2End) {
+                        $sums[$sk][1] += $amt;
+                    } else {
+                        $sums[$sk][2] += $amt;
+                    }
+                }
+
+                $inP1 = $sums['milestones'][0] + $sums['receipts'][0];
+                $inP2 = $sums['milestones'][1] + $sums['receipts'][1];
+                $inP3 = $sums['milestones'][2] + $sums['receipts'][2];
+                $totalIn = $inP1 + $inP2 + $inP3;
+
+                $outP1 = $sums['ra_bills'][0] + $sums['vendor_bills'][0] + $sums['loan_emis'][0] + $sums['brokerage'][0] + $sums['petty_cash'][0];
+                $outP2 = $sums['ra_bills'][1] + $sums['vendor_bills'][1] + $sums['loan_emis'][1] + $sums['brokerage'][1] + $sums['petty_cash'][1];
+                $outP3 = $sums['ra_bills'][2] + $sums['vendor_bills'][2] + $sums['loan_emis'][2] + $sums['brokerage'][2] + $sums['petty_cash'][2];
+                $totalOut = $outP1 + $outP2 + $outP3;
+
+                $netP1 = $inP1 - $outP1;
+                $netP2 = $inP2 - $outP2;
+                $netP3 = $inP3 - $outP3;
+                $totalNet = $totalIn - $totalOut;
+                $currCash = (float) ($kpis['current_liquid_cash'] ?? 0);
+                $closeP3 = $currCash + $totalNet;
+
+                $periods = [
+                    'p1Label' => "Apr - Jul {$startYear}",
+                    'p2Label' => "Aug - Nov {$startYear}",
+                    'p3Label' => "Dec {$startYear} - Mar " . ($startYear + 1),
+                ];
+                $kpis = [
+                    'current_liquid_cash'      => $currCash,
+                    'total_projected_inflows'  => $totalIn,
+                    'total_projected_outflows' => $totalOut,
+                    'net_liquidity'            => $closeP3,
+                    'total_net_cash_flow'      => $totalNet,
+                    'status'                   => $closeP3 >= 0 ? 'Surplus' : 'Deficit',
+                ];
+                $summaryTable = [
+                    'inflows' => [
+                        ['name' => 'Customer Milestone Payments (Installments)', 'p1' => $sums['milestones'][0], 'p2' => $sums['milestones'][1], 'p3' => $sums['milestones'][2], 'total' => array_sum($sums['milestones'])],
+                        ['name' => 'Pending Cheque / Receipt Realizations', 'p1' => $sums['receipts'][0], 'p2' => $sums['receipts'][1], 'p3' => $sums['receipts'][2], 'total' => array_sum($sums['receipts'])],
+                    ],
+                    'total_inflows' => ['p1' => $inP1, 'p2' => $inP2, 'p3' => $inP3, 'total' => $totalIn],
+                    'outflows' => [
+                        ['name' => 'Contractor RA Bills Payables', 'p1' => $sums['ra_bills'][0], 'p2' => $sums['ra_bills'][1], 'p3' => $sums['ra_bills'][2], 'total' => array_sum($sums['ra_bills'])],
+                        ['name' => 'Vendor & Site Expense Payables', 'p1' => $sums['vendor_bills'][0], 'p2' => $sums['vendor_bills'][1], 'p3' => $sums['vendor_bills'][2], 'total' => array_sum($sums['vendor_bills'])],
+                        ['name' => 'Bank Loan EMIs & Interest Schedules', 'p1' => $sums['loan_emis'][0], 'p2' => $sums['loan_emis'][1], 'p3' => $sums['loan_emis'][2], 'total' => array_sum($sums['loan_emis'])],
+                        ['name' => 'Brokerage & Commission Payables', 'p1' => $sums['brokerage'][0], 'p2' => $sums['brokerage'][1], 'p3' => $sums['brokerage'][2], 'total' => array_sum($sums['brokerage'])],
+                        ['name' => 'Pending Petty Cash Expenses', 'p1' => $sums['petty_cash'][0], 'p2' => $sums['petty_cash'][1], 'p3' => $sums['petty_cash'][2], 'total' => array_sum($sums['petty_cash'])],
+                    ],
+                    'total_outflows' => ['p1' => $outP1, 'p2' => $outP2, 'p3' => $outP3, 'total' => $totalOut],
+                    'net_cash_flow'  => ['p1' => $netP1, 'p2' => $netP2, 'p3' => $netP3, 'total' => $totalNet],
+                ];
+                $transactions = $fyItems;
+            }
+        }
+
+        $selectedProject = ($selectedProjectId !== '' && $selectedProjectId !== 'all')
+            ? Project::find($selectedProjectId)
+            : null;
+        $activeProject = $selectedProject ?? $projects->first();
+        $projectName = $activeProject?->name ?? 'All Projects';
+        $projectLabel = (string) ($payload['projectLabel'] ?? ($selectedProject?->name ?? 'All Projects'));
+        $fyLabel = (string) ($payload['fyLabel'] ?? (($fyValue === '' || $fyValue === 'All') ? 'All Financial Years' : ('FY ' . ltrim($fyValue, 'FY '))));
+
+        $projSlug = trim((string) preg_replace('/[^A-Za-z0-9]+/', '_', $projectLabel), '_') ?: 'Liquidity_Forecast';
+        $filename = "{$projSlug}_Liquidity_Forecast_" . now('Asia/Kolkata')->format('Y-m-d') . '.pdf';
+
+        return $pdf->streamView('pdf.liquidity_forecast', [
+            'project'          => $activeProject,
+            'projectName'      => $projectName,
+            'reportTitle'      => 'CASH FLOW & LIQUIDITY FORECAST REPORT',
+            'currency'         => $currency,
+            'asOnDate'         => $asOnDate,
+            'periodDays'       => $periodDays,
+            'projectLabel'     => $projectLabel,
+            'fyValue'          => $fyValue,
+            'fyLabel'          => $fyLabel,
+            'activeTxTab'      => $activeTxTab,
+            'txSearch'         => $txSearch,
+            'kpis'             => $kpis,
+            'periods'          => $periods ?? [],
+            'summaryTable'     => $summaryTable,
+            'categoryOutflows' => $categoryOutflows ?? [],
+            'keyInsights'      => $keyInsights ?? [],
+            'transactions'     => $transactions ?? [],
+        ], $filename, [
+            'format'        => 'A4-L',
+            'margin_left'   => 7,
+            'margin_right'  => 7,
+            'margin_top'    => 34,
+            'margin_bottom' => 13,
+            'download'      => $request->boolean('download'),
+        ]);
+    }
+
+    /**
      * Partner Capital & Shareholding Ledger Statement Report
      */
     public function capitalStatements(Request $request): View
@@ -7480,6 +7934,202 @@ class ReportController extends Controller
         return view('reports.capital-statements', array_merge($lookups, $reportData, [
             'activeTab' => 'capital_statements',
         ]));
+    }
+
+    /**
+     * Stream Partner Capital & Shareholding Ledger Statement as an mPDF document.
+     */
+    public function exportCapitalStatementsPdf(Request $request, PdfExportService $pdf): Response
+    {
+        $rawPayload = (string) $request->input('payload', '{}');
+        $payload = json_decode($rawPayload, true);
+        if (!is_array($payload)) {
+            $payload = [];
+        }
+
+        $filters = is_array($payload['filters'] ?? null) ? $payload['filters'] : [];
+        $summaryRows = is_array($payload['summaryRows'] ?? null) ? $payload['summaryRows'] : null;
+        $summaryKPIs = is_array($payload['summaryKPIs'] ?? null) ? $payload['summaryKPIs'] : null;
+        $activePartnerDetail = is_array($payload['activePartnerDetail'] ?? null) ? $payload['activePartnerDetail'] : null;
+        $partnerLedger = is_array($payload['partnerLedger'] ?? null) ? $payload['partnerLedger'] : null;
+        $entryTypeTab = (string) ($payload['entryTypeTab'] ?? $request->input('entry_type', 'All'));
+
+        $curFy = $this->currentFinancialYearInfo();
+        $fyValue = (string) ($filters['financial_year'] ?? $request->input('financial_year', $curFy['short']));
+        $fromDate = (string) ($filters['from_date'] ?? ($request->input('from_date') ?: ($fyValue === 'All' ? '' : $curFy['from'])));
+        $toDate = (string) ($filters['to_date'] ?? ($request->input('to_date') ?: ($fyValue === 'All' ? '' : $curFy['to'])));
+        $partnerFilter = (string) ($filters['partner_id'] ?? $request->input('partner_id', 'all'));
+        $search = strtolower(trim((string) ($filters['search'] ?? $request->input('search', ''))));
+
+        if ($summaryRows === null || $summaryKPIs === null) {
+            $service = new \App\Services\CapitalStatementService();
+            $serviceData = $service->getStatementData($request->all());
+            $partnersData = $serviceData['partnersData'] ?? [];
+            $ledgerEvents = $serviceData['ledgerEvents'] ?? [];
+            $profitEvents = $serviceData['profitEvents'] ?? [];
+
+            $profitPrior = 0.0;
+            $profitPeriod = 0.0;
+            foreach ($profitEvents as $pe) {
+                $pDate = (string) ($pe['date_raw'] ?? '');
+                $amt = (float) ($pe['amount'] ?? 0);
+                if ($fromDate !== '' && $pDate < $fromDate) {
+                    $profitPrior += $amt;
+                } elseif (($fromDate === '' || $pDate >= $fromDate) && ($toDate === '' || $pDate <= $toDate)) {
+                    $profitPeriod += $amt;
+                }
+            }
+
+            $summaryRows = [];
+            foreach ($partnersData as $p) {
+                if ($partnerFilter !== '' && $partnerFilter !== 'all' && (string) $p['id'] !== $partnerFilter) {
+                    continue;
+                }
+                if ($search !== '') {
+                    $hay = strtolower(($p['name'] ?? '') . ' ' . ($p['partner_code'] ?? '') . ' ' . ($p['account_code'] ?? ''));
+                    if (!str_contains($hay, $search)) {
+                        continue;
+                    }
+                }
+
+                $shareRatio = ((float) ($p['share_pct'] ?? 0)) / 100.0;
+                $priorProfitShare = $profitPrior * $shareRatio;
+                $periodProfitShare = $profitPeriod * $shareRatio;
+
+                $priorNetCap = 0.0;
+                $infusions = 0.0;
+                $drawings = 0.0;
+
+                foreach ($ledgerEvents as $ev) {
+                    if ((int) ($ev['partner_id'] ?? 0) !== (int) $p['id']) {
+                        continue;
+                    }
+                    $eDate = (string) ($ev['date_raw'] ?? '');
+                    $cr = (float) ($ev['credit'] ?? 0);
+                    $dr = (float) ($ev['debit'] ?? 0);
+                    if ($fromDate !== '' && $eDate < $fromDate) {
+                        $priorNetCap += ($cr - $dr);
+                    } elseif (($fromDate === '' || $eDate >= $fromDate) && ($toDate === '' || $eDate <= $toDate)) {
+                        if (($ev['entry_type'] ?? '') === 'Infusion') {
+                            $infusions += $cr;
+                        } elseif (($ev['entry_type'] ?? '') === 'Drawing') {
+                            $drawings += $dr;
+                        }
+                    }
+                }
+
+                $openingCapital = $fromDate !== '' ? ($priorNetCap + $priorProfitShare) : 0.0;
+                $closingCapital = $openingCapital + $infusions - $drawings + $periodProfitShare;
+
+                $summaryRows[] = array_merge($p, [
+                    'opening_capital'   => $openingCapital,
+                    'capital_infusions' => $infusions,
+                    'drawings'          => $drawings,
+                    'profit_allocation' => $periodProfitShare,
+                    'closing_capital'   => $closingCapital,
+                ]);
+            }
+
+            $summaryKPIs = [
+                'total_partners'  => count($summaryRows),
+                'total_share_pct' => array_sum(array_map(fn ($r) => (float) ($r['share_pct'] ?? 0), $summaryRows)),
+                'total_opening'   => array_sum(array_map(fn ($r) => (float) ($r['opening_capital'] ?? 0), $summaryRows)),
+                'total_infusions' => array_sum(array_map(fn ($r) => (float) ($r['capital_infusions'] ?? 0), $summaryRows)),
+                'total_drawings'  => array_sum(array_map(fn ($r) => (float) ($r['drawings'] ?? 0), $summaryRows)),
+                'total_profit'    => array_sum(array_map(fn ($r) => (float) ($r['profit_allocation'] ?? 0), $summaryRows)),
+                'total_closing'   => array_sum(array_map(fn ($r) => (float) ($r['closing_capital'] ?? 0), $summaryRows)),
+            ];
+
+            $activePartnerDetail = $summaryRows[0] ?? null;
+            $partnerLedger = [];
+            if ($activePartnerDetail) {
+                $entries = [];
+                $openBal = (float) ($activePartnerDetail['opening_capital'] ?? 0);
+                if ($fromDate !== '' || abs($openBal) > 0.005) {
+                    $entries[] = [
+                        'date_raw'    => $fromDate !== '' ? $fromDate : '0000-00-00',
+                        'date'        => $fromDate !== '' ? Carbon::parse($fromDate)->format('d/m/Y') : 'Opening',
+                        'voucher_no'  => 'OPN-BAL',
+                        'particulars' => 'Opening Balance - Partner Capital B/F',
+                        'reference'   => 'Brought Forward',
+                        'entry_type'  => 'Opening',
+                        'credit'      => $openBal >= 0 ? $openBal : 0.0,
+                        'debit'       => $openBal < 0 ? abs($openBal) : 0.0,
+                    ];
+                }
+                foreach ($ledgerEvents as $ev) {
+                    if ((int) ($ev['partner_id'] ?? 0) !== (int) $activePartnerDetail['id']) {
+                        continue;
+                    }
+                    $eDate = (string) ($ev['date_raw'] ?? '');
+                    if ($fromDate !== '' && $eDate < $fromDate) continue;
+                    if ($toDate !== '' && $eDate > $toDate) continue;
+                    $entries[] = $ev;
+                }
+                $profitAlloc = (float) ($activePartnerDetail['profit_allocation'] ?? 0);
+                if (abs($profitAlloc) > 0.005) {
+                    $allocDateRaw = $toDate !== '' ? $toDate : now()->toDateString();
+                    $entries[] = [
+                        'date_raw'    => $allocDateRaw,
+                        'date'        => Carbon::parse($allocDateRaw)->format('d/m/Y'),
+                        'voucher_no'  => 'JV-PROFIT-ALLOC',
+                        'particulars' => sprintf('Profit Allocation (%.2f%% Share) - %s', (float) ($activePartnerDetail['share_pct'] ?? 0), $fyValue === 'All' ? 'All FY' : ('FY ' . $fyValue)),
+                        'reference'   => 'Realized P&L Allocation',
+                        'entry_type'  => 'Profit',
+                        'credit'      => $profitAlloc >= 0 ? $profitAlloc : 0.0,
+                        'debit'       => $profitAlloc < 0 ? abs($profitAlloc) : 0.0,
+                    ];
+                }
+                usort($entries, function ($a, $b) {
+                    if (($a['entry_type'] ?? '') === 'Opening' && ($b['entry_type'] ?? '') !== 'Opening') return -1;
+                    if (($b['entry_type'] ?? '') === 'Opening' && ($a['entry_type'] ?? '') !== 'Opening') return 1;
+                    return strcmp((string) ($a['date_raw'] ?? ''), (string) ($b['date_raw'] ?? ''));
+                });
+                $runBal = 0.0;
+                foreach ($entries as $e) {
+                    $runBal += ((float) ($e['credit'] ?? 0) - (float) ($e['debit'] ?? 0));
+                    $e['running_balance'] = $runBal;
+                    if ($entryTypeTab === 'All' || ($e['entry_type'] ?? '') === $entryTypeTab) {
+                        $partnerLedger[] = $e;
+                    }
+                }
+            }
+        }
+
+        $activeProject = Project::where('is_active', true)->first() ?? Project::orderBy('name')->first();
+        $projectName = $activeProject?->name ?? 'All Projects';
+
+        $partnerLabel = ($partnerFilter !== '' && $partnerFilter !== 'all')
+            ? (Payee::find($partnerFilter)?->name ?? ($summaryRows[0]['name'] ?? 'Selected Partner'))
+            : 'All Partners';
+        $fyLabel = ($fyValue === '' || $fyValue === 'All') ? 'All Financial Years' : ('FY ' . ltrim($fyValue, 'FY '));
+        $periodLabel = ($fromDate !== '' && $toDate !== '')
+            ? (Carbon::parse($fromDate)->format('d M Y') . ' to ' . Carbon::parse($toDate)->format('d M Y'))
+            : ($fromDate !== '' ? ('From ' . Carbon::parse($fromDate)->format('d M Y')) : ($toDate !== '' ? ('Up to ' . Carbon::parse($toDate)->format('d M Y')) : 'All Dates'));
+
+        $projSlug = trim((string) preg_replace('/[^A-Za-z0-9]+/', '_', $projectName), '_') ?: 'Capital_Statements';
+        $filename = "{$projSlug}_Capital_Statements_" . now('Asia/Kolkata')->format('Y-m-d') . '.pdf';
+
+        return $pdf->streamView('pdf.capital_statements', [
+            'project'             => $activeProject,
+            'projectName'         => $projectName,
+            'reportTitle'         => 'PARTNER CAPITAL & SHAREHOLDING LEDGER STATEMENT',
+            'partnerLabel'        => $partnerLabel,
+            'fyLabel'             => $fyLabel,
+            'periodLabel'         => $periodLabel,
+            'entryTypeTab'        => $entryTypeTab,
+            'summaryRows'         => $summaryRows,
+            'summaryKPIs'         => $summaryKPIs,
+            'activePartnerDetail' => $activePartnerDetail,
+            'partnerLedger'       => $partnerLedger ?? [],
+        ], $filename, [
+            'format'        => 'A4-L',
+            'margin_left'   => 7,
+            'margin_right'  => 7,
+            'margin_top'    => 34,
+            'margin_bottom' => 13,
+            'download'      => $request->boolean('download'),
+        ]);
     }
 }
 

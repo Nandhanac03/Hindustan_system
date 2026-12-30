@@ -783,8 +783,13 @@
                     <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                     <span>EXPORT EXCEL</span>
                 </button>
-                <button type="button" @click="printReport()" class="h-[38px] px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold rounded-xl transition-all shadow hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer active:scale-[0.98]">
-                    <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                <button type="button" @click="exportPdf()" class="h-[38px] px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold rounded-xl transition-all shadow hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer active:scale-[0.98]">
+                    <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                        <polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                        <rect x="3" y="11.5" width="18" height="7.5" rx="1.5" fill="currentColor"/>
+                        <text x="12" y="17" text-anchor="middle" font-size="5.8" font-weight="900" font-family="Arial, Helvetica, sans-serif" fill="#e11d48">PDF</text>
+                    </svg>
                     <span>EXPORT PDF</span>
                 </button>
             </div>
@@ -2015,6 +2020,53 @@ function customerCollectionDuesApp() {
             window.addEventListener('afterprint', () => {
                 this.isPrinting = false;
             });
+        },
+
+        exportPdf() {
+            const payload = {
+                filters: { ...this.filters },
+                kpis: this.summaryKPIs,
+                rows: (this.filteredRows || []).map(r => ({
+                    customer_id: r.customer_id,
+                    customer_name: r.customer_name || '—',
+                    customer_phone: r.customer_phone || '—',
+                    unit_display: r.unit_display || '—',
+                    unit_details_display: this.formatUnitDetails(r),
+                    is_exchanged: Boolean(r.is_exchanged),
+                    agreement_value: Number(r.agreement_value || 0),
+                    collected_amount: Number(r.collected_amount || 0),
+                    collected_pct: r.collected_pct ?? 0,
+                    pending_realization: Number(r.pending_realization || 0),
+                    outstanding_amount: Number(r.outstanding_amount || 0),
+                    outstanding_pct: r.outstanding_pct ?? 0,
+                    overdue_amount: Number(r.overdue_amount || 0),
+                    days_overdue: Number(r.days_overdue || 0),
+                    aging_bucket: r.aging_bucket || 'current',
+                    aging_bucket_label: r.aging_bucket_label || 'Current',
+                })),
+            };
+
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = '{{ route('reports.customer_collection_dues.export_pdf') }}';
+            form.target = '_blank';
+            form.style.display = 'none';
+
+            const csrfInput = document.createElement('input');
+            csrfInput.type = 'hidden';
+            csrfInput.name = '_token';
+            csrfInput.value = document.getElementsByName('csrf-token')[0]?.getAttribute('content') || '{{ csrf_token() }}';
+            form.appendChild(csrfInput);
+
+            const payloadInput = document.createElement('input');
+            payloadInput.type = 'hidden';
+            payloadInput.name = 'payload';
+            payloadInput.value = JSON.stringify(payload);
+            form.appendChild(payloadInput);
+
+            document.body.appendChild(form);
+            form.submit();
+            setTimeout(() => form.remove(), 500);
         },
 
         printReport() {

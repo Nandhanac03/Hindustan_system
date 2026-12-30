@@ -299,10 +299,10 @@
 
     {{-- ── 3. ZERO-RELOAD FILTER BAR (INSTANT CLIENT-SIDE FILTERING - NO LOADING) ── --}}
     <div class="bg-white rounded-2xl border border-slate-200/90 p-3 shadow-sm transition-all mb-4 print:hidden">
-        <div class="flex items-center gap-2.5 w-full flex-wrap xl:flex-nowrap">
+        <div class="flex items-center gap-2 w-full flex-wrap 2xl:flex-nowrap">
             
             {{-- 1. Search Transactions --}}
-            <div class="relative min-w-[180px] flex-[1.4]" style="flex: 1.4 1 0%;">
+            <div class="relative min-w-[150px] flex-[1.3]" style="flex: 1.3 1 0%;">
                 <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
                     <svg class="w-3.5 h-3.5 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
@@ -319,7 +319,7 @@
             </div>
 
             {{-- 2. Project Filter Dropdown (Zero Reload) --}}
-            <div class="relative min-w-[160px] flex-1" style="flex: 1 1 0%;" x-data="{ open: false }" :class="open ? 'z-30' : ''">
+            <div class="relative min-w-[135px] flex-1" style="flex: 1 1 0%;" x-data="{ open: false }" :class="open ? 'z-30' : ''">
                 <button type="button" @click="open = !open" @click.outside="open = false"
                         class="erp-dropdown-trigger px-2.5"
                         :class="open ? 'active' : ''">
@@ -352,7 +352,7 @@
             </div>
 
             {{-- 2b. Financial Year (FY) Filter Dropdown (Custom Gold Popover - Zero Reload) --}}
-            <div class="relative min-w-[130px] flex-[0.85]" style="flex: 0.85 1 0%;" x-data="{ open: false }" :class="open ? 'z-30' : ''" @click.outside="open = false">
+            <div class="relative min-w-[115px] flex-[0.8]" style="flex: 0.8 1 0%;" x-data="{ open: false }" :class="open ? 'z-30' : ''" @click.outside="open = false">
                 <button type="button"
                         @click="open = !open"
                         class="erp-dropdown-trigger px-2.5"
@@ -402,7 +402,7 @@
             </div>
 
             {{-- 3. Forecast Period Dropdown (Zero Reload) --}}
-            <div class="relative min-w-[140px] flex-[0.9]" style="flex: 0.9 1 0%;" x-data="{ open: false }" :class="open ? 'z-30' : ''">
+            <div class="relative min-w-[120px] flex-[0.85]" style="flex: 0.85 1 0%;" x-data="{ open: false }" :class="open ? 'z-30' : ''">
                 <button type="button" @click="open = !open" @click.outside="open = false"
                         class="erp-dropdown-trigger px-2.5"
                         :class="open ? 'active' : ''">
@@ -436,7 +436,7 @@
             </div>
 
             {{-- 4. As On Date Input --}}
-            <div class="relative min-w-[130px] flex-[0.8]" style="flex: 0.8 1 0%;">
+            <div class="relative min-w-[105px] flex-[0.75]" style="flex: 0.75 1 0%;">
                 <input type="text"
                        x-model="filters.as_on_date"
                        @change="triggerLoadingEffect()"
@@ -444,13 +444,13 @@
                        class="w-full erp-search-input px-3 text-xs font-bold text-slate-800">
             </div>
 
-            {{-- 5. Action Buttons (RESET FILTERS + EXPORT EXCEL ONLY) --}}
-            <div class="flex items-center gap-2 shrink-0">
+            {{-- 5. Action Buttons (RESET FILTERS + EXPORT EXCEL + EXPORT PDF) --}}
+            <div class="flex items-center gap-2 shrink-0 flex-wrap sm:flex-nowrap">
                 
                 {{-- Reset Filters Button (Single Theme Button - Zero Reload) --}}
                 <button type="button" 
                         @click="resetFilters()"
-                        class="theme-btn h-[38px] px-4 py-2 text-xs font-extrabold flex items-center justify-center gap-1.5 rounded-xl transition-all shadow-sm shrink-0 uppercase tracking-wider group active:scale-95 cursor-pointer whitespace-nowrap"
+                        class="theme-btn h-[38px] px-3.5 py-2 text-xs font-extrabold flex items-center justify-center gap-1.5 rounded-xl transition-all shadow-sm shrink-0 uppercase tracking-wider group active:scale-95 cursor-pointer whitespace-nowrap"
                         title="Reset All Filters">
                     <svg class="h-3.5 w-3.5 text-white transition-transform duration-300 group-hover:rotate-180 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
@@ -461,11 +461,24 @@
                 {{-- Export Excel Button --}}
                 <button type="button" 
                         @click="exportToExcel()" 
-                        class="px-3.5 py-2 h-[38px] bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer shrink-0 uppercase tracking-wider">
+                        class="px-3.5 py-2 h-[38px] bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer shrink-0 uppercase tracking-wider whitespace-nowrap">
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
                     </svg>
-                    <span>Export Excel</span>
+                    <span>EXPORT EXCEL</span>
+                </button>
+
+                {{-- Export PDF Button --}}
+                <button type="button"
+                        @click="exportPdf()"
+                        class="px-3.5 py-2 h-[38px] bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer shrink-0 uppercase tracking-wider active:scale-95 whitespace-nowrap">
+                    <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                        <polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                        <rect x="3" y="11.5" width="18" height="7.5" rx="1.5" fill="currentColor"/>
+                        <text x="12" y="17" text-anchor="middle" font-size="5.8" font-weight="900" font-family="Arial, Helvetica, sans-serif" fill="#e11d48">PDF</text>
+                    </svg>
+                    <span>EXPORT PDF</span>
                 </button>
 
             </div>
@@ -1542,6 +1555,57 @@ function liquidityForecastApp() {
 
             this.closingBarChartInstance = new ApexCharts(chartEl, options);
             this.closingBarChartInstance.render();
+        },
+
+        exportPdf() {
+            const payload = {
+                filters: { ...this.filters },
+                projectLabel: this.getProjectLabel(),
+                fyLabel: this.getSelectedFyName(),
+                activeTxTab: this.activeTxTab || 'all',
+                txSearch: this.txSearch || '',
+                kpis: this.kpis || {},
+                periods: this.periods || {},
+                summaryTable: this.summaryTable || {},
+                categoryOutflows: (this.categoryOutflows || []).map(c => ({
+                    name: c.name || '—',
+                    amount: Number(c.amount || 0),
+                    percentage: Number(c.percentage || 0),
+                })),
+                keyInsights: Array.isArray(this.keyInsights) ? this.keyInsights : [],
+                transactions: (this.filteredTransactions || []).map(tx => ({
+                    date: tx.date || '—',
+                    type: tx.type || '—',
+                    ref_no: tx.ref_no || '—',
+                    party_name: tx.party_name || '—',
+                    description: tx.description || '—',
+                    amount: Number(tx.amount || 0),
+                    category: tx.category || '—',
+                    flow_type: tx.flow_type || '',
+                })),
+            };
+
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = '{{ route('reports.liquidity_forecast.export_pdf') }}';
+            form.target = '_blank';
+            form.style.display = 'none';
+
+            const csrfInput = document.createElement('input');
+            csrfInput.type = 'hidden';
+            csrfInput.name = '_token';
+            csrfInput.value = document.getElementsByName('csrf-token')[0]?.getAttribute('content') || '{{ csrf_token() }}';
+            form.appendChild(csrfInput);
+
+            const payloadInput = document.createElement('input');
+            payloadInput.type = 'hidden';
+            payloadInput.name = 'payload';
+            payloadInput.value = JSON.stringify(payload);
+            form.appendChild(payloadInput);
+
+            document.body.appendChild(form);
+            form.submit();
+            setTimeout(() => form.remove(), 500);
         },
 
         async exportToExcel() {
