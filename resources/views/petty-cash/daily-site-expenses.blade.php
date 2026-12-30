@@ -468,10 +468,10 @@
         </div>
 
         <!-- Main Content Card -->
-        <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200">
             
             <!-- Table -->
-            <div class="overflow-x-auto">
+            <div class="overflow-x-auto rounded-t-2xl">
                 <table class="w-full text-left whitespace-nowrap">
                     <thead class="erp-table-header text-white uppercase text-[10px] font-extrabold tracking-wider">
                         <tr class="erp-table-header border-b border-slate-700">
@@ -527,26 +527,113 @@
                         </template>
                     </tbody>
                     <tfoot x-show="expensesList.length > 0">
-                        <tr class="bg-gray-50 border-t border-gray-200">
-                            <td colspan="6" class="px-6 py-3 text-[11px] font-bold text-gray-700">Total</td>
-                            <td class="px-6 py-3 text-[13px] font-extrabold text-[#a38c29] text-right">
-                                <span class="inline-block cursor-help" :data-amt-words="Number(totalAmountRaw || 0)" x-text="formattedTotalAmount"></span>
+                        <tr class="bg-slate-100/90 font-black text-slate-900 border-t-2 border-[#a38c29]">
+                            <td colspan="6" class="px-6 py-3 text-right uppercase tracking-wider text-[10.5px] text-slate-700 font-bold border-r border-slate-200/40">Grand Totals:</td>
+                            <td class="px-6 py-3 text-right font-mono text-xs text-slate-900 whitespace-nowrap font-black border-r border-slate-200/40">
+                                <span class="inline-block cursor-help" :data-amt-words="Number(totalAmountRaw || 0)" x-text="'₹' + formattedTotalAmount"></span>
                             </td>
-                            <td></td>
+                            <td class="px-6 py-3"></td>
                         </tr>
                     </tfoot>
                 </table>
             </div>
 
-            <!-- Pagination -->
-            <div class="px-6 py-4 border-t border-gray-200 flex items-center justify-between bg-white">
-                <p class="text-[11px] text-gray-500 font-medium">
-                    Showing <span x-text="pagination.from || 0"></span> to <span x-text="pagination.to || 0"></span> of <span x-text="pagination.total || 0"></span> entries
-                </p>
-                <div class="flex items-center gap-1" x-show="pagination.last_page > 1">
-                    <button type="button" @click="fetchExpenses(pagination.current_page - 1)" :disabled="pagination.current_page <= 1" class="px-3 py-1 bg-white border border-gray-200 rounded text-xs font-bold text-gray-600 disabled:opacity-40 hover:bg-gray-50 cursor-pointer">Prev</button>
-                    <span class="px-2 text-xs font-bold text-gray-700" x-text="`Page ${pagination.current_page} of ${pagination.last_page}`"></span>
-                    <button type="button" @click="fetchExpenses(pagination.current_page + 1)" :disabled="pagination.current_page >= pagination.last_page" class="px-3 py-1 bg-white border border-gray-200 rounded text-xs font-bold text-gray-600 disabled:opacity-40 hover:bg-gray-50 cursor-pointer">Next</button>
+            {{-- ── Table Pagination (Polished ERP DataTable Bar) ── --}}
+            <div class="px-5 py-3.5 border-t border-slate-200/80 bg-gradient-to-r from-slate-50/90 via-white to-amber-50/30 flex flex-wrap items-center justify-between gap-3 rounded-b-2xl" x-show="(pagination.total || 0) > 0" style="display: none;">
+                {{-- Left: Entries Info --}}
+                <div class="flex flex-wrap items-center gap-3">
+                    <div class="inline-flex items-center px-3 py-1.5 rounded-xl bg-white border border-slate-200/90 shadow-2xs text-[11px] font-semibold text-slate-500">
+                        <span>
+                            Showing
+                            <span class="font-black text-slate-900 font-mono" x-text="pagination.from || 0"></span>
+                            –
+                            <span class="font-black text-slate-900 font-mono" x-text="pagination.to || 0"></span>
+                            of
+                            <span class="font-black text-[#8a7522] font-mono" x-text="pagination.total || 0"></span>
+                            entries
+                        </span>
+                    </div>
+                </div>
+
+                {{-- Right: Rows-Per-Page Selector + Gold Pill Pagination Controls --}}
+                <div class="flex flex-wrap items-center gap-3">
+                    <div class="relative flex items-center gap-2 text-[11px] font-bold text-slate-600" @click.outside="perPageDropdownOpen = false">
+                        <span class="text-[10px] uppercase tracking-wider text-slate-400 font-extrabold">Rows</span>
+                        <button type="button"
+                                @click="perPageDropdownOpen = !perPageDropdownOpen"
+                                aria-label="Rows per page"
+                                class="h-8 min-w-[82px] px-3 bg-white border rounded-xl text-xs font-extrabold text-slate-800 flex items-center justify-between gap-2 shadow-2xs transition cursor-pointer"
+                                :class="perPageDropdownOpen ? 'border-[#a38c29] ring-2 ring-[#a38c29]/15 text-[#8a7522]' : 'border-slate-200 hover:border-[#a38c29]/60'">
+                            <span class="font-mono" x-text="perPage === 'all' ? 'All' : perPage"></span>
+                            <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200 shrink-0" :class="perPageDropdownOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/>
+                            </svg>
+                        </button>
+
+                        <div x-show="perPageDropdownOpen"
+                             x-transition:enter="transition ease-out duration-150"
+                             x-transition:enter-start="opacity-0 translate-y-1 scale-95"
+                             x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                             x-transition:leave="transition ease-in duration-100"
+                             x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+                             x-transition:leave-end="opacity-0 translate-y-1 scale-95"
+                             style="display: none; bottom: calc(100% + 8px); right: 0;"
+                             class="absolute w-36 bg-white rounded-2xl border border-[#a38c29]/30 shadow-xl py-1.5 z-50">
+                            <div class="px-3 py-1 text-[9px] font-black uppercase tracking-widest text-slate-400 border-b border-slate-100 mb-1">
+                                Rows / Page
+                            </div>
+                            <template x-for="opt in [
+                                { value: 10, label: '10 rows' },
+                                { value: 25, label: '25 rows' },
+                                { value: 50, label: '50 rows' },
+                                { value: 100, label: '100 rows' },
+                                { value: 250, label: '250 rows' },
+                                { value: 'all', label: 'All rows' }
+                            ]" :key="String(opt.value)">
+                                <button type="button"
+                                        @click="setPerPage(opt.value)"
+                                        class="w-full px-3 py-2 text-left text-xs flex items-center justify-between transition cursor-pointer"
+                                        :class="String(perPage) === String(opt.value) ? 'bg-amber-50/90 text-[#8a7522] font-black' : 'text-slate-700 font-semibold hover:bg-slate-50'">
+                                    <span x-text="opt.label"></span>
+                                    <svg x-show="String(perPage) === String(opt.value)" class="w-3.5 h-3.5 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+                                    </svg>
+                                </button>
+                            </template>
+                        </div>
+                    </div>
+
+                    <div class="inline-flex items-center gap-1 p-1 bg-white rounded-xl border border-slate-200/90 shadow-2xs">
+                        <button type="button" @click="if(pagination.current_page > 1) fetchExpenses(pagination.current_page - 1)"
+                                :disabled="pagination.current_page <= 1"
+                                class="h-7 px-2.5 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-amber-50/80 hover:text-[#8a7522] inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent cursor-pointer">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"/></svg>
+                            <span>Prev</span>
+                        </button>
+
+                        <div class="h-4 w-px bg-slate-200/80 mx-0.5"></div>
+
+                        <template x-for="(p, pIdx) in getPageNumbers()" :key="'dsepg-' + pIdx + '-' + p">
+                            <span>
+                                <span x-show="p === '...'" class="px-2 py-1 text-xs text-slate-400 font-bold select-none" x-text="p"></span>
+                                <button type="button" x-show="p !== '...'"
+                                        @click="fetchExpenses(p)"
+                                        x-text="p"
+                                        class="min-w-[28px] h-7 px-2 rounded-lg text-xs font-mono transition cursor-pointer"
+                                        :class="pagination.current_page === p ? 'bg-gradient-to-r from-[#a38c29] to-[#8a7522] text-white font-black shadow-sm shadow-[#a38c29]/30' : 'text-slate-600 font-bold hover:bg-amber-50/80 hover:text-[#8a7522]'"></button>
+                            </span>
+                        </template>
+
+                        <div class="h-4 w-px bg-slate-200/80 mx-0.5"></div>
+
+                        <button type="button" @click="if(pagination.current_page < pagination.last_page) fetchExpenses(pagination.current_page + 1)"
+                                :disabled="pagination.current_page >= pagination.last_page"
+                                class="h-7 px-2.5 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-amber-50/80 hover:text-[#8a7522] inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent cursor-pointer">
+                            <span>Next</span>
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/></svg>
+                        </button>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -1576,12 +1663,33 @@ function dailySiteExpenses() {
         },
         expensesList: [],
         formattedTotalAmount: '{{ number_format($totalAmount, 2) }}',
+        perPage: '10',
+        perPageDropdownOpen: false,
         pagination: {
             current_page: {{ $expenses->currentPage() }},
             last_page: {{ $expenses->lastPage() }},
             from: {{ $expenses->firstItem() ?? 0 }},
             to: {{ $expenses->lastItem() ?? 0 }},
             total: {{ $expenses->total() }}
+        },
+        setPerPage(val) {
+            this.perPage = String(val);
+            this.perPageDropdownOpen = false;
+            this.fetchExpenses(1);
+        },
+        getPageNumbers() {
+            const total = Math.max(1, parseInt(this.pagination.last_page || 1, 10));
+            const cur = Math.min(Math.max(1, parseInt(this.pagination.current_page || 1, 10)), total);
+            if (total <= 7) {
+                return Array.from({ length: total }, (_, i) => i + 1);
+            }
+            if (cur <= 4) {
+                return [1, 2, 3, 4, 5, '...', total];
+            }
+            if (cur >= total - 3) {
+                return [1, '...', total - 4, total - 3, total - 2, total - 1, total];
+            }
+            return [1, '...', cur - 1, cur, cur + 1, '...', total];
         },
 
         init() {
@@ -1684,6 +1792,7 @@ function dailySiteExpenses() {
         fetchExpenses(page = 1) {
             let params = new URLSearchParams();
             params.append('page', page);
+            params.append('per_page', this.perPage || '10');
             if (this.filters.project_id) params.append('project_id', this.filters.project_id);
             if (this.filters.financial_year) params.append('financial_year', this.filters.financial_year);
             if (this.filters.from_date) params.append('from_date', this.filters.from_date);

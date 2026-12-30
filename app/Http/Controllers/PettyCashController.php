@@ -897,9 +897,13 @@ class PettyCashController extends Controller
             $masterCategories = Category::where('status', 'active')->orderBy('category', 'asc')->get();
         }
 
+        $perPageRaw = (string) $request->input('per_page', '10');
+        $allowedPerPage = [10, 25, 50, 100, 250];
+        $perPageInt = in_array((int) $perPageRaw, $allowedPerPage, true) ? (int) $perPageRaw : 10;
+
         if ($request->wantsJson() || $request->ajax()) {
-            if ($request->boolean('all') || $request->input('per_page') === 'all' || $request->has('export')) {
-                $allExpenses = $query->orderBy('transaction_date', 'desc')->get();
+            if ($request->boolean('all') || $perPageRaw === 'all' || $request->has('export')) {
+                $allExpenses = $query->orderBy('transaction_date', 'desc')->orderBy('id', 'desc')->get();
                 $formattedExpenses = $allExpenses->map($formatExpense);
 
                 return response()->json([
@@ -909,10 +913,17 @@ class PettyCashController extends Controller
                     'availableBalance' => $availableBalance,
                     'thisMonthTotal' => $thisMonthTotal,
                     'totalCount' => $allExpenses->count(),
+                    'pagination' => [
+                        'current_page' => 1,
+                        'last_page' => 1,
+                        'from' => $allExpenses->isNotEmpty() ? 1 : 0,
+                        'to' => $allExpenses->count(),
+                        'total' => $allExpenses->count(),
+                    ],
                 ]);
             }
 
-            $expenses = $query->orderBy('transaction_date', 'desc')->paginate(10);
+            $expenses = $query->orderBy('transaction_date', 'desc')->orderBy('id', 'desc')->paginate($perPageInt);
             $formattedExpenses = collect($expenses->items())->map($formatExpense);
 
             return response()->json([
@@ -931,7 +942,7 @@ class PettyCashController extends Controller
             ]);
         }
 
-        $expenses = $query->orderBy('transaction_date', 'desc')->paginate(10);
+        $expenses = $query->orderBy('transaction_date', 'desc')->orderBy('id', 'desc')->paginate($perPageInt);
 
         return view('petty-cash.daily-site-expenses', compact(
             'expenses', 
