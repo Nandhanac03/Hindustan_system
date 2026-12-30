@@ -316,6 +316,37 @@ function unitMatrixApp() {
             }
         },
 
+        exportMatrixPdf() {
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = '{{ route('unit-matrix.export-pdf') }}';
+            form.target = '_blank';
+            form.style.display = 'none';
+
+            const addField = (name, value) => {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = name;
+                input.value = value ?? '';
+                form.appendChild(input);
+            };
+
+            addField('_token', document.getElementsByName('csrf-token')[0]?.getAttribute('content') || '{{ csrf_token() }}');
+            if (this.projectId) {
+                addField('project_id', this.projectId);
+            }
+            if (this.selectedStatus && this.selectedStatus !== 'all') {
+                addField('status', this.selectedStatus);
+            }
+            if (Array.isArray(this.localSelectedIds) && this.localSelectedIds.length > 0) {
+                this.localSelectedIds.forEach(id => addField('customer_id[]', id));
+            }
+
+            document.body.appendChild(form);
+            form.submit();
+            setTimeout(() => form.remove(), 500);
+        },
+
         showToast(message, type = 'success') {
             this.toast.message = message;
             this.toast.type = type;
@@ -1016,6 +1047,16 @@ window.unitMatrixApp = unitMatrixApp;
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
                     </svg>
                     Availability Report
+                </button>
+                <button @click="exportMatrixPdf()" type="button"
+                        class="h-[42px] px-4 py-2 bg-rose-600 hover:bg-rose-700 active:scale-98 text-white text-xs font-bold rounded-xl transition shadow hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer">
+                    <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                        <polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                        <rect x="3" y="11.5" width="18" height="7.5" rx="1.5" fill="currentColor"/>
+                        <text x="12" y="17" text-anchor="middle" font-size="5.8" font-weight="900" font-family="Arial, Helvetica, sans-serif" fill="#e11d48">PDF</text>
+                    </svg>
+                    <span>EXPORT PDF</span>
                 </button>
             </div>
         </div>

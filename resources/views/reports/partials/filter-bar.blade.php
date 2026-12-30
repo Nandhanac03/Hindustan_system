@@ -10,7 +10,40 @@
     'pdfUrl' => ''
 ])
 
-<form id="{{ $formId }}" method="GET" action="{{ $actionRoute }}" @if($isAjax) data-ajax="true" @submit.prevent="if (typeof fetchCustomerLedger === 'function') { fetchCustomerLedger(); } else { $el.dispatchEvent(new CustomEvent('filter-changed', { bubbles: true })); }" @endif class="flex flex-wrap items-center gap-2.5 shrink-0 w-full">
+<style>
+    .erp-shared-filter-form {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.625rem;
+        width: 100%;
+    }
+    .erp-shared-filter-project,
+    .erp-shared-filter-customer {
+        width: 100%;
+        min-width: 0;
+    }
+    .erp-shared-filter-btn {
+        flex-shrink: 0;
+        white-space: nowrap;
+    }
+    @media (min-width: 1024px) {
+        .erp-shared-filter-form {
+            flex-wrap: nowrap !important;
+        }
+        .erp-shared-filter-project {
+            width: 240px !important;
+            flex: 0 0 240px !important;
+        }
+        .erp-shared-filter-customer {
+            width: auto !important;
+            flex: 1 1 240px !important;
+            min-width: 220px !important;
+        }
+    }
+</style>
+
+<form id="{{ $formId }}" method="GET" action="{{ $actionRoute }}" @if($isAjax) data-ajax="true" @submit.prevent="if (typeof fetchCustomerLedger === 'function') { fetchCustomerLedger(); } else { $el.dispatchEvent(new CustomEvent('filter-changed', { bubbles: true })); }" @endif class="erp-shared-filter-form">
     @if(!$showProject && request('project_id'))
         <input type="hidden" name="project_id" value="{{ request('project_id') }}">
     @endif
@@ -50,7 +83,7 @@
             : (string) ($activeFilterProject->id ?? '');
     @endphp
     {{-- Project Dropdown Filter (Active Project Default) --}}
-    <div class="w-full sm:w-[230px] shrink-0 relative"
+    <div class="erp-shared-filter-project shrink-0 relative"
          x-data="{
              open: false,
              selectedProjectId: '{{ $currentFilterProjectId }}',
@@ -132,7 +165,7 @@
 
     @if($showCustomer)
     {{-- Customer Multi-Select Dropdown Filter --}}
-    <div class="flex-1 min-w-[250px] relative" 
+    <div class="erp-shared-filter-customer relative" 
          x-data="{ 
              open: false, 
              search: '',
@@ -276,7 +309,7 @@
     {{-- Print & Export Action Buttons --}}
     @if($showExport)
     <button type="button" @click="exportCurrentTable()" 
-            class="h-[42px] px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black rounded-xl transition-all shadow-sm hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer active:scale-[0.98]">
+            class="erp-shared-filter-btn h-[42px] px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black rounded-xl transition-all shadow-sm hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer active:scale-[0.98]">
         <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
         <span>{{ $exportLabel ?? 'Export Excel' }}</span>
     </button>
@@ -284,7 +317,7 @@
     @if($showPrint)
         @if(!empty($pdfUrl))
         <button type="button" @click="(() => { const f = document.getElementById('{{ $formId }}'); const qs = f ? new URLSearchParams(new FormData(f)).toString() : (window.location.search || '').replace(/^\?/, ''); window.open('{{ $pdfUrl }}' + (qs ? '?' + qs : ''), '_blank'); })()"
-                class="h-[42px] px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-black rounded-xl transition-all shadow-sm hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer active:scale-[0.98]">
+                class="erp-shared-filter-btn h-[42px] px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-black rounded-xl transition-all shadow-sm hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer active:scale-[0.98]">
             <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none">
                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
                 <polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
@@ -295,7 +328,7 @@
         </button>
         @else
         <button type="button" @click="typeof printReport === 'function' ? printReport() : window.print()" 
-                class="h-[42px] px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-black rounded-xl transition-all shadow-sm hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer active:scale-[0.98]">
+                class="erp-shared-filter-btn h-[42px] px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-black rounded-xl transition-all shadow-sm hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer active:scale-[0.98]">
             <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
             <span>EXPORT PDF</span>
         </button>

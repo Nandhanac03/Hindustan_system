@@ -278,6 +278,7 @@ Route::middleware(['auth', 'system.active', 'module.permission'])->group(functio
     Route::get('/units', [UnitController::class, 'index'])->name('units.index');
     Route::post('/units/export-pdf', [UnitController::class, 'exportPdf'])->name('units.export-pdf');
     Route::get('/units-matrix', [\App\Http\Controllers\UnitMatrixController::class, 'index'])->name('unit-matrix.index');
+    Route::match(['get', 'post'], '/units-matrix/export-pdf', [\App\Http\Controllers\UnitMatrixController::class, 'exportPdf'])->name('unit-matrix.export-pdf');
     Route::get('/units-matrix-alias', [\App\Http\Controllers\UnitMatrixController::class, 'index'])->name('units-matrix');
     Route::post('/units', [UnitController::class, 'store'])->name('units.store');
     Route::match(['put', 'post'], '/units/{unit}', [UnitController::class, 'update'])->name('units.update');

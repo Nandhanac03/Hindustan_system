@@ -1185,12 +1185,42 @@
                                 </div>
                                 <div>
                                     <label class="block text-slate-600 mb-1 font-semibold">Cancellation Reason <span class="text-red-500">*</span></label>
-                                    <select x-model="returnForm.reason" class="w-full px-3.5 py-2.5 bg-slate-50/70 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:ring-2 focus:ring-[#a38c29]/20 focus:border-[#a38c29] transition shadow-2xs">
-                                        <option value="Customer Request">Customer Request</option>
-                                        <option value="Financial Issue">Financial Issue</option>
-                                        <option value="Legal Issue">Legal Issue</option>
-                                        <option value="Other">Other</option>
-                                    </select>
+                                    <div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.stop="open = false">
+                                        <button type="button"
+                                                @click="open = !open"
+                                                :class="open ? 'active' : ''"
+                                                :style="open ? 'height: 38px; min-height: 38px; background-color: #ffffff !important;' : 'height: 38px; min-height: 38px; background-color: rgba(248, 250, 252, 0.7) !important; border-color: #e2e8f0 !important;'"
+                                                class="erp-dropdown-trigger w-full rounded-xl text-xs text-slate-800 shadow-2xs">
+                                            <span class="truncate font-semibold text-slate-800" x-text="returnForm.reason || 'Select Cancellation Reason'"></span>
+                                            <svg class="w-3.5 h-3.5 transition-transform duration-200 shrink-0 text-[#a38c29]" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                            </svg>
+                                        </button>
+
+                                        <div x-show="open"
+                                             x-transition:enter="transition ease-out duration-150"
+                                             x-transition:enter-start="opacity-0 scale-95"
+                                             x-transition:enter-end="opacity-100 scale-100"
+                                             x-transition:leave="transition ease-in duration-100"
+                                             x-transition:leave-start="opacity-100 scale-100"
+                                             x-transition:leave-end="opacity-0 scale-95"
+                                             class="erp-dropdown-popover w-full top-full z-[120]"
+                                             style="display: none;">
+                                            <div class="overflow-y-auto divide-y divide-slate-100 max-h-52">
+                                                @foreach(['Customer Request', 'Financial Issue', 'Legal Issue', 'Other'] as $reasonOpt)
+                                                    <button type="button"
+                                                            @click="returnForm.reason = '{{ $reasonOpt }}'; open = false; delete returnFormErrors.reason;"
+                                                            class="erp-dropdown-option w-full text-left flex items-center justify-between gap-2"
+                                                            :class="returnForm.reason === '{{ $reasonOpt }}' ? 'selected' : ''">
+                                                        <span>{{ $reasonOpt }}</span>
+                                                        <svg x-show="returnForm.reason === '{{ $reasonOpt }}'" class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+                                                        </svg>
+                                                    </button>
+                                                @endforeach
+                                            </div>
+                                        </div>
+                                    </div>
                                     <p x-show="returnFormErrors.reason" x-text="returnFormErrors.reason" class="text-red-500 text-[10px] mt-1 font-semibold"></p>
                                 </div>
                                 <div>
@@ -1254,17 +1284,47 @@
                                 </div>
                                 <div>
                                     <label class="block text-slate-600 mb-1 font-semibold">Refund Mode <span class="text-red-500">*</span></label>
-                                    <select x-model="returnForm.refund_mode" class="w-full px-3.5 py-2.5 bg-slate-50/70 border border-slate-200 rounded-xl text-xs text-slate-800 focus:bg-white focus:ring-2 focus:ring-[#a38c29]/20 focus:border-[#a38c29] transition shadow-2xs">
-                                        @if(isset($paymentModes) && count($paymentModes) > 0)
-                                            @foreach($paymentModes as $pm)
-                                                <option value="{{ $pm->name }}">{{ $pm->name }}</option>
-                                            @endforeach
-                                        @else
-                                            <option value="Bank Transfer">Bank Transfer</option>
-                                            <option value="Cheque">Cheque</option>
-                                            <option value="Cash">Cash</option>
-                                        @endif
-                                    </select>
+                                    @php
+                                        $refundModeOptions = (isset($paymentModes) && count($paymentModes) > 0)
+                                            ? collect($paymentModes)->pluck('name')->all()
+                                            : ['Bank Transfer', 'Cheque', 'Cash'];
+                                    @endphp
+                                    <div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.stop="open = false">
+                                        <button type="button"
+                                                @click="open = !open"
+                                                :class="open ? 'active' : ''"
+                                                :style="open ? 'height: 38px; min-height: 38px; background-color: #ffffff !important;' : 'height: 38px; min-height: 38px; background-color: rgba(248, 250, 252, 0.7) !important; border-color: #e2e8f0 !important;'"
+                                                class="erp-dropdown-trigger w-full rounded-xl text-xs text-slate-800 shadow-2xs">
+                                            <span class="truncate font-semibold text-slate-800" x-text="returnForm.refund_mode || 'Select Refund Mode'"></span>
+                                            <svg class="w-3.5 h-3.5 transition-transform duration-200 shrink-0 text-[#a38c29]" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                            </svg>
+                                        </button>
+
+                                        <div x-show="open"
+                                             x-transition:enter="transition ease-out duration-150"
+                                             x-transition:enter-start="opacity-0 scale-95"
+                                             x-transition:enter-end="opacity-100 scale-100"
+                                             x-transition:leave="transition ease-in duration-100"
+                                             x-transition:leave-start="opacity-100 scale-100"
+                                             x-transition:leave-end="opacity-0 scale-95"
+                                             class="erp-dropdown-popover w-full top-full z-[120]"
+                                             style="display: none;">
+                                            <div class="overflow-y-auto divide-y divide-slate-100 max-h-52">
+                                                @foreach($refundModeOptions as $modeOpt)
+                                                    <button type="button"
+                                                            @click="returnForm.refund_mode = @js($modeOpt); open = false; delete returnFormErrors.refund_mode;"
+                                                            class="erp-dropdown-option w-full text-left flex items-center justify-between gap-2"
+                                                            :class="returnForm.refund_mode === @js($modeOpt) ? 'selected' : ''">
+                                                        <span>{{ $modeOpt }}</span>
+                                                        <svg x-show="returnForm.refund_mode === @js($modeOpt)" class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+                                                        </svg>
+                                                    </button>
+                                                @endforeach
+                                            </div>
+                                        </div>
+                                    </div>
                                     <p x-show="returnFormErrors.refund_mode" x-text="returnFormErrors.refund_mode" class="text-red-500 text-[10px] mt-1 font-semibold"></p>
                                 </div>
                                 <div x-show="(returnForm.refund_mode || '').toLowerCase() === 'cheque'" x-transition>
@@ -1907,24 +1967,79 @@
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs font-semibold">
                     <div class="space-y-1">
                         <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Target Project *</label>
-                        <select x-model="exchangeForm.new_project_id" @change="loadExchangeUnits()"
-                                class="w-full px-3 py-2 bg-white border border-slate-200 focus:ring-2 focus:ring-primary/20 focus:border-primary rounded-xl text-xs focus:outline-none transition-all">
-                            <option value="">Select Target Project...</option>
-                            @foreach($projects as $proj)
-                                <option value="{{ $proj->id }}">{{ $proj->name }}</option>
-                            @endforeach
-                        </select>
+                        <div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.stop="open = false">
+                            <button type="button"
+                                    @click="open = !open"
+                                    :class="open ? 'active' : ''"
+                                    :style="open ? 'height: 38px; min-height: 38px; background-color: #ffffff !important;' : 'height: 38px; min-height: 38px; background-color: #ffffff !important; border-color: #e2e8f0 !important;'"
+                                    class="erp-dropdown-trigger w-full rounded-xl text-xs text-slate-800 shadow-2xs">
+                                <span class="truncate font-semibold text-slate-800"
+                                      x-text="(() => { const list = [ @foreach($projects as $proj) { id: '{{ $proj->id }}', name: @js($proj->name) }, @endforeach ]; const found = list.find(x => String(x.id) === String(exchangeForm.new_project_id)); return found ? found.name : 'Select Target Project...'; })()"></span>
+                                <svg class="w-3.5 h-3.5 transition-transform duration-200 shrink-0 text-[#a38c29]" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                </svg>
+                            </button>
+                            <div x-show="open" x-transition class="erp-dropdown-popover w-full top-full z-[120]" style="display: none;">
+                                <div class="overflow-y-auto divide-y divide-slate-100 max-h-56">
+                                    <button type="button"
+                                            @click="exchangeForm.new_project_id = ''; loadExchangeUnits(); open = false;"
+                                            class="erp-dropdown-option w-full text-left"
+                                            :class="!exchangeForm.new_project_id ? 'selected-all' : ''">
+                                        <span>Select Target Project...</span>
+                                    </button>
+                                    @foreach($projects as $proj)
+                                        <button type="button"
+                                                @click="exchangeForm.new_project_id = '{{ $proj->id }}'; loadExchangeUnits(); open = false;"
+                                                class="erp-dropdown-option w-full text-left flex items-center justify-between gap-2"
+                                                :class="String(exchangeForm.new_project_id) === '{{ $proj->id }}' ? 'selected' : ''">
+                                            <span class="truncate">{{ $proj->name }}</span>
+                                            <svg x-show="String(exchangeForm.new_project_id) === '{{ $proj->id }}'" class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+                                            </svg>
+                                        </button>
+                                    @endforeach
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="space-y-1">
                         <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Target Unit Type</label>
-                        <select x-model="exchangeForm.new_unit_type" @change="exchangeForm.new_unit_id = ''; exchangeForm.new_unit_value = 0;" :disabled="!exchangeForm.new_project_id"
-                                class="w-full px-3 py-2 bg-white border border-slate-200 focus:ring-2 focus:ring-primary/20 focus:border-primary rounded-xl text-xs focus:outline-none transition-all disabled:opacity-50">
-                            <option value="">All Types</option>
-                            <template x-for="ut in exchangeUnitTypes" :key="ut.id">
-                                <option :value="ut.id" x-text="ut.name"></option>
-                            </template>
-                        </select>
+                        <div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.stop="open = false">
+                            <button type="button"
+                                    @click="if (exchangeForm.new_project_id) { open = !open; }"
+                                    :disabled="!exchangeForm.new_project_id"
+                                    :class="[open ? 'active' : '', !exchangeForm.new_project_id ? 'opacity-50 cursor-not-allowed' : '']"
+                                    :style="open ? 'height: 38px; min-height: 38px; background-color: #ffffff !important;' : 'height: 38px; min-height: 38px; background-color: #ffffff !important; border-color: #e2e8f0 !important;'"
+                                    class="erp-dropdown-trigger w-full rounded-xl text-xs text-slate-800 shadow-2xs">
+                                <span class="truncate font-semibold text-slate-800"
+                                      x-text="(() => { const found = (exchangeUnitTypes || []).find(ut => String(ut.id) === String(exchangeForm.new_unit_type)); return found ? found.name : 'All Types'; })()"></span>
+                                <svg class="w-3.5 h-3.5 transition-transform duration-200 shrink-0 text-[#a38c29]" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                </svg>
+                            </button>
+                            <div x-show="open" x-transition class="erp-dropdown-popover w-full top-full z-[120]" style="display: none;">
+                                <div class="overflow-y-auto divide-y divide-slate-100 max-h-56">
+                                    <button type="button"
+                                            @click="exchangeForm.new_unit_type = ''; exchangeForm.new_unit_id = ''; exchangeForm.new_unit_value = 0; open = false;"
+                                            class="erp-dropdown-option w-full text-left"
+                                            :class="!exchangeForm.new_unit_type ? 'selected-all' : ''">
+                                        <span>All Types</span>
+                                    </button>
+                                    <template x-for="ut in exchangeUnitTypes" :key="ut.id">
+                                        <button type="button"
+                                                @click="exchangeForm.new_unit_type = ut.id; exchangeForm.new_unit_id = ''; exchangeForm.new_unit_value = 0; open = false;"
+                                                class="erp-dropdown-option w-full text-left flex items-center justify-between gap-2"
+                                                :class="String(exchangeForm.new_unit_type) === String(ut.id) ? 'selected' : ''">
+                                            <span class="truncate" x-text="ut.name"></span>
+                                            <svg x-show="String(exchangeForm.new_unit_type) === String(ut.id)" class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+                                            </svg>
+                                        </button>
+                                    </template>
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="space-y-1">
@@ -2111,11 +2226,34 @@
 
                         <div class="space-y-1">
                             <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Frequency</label>
-                            <select x-model="exchangeForm.emi_frequency"
-                                    class="w-full px-2.5 py-1.5 bg-white border border-slate-250 focus:ring-2 focus:ring-[#a38c29]/20 focus:border-[#a38c29] rounded-xl text-xs focus:outline-none transition-all font-semibold text-slate-800 cursor-pointer">
-                                <option value="monthly">Monthly</option>
-                                <option value="quarterly">Quarterly</option>
-                            </select>
+                            <div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.stop="open = false">
+                                <button type="button"
+                                        @click="open = !open"
+                                        :class="open ? 'active' : ''"
+                                        :style="open ? 'height: 34px; min-height: 34px; background-color: #ffffff !important;' : 'height: 34px; min-height: 34px; background-color: #ffffff !important; border-color: #cbd5e1 !important;'"
+                                        class="erp-dropdown-trigger w-full rounded-xl text-xs text-slate-800 shadow-2xs">
+                                    <span class="truncate font-semibold text-slate-800"
+                                          x-text="exchangeForm.emi_frequency === 'quarterly' ? 'Quarterly' : 'Monthly'"></span>
+                                    <svg class="w-3.5 h-3.5 transition-transform duration-200 shrink-0 text-[#a38c29]" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                    </svg>
+                                </button>
+                                <div x-show="open" x-transition class="erp-dropdown-popover w-full top-full z-[120]" style="display: none;">
+                                    <div class="overflow-y-auto divide-y divide-slate-100 max-h-48">
+                                        @foreach(['monthly' => 'Monthly', 'quarterly' => 'Quarterly'] as $freqVal => $freqLabel)
+                                            <button type="button"
+                                                    @click="exchangeForm.emi_frequency = '{{ $freqVal }}'; open = false;"
+                                                    class="erp-dropdown-option w-full text-left flex items-center justify-between gap-2"
+                                                    :class="exchangeForm.emi_frequency === '{{ $freqVal }}' ? 'selected' : ''">
+                                                <span>{{ $freqLabel }}</span>
+                                                <svg x-show="exchangeForm.emi_frequency === '{{ $freqVal }}'" class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+                                                </svg>
+                                            </button>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -2386,17 +2524,38 @@
                                 <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
                                     <div class="space-y-1 sm:col-span-4 lg:col-span-1">
                                         <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Target Project *</label>
-                                        <div class="relative">
-                                            <select x-model="exchangeForm.new_project_id" @change="loadExchangeUnits()"
-                                                    :class="errors.new_project_id ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/30' : 'border-slate-250 bg-slate-50 focus:bg-white focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/20'"
-                                                    class="w-full pl-3 pr-8 py-2.5 border rounded-xl text-xs font-bold text-slate-800 cursor-pointer focus:outline-none transition-all shadow-2xs appearance-none">
-                                                <option value="">Select Project...</option>
-                                                @foreach($projects as $proj)
-                                                    <option value="{{ $proj->id }}">{{ $proj->name }}</option>
-                                                @endforeach
-                                            </select>
-                                            <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-slate-400">
-                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                        <div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.stop="open = false">
+                                            <button type="button"
+                                                    @click="open = !open"
+                                                    :class="open ? 'active' : ''"
+                                                    :style="open ? 'height: 40px; min-height: 40px; background-color: #ffffff !important;' : (errors.new_project_id ? 'height: 40px; min-height: 40px; border-color: #f43f5e !important; background-color: rgba(255, 241, 242, 0.3) !important;' : 'height: 40px; min-height: 40px; background-color: #f8fafc !important; border-color: #e2e8f0 !important;')"
+                                                    class="erp-dropdown-trigger w-full rounded-xl text-xs text-slate-800 shadow-2xs">
+                                                <span class="truncate font-bold text-slate-800"
+                                                      x-text="(() => { const list = [ @foreach($projects as $proj) { id: '{{ $proj->id }}', name: @js($proj->name) }, @endforeach ]; const found = list.find(x => String(x.id) === String(exchangeForm.new_project_id)); return found ? found.name : 'Select Project...'; })()"></span>
+                                                <svg class="w-4 h-4 transition-transform duration-200 shrink-0 text-[#a38c29]" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                                </svg>
+                                            </button>
+                                            <div x-show="open" x-transition class="erp-dropdown-popover w-full top-full z-[120]" style="display: none;">
+                                                <div class="overflow-y-auto divide-y divide-slate-100 max-h-56">
+                                                    <button type="button"
+                                                            @click="exchangeForm.new_project_id = ''; loadExchangeUnits(); open = false;"
+                                                            class="erp-dropdown-option w-full text-left"
+                                                            :class="!exchangeForm.new_project_id ? 'selected-all' : ''">
+                                                        <span>Select Project...</span>
+                                                    </button>
+                                                    @foreach($projects as $proj)
+                                                        <button type="button"
+                                                                @click="exchangeForm.new_project_id = '{{ $proj->id }}'; loadExchangeUnits(); open = false;"
+                                                                class="erp-dropdown-option w-full text-left flex items-center justify-between gap-2"
+                                                                :class="String(exchangeForm.new_project_id) === '{{ $proj->id }}' ? 'selected' : ''">
+                                                            <span class="truncate">{{ $proj->name }}</span>
+                                                            <svg x-show="String(exchangeForm.new_project_id) === '{{ $proj->id }}'" class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+                                                            </svg>
+                                                        </button>
+                                                    @endforeach
+                                                </div>
                                             </div>
                                         </div>
                                         <template x-if="errors.new_project_id">
@@ -2630,22 +2789,36 @@
                                 </div>
                                 <div class="space-y-1">
                                     <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Payment Mode</label>
-                                    <div class="relative">
-                                        <select x-model="exchangeForm.payment_mode"
-                                                class="w-full pl-3 pr-8 py-2.5 bg-white border border-slate-400 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/20 rounded-xl text-xs font-bold text-slate-800 cursor-pointer focus:outline-none transition-all shadow-2xs appearance-none">
-                                            @if(isset($paymentModes) && count($paymentModes) > 0)
-                                                @foreach($paymentModes as $pm)
-                                                    <option value="{{ $pm->name }}">{{ $pm->name }}</option>
+                                    @php
+                                        $exchangePaymentModes = (isset($paymentModes) && count($paymentModes) > 0)
+                                            ? collect($paymentModes)->pluck('name')->all()
+                                            : ['Cash', 'Bank Transfer', 'Cheque', 'Demand Draft'];
+                                    @endphp
+                                    <div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.stop="open = false">
+                                        <button type="button"
+                                                @click="open = !open"
+                                                :class="open ? 'active' : ''"
+                                                :style="open ? 'height: 40px; min-height: 40px; background-color: #ffffff !important;' : 'height: 40px; min-height: 40px; background-color: #ffffff !important; border-color: #94a3b8 !important;'"
+                                                class="erp-dropdown-trigger w-full rounded-xl text-xs text-slate-800 shadow-2xs">
+                                            <span class="truncate font-bold text-slate-800" x-text="exchangeForm.payment_mode || 'Select Payment Mode'"></span>
+                                            <svg class="w-4 h-4 transition-transform duration-200 shrink-0 text-[#a38c29]" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                            </svg>
+                                        </button>
+                                        <div x-show="open" x-transition class="erp-dropdown-popover w-full top-full z-[120]" style="display: none;">
+                                            <div class="overflow-y-auto divide-y divide-slate-100 max-h-56">
+                                                @foreach($exchangePaymentModes as $pmName)
+                                                    <button type="button"
+                                                            @click="exchangeForm.payment_mode = @js($pmName); open = false;"
+                                                            class="erp-dropdown-option w-full text-left flex items-center justify-between gap-2"
+                                                            :class="exchangeForm.payment_mode === @js($pmName) ? 'selected' : ''">
+                                                        <span>{{ $pmName }}</span>
+                                                        <svg x-show="exchangeForm.payment_mode === @js($pmName)" class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+                                                        </svg>
+                                                    </button>
                                                 @endforeach
-                                            @else
-                                                <option value="Cash">Cash</option>
-                                                <option value="Bank Transfer">Bank Transfer</option>
-                                                <option value="Cheque">Cheque</option>
-                                                <option value="Demand Draft">Demand Draft</option>
-                                            @endif
-                                        </select>
-                                        <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-slate-400">
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -2662,18 +2835,40 @@
                                     </div>
                                     <div class="space-y-1">
                                         <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Bank Name</label>
-                                        <div class="relative">
-                                            <select x-model="exchangeForm.bank_id"
-                                                    class="w-full pl-3 pr-8 py-2.5 bg-white border border-slate-400 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/20 rounded-xl text-xs font-bold text-slate-800 cursor-pointer focus:outline-none transition-all shadow-2xs appearance-none">
-                                                <option value="">Select Bank Account</option>
-                                                @if(isset($bankAccounts))
-                                                    @foreach($bankAccounts as $bank)
-                                                        <option value="{{ $bank->id }}">{{ $bank->bank_name }} ({{ $bank->account_number }})</option>
-                                                    @endforeach
-                                                @endif
-                                            </select>
-                                            <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-slate-400">
-                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                        <div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.stop="open = false">
+                                            <button type="button"
+                                                    @click="open = !open"
+                                                    :class="open ? 'active' : ''"
+                                                    :style="open ? 'height: 40px; min-height: 40px; background-color: #ffffff !important;' : 'height: 40px; min-height: 40px; background-color: #ffffff !important; border-color: #94a3b8 !important;'"
+                                                    class="erp-dropdown-trigger w-full rounded-xl text-xs text-slate-800 shadow-2xs">
+                                                <span class="truncate font-bold text-slate-800"
+                                                      x-text="(() => { const list = [ @if(isset($bankAccounts)) @foreach($bankAccounts as $bank) { id: '{{ $bank->id }}', label: @js($bank->bank_name . ' (' . $bank->account_number . ')') }, @endforeach @endif ]; const found = list.find(x => String(x.id) === String(exchangeForm.bank_id)); return found ? found.label : 'Select Bank Account'; })()"></span>
+                                                <svg class="w-4 h-4 transition-transform duration-200 shrink-0 text-[#a38c29]" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                                </svg>
+                                            </button>
+                                            <div x-show="open" x-transition class="erp-dropdown-popover w-full top-full z-[120]" style="display: none;">
+                                                <div class="overflow-y-auto divide-y divide-slate-100 max-h-56">
+                                                    <button type="button"
+                                                            @click="exchangeForm.bank_id = ''; open = false;"
+                                                            class="erp-dropdown-option w-full text-left"
+                                                            :class="!exchangeForm.bank_id ? 'selected-all' : ''">
+                                                        <span>Select Bank Account</span>
+                                                    </button>
+                                                    @if(isset($bankAccounts))
+                                                        @foreach($bankAccounts as $bank)
+                                                            <button type="button"
+                                                                    @click="exchangeForm.bank_id = '{{ $bank->id }}'; open = false;"
+                                                                    class="erp-dropdown-option w-full text-left flex items-center justify-between gap-2"
+                                                                    :class="String(exchangeForm.bank_id) === '{{ $bank->id }}' ? 'selected' : ''">
+                                                                <span class="truncate">{{ $bank->bank_name }} ({{ $bank->account_number }})</span>
+                                                                <svg x-show="String(exchangeForm.bank_id) === '{{ $bank->id }}'" class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+                                                                </svg>
+                                                            </button>
+                                                        @endforeach
+                                                    @endif
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
@@ -2722,14 +2917,32 @@
                                 </div>
                                 <div class="space-y-1" x-show="exchangeForm.payment_plan === 'emi'">
                                     <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Frequency *</label>
-                                    <div class="relative">
-                                        <select x-model="exchangeForm.emi_frequency"
-                                                class="w-full pl-3 pr-8 py-2.5 bg-white border border-slate-400 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/20 rounded-xl text-xs font-bold text-slate-800 cursor-pointer focus:outline-none transition-all shadow-2xs appearance-none">
-                                            <option value="monthly">Monthly</option>
-                                            <option value="quarterly">Quarterly</option>
-                                        </select>
-                                        <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-slate-400">
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                    <div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.stop="open = false">
+                                        <button type="button"
+                                                @click="open = !open"
+                                                :class="open ? 'active' : ''"
+                                                :style="open ? 'height: 40px; min-height: 40px; background-color: #ffffff !important;' : 'height: 40px; min-height: 40px; background-color: #ffffff !important; border-color: #94a3b8 !important;'"
+                                                class="erp-dropdown-trigger w-full rounded-xl text-xs text-slate-800 shadow-2xs">
+                                            <span class="truncate font-bold text-slate-800"
+                                                  x-text="exchangeForm.emi_frequency === 'quarterly' ? 'Quarterly' : 'Monthly'"></span>
+                                            <svg class="w-4 h-4 transition-transform duration-200 shrink-0 text-[#a38c29]" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                            </svg>
+                                        </button>
+                                        <div x-show="open" x-transition class="erp-dropdown-popover w-full top-full z-[120]" style="display: none;">
+                                            <div class="overflow-y-auto divide-y divide-slate-100 max-h-48">
+                                                @foreach(['monthly' => 'Monthly', 'quarterly' => 'Quarterly'] as $freqVal => $freqLabel)
+                                                    <button type="button"
+                                                            @click="exchangeForm.emi_frequency = '{{ $freqVal }}'; open = false;"
+                                                            class="erp-dropdown-option w-full text-left flex items-center justify-between gap-2"
+                                                            :class="exchangeForm.emi_frequency === '{{ $freqVal }}' ? 'selected' : ''">
+                                                        <span>{{ $freqLabel }}</span>
+                                                        <svg x-show="exchangeForm.emi_frequency === '{{ $freqVal }}'" class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+                                                        </svg>
+                                                    </button>
+                                                @endforeach
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -3507,20 +3720,35 @@
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div>
                                     <label class="block text-xs font-extrabold text-slate-800 mb-1.5">Company Bank Account <span class="text-rose-500">*</span></label>
-                                    <div class="relative">
-                                        <select x-model="customerRefundForm.company_bank_account_id"
-                                                @change="validateRefundAmount()"
-                                                class="w-full pl-9 pr-8 py-2.5 text-xs font-bold text-slate-800 rounded-xl appearance-none truncate cursor-pointer shadow-2xs"
-                                                style="background-color: #ffffff; border: 1px solid #cbd5e1;">
-                                            <template x-for="acc in companyBankAccountsList" :key="acc.id">
-                                                <option :value="acc.id" x-text="acc.bank_name + ' ' + (acc.account_number || '') + ' (' + (acc.account_name || 'Account') + ' - A/C: ' + (acc.account_number || '—') + ')'"></option>
-                                            </template>
-                                        </select>
-                                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-rose-600">
-                                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L2 22h20L12 2zm0 4.5l6.5 13H5.5L12 6.5z"/></svg>
-                                        </div>
-                                        <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-slate-400">
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                    <div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.stop="open = false">
+                                        <button type="button"
+                                                @click="open = !open"
+                                                :class="open ? 'active' : ''"
+                                                :style="open ? 'height: 40px; min-height: 40px; background-color: #ffffff !important;' : 'height: 40px; min-height: 40px; background-color: #ffffff !important; border-color: #cbd5e1 !important;'"
+                                                class="erp-dropdown-trigger w-full rounded-xl text-xs text-slate-800 shadow-2xs">
+                                            <div class="flex items-center gap-2 overflow-hidden min-w-0 flex-1">
+                                                <svg class="w-4 h-4 shrink-0 text-rose-600" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L2 22h20L12 2zm0 4.5l6.5 13H5.5L12 6.5z"/></svg>
+                                                <span class="truncate font-bold text-slate-800"
+                                                      x-text="(() => { const acc = (companyBankAccountsList || []).find(a => String(a.id) === String(customerRefundForm.company_bank_account_id)); return acc ? (acc.bank_name + ' ' + (acc.account_number || '') + ' (' + (acc.account_name || 'Account') + ' - A/C: ' + (acc.account_number || '—') + ')') : 'Select Company Bank Account'; })()"></span>
+                                            </div>
+                                            <svg class="w-4 h-4 transition-transform duration-200 shrink-0 text-[#a38c29]" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                            </svg>
+                                        </button>
+                                        <div x-show="open" x-transition class="erp-dropdown-popover w-full top-full z-[120]" style="display: none;">
+                                            <div class="overflow-y-auto divide-y divide-slate-100 max-h-56">
+                                                <template x-for="acc in companyBankAccountsList" :key="acc.id">
+                                                    <button type="button"
+                                                            @click="customerRefundForm.company_bank_account_id = acc.id; validateRefundAmount(); open = false;"
+                                                            class="erp-dropdown-option w-full text-left flex items-center justify-between gap-2"
+                                                            :class="String(customerRefundForm.company_bank_account_id) === String(acc.id) ? 'selected' : ''">
+                                                        <span class="truncate" x-text="acc.bank_name + ' ' + (acc.account_number || '') + ' (' + (acc.account_name || 'Account') + ' - A/C: ' + (acc.account_number || '—') + ')'"></span>
+                                                        <svg x-show="String(customerRefundForm.company_bank_account_id) === String(acc.id)" class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+                                                        </svg>
+                                                    </button>
+                                                </template>
+                                            </div>
                                         </div>
                                     </div>
                                     <span x-show="customerRefundFormErrors.company_bank_account_id" class="text-[10px] text-rose-500 font-bold block mt-1" x-text="customerRefundFormErrors.company_bank_account_id"></span>
@@ -3528,19 +3756,34 @@
 
                                 <div>
                                     <label class="block text-xs font-extrabold text-slate-800 mb-1.5">Payment Mode <span class="text-rose-500">*</span></label>
-                                    <div class="relative">
-                                        <select x-model="customerRefundForm.payment_mode"
-                                                class="w-full pl-9 pr-8 py-2.5 text-xs font-bold text-slate-800 rounded-xl appearance-none cursor-pointer shadow-2xs"
-                                                style="background-color: #ffffff; border: 1px solid #cbd5e1;">
-                                            <template x-for="pm in paymentModesList" :key="pm.id || pm.name">
-                                                <option :value="pm.name" x-text="pm.name"></option>
-                                            </template>
-                                        </select>
-                                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-500">
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
-                                        </div>
-                                        <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-slate-400">
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                    <div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.stop="open = false">
+                                        <button type="button"
+                                                @click="open = !open"
+                                                :class="open ? 'active' : ''"
+                                                :style="open ? 'height: 40px; min-height: 40px; background-color: #ffffff !important;' : 'height: 40px; min-height: 40px; background-color: #ffffff !important; border-color: #cbd5e1 !important;'"
+                                                class="erp-dropdown-trigger w-full rounded-xl text-xs text-slate-800 shadow-2xs">
+                                            <div class="flex items-center gap-2 overflow-hidden min-w-0 flex-1">
+                                                <svg class="w-4 h-4 shrink-0 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
+                                                <span class="truncate font-bold text-slate-800" x-text="customerRefundForm.payment_mode || 'Select Payment Mode'"></span>
+                                            </div>
+                                            <svg class="w-4 h-4 transition-transform duration-200 shrink-0 text-[#a38c29]" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                            </svg>
+                                        </button>
+                                        <div x-show="open" x-transition class="erp-dropdown-popover w-full top-full z-[120]" style="display: none;">
+                                            <div class="overflow-y-auto divide-y divide-slate-100 max-h-56">
+                                                <template x-for="pm in paymentModesList" :key="pm.id || pm.name">
+                                                    <button type="button"
+                                                            @click="customerRefundForm.payment_mode = pm.name; open = false;"
+                                                            class="erp-dropdown-option w-full text-left flex items-center justify-between gap-2"
+                                                            :class="customerRefundForm.payment_mode === pm.name ? 'selected' : ''">
+                                                        <span class="truncate" x-text="pm.name"></span>
+                                                        <svg x-show="customerRefundForm.payment_mode === pm.name" class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+                                                        </svg>
+                                                    </button>
+                                                </template>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
