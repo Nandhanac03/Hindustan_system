@@ -10,8 +10,10 @@ use App\Models\Payee;
 use App\Models\PaymentMode;
 use App\Models\Project;
 use App\Models\Account;
+use App\Services\PdfExportService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
@@ -110,6 +112,121 @@ class PartnerContributionController extends Controller
             'companyBankAccounts',
             'paymentModes'
         ));
+    }
+
+    /**
+     * Stream Partner Contributions Register as an mPDF document.
+     */
+    public function exportPdf(Request $request, PdfExportService $pdf): Response
+    {
+        $rawPayload = (string) $request->input('payload', '{}');
+        $payload = json_decode($rawPayload, true);
+        if (!is_array($payload)) {
+            $payload = [];
+        }
+
+        $filters = is_array($payload['filters'] ?? null) ? $payload['filters'] : [];
+        $contributions = is_array($payload['contributions'] ?? null) ? $payload['contributions'] : null;
+
+        $projects = Project::orderBy('name')->get();
+        $defaultProject = $projects->firstWhere('is_active', true) ?? $projects->first();
+
+        $projectId = (string) ($filters['project_id'] ?? $request->input('project_id', $defaultProject?->id ?? ''));
+        $partnerId = (string) ($filters['partner_id'] ?? $request->input('partner_id', ''));
+        $fyValue = (string) ($filters['financial_year'] ?? $request->input('financial_year', 'All'));
+        $fromDate = (string) ($filters['from_date'] ?? $request->input('from_date', ''));
+        $toDate = (string) ($filters['to_date'] ?? $request->input('to_date', ''));
+        $search = strtolower(trim((string) ($filters['search'] ?? $request->input('search', ''))));
+
+        if ($contributions === null) {
+            $query = PartnerContribution::with(['partner', 'project', 'companyBankAccount', 'paymentMode'])
+                ->orderByDesc('contribution_date')
+                ->orderByDesc('id');
+
+            if ($projectId !== '' && strtolower($projectId) !== 'all') {
+                $query->where('project_id', $projectId);
+            }
+            if ($partnerId !== '' && strtolower($partnerId) !== 'all') {
+                $query->where('partner_id', $partnerId);
+            }
+            if ($fromDate !== '') {
+                $query->whereDate('contribution_date', '>=', $fromDate);
+            }
+            if ($toDate !== '') {
+                $query->whereDate('contribution_date', '<=', $toDate);
+            }
+
+            $rows = $query->get()->map(function ($item) {
+                $bankAcc = $item->companyBankAccount;
+                $bankFormatted = $bankAcc
+                    ? ($bankAcc->bank_name . ' ' . substr((string) $bankAcc->account_number, -4) . ' (****' . substr((string) $bankAcc->account_number, -4) . ')')
+                    : '-';
+
+                return [
+                    'partner_name'        => $item->partner?->name ?? 'N/A',
+                    'project_name'        => $item->project?->name ?? 'N/A',
+                    'bank_name_formatted' => $bankFormatted,
+                    'formatted_date'      => $item->contribution_date ? $item->contribution_date->format('d-M-Y') : '-',
+                    'amount'              => (float) $item->amount,
+                    'payment_mode'        => $item->paymentMode?->name ?? 'Bank Transfer',
+                    'reference_no'        => $item->reference_no ?: '-',
+                    'remarks'             => $item->remarks ?: '-',
+                    'status'              => $item->status ?? 'Posted',
+                ];
+            });
+
+            if ($search !== '') {
+                $rows = $rows->filter(function ($item) use ($search) {
+                    return str_contains(strtolower($item['reference_no']), $search)
+                        || str_contains(strtolower($item['remarks']), $search)
+                        || str_contains(strtolower($item['partner_name']), $search)
+                        || str_contains(strtolower($item['project_name']), $search)
+                        || str_contains(strtolower($item['payment_mode']), $search);
+                })->values();
+            }
+
+            $contributions = $rows->all();
+        }
+
+        $totalAmount = array_sum(array_map(fn ($r) => (float) ($r['amount'] ?? 0), $contributions));
+        $uniquePartners = count(array_unique(array_filter(array_map(fn ($r) => (string) ($r['partner_name'] ?? ''), $contributions))));
+        $latestDate = !empty($contributions) ? (string) ($contributions[0]['formatted_date'] ?? '—') : '—';
+
+        $selectedProject = ($projectId !== '' && strtolower($projectId) !== 'all')
+            ? Project::find($projectId)
+            : null;
+        $activeProject = $selectedProject ?? $defaultProject;
+        $projectName = $selectedProject?->name ?? ($activeProject?->name ?? 'Partner Contributions');
+
+        $projectLabel = (string) ($payload['projectLabel'] ?? ($selectedProject?->name ?? 'All Projects'));
+        $partnerLabel = (string) ($payload['partnerLabel'] ?? ($partnerId !== '' ? (Payee::find($partnerId)?->name ?? 'Selected Partner') : 'All Partners'));
+        $fyLabel = (string) ($payload['fyLabel'] ?? (($fyValue === '' || $fyValue === 'All') ? 'All Financial Years' : ('FY ' . ltrim($fyValue, 'FY '))));
+        $periodLabel = (string) ($payload['periodLabel'] ?? (($fromDate !== '' && $toDate !== '') ? "{$fromDate} to {$toDate}" : ($fromDate !== '' ? "From {$fromDate}" : ($toDate !== '' ? "Up to {$toDate}" : 'All Dates'))));
+
+        $projSlug = trim((string) preg_replace('/[^A-Za-z0-9]+/', '_', $projectLabel), '_') ?: 'Partner_Contributions';
+        $filename = "{$projSlug}_Partner_Contributions_" . now('Asia/Kolkata')->format('Y-m-d') . '.pdf';
+
+        return $pdf->streamView('pdf.partner_contributions', [
+            'project'        => $activeProject,
+            'projectName'    => $projectName,
+            'reportTitle'    => 'PARTNER CONTRIBUTIONS REGISTER',
+            'projectLabel'   => $projectLabel,
+            'partnerLabel'   => $partnerLabel,
+            'fyLabel'        => $fyLabel,
+            'periodLabel'    => $periodLabel,
+            'searchQuery'    => $search,
+            'contributions'  => $contributions,
+            'totalAmount'    => $totalAmount,
+            'uniquePartners' => $uniquePartners,
+            'latestDate'     => $latestDate,
+        ], $filename, [
+            'format'        => 'A4-L',
+            'margin_left'   => 7,
+            'margin_right'  => 7,
+            'margin_top'    => 34,
+            'margin_bottom' => 13,
+            'download'      => $request->boolean('download'),
+        ]);
     }
 
     /**

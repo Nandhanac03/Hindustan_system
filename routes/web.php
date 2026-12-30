@@ -474,6 +474,7 @@ Route::middleware(['auth', 'system.active', 'module.permission'])->group(functio
 
     // Partner Contribution
     Route::get('/partner-contributions', [\App\Http\Controllers\PartnerContributionController::class, 'index'])->name('partner-contributions.index');
+    Route::match(['get', 'post'], '/partner-contributions/export-pdf', [\App\Http\Controllers\PartnerContributionController::class, 'exportPdf'])->name('partner-contributions.export-pdf');
     Route::post('/partner-contributions', [\App\Http\Controllers\PartnerContributionController::class, 'store'])->name('partner-contributions.store');
     Route::delete('/partner-contributions/{contribution}', [\App\Http\Controllers\PartnerContributionController::class, 'destroy'])->name('partner-contributions.destroy');
 

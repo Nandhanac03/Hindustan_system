@@ -1,5 +1,8 @@
 <x-erp-layout title="Partner Contribution" headerTitle="Partner Contribution">
 
+    {{-- ExcelJS CDN Library for Executive Client-side Excel Export --}}
+    <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+
     <div class="max-w-[1800px] mx-auto space-y-6" x-data="partnerContributionsApp()">
         
         {{-- Flash Notifications --}}
@@ -42,9 +45,24 @@
                 </div>
             </div>
 
-            <div>
+            <div class="flex flex-wrap items-center gap-2.5">
+                <button type="button" @click="exportToExcel()"
+                        class="h-[38px] px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold rounded-xl transition-all shadow hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer active:scale-[0.98]">
+                    <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                    <span>EXPORT EXCEL</span>
+                </button>
+                <button type="button" @click="exportPdf()"
+                        class="h-[38px] px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold rounded-xl transition-all shadow hover:shadow-md flex items-center gap-2 uppercase tracking-wider cursor-pointer active:scale-[0.98]">
+                    <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                        <polyline points="14 2 14 8 20 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                        <rect x="3" y="11.5" width="18" height="7.5" rx="1.5" fill="currentColor"/>
+                        <text x="12" y="17" text-anchor="middle" font-size="5.8" font-weight="900" font-family="Arial, Helvetica, sans-serif" fill="#e11d48">PDF</text>
+                    </svg>
+                    <span>EXPORT PDF</span>
+                </button>
                 <button type="button" @click="openAddContributionModal()"
-                    class="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-gradient-to-r from-[#a38c29] via-[#947e24] to-[#8a7522] hover:from-[#8a7522] hover:to-[#73611c] text-white rounded-xl text-xs font-black uppercase tracking-wider transition shadow-md border border-[#a38c29]/40 cursor-pointer">
+                    class="inline-flex items-center justify-center gap-2 h-[38px] px-5 py-2 bg-gradient-to-r from-[#a38c29] via-[#947e24] to-[#8a7522] hover:from-[#8a7522] hover:to-[#73611c] text-white rounded-xl text-xs font-black uppercase tracking-wider transition shadow-md border border-[#a38c29]/40 cursor-pointer">
                     <svg class="w-4 h-4 text-white shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
                     <span>Add Contribution</span>
                 </button>
@@ -1159,6 +1177,258 @@
                     this.filters.to_date = '';
                     this.filters.search = '';
                     this.triggerLoadingEffect();
+                },
+
+                getActiveProjectLabel() {
+                    if (!this.filters.project_id) return 'All Projects';
+                    const p = this.projectsList.find(x => String(x.id) === String(this.filters.project_id));
+                    return p ? p.name : 'All Projects';
+                },
+
+                getActivePartnerLabel() {
+                    if (!this.filters.partner_id) return 'All Partners';
+                    const part = this.partnersList.find(x => String(x.id) === String(this.filters.partner_id));
+                    return part ? part.name : 'All Partners';
+                },
+
+                getActivePeriodLabel() {
+                    if (this.filters.from_date && this.filters.to_date) return `${this.filters.from_date} to ${this.filters.to_date}`;
+                    if (this.filters.from_date) return `From ${this.filters.from_date}`;
+                    if (this.filters.to_date) return `Up to ${this.filters.to_date}`;
+                    return 'All Dates';
+                },
+
+                exportPdf() {
+                    const rows = this.filteredContributions || [];
+                    const payload = {
+                        filters: { ...this.filters },
+                        projectLabel: this.getActiveProjectLabel(),
+                        partnerLabel: this.getActivePartnerLabel(),
+                        fyLabel: (!this.filters.financial_year || this.filters.financial_year === 'All') ? 'All Financial Years' : this.getSelectedFyLabel(),
+                        periodLabel: this.getActivePeriodLabel(),
+                        contributions: rows.map(item => ({
+                            formatted_date: item.formatted_date || '—',
+                            partner_name: item.partner_name || '—',
+                            project_name: item.project_name || '—',
+                            amount: Number(item.amount || 0),
+                            bank_name_formatted: item.bank_name_formatted || '—',
+                            payment_mode: item.payment_mode || '—',
+                            reference_no: item.reference_no || '—',
+                            remarks: item.remarks || '—',
+                            status: item.status || 'Posted',
+                        })),
+                    };
+
+                    const form = document.createElement('form');
+                    form.method = 'POST';
+                    form.action = '{{ route('partner-contributions.export-pdf') }}';
+                    form.target = '_blank';
+                    form.style.display = 'none';
+
+                    const csrfInput = document.createElement('input');
+                    csrfInput.type = 'hidden';
+                    csrfInput.name = '_token';
+                    csrfInput.value = document.getElementsByName('csrf-token')[0]?.getAttribute('content') || '{{ csrf_token() }}';
+                    form.appendChild(csrfInput);
+
+                    const payloadInput = document.createElement('input');
+                    payloadInput.type = 'hidden';
+                    payloadInput.name = 'payload';
+                    payloadInput.value = JSON.stringify(payload);
+                    form.appendChild(payloadInput);
+
+                    document.body.appendChild(form);
+                    form.submit();
+                    setTimeout(() => form.remove(), 500);
+                },
+
+                async exportToExcel() {
+                    if (typeof ExcelJS === 'undefined') {
+                        alert('ExcelJS is loading. Please try again.');
+                        return;
+                    }
+
+                    const rows = this.filteredContributions || [];
+                    const projLabel = this.getActiveProjectLabel();
+                    const partLabel = this.getActivePartnerLabel();
+                    const fyLabel = (!this.filters.financial_year || this.filters.financial_year === 'All') ? 'All Financial Years' : this.getSelectedFyLabel();
+                    const periodLabel = this.getActivePeriodLabel();
+                    const titlePrefix = projLabel && projLabel !== 'All Projects' ? `${projLabel.toUpperCase()} — ` : '';
+
+                    const workbook = new ExcelJS.Workbook();
+                    workbook.creator = 'Tabasco ERP';
+                    workbook.created = new Date();
+
+                    const sheet = workbook.addWorksheet('Partner Contributions', {
+                        views: [{ state: 'frozen', ySplit: 6, showGridLines: true }]
+                    });
+
+                    const slateBorder = {
+                        top: { style: 'thin', color: { argb: 'FF475569' } },
+                        bottom: { style: 'thin', color: { argb: 'FF475569' } },
+                        left: { style: 'thin', color: { argb: 'FF475569' } },
+                        right: { style: 'thin', color: { argb: 'FF475569' } }
+                    };
+                    const dataBorder = {
+                        top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+                        bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+                        left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+                        right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
+                    };
+                    const totalBorder = {
+                        top: { style: 'medium', color: { argb: 'FF1E293B' } },
+                        bottom: { style: 'medium', color: { argb: 'FF1E293B' } },
+                        left: { style: 'thin', color: { argb: 'FF475569' } },
+                        right: { style: 'thin', color: { argb: 'FF475569' } }
+                    };
+
+                    const headers = ['#', 'DATE', 'PARTNER', 'PROJECT', 'AMOUNT (₹)', 'BANK ACCOUNT', 'MODE', 'REFERENCE NO.', 'REMARKS', 'STATUS'];
+                    const baseWidths = [8, 16, 22, 24, 22, 36, 36, 22, 28, 14];
+                    const maxLens = headers.map((h, idx) => Math.max(baseWidths[idx], String(h).length + 5));
+                    rows.forEach((item, i) => {
+                        const vals = [
+                            String(i + 1),
+                            String(item.formatted_date || '—'),
+                            String(item.partner_name || '—'),
+                            String(item.project_name || '—'),
+                            new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(item.amount || 0)),
+                            String(item.bank_name_formatted || '—'),
+                            String(item.payment_mode || '—'),
+                            String(item.reference_no || '—'),
+                            String(item.remarks || '—'),
+                            String((item.status || 'Posted').toUpperCase()),
+                        ];
+                        vals.forEach((v, idx) => {
+                            if (v.length + 7 > maxLens[idx]) {
+                                maxLens[idx] = Math.min(65, v.length + 7);
+                            }
+                        });
+                    });
+
+                    sheet.columns = [
+                        { key: 'idx', width: maxLens[0] },
+                        { key: 'date', width: maxLens[1] },
+                        { key: 'partner', width: maxLens[2] },
+                        { key: 'project', width: maxLens[3] },
+                        { key: 'amount', width: maxLens[4] },
+                        { key: 'bank', width: maxLens[5] },
+                        { key: 'mode', width: maxLens[6] },
+                        { key: 'ref', width: maxLens[7] },
+                        { key: 'remarks', width: maxLens[8] },
+                        { key: 'status', width: maxLens[9] },
+                    ];
+
+                    sheet.mergeCells('A1:J1');
+                    sheet.getCell('A1').value = '';
+                    sheet.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFFF' } };
+                    sheet.getRow(1).height = 18;
+
+                    sheet.mergeCells('A2:J2');
+                    const titleCell = sheet.getCell('A2');
+                    titleCell.value = `${titlePrefix}PARTNER CONTRIBUTIONS REGISTER`;
+                    titleCell.font = { name: 'Calibri', size: 15, bold: true, color: { argb: 'FFFFFFFF' } };
+                    titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2C3E50' } };
+                    titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
+                    sheet.getRow(2).height = 32;
+                    sheet.getRow(2).eachCell({ includeEmpty: true }, c => c.border = slateBorder);
+
+                    sheet.mergeCells('A3:J3');
+                    const subCell = sheet.getCell('A3');
+                    subCell.value = `Project: ${projLabel}   |   Partner: ${partLabel}   |   FY: ${fyLabel}   |   Period: ${periodLabel}   |   Entries: ${rows.length}`;
+                    subCell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+                    subCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF007398' } };
+                    subCell.alignment = { horizontal: 'center', vertical: 'middle' };
+                    sheet.getRow(3).height = 24;
+                    sheet.getRow(3).eachCell({ includeEmpty: true }, c => c.border = slateBorder);
+
+                    sheet.mergeCells('A4:J4');
+                    const secCell = sheet.getCell('A4');
+                    secCell.value = 'PARTNER CAPITAL CONTRIBUTION LEDGER DETAILS';
+                    secCell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+                    secCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF006039' } };
+                    secCell.alignment = { horizontal: 'center', vertical: 'middle' };
+                    sheet.getRow(4).height = 24;
+                    sheet.getRow(4).eachCell({ includeEmpty: true }, c => c.border = slateBorder);
+
+                    sheet.mergeCells('A5:J5');
+                    sheet.getCell('A5').value = '';
+                    sheet.getCell('A5').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFFFF' } };
+                    sheet.getRow(5).height = 14;
+
+                    const hRow = sheet.getRow(6);
+                    hRow.values = headers;
+                    hRow.height = 32;
+                    hRow.eachCell({ includeEmpty: true }, (c) => {
+                        c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF34495E' } };
+                        c.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+                        c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+                        c.border = slateBorder;
+                    });
+
+                    let rIdx = 7;
+                    let totalAmt = 0;
+                    rows.forEach((item, i) => {
+                        const amt = Number(item.amount || 0);
+                        totalAmt += amt;
+                        const row = sheet.getRow(rIdx);
+                        row.values = [
+                            i + 1,
+                            item.formatted_date || '—',
+                            item.partner_name || '—',
+                            item.project_name || '—',
+                            amt,
+                            item.bank_name_formatted || '—',
+                            item.payment_mode || '—',
+                            item.reference_no || '—',
+                            item.remarks || '—',
+                            (item.status || 'Posted').toUpperCase(),
+                        ];
+                        row.height = 25;
+                        const rowBg = (i % 2 === 0) ? 'FFF0F8FF' : 'FFFFFFFF';
+                        row.eachCell({ includeEmpty: true }, (c, col) => {
+                            c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: rowBg } };
+                            c.border = dataBorder;
+                            c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: col === 9 };
+                            c.font = {
+                                name: 'Calibri',
+                                size: 11,
+                                bold: (col === 3 || col === 5),
+                                color: { argb: (col === 5 ? 'FF008000' : 'FF1E293B') }
+                            };
+                            if (col === 5) {
+                                c.numFmt = '#,##0.00';
+                            }
+                        });
+                        rIdx++;
+                    });
+
+                    const totRow = sheet.getRow(rIdx);
+                    totRow.height = 36;
+                    sheet.getCell(`A${rIdx}`).value = `TOTAL PARTNER CONTRIBUTIONS (${rows.length} ENTRIES)`;
+                    sheet.getCell(`E${rIdx}`).value = totalAmt;
+                    sheet.mergeCells(`A${rIdx}:D${rIdx}`);
+                    sheet.mergeCells(`F${rIdx}:J${rIdx}`);
+                    for (let c = 1; c <= 10; c++) {
+                        const cell = totRow.getCell(c);
+                        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2C3E50' } };
+                        cell.font = { name: 'Calibri', size: 13, bold: true, color: { argb: 'FFFFFFFF' } };
+                        cell.alignment = { vertical: 'middle', horizontal: 'center' };
+                        cell.border = totalBorder;
+                        if (c === 5) {
+                            cell.numFmt = '#,##0.00';
+                        }
+                    }
+
+                    const buffer = await workbook.xlsx.writeBuffer();
+                    const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'Partner_Contributions_Report.xlsx';
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    window.URL.revokeObjectURL(url);
                 }
             };
         }
