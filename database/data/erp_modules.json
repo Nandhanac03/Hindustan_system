@@ -1202,7 +1202,7 @@
         "sub_modules": [
             {
                 "id": 76,
-                "name": "Office Expense Category",
+                "name": "Expense Category",
                 "code": "office_admin_expenses.categories",
                 "route_name": "office-expense-categories.index",
                 "actions": [

@@ -703,7 +703,7 @@
             <div x-show="openOfficeAdminMenu" x-transition.opacity class="pl-3 space-y-0.5" style="display: none;">
                 @if(auth()->user()->canViewModule('office_admin_expenses.categories'))
                 <a href="{{ route('office-expense-categories.index') }}" class="flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition-all duration-200 {{ Request::routeIs('office-expense-categories.*') ? 'bg-[#a38c29] text-white shadow-md font-bold' : 'text-white/80 hover:bg-slate-800 hover:text-white' }}">
-                    Office Expense Category
+                Expense Category
                 </a>
                 @endif
                 @if(auth()->user()->canViewModule('office_admin_expenses.locations'))
