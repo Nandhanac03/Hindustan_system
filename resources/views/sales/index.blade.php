@@ -451,7 +451,10 @@
                             </td>
                         </tr>
                     </template>
-                    <tr x-show="sales.length === 0">
+                    <tr x-show="isLoading && sales.length === 0">
+                        <td colspan="10" class="px-4 py-16 text-center">&nbsp;</td>
+                    </tr>
+                    <tr x-show="!isLoading && hasLoaded && sales.length === 0" x-cloak style="display: none;">
                         <td colspan="10" class="px-4 py-8 text-center text-slate-400 italic">No sales records found.</td>
                     </tr>
                 </tbody>
@@ -3056,11 +3059,12 @@ function salesApp() {
             const url = `{{ route('sales.export-pdf') }}` + (qs ? `?${qs}` : '');
             window.open(url, '_blank');
         },
-        sales: @js($initialSalesData ?? []),
+        sales: [],
         currentPage: 1,
         perPage: 10,
         perPageDropdownOpen: false,
-        isLoading: false,
+        isLoading: true,
+        hasLoaded: false,
         projectDropdownOpen: false,
         statusDropdownOpen: false,
         fyDropdownOpen: false,
@@ -3370,6 +3374,7 @@ function salesApp() {
             .catch(err => { console.error(err); this.showToast('Failed to fetch sales.', 'error'); })
             .finally(() => {
                 this.isLoading = false;
+                this.hasLoaded = true;
             });
         },
         getEffectivePerPage() {

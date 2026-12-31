@@ -39,62 +39,65 @@ class SalesController extends Controller
             $defaultProject = $projectsList->firstWhere('is_active', true) ?? $projectsList->first();
             $request->merge(['project_id' => (string) $defaultProject->id]);
         }
-        $query = $this->buildSalesQuery($request);
-        $financialYear = $request->input('financial_year');
-        $dateFrom = $request->input('date_from') ?: $request->input('from_date');
-        $dateTo = $request->input('date_to') ?: $request->input('to_date');
-        $postedVouchers = DB::table('vouchers')
-            ->whereIn('type', ['Receipt', 'Payment'])
-            ->where('status', 'Posted')
-            ->whereNotNull('reference_no')
-            ->orderBy('date')
-            ->orderBy('id')
-            ->get(['id', 'voucher_number', 'date', 'reference_no', 'company_bank_account_id', 'created_by', 'created_at']);
 
-        $bankNames = CompanyBankAccount::get(['id', 'bank_name', 'account_number'])->keyBy('id');
-        $userNames = DB::table('users')
-            ->whereIn('id', $postedVouchers->pluck('created_by')->filter()->unique()->all())
-            ->pluck('name', 'id');
+        if ($request->wantsJson() || $request->ajax()) {
+            $query = $this->buildSalesQuery($request);
+            $postedVouchers = DB::table('vouchers')
+                ->whereIn('type', ['Receipt', 'Payment'])
+                ->where('status', 'Posted')
+                ->whereNotNull('reference_no')
+                ->orderBy('date')
+                ->orderBy('id')
+                ->get(['id', 'voucher_number', 'date', 'reference_no', 'company_bank_account_id', 'created_by', 'created_at']);
 
-        $refundsPaidBySale = [];
-        $refundPaymentsBySale = [];
-        foreach ($postedVouchers as $v) {
-            $refData = json_decode($v->reference_no, true);
-            if (!empty($refData['allocations']) && is_array($refData['allocations'])) {
-                foreach ($refData['allocations'] as $alloc) {
-                    if (($alloc['type'] ?? '') === 'refund' && !empty($alloc['target_id'])) {
-                        $sId = (int)$alloc['target_id'];
-                        $amt = (float)($alloc['amount'] ?? 0);
-                        $refundsPaidBySale[$sId] = ($refundsPaidBySale[$sId] ?? 0.0) + $amt;
+            $bankNames = CompanyBankAccount::get(['id', 'bank_name', 'account_number'])->keyBy('id');
+            $userNames = DB::table('users')
+                ->whereIn('id', $postedVouchers->pluck('created_by')->filter()->unique()->all())
+                ->pluck('name', 'id');
 
-                        $bankId = $refData['company_bank_account_id'] ?? $v->company_bank_account_id;
-                        $bank = $bankId ? $bankNames->get((int)$bankId) : null;
-                        $refundPaymentsBySale[$sId][] = [
-                            'voucher_id'     => $v->id,
-                            'voucher_number' => $v->voucher_number,
-                            'date'           => $v->date,
-                            'created_at'     => $v->created_at,
-                            'amount'         => $amt,
-                            'payment_mode'   => $refData['payment_mode'] ?? null,
-                            'reference_no'   => $refData['reference_no'] ?? null,
-                            'bank_name'      => $bank ? $bank->bank_name . ($bank->account_number ? ' (' . $bank->account_number . ')' : '') : null,
-                            'remarks'        => $refData['remarks'] ?? null,
-                            'processed_by'   => $v->created_by ? ($userNames[$v->created_by] ?? null) : null,
-                        ];
+            $refundsPaidBySale = [];
+            $refundPaymentsBySale = [];
+            foreach ($postedVouchers as $v) {
+                $refData = json_decode($v->reference_no, true);
+                if (!empty($refData['allocations']) && is_array($refData['allocations'])) {
+                    foreach ($refData['allocations'] as $alloc) {
+                        if (($alloc['type'] ?? '') === 'refund' && !empty($alloc['target_id'])) {
+                            $sId = (int)$alloc['target_id'];
+                            $amt = (float)($alloc['amount'] ?? 0);
+                            $refundsPaidBySale[$sId] = ($refundsPaidBySale[$sId] ?? 0.0) + $amt;
+
+                            $bankId = $refData['company_bank_account_id'] ?? $v->company_bank_account_id;
+                            $bank = $bankId ? $bankNames->get((int)$bankId) : null;
+                            $refundPaymentsBySale[$sId][] = [
+                                'voucher_id'     => $v->id,
+                                'voucher_number' => $v->voucher_number,
+                                'date'           => $v->date,
+                                'created_at'     => $v->created_at,
+                                'amount'         => $amt,
+                                'payment_mode'   => $refData['payment_mode'] ?? null,
+                                'reference_no'   => $refData['reference_no'] ?? null,
+                                'bank_name'      => $bank ? $bank->bank_name . ($bank->account_number ? ' (' . $bank->account_number . ')' : '') : null,
+                                'remarks'        => $refData['remarks'] ?? null,
+                                'processed_by'   => $v->created_by ? ($userNames[$v->created_by] ?? null) : null,
+                            ];
+                        }
                     }
                 }
             }
-        }
 
-        $sales = $query->orderByDesc('created_at')->get()->map(function ($sale) use ($refundsPaidBySale, $refundPaymentsBySale) {
-            $sale->refund_paid = $refundsPaidBySale[$sale->id] ?? 0.00;
-            $sale->refund_payments = $refundPaymentsBySale[$sale->id] ?? [];
-            $sale->setAttribute('edit_restriction', $this->getFinancialEditRestriction($sale));
-            return $sale;
-        });
-        if ($request->wantsJson() || $request->ajax()) {
+            $sales = $query->orderByDesc('created_at')->get()->map(function ($sale) use ($refundsPaidBySale, $refundPaymentsBySale) {
+                $sale->refund_paid = $refundsPaidBySale[$sale->id] ?? 0.00;
+                $sale->refund_payments = $refundPaymentsBySale[$sale->id] ?? [];
+                $sale->setAttribute('edit_restriction', $this->getFinancialEditRestriction($sale));
+                return $sale;
+            });
+
             return response()->json(['sales' => $sales]);
         }
+
+        $financialYear = $request->input('financial_year');
+        $dateFrom = $request->input('date_from') ?: $request->input('from_date');
+        $dateTo = $request->input('date_to') ?: $request->input('to_date');
         $selectedProjectId = $request->project_id ?: ($projectsList->first()?->id ?? null);
         $selectedProject = $selectedProjectId ? Project::find($selectedProjectId) : $projectsList->first();
 
@@ -139,7 +142,7 @@ class SalesController extends Controller
             'projects' => $projectsList,
             'project' => $selectedProject,
             'salesList' => $salesList,
-            'initialSalesData' => $sales,
+            'initialSalesData' => [],
             'customers' => Customer::orderBy('name')->get(),
             'brokers' => Broker::orderBy('name')->get(),
             'bankAccounts' => Bank::where('status', 'active')->orderBy('bank_name')->get(),

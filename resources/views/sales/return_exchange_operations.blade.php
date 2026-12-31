@@ -405,7 +405,10 @@
                             </td>
                         </tr>
                     </template>
-                    <tr x-show="filteredReturnSales().length === 0">
+                    <tr x-show="isLoading && filteredReturnSales().length === 0">
+                        <td colspan="10" class="px-3 py-14 text-center text-slate-400 text-xs">Loading records...</td>
+                    </tr>
+                    <tr x-show="!isLoading && hasLoaded && filteredReturnSales().length === 0" x-cloak style="display: none;">
                         <td colspan="10" class="px-3 py-8 text-center text-slate-400 italic">No sales found matching return filters.</td>
                     </tr>
                 </tbody>
@@ -1843,7 +1846,10 @@
                             </td>
                         </tr>
                     </template>
-                    <tr x-show="filteredExchangeSales().length === 0">
+                    <tr x-show="isLoading && filteredExchangeSales().length === 0">
+                        <td colspan="11" class="px-4 py-14 text-center text-slate-400 text-xs">Loading records...</td>
+                    </tr>
+                    <tr x-show="!isLoading && hasLoaded && filteredExchangeSales().length === 0" x-cloak style="display: none;">
                         <td colspan="11" class="px-4 py-8 text-center text-slate-400 italic">No sales found matching exchange filters.</td>
                     </tr>
                 </tbody>
