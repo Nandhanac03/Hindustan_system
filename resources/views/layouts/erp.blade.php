@@ -543,7 +543,7 @@
         @endif
 
         <!-- 💰 Project Profitability & Costing -->
-        @if(auth()->user()->canAccessAnySubModule(['partners.contributions', 'partners.ledger', 'partners.payout', 'reports.margins', 'company-bank.manage', 'treasury.dashboard', 'treasury.report', 'vouchers.contra', 'coa.manage', 'voucher-types.manage', 'reports.trial_balance', 'reports.profit_loss', 'reports.balance_sheet', 'reports.gst', 'office_admin_expenses.categories', 'office_admin_expenses.locations', 'office_admin_expenses.manage']))
+        @if(auth()->user()->canAccessAnySubModule(['partners.contributions', 'partners.ledger', 'partners.payout', 'reports.margins', 'company-bank.manage', 'treasury.dashboard', 'treasury.report', 'vouchers.contra', 'coa.manage', 'voucher-types.manage', 'reports.trial_balance', 'reports.profit_loss', 'reports.balance_sheet', 'reports.gst', 'reports.commission', 'office_admin_expenses.categories', 'office_admin_expenses.locations', 'office_admin_expenses.manage']))
         <p class="px-2 pt-3 pb-0.5 text-[9.5px] font-bold text-white/60 uppercase tracking-wider">Finance & Analytics</p>
         
         @if(auth()->user()->canAccessAnySubModule(['partners.contributions', 'partners.ledger', 'partners.payout', 'reports.margins']))
@@ -628,9 +628,9 @@
         @endif
 
         <!-- 📈 Accounting & Financial Reports (Restricted) -->
-        @if(auth()->user()->canAccessAnySubModule(['coa.manage', 'voucher-types.manage', 'reports.trial_balance', 'reports.profit_loss', 'reports.balance_sheet', 'reports.gst']))
-        <div x-data="{ openAccounting: {{ Request::routeIs('journal-vouchers.*') || Request::routeIs('opening-balances.*') || Request::routeIs('chart-of-accounts.*') || Request::routeIs('voucher-types.*') || Request::routeIs('reports.trial_balance') || Request::routeIs('reports.profit_loss') || Request::routeIs('reports.balance_sheet') || Request::routeIs('reports.gst_report') || Request::routeIs('reports.customer_ledger') || Request::routeIs('vouchers.ledger.index') || Request::routeIs('reports.audit_trail') ? 'true' : 'false' }} }" class="space-y-1 mt-2">
-            <button @click="openAccounting = !openAccounting" class="w-full text-left flex items-center justify-between px-2 py-2 text-xs font-semibold rounded-lg hover:text-primary-300 hover:bg-slate-800/30 transition-all {{ Request::routeIs('journal-vouchers.*') || Request::routeIs('opening-balances.*') || Request::routeIs('chart-of-accounts.*') || Request::routeIs('voucher-types.*') || Request::routeIs('reports.trial_balance') || Request::routeIs('reports.profit_loss') || Request::routeIs('reports.balance_sheet') || Request::routeIs('reports.gst_report') || Request::routeIs('reports.customer_ledger') || Request::routeIs('vouchers.ledger.index') || Request::routeIs('reports.audit_trail') ? 'text-white bg-slate-800/20' : 'text-white/90' }}">
+        @if(auth()->user()->canAccessAnySubModule(['coa.manage', 'voucher-types.manage', 'reports.trial_balance', 'reports.profit_loss', 'reports.balance_sheet', 'reports.gst', 'reports.commission']))
+        <div x-data="{ openAccounting: {{ Request::routeIs('journal-vouchers.*') || Request::routeIs('opening-balances.*') || Request::routeIs('chart-of-accounts.*') || Request::routeIs('voucher-types.*') || Request::routeIs('reports.trial_balance') || Request::routeIs('reports.profit_loss') || Request::routeIs('reports.balance_sheet') || Request::routeIs('reports.gst_report') || Request::routeIs('reports.customer_ledger') || Request::routeIs('vouchers.ledger.index') || Request::routeIs('reports.audit_trail') || Request::routeIs('staff-commission-report.*') ? 'true' : 'false' }} }" class="space-y-1 mt-2">
+            <button @click="openAccounting = !openAccounting" class="w-full text-left flex items-center justify-between px-2 py-2 text-xs font-semibold rounded-lg hover:text-primary-300 hover:bg-slate-800/30 transition-all {{ Request::routeIs('journal-vouchers.*') || Request::routeIs('opening-balances.*') || Request::routeIs('chart-of-accounts.*') || Request::routeIs('voucher-types.*') || Request::routeIs('reports.trial_balance') || Request::routeIs('reports.profit_loss') || Request::routeIs('reports.balance_sheet') || Request::routeIs('reports.gst_report') || Request::routeIs('reports.customer_ledger') || Request::routeIs('vouchers.ledger.index') || Request::routeIs('reports.audit_trail') || Request::routeIs('staff-commission-report.*') ? 'text-white bg-slate-800/20' : 'text-white/90' }}">
                 <div class="flex items-center gap-2">
                     <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"/>
@@ -676,6 +676,11 @@
                 @if(auth()->user()->canViewModule('reports.gst'))
                 <a href="{{ route('reports.gst_report') }}" class="flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition-all duration-200 {{ Request::routeIs('reports.gst_report') ? 'bg-[#a38c29] text-white shadow-md font-bold' : 'text-white/80 hover:bg-slate-800 hover:text-white' }}">
                     GST Report
+                </a>
+                @endif
+                @if(auth()->user()->canViewModule('reports.commission'))
+                <a href="{{ route('staff-commission-report.index') }}" class="flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition-all duration-200 {{ Request::routeIs('staff-commission-report.*') ? 'bg-[#a38c29] text-white shadow-md font-bold' : 'text-white/80 hover:bg-slate-800 hover:text-white' }}">
+                    Commission Report
                 </a>
                 @endif
             </div>
@@ -791,16 +796,8 @@
         --}}
 
         <!-- 👥 Human Capital -->
-        @if(auth()->user()->canAccessAnySubModule(['employees.manage', 'employees.unit_assignments', 'payroll.financial_period', 'payroll.leave_quota', 'payroll.salary_head', 'payroll.salary', 'payroll.salary_report', 'payroll.components']))
+        @if(auth()->user()->canAccessAnySubModule(['employees.manage', 'payroll.financial_period', 'payroll.leave_quota', 'payroll.salary_head', 'payroll.salary', 'payroll.salary_report', 'payroll.components']))
         <p class="px-2 pt-3 pb-0.5 text-[9.5px] font-bold text-white/60 uppercase tracking-wider">Human Capital</p>
-        @if(auth()->user()->canViewModule('employees.unit_assignments') || auth()->user()->canViewModule('payroll.salary_report'))
-        <a href="{{ route('staff-commission-report.index') }}" class="flex items-center gap-2 px-2 py-2 text-xs font-semibold rounded-lg transition-all duration-200 {{ Request::routeIs('staff-commission-report.*') ? 'bg-[#a38c29] text-white shadow-md font-bold' : 'text-white/90 hover:text-primary-300 hover:bg-slate-800/30' }}">
-            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-            </svg>
-            <span>Staff Commission Report</span>
-        </a>
-        @endif
 
         <!-- 💰 Payroll -->
         @if(auth()->user()->canAccessAnySubModule(['employees.manage', 'payroll.financial_period', 'payroll.leave_quota', 'payroll.salary_head', 'payroll.salary', 'payroll.salary_report', 'payroll.components']))

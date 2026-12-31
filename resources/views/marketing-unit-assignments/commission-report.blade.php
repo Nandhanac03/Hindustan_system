@@ -1,4 +1,4 @@
-<x-erp-layout title="Staff-wise Unit Assignment & Commission Report">
+<x-erp-layout title="Commission Report">
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 @php
     $reportInit = [
@@ -17,7 +17,7 @@
     <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
             <div class="flex flex-wrap items-center gap-2 mb-1">
-                <span class="px-2.5 py-0.5 rounded-md bg-amber-50 text-[#8a7522] border border-amber-200 text-[10px] font-black uppercase tracking-wider">Staff Commission Report</span>
+                <span class="px-2.5 py-0.5 rounded-md bg-amber-50 text-[#8a7522] border border-amber-200 text-[10px] font-black uppercase tracking-wider">Commission Report</span>
             </div>
             <h1 class="text-xl font-extrabold text-slate-900 tracking-tight">Staff-wise Unit Assignment &amp; Commission Report</h1>
             <p class="text-xs text-slate-500 font-medium mt-0.5">Track assigned units, sold closures, realized commission earned, payroll payouts, and pending commission balances per marketing staff.</p>

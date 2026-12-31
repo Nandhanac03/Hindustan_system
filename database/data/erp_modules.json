@@ -861,6 +861,19 @@
                 ],
                 "description": "Input Tax Credit (ITC), output GST liability, and tax filing summary",
                 "status": "active"
+            },
+            {
+                "id": 79,
+                "name": "Commission Report",
+                "code": "reports.commission",
+                "route_name": "staff-commission-report.index",
+                "actions": [
+                    "view",
+                    "excel",
+                    "pdf"
+                ],
+                "description": "Staff-wise unit assignment, realized commission earned, payroll payouts, and pending commission balance report",
+                "status": "active"
             }
         ]
     },
