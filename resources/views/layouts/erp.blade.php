@@ -749,7 +749,7 @@
                 @endif
                 @if(auth()->user()->canViewModule('loans.reports'))
                 <a href="{{ route('loans.reports') }}" class="flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition-all duration-200 {{ Request::routeIs('loans.reports') ? 'bg-[#a38c29] text-white shadow-md font-bold' : 'text-white/80 hover:bg-slate-800 hover:text-white' }}">
-                    Loan Outstanding Summary
+                    Loan Summary
                 </a>
                 @endif
             </div>

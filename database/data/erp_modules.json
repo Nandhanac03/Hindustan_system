@@ -917,7 +917,7 @@
             },
             {
                 "id": 56,
-                "name": "Loan Outstanding Summary",
+                "name": "Loan Summary",
                 "code": "loans.reports",
                 "route_name": "loans.reports",
                 "actions": [

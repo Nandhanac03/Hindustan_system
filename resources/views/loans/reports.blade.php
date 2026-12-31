@@ -1,4 +1,4 @@
-<x-erp-layout title="Loan Outstanding Summary" headerTitle="Loan Outstanding Summary">
+<x-erp-layout title="Loan Summary" headerTitle="Loan Summary">
 
 {{-- ExcelJS CDN Library for Executive Client-side Excel Export --}}
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
@@ -725,7 +725,7 @@
                 </span> -->
                 <button type="button" @click.stop.prevent="exportToExcel()"
                         class="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-extrabold uppercase tracking-wide transition shadow hover:shadow-md cursor-pointer active:scale-[0.98]"
-                        title="Export Loan Outstanding Summary to Excel">
+                        title="Export Loan Summary to Excel">
                     <svg class="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                     <span>EXPORT EXCEL</span>
                 </button>
