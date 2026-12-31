@@ -4061,7 +4061,9 @@ class ReportController extends Controller
 
         if ($selectedProjectId !== 'all' && $selectedProjectId) {
             $jeQuery->where(function($q) use ($selectedProjectId) {
-                $q->whereIn('journal_vouchers.reference_id', function($sub) use ($selectedProjectId) {
+                $q->where('journal_entries.project_id', $selectedProjectId)
+                ->orWhere('journal_vouchers.project_id', $selectedProjectId)
+                ->orWhereIn('journal_vouchers.reference_id', function($sub) use ($selectedProjectId) {
                     $sub->select('id')->from('ra_bills')->where('project_id', $selectedProjectId);
                 })
                 ->orWhereIn('journal_vouchers.reference_id', function($sub) use ($selectedProjectId) {
@@ -4668,11 +4670,17 @@ class ReportController extends Controller
                 }
             }
 
-            $jeInRange = function () use ($from, $to) {
+            $jeInRange = function () use ($from, $to, $projectId) {
                 return JournalEntry::join('journal_vouchers', 'journal_entries.voucher_id', '=', 'journal_vouchers.id')
                     ->where(function ($q) {
                         $q->where('journal_vouchers.status', 'Posted')
                           ->orWhere('journal_vouchers.is_active', true);
+                    })
+                    ->when($projectId && $projectId !== 'all', function ($q) use ($projectId) {
+                        $q->where(function ($pq) use ($projectId) {
+                            $pq->whereNull('journal_entries.project_id')
+                               ->orWhere('journal_entries.project_id', $projectId);
+                        });
                     })
                     ->whereBetween('journal_vouchers.voucher_date', [$from, $to]);
             };
@@ -6826,6 +6834,33 @@ class ReportController extends Controller
                             'spent'         => (float)$subData['spent'],
                             'payable'       => max(0.0, (float)$subData['incurred'] - (float)$subData['spent']),
                             'cost_per_sqft' => $totalArea > 0 ? ((float)$subData['incurred'] / $totalArea) : 0.0,
+                        ];
+                    }
+                }
+
+                // 7. Account 4105: Staff Salaries & Internal Staff Commissions tagged with this project_id
+                if ($code === '4105') {
+                    $staffCommNet = (float) DB::table('journal_entries')
+                        ->join('journal_vouchers', 'journal_entries.voucher_id', '=', 'journal_vouchers.id')
+                        ->where('journal_entries.account_id', '4105')
+                        ->where('journal_entries.project_id', $proj->id)
+                        ->where(function ($q) {
+                            $q->where('journal_vouchers.status', 'Posted')
+                              ->orWhere('journal_vouchers.is_active', true);
+                        })
+                        ->selectRaw('COALESCE(SUM(debit_amount - credit_amount), 0) as net')
+                        ->value('net');
+
+                    $staffCommPositive = max(0.0, round($staffCommNet, 2));
+                    if ($staffCommPositive > 0) {
+                        $incurred += $staffCommPositive;
+                        $spent    += $staffCommPositive;
+                        $subCategories[] = [
+                            'name'          => 'Internal Staff Sales Commissions',
+                            'incurred'      => $staffCommPositive,
+                            'spent'         => $staffCommPositive,
+                            'payable'       => 0.0,
+                            'cost_per_sqft' => $totalArea > 0 ? ($staffCommPositive / $totalArea) : 0.0,
                         ];
                     }
                 }

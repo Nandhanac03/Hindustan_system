@@ -151,4 +151,9 @@ class Unit extends Model
     {
         return $this->morphMany(Document::class, 'documentable');
     }
+
+    public function marketingAssignments(): HasMany
+    {
+        return $this->hasMany(MarketingUnitAssignment::class, 'unit_id');
+    }
 }

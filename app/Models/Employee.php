@@ -26,6 +26,9 @@ class Employee extends Model
         'nationality',
         'blood_group',
         'designation',
+        'employee_type_id',
+        'commission_type',
+        'commission_rate',
         'salary_structure',
         'department',
         'branch',
@@ -74,7 +77,14 @@ class Employee extends Model
         'hra' => 'decimal:2',
         'allowances' => 'decimal:2',
         'deductions' => 'decimal:2',
+        'employee_type_id' => 'integer',
+        'commission_rate' => 'float',
     ];
+
+    public function employeeType(): BelongsTo
+    {
+        return $this->belongsTo(EmployeeType::class, 'employee_type_id');
+    }
 
     public function system(): BelongsTo
     {

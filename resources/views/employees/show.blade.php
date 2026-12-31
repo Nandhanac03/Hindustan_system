@@ -300,6 +300,18 @@
                         <p class="font-bold text-slate-800">{{ $employee->designation ?: '—' }}</p>
                     </div>
                     <div>
+                        <p class="text-[10px] font-bold uppercase text-slate-400">EMPLOYEE TYPE</p>
+                        <p class="font-bold text-slate-800">{{ $employee->employeeType?->name ?? '—' }}</p>
+                    </div>
+                    @if($employee->employeeType?->is_commission_eligible && $employee->commission_rate !== null)
+                    <div>
+                        <p class="text-[10px] font-bold uppercase text-slate-400">DEFAULT COMMISSION</p>
+                        <p class="font-bold font-mono text-emerald-700">
+                            {{ $employee->commission_type === 'fixed' ? '₹' . number_format((float)$employee->commission_rate, 2) . ' (Fixed)' : number_format((float)$employee->commission_rate, 2) . '%' }}
+                        </p>
+                    </div>
+                    @endif
+                    <div>
                         <p class="text-[10px] font-bold uppercase text-slate-400">DEPARTMENT</p>
                         <p class="font-bold text-slate-800">{{ $employee->department ?: '—' }}</p>
                     </div>
@@ -497,13 +509,27 @@
                     </div>
 
                     {{-- TAB 2: EMPLOYMENT --}}
-                    <div x-show="activeTab === 'employment'" style="display: none;" class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-xs">
+                    <div x-show="activeTab === 'employment'" style="display: none;" class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-xs"
+                         x-data="{
+                             empTypes: @js($employeeTypes),
+                             empTypeId: '{{ $employee->employee_type_id ?? '' }}',
+                             commType: '{{ $employee->commission_type ?? 'percentage' }}',
+                             commRate: '{{ $employee->commission_rate !== null ? (float) $employee->commission_rate : '' }}',
+                             isMarketing() {
+                                 const found = (this.empTypes || []).find(t => String(t.id) === String(this.empTypeId));
+                                 return found ? Boolean(found.is_commission_eligible) : false;
+                             }
+                         }">
                         <div class="emp-sec-header"><span>Employment &amp; Job Details</span></div>
                         <form action="{{ route('employees.update', $employee->id) }}" method="POST" class="p-5 space-y-4 text-xs">
                             @csrf
                             <input type="hidden" name="section" value="employment">
                             <input type="hidden" name="redirect_tab" value="employment">
                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                <div>
+                                    <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Employee Type</label>
+                                    @include('employees.partials.type-select', ['modelExpr' => 'empTypeId', 'listExpr' => 'empTypes'])
+                                </div>
                                 <div>
                                     <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Position / Designation *</label>
                                     <input type="text" name="designation" required value="{{ $employee->designation }}" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 font-bold text-slate-800">
@@ -532,6 +558,31 @@
                                         <option value="on_leave" {{ $employee->status === 'on_leave' ? 'selected' : '' }}>On Leave</option>
                                         <option value="terminated" {{ $employee->status === 'terminated' ? 'selected' : '' }}>Terminated</option>
                                     </select>
+                                </div>
+                                <div x-show="isMarketing()" x-transition style="display: none;"
+                                     class="sm:col-span-3 p-3.5 rounded-xl bg-amber-50/70 border border-[#a38c29]/30 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="block text-[10px] font-extrabold uppercase text-[#8a7522] mb-1">Commission Type</label>
+                                        <select name="commission_type" x-model="commType" :disabled="!isMarketing()"
+                                                class="w-full px-3 py-2 rounded-xl border border-amber-200 bg-white font-bold text-slate-800 cursor-pointer">
+                                            <option value="percentage">Percentage (%)</option>
+                                            <option value="fixed">Fixed Amount (₹)</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] font-extrabold uppercase text-[#8a7522] mb-1">
+                                            Default Commission Rate (<span x-text="commType === 'fixed' ? '₹' : '%'"></span>)
+                                            <span class="text-[9px] font-semibold text-slate-500 lowercase ml-1">(optional)</span>
+                                        </label>
+                                        <div class="relative">
+                                            <input type="number" name="commission_rate" x-model="commRate" :disabled="!isMarketing()"
+                                                   step="0.01" min="0" :max="commType === 'percentage' ? 100 : null"
+                                                   :placeholder="commType === 'fixed' ? 'e.g. 5000.00' : 'e.g. 2.50'"
+                                                   class="w-full px-3 py-2 pr-8 rounded-xl border border-amber-200 bg-white font-bold font-mono text-slate-800">
+                                            <span class="absolute inset-y-0 right-3 flex items-center text-xs font-extrabold text-[#a38c29] pointer-events-none"
+                                                  x-text="commType === 'fixed' ? '₹' : '%'"></span>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                             <div class="flex justify-end">

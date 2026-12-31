@@ -606,6 +606,8 @@ Route::middleware(['auth', 'system.active', 'module.permission'])->group(functio
     Route::post('/marketing-unit-assignments', [\App\Http\Controllers\MarketingUnitAssignmentController::class, 'store'])->name('marketing-unit-assignments.store');
     Route::match(['put', 'post'], '/marketing-unit-assignments/{assignment}/update', [\App\Http\Controllers\MarketingUnitAssignmentController::class, 'update'])->name('marketing-unit-assignments.update');
     Route::match(['post', 'delete'], '/marketing-unit-assignments/{assignment}/delete', [\App\Http\Controllers\MarketingUnitAssignmentController::class, 'destroy'])->name('marketing-unit-assignments.destroy');
+    Route::get('/staff-commission-report', [\App\Http\Controllers\MarketingUnitAssignmentController::class, 'commissionReport'])->name('staff-commission-report.index');
+    Route::match(['get', 'post'], '/staff-commission-report/export-pdf', [\App\Http\Controllers\MarketingUnitAssignmentController::class, 'exportCommissionReportPdf'])->name('staff-commission-report.export-pdf');
 
     // Payroll Module (Financial Period, Leave Quota, Salary Head, Salary, Salary Report, Components)
     Route::prefix('payroll')->name('payroll.')->group(function () {
@@ -626,6 +628,7 @@ Route::middleware(['auth', 'system.active', 'module.permission'])->group(functio
         Route::post('/salary-head/{id}/delete', [\App\Http\Controllers\PayrollController::class, 'destroySalaryHead'])->name('salary-head.destroy');
 
         Route::get('/salary', [\App\Http\Controllers\PayrollController::class, 'salaryIndex'])->name('salary.index');
+        Route::get('/salary/eligible-commissions', [\App\Http\Controllers\PayrollController::class, 'eligibleCommissions'])->name('salary.eligible-commissions');
         Route::post('/salary', [\App\Http\Controllers\PayrollController::class, 'storeSalary'])->name('salary.store');
         Route::post('/salary/generate', [\App\Http\Controllers\PayrollController::class, 'generateSalaries'])->name('salary.generate');
         Route::post('/salary/{id}/update', [\App\Http\Controllers\PayrollController::class, 'updateSalary'])->name('salary.update');

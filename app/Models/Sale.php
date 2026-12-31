@@ -20,6 +20,12 @@ class Sale extends Model
         'unit_id',
         'customer_id',
         'broker_id',
+        'marketing_employee_id',
+        'marketing_commission_type',
+        'marketing_commission_rate',
+        'marketing_commission_amount',
+        'marketing_commission_locked',
+        'marketing_commission_locked_at',
         'bank_id',
         'initial_payment',
         'payment_mode',
@@ -70,6 +76,10 @@ class Sale extends Model
         'registration_date' => 'date',
         'is_locked'         => 'boolean',
         'locked_at'         => 'datetime',
+        'marketing_commission_rate'      => 'decimal:2',
+        'marketing_commission_amount'    => 'decimal:2',
+        'marketing_commission_locked'    => 'boolean',
+        'marketing_commission_locked_at' => 'datetime',
     ];
 
     public function project(): BelongsTo
@@ -90,6 +100,11 @@ class Sale extends Model
     public function broker(): BelongsTo
     {
         return $this->belongsTo(Broker::class);
+    }
+
+    public function marketingEmployee(): BelongsTo
+    {
+        return $this->belongsTo(Employee::class, 'marketing_employee_id');
     }
 
     public function bank(): BelongsTo

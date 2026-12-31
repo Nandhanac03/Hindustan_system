@@ -9,13 +9,21 @@ function employeeMasterComponent() {
         search: '',
         selectedDept: '',
         selectedDesig: '',
+        selectedType: '',
         selectedStatus: '',
         deptOpen: false,
         desigOpen: false,
+        typeOpen: false,
+        typeFilterSearch: '',
         statusOpen: false,
         existingDepartments: @json($existingDepartments),
         existingDesignations: @json($existingDesignations),
+        employeeTypes: @json($employeeTypes),
         employees: @json($employeesArray),
+
+        addEmployeeTypeId: '',
+        addCommissionType: 'percentage',
+        addCommissionRate: '',
         
         currentPage: 1,
         perPage: 15,
@@ -28,23 +36,57 @@ function employeeMasterComponent() {
             const s = (this.search || '').toLowerCase().trim();
             const dept = (this.selectedDept || '').trim();
             const desig = (this.selectedDesig || '').trim();
+            const typeId = (this.selectedType || '').trim();
             const status = (this.selectedStatus || '').trim();
 
             return this.employees.filter(emp => {
+                const typeName = this.getEmployeeTypeName(emp.employee_type_id).toLowerCase();
                 const matchSearch = !s || 
                     (emp.name && emp.name.toLowerCase().includes(s)) ||
                     (emp.employee_id && emp.employee_id.toLowerCase().includes(s)) ||
                     (emp.designation && emp.designation.toLowerCase().includes(s)) ||
                     (emp.department && emp.department.toLowerCase().includes(s)) ||
+                    (typeName && typeName !== '—' && typeName.includes(s)) ||
                     (emp.phone && emp.phone.toLowerCase().includes(s)) ||
                     (emp.email && emp.email.toLowerCase().includes(s));
 
                 const matchDept = !dept || emp.department === dept;
                 const matchDesig = !desig || emp.designation === desig;
+                const matchType = !typeId || String(emp.employee_type_id || '') === String(typeId);
                 const matchStatus = !status || emp.status === status;
 
-                return matchSearch && matchDept && matchDesig && matchStatus;
+                return matchSearch && matchDept && matchDesig && matchType && matchStatus;
             });
+        },
+
+        isMarketingType(typeId) {
+            if (!typeId) return false;
+            const found = (this.employeeTypes || []).find(t => String(t.id) === String(typeId));
+            return found ? Boolean(found.is_commission_eligible) : false;
+        },
+
+        getEmployeeTypeName(typeId) {
+            if (!typeId) return '—';
+            const found = (this.employeeTypes || []).find(t => String(t.id) === String(typeId));
+            return found ? found.name : '—';
+        },
+
+        getEmployeeTypeCode(typeId) {
+            if (!typeId) return '';
+            const found = (this.employeeTypes || []).find(t => String(t.id) === String(typeId));
+            return found ? found.code : '';
+        },
+
+        formatCommissionBadge(emp) {
+            if (!emp || emp.commission_rate === null || emp.commission_rate === undefined || emp.commission_rate === '') {
+                return '';
+            }
+            const rate = parseFloat(emp.commission_rate);
+            if (isNaN(rate)) return '';
+            if (emp.commission_type === 'fixed') {
+                return '₹' + this.formatCurrency(rate) + ' Fixed';
+            }
+            return rate.toFixed(2) + '% Comm.';
         },
 
         get totalFiltered() {
@@ -71,6 +113,10 @@ function employeeMasterComponent() {
             return this.selectedDesig || 'All Designations';
         },
 
+        get selectedTypeName() {
+            return this.selectedType ? this.getEmployeeTypeName(this.selectedType) : 'All Employee Types';
+        },
+
         get selectedStatusName() {
             if (this.selectedStatus === 'active') return 'Active';
             if (this.selectedStatus === 'inactive') return 'Inactive';
@@ -81,9 +127,12 @@ function employeeMasterComponent() {
             this.search = '';
             this.selectedDept = '';
             this.selectedDesig = '';
+            this.selectedType = '';
             this.selectedStatus = '';
             this.deptOpen = false;
             this.desigOpen = false;
+            this.typeOpen = false;
+            this.typeFilterSearch = '';
             this.statusOpen = false;
             this.currentPage = 1;
         },
@@ -119,6 +168,9 @@ function employeeMasterComponent() {
             copy.hra = copy.hra !== null && copy.hra !== undefined ? parseFloat(copy.hra) : '';
             copy.allowances = copy.allowances !== null && copy.allowances !== undefined ? parseFloat(copy.allowances) : '';
             copy.deductions = copy.deductions !== null && copy.deductions !== undefined ? parseFloat(copy.deductions) : '';
+            copy.employee_type_id = copy.employee_type_id ? String(copy.employee_type_id) : '';
+            copy.commission_type = copy.commission_type || 'percentage';
+            copy.commission_rate = (copy.commission_rate !== null && copy.commission_rate !== undefined && copy.commission_rate !== '') ? parseFloat(copy.commission_rate) : '';
             this.editEmployee = copy;
             this.openEditModal = true;
         },
@@ -261,7 +313,7 @@ function employeeMasterComponent() {
     {{-- Global Filter Panel (Zero Page Refresh) --}}
     <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 transition-all">
         <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 flex-1">
-            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 flex-1">
+            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3 flex-1">
                 {{-- Search Input with Global Search Style --}}
                 <div class="relative group">
                     <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
@@ -341,9 +393,51 @@ function employeeMasterComponent() {
                     </div>
                 </div>
 
+                {{-- Employee Type Dropdown Filter (Search & Select Custom Popover) --}}
+                <div class="relative" @click.outside="typeOpen = false">
+                    <div @click="typeOpen = !typeOpen; deptOpen = false; desigOpen = false; statusOpen = false; if (typeOpen) { $nextTick(() => $refs.filterTypeSearchInput?.focus()); }"
+                         class="erp-dropdown-trigger cursor-pointer"
+                         :class="typeOpen ? 'active' : ''">
+                        <div class="flex items-center gap-2 truncate">
+                            <svg class="w-4 h-4 text-[#a38c29] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
+                            </svg>
+                            <span class="truncate font-bold text-slate-800" x-text="selectedTypeName"></span>
+                        </div>
+                        <svg class="w-3.5 h-3.5 transition-transform duration-200 text-[#a38c29] shrink-0" :class="typeOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                    </div>
+                    <div x-show="typeOpen" x-cloak class="erp-dropdown-popover" style="display: none;">
+                        <div class="p-2 bg-slate-50 border-b border-slate-100 sticky top-0 z-10">
+                            <div class="relative">
+                                <svg class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                                </svg>
+                                <input type="text" x-model="typeFilterSearch" x-ref="filterTypeSearchInput"
+                                       placeholder="Search employee type..."
+                                       @keydown.escape="typeOpen = false"
+                                       class="w-full pl-8 pr-7 py-1.5 bg-white border border-slate-200 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/10 rounded-xl text-xs focus:outline-none font-medium">
+                            </div>
+                        </div>
+                        <div class="overflow-y-auto divide-y divide-slate-100 max-h-52">
+                            <div @click="selectedType = ''; typeOpen = false; typeFilterSearch = ''; currentPage = 1"
+                                 class="erp-dropdown-option cursor-pointer"
+                                 :class="!selectedType ? 'selected-all' : ''">
+                                <span>All Employee Types</span>
+                            </div>
+                            <template x-for="etype in (employeeTypes || []).filter(t => !typeFilterSearch.trim() || (t.name && t.name.toLowerCase().includes(typeFilterSearch.trim().toLowerCase())))" :key="etype.id">
+                                <div @click="selectedType = String(etype.id); typeOpen = false; typeFilterSearch = ''; currentPage = 1"
+                                     class="erp-dropdown-option cursor-pointer"
+                                     :class="String(selectedType) === String(etype.id) ? 'selected' : ''">
+                                    <span x-text="etype.name"></span>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+
                 {{-- Status Dropdown Filter (Custom Popover) --}}
                 <div class="relative" @click.outside="statusOpen = false">
-                    <div @click="statusOpen = !statusOpen; deptOpen = false; desigOpen = false"
+                    <div @click="statusOpen = !statusOpen; deptOpen = false; desigOpen = false; typeOpen = false"
                          class="erp-dropdown-trigger cursor-pointer"
                          :class="statusOpen ? 'active' : ''">
                         <div class="flex items-center gap-2 truncate">
@@ -397,6 +491,7 @@ function employeeMasterComponent() {
                         <th class="px-4 py-3.5 erp-table-header border-r border-slate-600">EMPLOYEE CODE</th>
                         <th class="px-4 py-3.5 erp-table-header border-r border-slate-600">FULL NAME</th>
                         <th class="px-4 py-3.5 erp-table-header border-r border-slate-600">DESIGNATION</th>
+                        <th class="px-4 py-3.5 erp-table-header border-r border-slate-600">EMPLOYEE TYPE</th>
                         <th class="px-4 py-3.5 erp-table-header border-r border-slate-600">DEPARTMENT</th>
                         <th class="px-4 py-3.5 erp-table-header border-r border-slate-600">CONTACT</th>
                         <th class="px-4 py-3.5 erp-table-header border-r border-slate-600">JOINING DATE</th>
@@ -415,6 +510,22 @@ function employeeMasterComponent() {
                                 <a :href="'{{ url('/employees') }}/' + emp.id" class="hover:text-[#0f5253] hover:underline transition" x-text="emp.name"></a>
                             </td>
                             <td class="px-4 py-3.5 font-semibold text-slate-800" x-text="emp.designation"></td>
+                            <td class="px-4 py-3.5">
+                                <template x-if="emp.employee_type_id">
+                                    <div class="flex flex-col items-start gap-1">
+                                        <span class="px-2 py-0.5 rounded text-[10px] font-bold border inline-block"
+                                              :class="isMarketingType(emp.employee_type_id) ? 'bg-amber-50 text-[#8a7522] border-amber-200' : 'bg-blue-50 text-blue-700 border-blue-200'"
+                                              x-text="getEmployeeTypeName(emp.employee_type_id)"></span>
+                                        <template x-if="isMarketingType(emp.employee_type_id) && formatCommissionBadge(emp)">
+                                            <span class="px-2 py-0.5 rounded text-[9px] font-extrabold font-mono bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                                  x-text="formatCommissionBadge(emp)"></span>
+                                        </template>
+                                    </div>
+                                </template>
+                                <template x-if="!emp.employee_type_id">
+                                    <span class="text-slate-400 font-semibold">—</span>
+                                </template>
+                            </td>
                             <td class="px-4 py-3.5">
                                 <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200" x-text="emp.department || 'General'">
                                 </span>
@@ -458,7 +569,7 @@ function employeeMasterComponent() {
                     </template>
                     <template x-if="paginatedEmployees.length === 0">
                         <tr>
-                            <td colspan="9" class="px-4 py-8 text-center text-slate-400 italic">No employee records match the selected filters.</td>
+                            <td colspan="10" class="px-4 py-8 text-center text-slate-400 italic">No employee records match the selected filters.</td>
                         </tr>
                     </template>
                 </tbody>
@@ -519,6 +630,14 @@ function employeeMasterComponent() {
                 <div class="flex justify-between border-b border-slate-100 pb-2">
                     <span class="text-slate-500 font-bold uppercase tracking-wider text-[10px]">DESIGNATION</span>
                     <span class="font-bold text-slate-800" x-text="viewEmployee.designation"></span>
+                </div>
+                <div class="flex justify-between border-b border-slate-100 pb-2">
+                    <span class="text-slate-500 font-bold uppercase tracking-wider text-[10px]">EMPLOYEE TYPE</span>
+                    <span class="font-bold text-slate-800" x-text="getEmployeeTypeName(viewEmployee.employee_type_id)"></span>
+                </div>
+                <div x-show="isMarketingType(viewEmployee.employee_type_id) && formatCommissionBadge(viewEmployee)" class="flex justify-between border-b border-slate-100 pb-2" style="display: none;">
+                    <span class="text-slate-500 font-bold uppercase tracking-wider text-[10px]">DEFAULT COMMISSION</span>
+                    <span class="font-bold font-mono text-emerald-700" x-text="formatCommissionBadge(viewEmployee)"></span>
                 </div>
                 <div class="flex justify-between border-b border-slate-100 pb-2">
                     <span class="text-slate-500 font-bold uppercase tracking-wider text-[10px]">DEPARTMENT</span>
@@ -634,6 +753,10 @@ function employeeMasterComponent() {
                     {{-- TAB 2: EMPLOYMENT & JOB --}}
                     <div x-show="addTab === 'employment'" style="display: none;" class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                         <div>
+                            <label class="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">EMPLOYEE TYPE</label>
+                            @include('employees.partials.type-select', ['modelExpr' => 'addEmployeeTypeId', 'listExpr' => 'employeeTypes'])
+                        </div>
+                        <div>
                             <label class="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">POSITION / DESIGNATION <span class="text-rose-500">*</span></label>
                             <input type="text" name="designation" list="empDesignationOptions" required placeholder="e.g. Civil Engineer" class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900">
                         </div>
@@ -660,6 +783,33 @@ function employeeMasterComponent() {
                                 <option value="inactive">Inactive</option>
                                 <option value="on_leave">On Leave</option>
                             </select>
+                        </div>
+
+                        {{-- Marketing Commission Settings (Shown when Marketing Type is selected) --}}
+                        <div x-show="isMarketingType(addEmployeeTypeId)" x-transition style="display: none;"
+                             class="sm:col-span-3 p-3.5 rounded-xl bg-amber-50/70 border border-[#a38c29]/30 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                            <div>
+                                <label class="block text-[10px] font-extrabold text-[#8a7522] uppercase tracking-wider mb-1">COMMISSION TYPE</label>
+                                <select name="commission_type" x-model="addCommissionType" :disabled="!isMarketingType(addEmployeeTypeId)"
+                                        class="w-full px-3 py-2 text-xs bg-white border border-amber-200 rounded-xl font-bold text-slate-900 cursor-pointer focus:ring-2 focus:ring-[#a38c29] focus:outline-none">
+                                    <option value="percentage">Percentage (%)</option>
+                                    <option value="fixed">Fixed Amount (₹)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-extrabold text-[#8a7522] uppercase tracking-wider mb-1">
+                                    DEFAULT COMMISSION RATE (<span x-text="addCommissionType === 'fixed' ? '₹' : '%'"></span>)
+                                    <span class="text-[9px] font-semibold text-slate-500 lowercase ml-1">(optional)</span>
+                                </label>
+                                <div class="relative">
+                                    <input type="number" name="commission_rate" x-model="addCommissionRate" :disabled="!isMarketingType(addEmployeeTypeId)"
+                                           step="0.01" min="0" :max="addCommissionType === 'percentage' ? 100 : null"
+                                           :placeholder="addCommissionType === 'fixed' ? 'e.g. 5000.00' : 'e.g. 2.50'"
+                                           class="w-full px-3 py-2 pr-8 text-xs bg-white border border-amber-200 rounded-xl font-bold font-mono text-slate-900 focus:ring-2 focus:ring-[#a38c29] focus:outline-none">
+                                    <span class="absolute inset-y-0 right-3 flex items-center text-xs font-extrabold text-[#a38c29] pointer-events-none"
+                                          x-text="addCommissionType === 'fixed' ? '₹' : '%'"></span>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -814,6 +964,10 @@ function employeeMasterComponent() {
                     {{-- TAB 2: EMPLOYMENT & JOB --}}
                     <div x-show="editTab === 'employment'" style="display: none;" class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                         <div>
+                            <label class="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">EMPLOYEE TYPE</label>
+                            @include('employees.partials.type-select', ['modelExpr' => 'editEmployee.employee_type_id', 'listExpr' => 'employeeTypes'])
+                        </div>
+                        <div>
                             <label class="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">POSITION / DESIGNATION <span class="text-rose-500">*</span></label>
                             <input type="text" name="designation" list="empDesignationOptions" required x-model="editEmployee.designation" class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900">
                         </div>
@@ -841,6 +995,33 @@ function employeeMasterComponent() {
                                 <option value="on_leave">On Leave</option>
                                 <option value="terminated">Terminated</option>
                             </select>
+                        </div>
+
+                        {{-- Marketing Commission Settings (Shown when Marketing Type is selected) --}}
+                        <div x-show="isMarketingType(editEmployee.employee_type_id)" x-transition style="display: none;"
+                             class="sm:col-span-3 p-3.5 rounded-xl bg-amber-50/70 border border-[#a38c29]/30 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                            <div>
+                                <label class="block text-[10px] font-extrabold text-[#8a7522] uppercase tracking-wider mb-1">COMMISSION TYPE</label>
+                                <select name="commission_type" x-model="editEmployee.commission_type" :disabled="!isMarketingType(editEmployee.employee_type_id)"
+                                        class="w-full px-3 py-2 text-xs bg-white border border-amber-200 rounded-xl font-bold text-slate-900 cursor-pointer focus:ring-2 focus:ring-[#a38c29] focus:outline-none">
+                                    <option value="percentage">Percentage (%)</option>
+                                    <option value="fixed">Fixed Amount (₹)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-extrabold text-[#8a7522] uppercase tracking-wider mb-1">
+                                    DEFAULT COMMISSION RATE (<span x-text="editEmployee.commission_type === 'fixed' ? '₹' : '%'"></span>)
+                                    <span class="text-[9px] font-semibold text-slate-500 lowercase ml-1">(optional)</span>
+                                </label>
+                                <div class="relative">
+                                    <input type="number" name="commission_rate" x-model="editEmployee.commission_rate" :disabled="!isMarketingType(editEmployee.employee_type_id)"
+                                           step="0.01" min="0" :max="editEmployee.commission_type === 'percentage' ? 100 : null"
+                                           :placeholder="editEmployee.commission_type === 'fixed' ? 'e.g. 5000.00' : 'e.g. 2.50'"
+                                           class="w-full px-3 py-2 pr-8 text-xs bg-white border border-amber-200 rounded-xl font-bold font-mono text-slate-900 focus:ring-2 focus:ring-[#a38c29] focus:outline-none">
+                                    <span class="absolute inset-y-0 right-3 flex items-center text-xs font-extrabold text-[#a38c29] pointer-events-none"
+                                          x-text="editEmployee.commission_type === 'fixed' ? '₹' : '%'"></span>
+                                </div>
+                            </div>
                         </div>
                     </div>
 

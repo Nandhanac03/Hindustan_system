@@ -25,6 +25,14 @@
         if ((float) $r->overtime_pay > 0) {
             $earnings[] = ['name' => 'Overtime Pay', 'percent' => null, 'amount' => (float) $r->overtime_pay];
         }
+        if ((float) ($r->sales_commission ?? 0) > 0) {
+            $commUnitsLabel = $r->commissions->map(fn ($c) => ($c->unit?->door_no ?: 'Unit') . ' (' . number_format((float) $c->payout_percentage, 0) . '%)')->implode(', ');
+            $earnings[] = [
+                'name' => 'Sales Commission / Incentive' . ($commUnitsLabel !== '' ? ' — ' . $commUnitsLabel : ''),
+                'percent' => null,
+                'amount' => (float) $r->sales_commission,
+            ];
+        }
 
         $deductionsList = [];
         $lopAmt = (float) ($r->lop_amount ?? 0);

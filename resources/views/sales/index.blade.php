@@ -1033,6 +1033,11 @@
                                                                      <span class="font-extrabold text-xs truncate" :class="row.unit_id == unit.id ? 'text-primary' : 'text-slate-800'" x-text="unit.door_no"></span>
                                                                      <span class="text-[9px] px-1.5 py-0.5 rounded font-bold uppercase tracking-wider bg-slate-100 text-slate-600 border border-slate-200/80 shrink-0"
                                                                            x-text="unit.unit_type_name || 'Unit'"></span>
+                                                                     <template x-if="unit.marketing_employee_name">
+                                                                         <span class="text-[9px] px-1.5 py-0.5 rounded font-bold bg-amber-50 text-amber-800 border border-amber-200 truncate max-w-[115px]"
+                                                                               :title="'Assigned Staff: ' + unit.marketing_employee_name"
+                                                                               x-text="'Staff: ' + unit.marketing_employee_name"></span>
+                                                                     </template>
                                                                  </div>
                                                                  <div class="flex items-center gap-2 shrink-0">
                                                                      <span class="text-xs font-bold text-slate-300 font-mono" x-text="unit.floor_name"></span>
@@ -1125,6 +1130,103 @@
                                         <div class="space-y-1">
                                             <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Total Payable</label>
                                             <p class="font-black text-indigo-700 text-lg sm:text-xl font-mono pt-0.5 h-9 flex items-center" x-text="'₹' + Number(row.total_amount || 0).toLocaleString()"></p>
+                                        </div>
+                                    </div>
+                                    <!-- Row 3: Assigned Marketing Staff (Auto-Populated from Unit Assignment, Manual Override Allowed) -->
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-start pt-3 border-t border-amber-200/70 bg-amber-50/40 -mx-4 -mb-4 px-4 py-3 rounded-b-xl">
+                                        <div class="space-y-1.5">
+                                            <div class="flex items-center justify-between gap-1">
+                                                <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Assigned Marketing Staff</label>
+                                                <template x-if="row.unit_id && row.marketing_employee_id && !row.marketing_is_override">
+                                                    <span class="text-[8px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200">Auto</span>
+                                                </template>
+                                                <template x-if="row.marketing_employee_id && row.marketing_is_override">
+                                                    <span class="text-[8px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200">Override</span>
+                                                </template>
+                                            </div>
+                                            <div class="relative" x-data="{ open: false, search: '' }" @click.outside="open = false">
+                                                <button type="button"
+                                                        @click="open = !open; if (open) { $nextTick(() => $refs['addMktSearch_' + index]?.focus()); }"
+                                                        class="erp-dropdown-trigger h-9 bg-white"
+                                                        :class="open ? 'active' : ''">
+                                                    <span class="truncate font-bold" :class="row.marketing_employee_id ? 'text-slate-800' : 'text-slate-400'" x-text="getMarketingStaffLabel(row.marketing_employee_id)"></span>
+                                                    <div class="flex items-center gap-1 shrink-0 ml-1">
+                                                        <template x-if="row.marketing_employee_id">
+                                                            <span @click.stop="onRowMarketingEmployeeSelect(index, '', 'add'); search = '';" class="p-0.5 text-slate-400 hover:text-rose-600 rounded-full hover:bg-slate-100 transition cursor-pointer" title="Clear Marketing Staff">
+                                                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                                                            </span>
+                                                        </template>
+                                                        <svg class="w-3.5 h-3.5 transition-transform duration-200 shrink-0 text-[#a38c29]" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                                                        </svg>
+                                                    </div>
+                                                </button>
+                                                <div x-show="open" x-transition
+                                                     class="erp-dropdown-popover z-50"
+                                                     style="display: none; z-index: 70; min-width: 100%;">
+                                                    <div class="p-2 bg-slate-50 border-b border-slate-100 sticky top-0 z-10">
+                                                        <input type="text" x-model="search" :x-ref="'addMktSearch_' + index" placeholder="Search marketing staff..."
+                                                               @keydown.escape="open = false"
+                                                               class="w-full px-2.5 py-1.5 bg-white border border-slate-200 focus:border-[#a38c29] rounded-lg text-xs focus:outline-none">
+                                                    </div>
+                                                    <div class="overflow-y-auto divide-y divide-slate-100 max-h-48">
+                                                        <div @click="onRowMarketingEmployeeSelect(index, '', 'add'); open = false; search = ''"
+                                                             x-show="!search"
+                                                             class="erp-dropdown-option"
+                                                             :class="!row.marketing_employee_id ? 'selected-all' : ''">
+                                                            <span>— No Marketing Staff —</span>
+                                                        </div>
+                                                        <template x-for="emp in getFilteredMarketingStaffList(search)" :key="emp.id">
+                                                            <div @click="onRowMarketingEmployeeSelect(index, emp.id, 'add'); open = false; search = ''"
+                                                                 class="erp-dropdown-option flex items-center justify-between gap-2"
+                                                                 :class="String(row.marketing_employee_id) === String(emp.id) ? 'selected' : ''">
+                                                                <div class="min-w-0">
+                                                                    <div class="truncate font-semibold" x-text="emp.name"></div>
+                                                                    <div class="text-[10px] text-slate-400 truncate" x-text="[emp.employee_id, emp.commission_type === 'fixed' ? ('Fixed ₹' + Number(emp.commission_rate || 0).toLocaleString()) : (Number(emp.commission_rate || 0) + '%')].filter(Boolean).join(' • ')"></div>
+                                                                </div>
+                                                            </div>
+                                                        </template>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="space-y-1.5">
+                                            <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Commission Rule</label>
+                                            <div class="w-full h-9 px-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700 flex items-center justify-between shadow-xs"
+                                                 x-show="row.marketing_employee_id && !row.marketing_is_override">
+                                                <span x-text="row.marketing_commission_type === 'fixed' ? ('Fixed ₹' + Number(row.marketing_commission_rate || 0).toLocaleString()) : (Number(row.marketing_commission_rate || 0) + '% of Unit Sale')"></span>
+                                                <span class="text-[9px] font-extrabold text-amber-700 uppercase">Unit Rule</span>
+                                            </div>
+                                            <div class="flex gap-1.5" x-show="row.marketing_employee_id && row.marketing_is_override">
+                                                <select x-model="row.marketing_commission_type" @change="recalculateAllTotals('add')"
+                                                        class="h-9 px-2 bg-white border border-slate-250 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:border-primary">
+                                                    <option value="percentage">%</option>
+                                                    <option value="fixed">₹</option>
+                                                </select>
+                                                <input type="number" step="0.01" min="0" :max="row.marketing_commission_type === 'percentage' ? 100 : null"
+                                                       x-model="row.marketing_commission_rate" @input="recalculateAllTotals('add')"
+                                                       placeholder="Rate"
+                                                       class="w-full h-9 px-2.5 bg-white border border-slate-250 rounded-xl text-xs font-mono font-bold text-slate-800 focus:outline-none focus:border-primary">
+                                            </div>
+                                            <div class="w-full h-9 px-2.5 bg-slate-100 border border-slate-200 rounded-xl text-xs text-slate-400 italic flex items-center"
+                                                 x-show="!row.marketing_employee_id">
+                                                <span>No rule applied</span>
+                                            </div>
+                                        </div>
+                                        <div class="space-y-1.5">
+                                            <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Related Unit Sale</label>
+                                            <div class="w-full h-9 px-2.5 bg-slate-100 border border-slate-200 rounded-xl text-xs font-mono font-bold text-slate-700 flex items-center">
+                                                <span x-text="'₹' + Number(row.sale_amount || 0).toLocaleString()"></span>
+                                            </div>
+                                        </div>
+                                        <div class="space-y-1.5">
+                                            <div class="flex items-center justify-between gap-1">
+                                                <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Staff Commission</label>
+                                                <span class="text-[8px] font-extrabold text-slate-600 uppercase tracking-wider">🔒 Locks on Save</span>
+                                            </div>
+                                            <div class="w-full h-9 px-2.5 bg-white border border-amber-300 rounded-xl text-xs font-mono font-extrabold text-amber-800 flex items-center justify-between shadow-xs">
+                                                <span x-text="'₹' + Number(row.marketing_commission_amount || 0).toLocaleString()"></span>
+                                            </div>
                                         </div>
                                     </div>
                                     <div class="grid grid-cols-1 sm:grid-cols-4 gap-4 items-end pt-2 border-t border-slate-200/50" x-show="forms.add.broker_involved && row.broker_involved">
@@ -1279,6 +1381,52 @@
                                     </div>
                                 </div>
                             </div>
+                        </div>
+                    </div>
+                    {{-- ── Section 3B — Internal Marketing Staff Commission (Completely Separate from External Agent/Broker) ── --}}
+                    <div class="bg-white p-5 rounded-xl border border-amber-200/90 shadow-sm space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-amber-100 pb-2">
+                            <span class="text-[10px] font-bold text-slate-800 uppercase tracking-widest flex items-center gap-2">
+                                <svg class="w-3.5 h-3.5 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+                                <span>🧑‍💼 Internal Marketing Staff Commission</span>
+                            </span>
+                            <span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[9px] font-extrabold uppercase tracking-wider">🔒 Locked on Booking • Separate from Broker</span>
+                        </div>
+                        <p class="text-[11px] text-slate-500 font-medium">
+                            Calculated solely from each unit's Agreed Sale Amount using the unit assignment rule (or overridden staff rule). External Agent/Broker commission does not affect Marketing Staff commission.
+                        </p>
+                        <div class="overflow-x-auto" x-show="forms.add.units.some(u => u.marketing_employee_id)">
+                            <table class="w-full text-left text-[11px] border-collapse">
+                                <thead>
+                                    <tr class="border-b border-slate-200 text-[9px] font-bold text-slate-400 uppercase tracking-wider">
+                                        <th class="py-2 px-2">Unit</th>
+                                        <th class="py-2 px-2">Marketing Staff</th>
+                                        <th class="py-2 px-2">Rule</th>
+                                        <th class="py-2 px-2 text-right">Unit Sale Amount</th>
+                                        <th class="py-2 px-2 text-right">Locked Commission</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100 font-semibold text-slate-700">
+                                    <template x-for="(uRow, uIdx) in forms.add.units" :key="'mkt_add_' + uIdx">
+                                        <tr x-show="uRow.marketing_employee_id">
+                                            <td class="py-2 px-2 font-bold text-slate-800" x-text="(availableUnits.add.find(u => u.id == uRow.unit_id)?.door_no) || ('Unit #' + (uIdx + 1))"></td>
+                                            <td class="py-2 px-2" x-text="getMarketingStaffLabel(uRow.marketing_employee_id)"></td>
+                                            <td class="py-2 px-2" x-text="uRow.marketing_commission_type === 'fixed' ? ('Fixed ₹' + Number(uRow.marketing_commission_rate || 0).toLocaleString()) : (Number(uRow.marketing_commission_rate || 0) + '%')"></td>
+                                            <td class="py-2 px-2 text-right font-mono" x-text="'₹' + Number(uRow.sale_amount || 0).toLocaleString()"></td>
+                                            <td class="py-2 px-2 text-right font-mono font-extrabold text-amber-800" x-text="'₹' + Number(uRow.marketing_commission_amount || 0).toLocaleString()"></td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                                <tfoot>
+                                    <tr class="border-t border-amber-200 bg-amber-50/60 font-extrabold text-slate-900">
+                                        <td colspan="4" class="py-2 px-2 text-right uppercase text-[10px] tracking-wider">Total Internal Marketing Commission (Locked on Save)</td>
+                                        <td class="py-2 px-2 text-right font-mono text-amber-900" x-text="'₹' + Number(forms.add.marketing_commission_amount || 0).toLocaleString()"></td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                        <div x-show="!forms.add.units.some(u => u.marketing_employee_id)" class="text-[11px] text-slate-400 italic py-1">
+                            No internal marketing staff assigned on the selected unit(s).
                         </div>
                     </div>
                     {{-- ── Custom Alterations / Extra Work (add) ── --}}
@@ -1950,6 +2098,11 @@
                                                                      <span class="font-extrabold text-xs truncate" :class="row.unit_id == unit.id ? 'text-primary' : 'text-slate-800'" x-text="unit.door_no"></span>
                                                                      <span class="text-[9px] px-1.5 py-0.5 rounded font-bold uppercase tracking-wider bg-slate-100 text-slate-600 border border-slate-200/80 shrink-0"
                                                                            x-text="unit.unit_type_name || 'Unit'"></span>
+                                                                     <template x-if="unit.marketing_employee_name">
+                                                                         <span class="text-[9px] px-1.5 py-0.5 rounded font-bold bg-amber-50 text-amber-800 border border-amber-200 truncate max-w-[115px]"
+                                                                               :title="'Assigned Staff: ' + unit.marketing_employee_name"
+                                                                               x-text="'Staff: ' + unit.marketing_employee_name"></span>
+                                                                     </template>
                                                                  </div>
                                                                  <div class="flex items-center gap-2 shrink-0">
                                                                      <span class="text-xs font-bold text-slate-300 font-mono" x-text="unit.floor_name"></span>
@@ -2033,6 +2186,26 @@
                                          <div class="space-y-1">
                                              <label class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Total Payable</label>
                                              <p class="font-black text-emerald-800 text-lg sm:text-xl font-mono pt-0.5 h-9 flex items-center" x-text="'₹' + Number(row.total_amount || 0).toLocaleString()"></p>
+                                         </div>
+                                     </div>
+                                     <!-- Locked Marketing Staff Attribution (Read-only in Edit) -->
+                                     <div x-show="row.marketing_employee_id || Number(row.marketing_commission_amount || 0) > 0"
+                                          class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-center pt-3 border-t border-amber-200/70 bg-amber-50/40 -mx-4 -mb-4 px-4 py-3 rounded-b-xl">
+                                         <div>
+                                             <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Assigned Marketing Staff</span>
+                                             <span class="text-xs font-extrabold text-slate-800 mt-0.5 block" x-text="row.marketing_employee_name || getMarketingStaffLabel(row.marketing_employee_id)"></span>
+                                         </div>
+                                         <div>
+                                             <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Commission Rule</span>
+                                             <span class="text-xs font-bold text-slate-700 mt-0.5 block" x-text="row.marketing_commission_type === 'fixed' ? ('Fixed ₹' + Number(row.marketing_commission_rate || 0).toLocaleString()) : (Number(row.marketing_commission_rate || 0) + '% of Unit Sale')"></span>
+                                         </div>
+                                         <div>
+                                             <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Related Unit Sale</span>
+                                             <span class="text-xs font-mono font-bold text-slate-700 mt-0.5 block" x-text="'₹' + Number(row.sale_amount || 0).toLocaleString()"></span>
+                                         </div>
+                                         <div>
+                                             <span class="text-[9px] font-bold text-amber-800 uppercase tracking-wider block">🔒 Locked Commission</span>
+                                             <span class="text-xs font-mono font-extrabold text-amber-900 mt-0.5 block" x-text="'₹' + Number(row.marketing_commission_amount || 0).toLocaleString()"></span>
                                          </div>
                                      </div>
                                 </div>
@@ -2181,6 +2354,33 @@
                                     </select>
                                 </div>
                             </div>
+                        </div>
+                    </div>
+                    {{-- ── Section 3B — Internal Marketing Staff Commission (Locked, Separate from Broker) ── --}}
+                    <div class="bg-white p-5 rounded-xl border border-amber-200/90 shadow-sm space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-amber-100 pb-2">
+                            <span class="text-[10px] font-bold text-slate-800 uppercase tracking-widest flex items-center gap-2">
+                                <svg class="w-3.5 h-3.5 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+                                <span>🧑‍💼 Internal Marketing Staff Commission</span>
+                            </span>
+                            <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 text-[9px] font-extrabold uppercase tracking-wider">🔒 Locked Upon Booking</span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4" x-show="Number(forms.edit.marketing_commission_amount || 0) > 0 || forms.edit.marketing_employee_id">
+                            <div>
+                                <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Primary Marketing Staff</span>
+                                <span class="text-xs font-extrabold text-slate-800 mt-1 block" x-text="activeSale.marketing_employee ? activeSale.marketing_employee.name : (forms.edit.marketing_employee_id ? getMarketingStaffLabel(forms.edit.marketing_employee_id) : 'Multiple / Per Unit')"></span>
+                            </div>
+                            <div>
+                                <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Rule</span>
+                                <span class="text-xs font-bold text-slate-700 mt-1 block" x-text="forms.edit.marketing_commission_type ? (forms.edit.marketing_commission_type === 'fixed' ? ('Fixed ₹' + Number(forms.edit.marketing_commission_rate || 0).toLocaleString()) : (Number(forms.edit.marketing_commission_rate || 0) + '% of Unit Sale')) : 'Per Booked Unit'"></span>
+                            </div>
+                            <div>
+                                <span class="text-[9px] font-bold text-amber-800 uppercase tracking-wider block">Total Locked Staff Commission</span>
+                                <span class="text-sm font-mono font-black text-amber-900 mt-1 block" x-text="'₹' + Number(forms.edit.marketing_commission_amount || 0).toLocaleString()"></span>
+                            </div>
+                        </div>
+                        <div x-show="!(Number(forms.edit.marketing_commission_amount || 0) > 0 || forms.edit.marketing_employee_id)" class="text-[11px] text-slate-400 italic">
+                            No internal marketing staff commission locked on this sale.
                         </div>
                     </div>
                     {{-- ── Section 4 — Dates ── --}}
@@ -2629,6 +2829,52 @@
                         No broker was associated with this transaction (Direct Sale).
                     </div>
                 </div>
+                {{-- Row 4B: Internal Marketing Staff Commission (Completely Separate from Broker) --}}
+                <div class="bg-white p-4 rounded-xl border border-amber-200/80 shadow-sm space-y-3">
+                    <div class="flex items-center justify-between border-b border-amber-100 pb-2">
+                        <p class="text-[10px] font-bold text-slate-800 uppercase tracking-widest">🧑‍💼 Internal Marketing Staff & Locked Commission</p>
+                        <template x-if="activeSale.marketing_commission_locked">
+                            <span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[9px] font-extrabold uppercase tracking-wider">🔒 Locked Upon Booking</span>
+                        </template>
+                    </div>
+                    <template x-if="(activeSale.sale_units && activeSale.sale_units.some(su => su.marketing_employee_id)) || activeSale.marketing_employee_id">
+                        <div class="space-y-3">
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left text-[11px] border-collapse">
+                                    <thead>
+                                        <tr class="border-b border-slate-200 text-[9px] font-bold text-slate-400 uppercase tracking-wider">
+                                            <th class="py-1.5 px-2">Unit</th>
+                                            <th class="py-1.5 px-2">Marketing Staff</th>
+                                            <th class="py-1.5 px-2">Rule</th>
+                                            <th class="py-1.5 px-2 text-right">Unit Sale Basis</th>
+                                            <th class="py-1.5 px-2 text-right">Locked Commission</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-100 font-semibold text-slate-700">
+                                        <template x-for="su in (activeSale.sale_units || [])" :key="'view_mkt_' + su.id">
+                                            <tr x-show="su.marketing_employee_id">
+                                                <td class="py-1.5 px-2 font-bold text-slate-800" x-text="su.unit ? su.unit.door_no : '—'"></td>
+                                                <td class="py-1.5 px-2" x-text="su.marketing_employee ? (su.marketing_employee.name + (su.marketing_employee.employee_id ? ' (' + su.marketing_employee.employee_id + ')' : '')) : '—'"></td>
+                                                <td class="py-1.5 px-2" x-text="su.marketing_commission_type === 'fixed' ? ('Fixed ₹' + Number(su.marketing_commission_rate || 0).toLocaleString()) : (Number(su.marketing_commission_rate || 0) + '% of Unit Sale')"></td>
+                                                <td class="py-1.5 px-2 text-right font-mono" x-text="'₹' + Number(su.base_amount || 0).toLocaleString()"></td>
+                                                <td class="py-1.5 px-2 text-right font-mono font-extrabold text-amber-800" x-text="'₹' + Number(su.marketing_commission_amount || 0).toLocaleString()"></td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                    <tfoot>
+                                        <tr class="border-t border-amber-200 bg-amber-50/60 font-extrabold text-slate-900">
+                                            <td colspan="4" class="py-2 px-2 text-right text-[10px] uppercase tracking-wider">Total Locked Marketing Commission</td>
+                                            <td class="py-2 px-2 text-right font-mono text-amber-900" x-text="'₹' + Number(activeSale.marketing_commission_amount || 0).toLocaleString()"></td>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+                        </div>
+                    </template>
+                    <div x-show="!(activeSale.sale_units && activeSale.sale_units.some(su => su.marketing_employee_id)) && !activeSale.marketing_employee_id" class="text-slate-400 italic text-[11px] py-1">
+                        No internal marketing staff assigned on this booking.
+                    </div>
+                </div>
                 {{-- Row 5: Logs & Remarks --}}
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {{-- Transition logs --}}
@@ -2921,6 +3167,7 @@ function salesApp() {
         selectedUnit: { add: null, edit: null },
         customerList: @js($customers->map(function($c) { return ['id' => $c->id, 'name' => $c->name, 'email' => $c->email, 'phone' => $c->phone]; })),
         brokerList: @js($brokers->map(function($b) { return ['id' => $b->id, 'name' => $b->name, 'default_commission_pct' => $b->default_commission_pct ?? null]; })),
+        marketingEmployeesList: @js($marketingEmployees ?? []),
         bankAccountsList: @js($bankAccounts->map(function($ba) { return ['id' => $ba->id, 'name' => $ba->bank_name]; })),
         quickCustomer: { name: '', email: '', phone: '' },
         quickCustomerErrors: {},
@@ -2936,6 +3183,7 @@ function salesApp() {
                 gst_amount: 0, base_amount: '', total_amount: '', final_discount: 0,
                 broker_involved: false, brokerage_amount: 0, brokerage_status: 'pending',
                 brokerage_type: 'percentage', brokerage_value: '',
+                marketing_commission_amount: 0,
                 initial_payment_amount: 0, initial_payment_percentage: '', payment_mode: 'Cash', reference_no: '', bank_id: '', initial_payment_date: new Date().toISOString().split('T')[0],
                 payment_plan: 'lump_sum', emi_type: 'equal', emi_installment_count: 12, emi_frequency: 'monthly', first_installment_date: (() => { const d = new Date(); const day = d.getDate(); d.setMonth(d.getMonth() + 1); if (d.getDate() !== day) d.setDate(0); return d.toISOString().split('T')[0]; })(), milestones: [], remaining_balance: 0,
                 notes: '',
@@ -2948,6 +3196,7 @@ function salesApp() {
                 payment_plan: 'lump_sum', emi_installment_count: 12, emi_frequency: 'monthly', first_installment_date: (() => { const d = new Date(); const day = d.getDate(); d.setMonth(d.getMonth() + 1); if (d.getDate() !== day) d.setDate(0); return d.toISOString().split('T')[0]; })(),
                 broker_involved: false, brokerage_amount: 0, brokerage_status: 'pending',
                 brokerage_type: 'percentage', brokerage_value: '', broker_id: '',
+                marketing_employee_id: '', marketing_commission_type: '', marketing_commission_rate: '', marketing_commission_amount: 0, marketing_commission_locked: false,
                 units: [],
                 extra_works: []
             }
@@ -4669,7 +4918,8 @@ function salesApp() {
             this.forms[mode].units.push({
                 id: null,
                 unit_id: '', wing: '', rate_per_sqft: '', sale_rate_per_sqft: '', sale_amount: '', gst_type: 'exclusive', gst_percentage: '',
-                gst_amount: 0, base_amount: 0, total_amount: 0
+                gst_amount: 0, base_amount: 0, total_amount: 0,
+                marketing_employee_id: '', marketing_commission_type: 'percentage', marketing_commission_rate: '', marketing_commission_amount: 0, marketing_is_override: false
             });
             this.recalculateAllTotals(mode);
         },
@@ -4774,6 +5024,7 @@ function salesApp() {
                     }
                     this.recalculateRowGst(index, mode);
                 }
+                this.applyUnitMarketingAssignment(index, mode);
             } else {
                 // Cleared selection — reset row fields
                 row.rate_per_sqft = '';
@@ -4783,8 +5034,90 @@ function salesApp() {
                 row.gst_amount    = 0;
                 row.base_amount   = 0;
                 row.total_amount  = 0;
+                row.marketing_employee_id = '';
+                row.marketing_commission_type = 'percentage';
+                row.marketing_commission_rate = '';
+                row.marketing_commission_amount = 0;
+                row.marketing_is_override = false;
                 this.recalculateAllTotals(mode);
             }
+        },
+        getMarketingStaffLabel(empId) {
+            if (!empId) return '— No Marketing Staff —';
+            const found = (this.marketingEmployeesList || []).find(e => String(e.id) === String(empId));
+            return found ? (found.name + (found.employee_id ? ' (' + found.employee_id + ')' : '')) : '— No Marketing Staff —';
+        },
+        getFilteredMarketingStaffList(search = '') {
+            const q = (search || '').toLowerCase().trim();
+            const list = this.marketingEmployeesList || [];
+            if (!q) return list;
+            return list.filter(e =>
+                (e.name || '').toLowerCase().includes(q) ||
+                (e.employee_id || '').toLowerCase().includes(q)
+            );
+        },
+        applyUnitMarketingAssignment(index, mode = 'add') {
+            const row = this.forms[mode]?.units?.[index];
+            if (!row) return;
+            const unit = (this.availableUnits[mode] || []).find(u => u.id == row.unit_id);
+            if (unit && unit.marketing_employee_id) {
+                row.marketing_employee_id = String(unit.marketing_employee_id);
+                row.marketing_commission_type = unit.marketing_commission_type || 'percentage';
+                row.marketing_commission_rate = unit.marketing_commission_rate !== null && unit.marketing_commission_rate !== undefined ? unit.marketing_commission_rate : 0;
+                row.marketing_is_override = false;
+            } else {
+                row.marketing_employee_id = '';
+                row.marketing_commission_type = 'percentage';
+                row.marketing_commission_rate = '';
+                row.marketing_is_override = false;
+            }
+            this.recalculateRowMarketingCommission(index, mode);
+            this.recalculateAllTotals(mode);
+        },
+        onRowMarketingEmployeeSelect(index, empId, mode = 'add') {
+            const row = this.forms[mode]?.units?.[index];
+            if (!row) return;
+            const nextId = empId ? String(empId) : '';
+            row.marketing_employee_id = nextId;
+            if (!nextId) {
+                row.marketing_commission_type = 'percentage';
+                row.marketing_commission_rate = '';
+                row.marketing_commission_amount = 0;
+                row.marketing_is_override = false;
+                this.recalculateAllTotals(mode);
+                return;
+            }
+            const unit = (this.availableUnits[mode] || []).find(u => u.id == row.unit_id);
+            if (unit && unit.marketing_employee_id && String(unit.marketing_employee_id) === nextId) {
+                row.marketing_commission_type = unit.marketing_commission_type || 'percentage';
+                row.marketing_commission_rate = unit.marketing_commission_rate !== null && unit.marketing_commission_rate !== undefined ? unit.marketing_commission_rate : 0;
+                row.marketing_is_override = false;
+            } else {
+                const emp = (this.marketingEmployeesList || []).find(e => String(e.id) === nextId);
+                row.marketing_commission_type = emp?.commission_type || 'percentage';
+                row.marketing_commission_rate = emp && emp.commission_rate !== null && emp.commission_rate !== undefined ? emp.commission_rate : 0;
+                row.marketing_is_override = true;
+            }
+            this.recalculateRowMarketingCommission(index, mode);
+            this.recalculateAllTotals(mode);
+        },
+        recalculateRowMarketingCommission(index, mode = 'add') {
+            const row = this.forms[mode]?.units?.[index];
+            if (!row) return 0;
+            if (mode === 'edit' && this.activeSale && this.activeSale.marketing_commission_locked) {
+                return parseFloat(row.marketing_commission_amount) || 0;
+            }
+            if (!row.marketing_employee_id) {
+                row.marketing_commission_amount = 0;
+                return 0;
+            }
+            const unitBase = parseFloat(row.base_amount || row.sale_amount) || 0;
+            const rate = parseFloat(row.marketing_commission_rate) || 0;
+            const type = row.marketing_commission_type || 'percentage';
+            row.marketing_commission_amount = type === 'fixed'
+                ? Math.round(rate * 100) / 100
+                : Math.round((unitBase * (rate / 100)) * 100) / 100;
+            return row.marketing_commission_amount;
         },
         onGetRowArea(index, mode = 'add') {
             const row = this.forms[mode].units[index];
@@ -4990,6 +5323,7 @@ function salesApp() {
             let totalGst = 0;
             let totalVal = 0;
 
+            let totalMarketingCommission = 0;
             if (this.forms[mode].units) {
                 this.forms[mode].units.forEach((row, index) => {
                     const base = parseFloat(row.base_amount || row.sale_amount) || 0;
@@ -5006,7 +5340,17 @@ function salesApp() {
                     totalBase += base;
                     totalGst += gst;
                     totalVal += total;
+                    if (mode === 'add' || !(this.activeSale && this.activeSale.marketing_commission_locked)) {
+                        totalMarketingCommission += this.recalculateRowMarketingCommission(index, mode);
+                    } else {
+                        totalMarketingCommission += (parseFloat(row.marketing_commission_amount) || 0);
+                    }
                 });
+            }
+            if (mode === 'edit' && this.activeSale && this.activeSale.marketing_commission_locked) {
+                this.forms[mode].marketing_commission_amount = parseFloat(this.activeSale.marketing_commission_amount) || Math.round(totalMarketingCommission * 100) / 100;
+            } else {
+                this.forms[mode].marketing_commission_amount = Math.round(totalMarketingCommission * 100) / 100;
             }
 
             let extraBase = 0;
@@ -5294,6 +5638,7 @@ function salesApp() {
                 gst_amount: 0, base_amount: '', total_amount: '', final_discount: 0,
                 broker_involved: false, brokerage_amount: 0, brokerage_status: 'pending',
                 brokerage_type: 'percentage', brokerage_value: '',
+                marketing_commission_amount: 0,
                 initial_payment_amount: 0, initial_payment_percentage: '', payment_mode: 'Cash', reference_no: '', bank_id: '', initial_payment_date: new Date().toISOString().split('T')[0],
                 payment_plan: 'lump_sum', emi_type: 'equal', emi_installment_count: 12, emi_frequency: 'monthly', first_installment_date: (() => { const d = new Date(); const day = d.getDate(); d.setMonth(d.getMonth() + 1); if (d.getDate() !== day) d.setDate(0); return d.toISOString().split('T')[0]; })(), milestones: [], remaining_balance: 0,
                 notes: '',
@@ -5448,6 +5793,11 @@ function salesApp() {
                     brokerage_value: this.activeSale.brokerage ? (this.activeSale.brokerage.commission_type === 'percentage' ? this.activeSale.brokerage.commission_percent : this.activeSale.brokerage.commission_amount) : '',
                     brokerage_amount: this.activeSale.brokerage ? this.activeSale.brokerage.commission_amount : 0,
                     brokerage_status: this.activeSale.brokerage ? this.activeSale.brokerage.status : 'pending',
+                    marketing_employee_id: this.activeSale.marketing_employee_id || '',
+                    marketing_commission_type: this.activeSale.marketing_commission_type || '',
+                    marketing_commission_rate: this.activeSale.marketing_commission_rate ?? '',
+                    marketing_commission_amount: this.activeSale.marketing_commission_amount || 0,
+                    marketing_commission_locked: !!this.activeSale.marketing_commission_locked,
                     initial_payment_amount: initialReceipt ? initialReceipt.amount : 0,
                     initial_payment_percentage: (initialReceipt && this.activeSale.total_amount > 0) ? Math.round((parseFloat(initialReceipt.amount) / parseFloat(this.activeSale.total_amount) * 100) * 100) / 100 : '',
                     payment_mode: initialReceipt ? initialReceipt.payment_mode : 'Cash',
@@ -5498,7 +5848,13 @@ function salesApp() {
                             broker_involved: parseFloat(su.brokerage_amount) > 0,
                             brokerage_type: su.brokerage_type || 'percentage',
                             brokerage_value: su.brokerage_value || '',
-                            brokerage_amount: su.brokerage_amount || 0
+                            brokerage_amount: su.brokerage_amount || 0,
+                            marketing_employee_id: su.marketing_employee_id || '',
+                            marketing_employee_name: su.marketing_employee ? su.marketing_employee.name : '',
+                            marketing_commission_type: su.marketing_commission_type || 'percentage',
+                            marketing_commission_rate: su.marketing_commission_rate ?? '',
+                            marketing_commission_amount: su.marketing_commission_amount || 0,
+                            marketing_commission_locked: !!su.marketing_commission_locked
                         };
                     });
                 } else if (this.activeSale.unit_id) {

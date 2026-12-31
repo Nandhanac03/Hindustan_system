@@ -3,14 +3,20 @@
     $employeesMapData = $employees->keyBy('id')->map(function ($e) {
         $compAllow = (float) $e->salaryComponents->where('type', 'allowance')->sum('calculated_amount');
         $compDed = (float) $e->salaryComponents->where('type', 'deduction')->sum('calculated_amount');
+        $isMarketing = (bool) ($e->employeeType && ($e->employeeType->is_commission_eligible || $e->employeeType->code === 'marketing'));
         return [
             'allowances' => $compAllow > 0 ? $compAllow : (float) ($e->allowances ?? 0),
             'deductions' => $compDed > 0 ? $compDed : (float) ($e->deductions ?? 0),
+            'is_marketing' => $isMarketing,
+            'commission_type' => $e->commission_type ?: 'percentage',
+            'commission_rate' => (float) ($e->commission_rate ?? 0),
         ];
     });
 
     $salaryDetailsMap = [];
+    $salaryRecordsById = [];
     foreach ($salaries as $s) {
+        $salaryRecordsById[$s->id] = $s->toArray();
         $emp = $s->employee;
         $allowComps = $emp ? $emp->salaryComponents->where('type', 'allowance')->values() : collect();
         $dedComps = $emp ? $emp->salaryComponents->where('type', 'deduction')->values() : collect();
@@ -32,6 +38,21 @@
         }
         if ((float) $s->overtime_pay > 0) {
             $earnings[] = ['name' => 'Overtime Pay', 'percent' => null, 'amount' => (float) $s->overtime_pay];
+        }
+        if ((float) ($s->sales_commission ?? 0) > 0) {
+            $commLabel = $s->commissions->map(function ($c) {
+                $door = $c->unit?->door_no ?: 'Unit';
+                $rule = $c->commission_type === 'fixed'
+                    ? ('Fixed ₹' . number_format((float) $c->commission_rate, 0))
+                    : (number_format((float) $c->commission_rate, 2) . '%');
+                $pct = number_format((float) $c->payout_percentage, 0) . '%';
+                return "{$door} @ {$rule} ({$pct})";
+            })->implode(', ');
+            $earnings[] = [
+                'name' => 'Sales Commission / Incentive' . ($commLabel !== '' ? ' (' . $commLabel . ')' : ''),
+                'percent' => null,
+                'amount' => (float) $s->sales_commission,
+            ];
         }
 
         $deductionsList = [];
@@ -70,6 +91,8 @@
             'net_salary' => (float) $s->net_salary,
             'earnings' => $earnings,
             'deductions' => $deductionsList,
+            'include_sales_commission' => (bool) ($s->include_sales_commission ?? false),
+            'sales_commission' => (float) ($s->sales_commission ?? 0),
         ];
     }
     $headsNameMap = $heads->pluck('name', 'id');
@@ -102,6 +125,7 @@
 <script>
     window.__salaryEmployeesMap = @json($employeesMapData);
     window.__salaryDetailsMap = @json($salaryDetailsMap);
+    window.__salaryRecordsById = @json($salaryRecordsById);
     window.__salaryHeadsMap = @json($headsNameMap);
     window.__salaryAddInit = @json($salaryAddInit);
     window.__salaryProjectsList = @json($projectsListData);
@@ -172,9 +196,12 @@
     },
     employeesMap: window.__salaryEmployeesMap || {},
     detailsMap: window.__salaryDetailsMap || {},
+    recordsById: window.__salaryRecordsById || {},
     headsMap: window.__salaryHeadsMap || {},
     addWarning: (window.__salaryAddInit || {}).warning || '',
     viewItem: { project_name: '', employee_name: '', employee_code: '', designation: '', head_name: '', status: '', total_earnings: 0, total_deductions: 0, net_salary: 0, earnings: [], deductions: [] },
+    addCommLoading: false,
+    addCommData: { employee: null, units: [], summary: { total_locked: 0, total_earned_eligible: 0, total_previously_paid: 0, total_available_balance: 0, eligible_units_count: 0, pending_realization_count: 0 }, month_salary_check: { exists: false, has_paid_salary: false, has_pending_salary: false, this_month_commission_paid: 0, configured_allowances: 0, configured_deductions: 0, already_allowances: 0, already_deductions: 0, already_net_salary: 0, balance_allowances: 0, balance_deductions: 0, balance_salary_net: 0, records: [] } },
     addForm: {
         project_id: (window.__salaryAddInit || {}).project_id || '{{ $defaultProjectId ?? '' }}',
         salary_head_id: (window.__salaryAddInit || {}).salary_head_id || '',
@@ -182,6 +209,7 @@
         employee_id: (window.__salaryAddInit || {}).employee_id || '',
         allowances: (window.__salaryAddInit || {}).allowances ?? 0,
         overtime_pay: (window.__salaryAddInit || {}).overtime_pay ?? 0,
+        include_sales_commission: false,
         deductions: (window.__salaryAddInit || {}).deductions ?? 0,
         status: (window.__salaryAddInit || {}).status || 'Pending'
     },
@@ -192,6 +220,9 @@
             this.addWarning = '';
         } else {
             this.addForm.payroll_month = '';
+        }
+        if (this.addForm.employee_id) {
+            this.fetchAddEligibleCommissions();
         }
     },
     get isPayMonthMissing() {
@@ -220,12 +251,68 @@
             this.addForm.allowances = 0;
             this.addForm.deductions = 0;
         }
+        this.addForm.include_sales_commission = false;
+        this.fetchAddEligibleCommissions();
+    },
+    restoreBaseSalaryForAdd() {
+        const emp = this.employeesMap[this.addForm.employee_id];
+        if (emp) {
+            this.addForm.allowances = emp.allowances;
+            this.addForm.deductions = emp.deductions;
+        }
+    },
+    fetchAddEligibleCommissions() {
+        if (!this.addForm.employee_id) {
+            this.addCommData = { employee: null, units: [], summary: { total_locked: 0, total_earned_eligible: 0, total_previously_paid: 0, total_available_balance: 0, eligible_units_count: 0, pending_realization_count: 0 }, month_salary_check: { exists: false, has_paid_salary: false, has_pending_salary: false, this_month_commission_paid: 0, configured_allowances: 0, configured_deductions: 0, already_allowances: 0, already_deductions: 0, already_net_salary: 0, balance_allowances: 0, balance_deductions: 0, balance_salary_net: 0, records: [] } };
+            return;
+        }
+        this.addCommLoading = true;
+        const params = new URLSearchParams({
+            employee_id: this.addForm.employee_id,
+            salary_head_id: this.addForm.salary_head_id || '',
+            payroll_month: this.addForm.payroll_month || ''
+        });
+        fetch(`{{ route('payroll.salary.eligible-commissions') }}?${params.toString()}`, {
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+        })
+        .then(r => r.json())
+        .then(data => {
+            this.addCommData = data || this.addCommData;
+            if (data?.month_salary_check?.exists) {
+                this.addForm.allowances = Number(data.month_salary_check.balance_allowances ?? 0);
+                this.addForm.deductions = Number(data.month_salary_check.balance_deductions ?? 0);
+            }
+        })
+        .catch(err => console.error('Commission fetch error:', err))
+        .finally(() => { this.addCommLoading = false; });
+    },
+    calcUnitPayout(u) {
+        if (!u || !u.eligible_to_pay || !u.selected) return 0;
+        const avail = parseFloat(u.available_balance_amount || 0);
+        const pct = Math.min(100, Math.max(0, parseFloat(u.payout_percentage || 0)));
+        return Math.min(avail, Math.round((avail * (pct / 100)) * 100) / 100);
+    },
+    calcUnitBalanceAfter(u) {
+        const avail = parseFloat(u?.available_balance_amount || 0);
+        return Math.max(0, Math.round((avail - this.calcUnitPayout(u)) * 100) / 100);
+    },
+    get addCommissionTotal() {
+        if (!this.addForm.include_sales_commission) return 0;
+        return (this.addCommData.units || []).reduce((sum, u) => sum + this.calcUnitPayout(u), 0);
+    },
+    get addCommissionBalanceAfterTotal() {
+        if (!this.addForm.include_sales_commission) {
+            return Number(this.addCommData?.summary?.total_available_balance || 0);
+        }
+        return (this.addCommData.units || []).reduce((sum, u) => sum + (u.eligible_to_pay ? this.calcUnitBalanceAfter(u) : 0), 0);
     },
     get addNetPreview() {
-        const gross = parseFloat(this.addForm.allowances || 0) + parseFloat(this.addForm.overtime_pay || 0);
+        const gross = parseFloat(this.addForm.allowances || 0) + parseFloat(this.addForm.overtime_pay || 0) + parseFloat(this.addCommissionTotal || 0);
         return Math.max(0, gross - parseFloat(this.addForm.deductions || 0)).toFixed(2);
     },
-    editItem: { id: null, project_id: '{{ $defaultProjectId ?? '' }}', employee_name: '', working_days: 26, present_days: 26, leave_days: 0, overtime_hours: 0, basic_salary: 0, hra: 0, allowances: 0, overtime_pay: 0, deductions: 0, payment_date: '', payment_mode: 'Bank Transfer', status: 'Pending', remarks: '' },
+    editCommLoading: false,
+    editCommData: { employee: null, units: [], summary: { total_locked: 0, total_earned_eligible: 0, total_previously_paid: 0, total_available_balance: 0, eligible_units_count: 0, pending_realization_count: 0 }, month_salary_check: { exists: false, has_paid_salary: false, has_pending_salary: false, this_month_commission_paid: 0, records: [] } },
+    editItem: { id: null, project_id: '{{ $defaultProjectId ?? '' }}', employee_id: null, salary_head_id: null, payroll_month: '', employee_name: '', working_days: 26, present_days: 26, leave_days: 0, overtime_hours: 0, basic_salary: 0, hra: 0, allowances: 0, overtime_pay: 0, include_sales_commission: false, sales_commission: 0, deductions: 0, payment_date: '', payment_mode: 'Bank Transfer', status: 'Pending', remarks: '' },
     payItem: { id: null, employee_name: '', employee_code: '', head_name: '', net_salary: 0, lop_amount: 0, company_bank_account_id: '{{ $bankAccounts->first()?->id ?? '' }}', payment_date: '{{ now()->toDateString() }}', payment_mode: 'Bank Transfer', payment_reference: '', remarks: '' },
     initView(id) {
         if (this.detailsMap[id]) {
@@ -256,6 +343,9 @@
         this.editItem = {
             id: item.id,
             project_id: item.project_id ? String(item.project_id) : '{{ $defaultProjectId ?? '' }}',
+            employee_id: item.employee_id || null,
+            salary_head_id: item.salary_head_id || null,
+            payroll_month: item.payroll_month || '',
             employee_name: item.employee ? item.employee.name : '',
             working_days: item.working_days || 26,
             present_days: item.present_days || 26,
@@ -265,6 +355,8 @@
             hra: item.hra || 0,
             allowances: item.allowances || 0,
             overtime_pay: item.overtime_pay || 0,
+            include_sales_commission: Boolean(item.include_sales_commission || Number(item.sales_commission || 0) > 0),
+            sales_commission: Number(item.sales_commission || 0),
             deductions: item.deductions || 0,
             payment_date: item.payment_date ? String(item.payment_date).substring(0, 10) : '',
             payment_mode: item.payment_mode || 'Bank Transfer',
@@ -272,6 +364,33 @@
             remarks: item.remarks || ''
         };
         this.openEdit = true;
+        this.fetchEditEligibleCommissions();
+    },
+    fetchEditEligibleCommissions() {
+        if (!this.editItem.employee_id) return;
+        this.editCommLoading = true;
+        const params = new URLSearchParams({
+            employee_id: this.editItem.employee_id,
+            salary_head_id: this.editItem.salary_head_id || '',
+            payroll_month: this.editItem.payroll_month || '',
+            exclude_salary_id: this.editItem.id || ''
+        });
+        fetch(`{{ route('payroll.salary.eligible-commissions') }}?${params.toString()}`, {
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+        })
+        .then(r => r.json())
+        .then(data => { this.editCommData = data || this.editCommData; })
+        .catch(err => console.error('Edit commission fetch error:', err))
+        .finally(() => { this.editCommLoading = false; });
+    },
+    get editCommissionTotal() {
+        if (this.editItem.status === 'Paid') return Number(this.editItem.sales_commission || 0);
+        if (!this.editItem.include_sales_commission) return 0;
+        return (this.editCommData.units || []).reduce((sum, u) => sum + this.calcUnitPayout(u), 0);
+    },
+    get editNetPreview() {
+        const gross = parseFloat(this.editItem.basic_salary || 0) + parseFloat(this.editItem.hra || 0) + parseFloat(this.editItem.allowances || 0) + parseFloat(this.editItem.overtime_pay || 0) + parseFloat(this.editCommissionTotal || 0);
+        return Math.max(0, gross - parseFloat(this.editItem.deductions || 0)).toFixed(2);
     },
     openDeleteConfirm(actionUrl, name) {
         this.deleteAction = actionUrl;
@@ -640,7 +759,12 @@
                                 <div class="font-bold text-slate-900">{{ $empName }}</div>
                                 <div class="text-[10px] font-mono text-slate-400">{{ $empCode }} &bull; {{ $s->employee?->designation ?: 'Staff' }}</div>
                             </td>
-                            <td class="px-4 py-3 text-right font-mono font-bold text-emerald-700">₹{{ number_format((float)$s->gross_salary, 2) }}</td>
+                            <td class="px-4 py-3 text-right font-mono font-bold text-emerald-700">
+                                <div>₹{{ number_format((float)$s->gross_salary, 2) }}</div>
+                                @if((float)($s->sales_commission ?? 0) > 0)
+                                    <div class="text-[9px] font-bold text-amber-700 mt-0.5">+ Comm: ₹{{ number_format((float)$s->sales_commission, 2) }}</div>
+                                @endif
+                            </td>
                             <td class="px-4 py-3 text-right font-mono font-bold text-rose-600">-₹{{ number_format((float)$s->deductions, 2) }}</td>
                             <td class="px-4 py-3 text-right font-mono font-extrabold text-slate-900">₹{{ number_format((float)$s->net_salary, 2) }}</td>
                             <td class="px-4 py-3 text-center">
@@ -784,12 +908,12 @@
 
     {{-- Add Salary Modal --}}
     <div x-show="openAdd" x-cloak style="display: none;" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
-        <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden border-0 ring-0 outline-none" @click.outside="openAdd = false">
+        <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden border-0 ring-0 outline-none" @click.outside="openAdd = false">
             <div class="bg-[#2a2415] p-5 text-white flex items-center justify-between border-b border-[#a38c29]/30">
                 <h3 class="font-black text-sm uppercase tracking-wider text-white">Add Employee Salary</h3>
                 <button type="button" @click="openAdd = false" class="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center font-bold text-xs transition cursor-pointer">✕</button>
             </div>
-            <form action="{{ route('payroll.salary.store') }}" method="POST" @submit="handleAddSubmit($event)" class="p-6 space-y-4 text-xs font-sans">
+            <form action="{{ route('payroll.salary.store') }}" method="POST" @submit="handleAddSubmit($event)" class="p-6 space-y-4 text-xs font-sans max-h-[85vh] overflow-y-auto">
                 @csrf
                 <input type="hidden" name="basic_salary" value="0">
                 <div x-show="addWarning || isPayMonthMissing" x-cloak class="p-3 bg-amber-50 border border-amber-300 text-amber-800 rounded-xl text-xs font-semibold flex items-start gap-2">
@@ -823,7 +947,7 @@
                     </div>
                     <div>
                         <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">Payroll Month *</label>
-                        <input type="text" name="payroll_month" x-ref="payrollMonthInput" x-model="addForm.payroll_month" @input="if (addForm.payroll_month.trim()) addWarning = ''" placeholder="e.g. November 2026" class="w-full px-3 py-2 text-xs rounded-xl border bg-slate-50 font-semibold text-slate-900" :class="(addWarning || isPayMonthMissing) ? 'border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-300' : 'border-slate-200'">
+                        <input type="text" name="payroll_month" x-ref="payrollMonthInput" x-model="addForm.payroll_month" @input.debounce.300ms="if (addForm.payroll_month.trim()) addWarning = ''; fetchAddEligibleCommissions();" placeholder="e.g. November 2026" class="w-full px-3 py-2 text-xs rounded-xl border bg-slate-50 font-semibold text-slate-900" :class="(addWarning || isPayMonthMissing) ? 'border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-300' : 'border-slate-200'">
                     </div>
                     <div class="sm:col-span-2">
                         <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">Employee *</label>
@@ -834,6 +958,126 @@
                             @endforeach
                         </select>
                     </div>
+
+                    {{-- Monthly Salary & Commission Balance Check Banner --}}
+                    <template x-if="addForm.employee_id && addCommData.month_salary_check && addCommData.month_salary_check.exists">
+                        <div class="sm:col-span-2 p-3.5 rounded-xl border border-blue-200 bg-blue-50/70 text-blue-900 space-y-2.5">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="text-[10px] font-black uppercase tracking-wider text-blue-800">Monthly Salary &amp; Commission Check</span>
+                                <span class="text-[10px] font-mono font-bold text-blue-700" x-text="'Commission Already Paid This Month: ' + formatMoney(addCommData.month_salary_check.this_month_commission_paid || 0)"></span>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] bg-white/80 rounded-lg border border-blue-100 p-2.5">
+                                <div>
+                                    <span class="block text-[9px] font-bold uppercase text-slate-400">Monthly Salary</span>
+                                    <span class="font-mono font-extrabold text-slate-800" x-text="formatMoney(addCommData.month_salary_check.configured_allowances || 0)"></span>
+                                </div>
+                                <div>
+                                    <span class="block text-[9px] font-bold uppercase text-slate-400">Already Entered This Month</span>
+                                    <span class="font-mono font-extrabold text-rose-600" x-text="'- ' + formatMoney(addCommData.month_salary_check.already_allowances || 0)"></span>
+                                </div>
+                                <div>
+                                    <span class="block text-[9px] font-bold uppercase text-slate-400">Balance Salary Payable</span>
+                                    <span class="font-mono font-black text-emerald-700" x-text="formatMoney(addCommData.month_salary_check.balance_salary_net || 0)"></span>
+                                </div>
+                            </div>
+                            <div class="text-[10px] font-semibold text-blue-800">
+                                Already recorded salary/commission for this month has been deducted so Net Salary shows only the remaining balance.
+                            </div>
+                        </div>
+                    </template>
+
+                    {{-- Sales Commission / Incentive Checkbox & Eligible Units Breakdown --}}
+                    <div x-show="addForm.employee_id" class="sm:col-span-2 rounded-xl border border-amber-200 bg-amber-50/40 p-3.5 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                                <input type="checkbox" name="include_sales_commission" value="1" x-model="addForm.include_sales_commission"
+                                       class="w-4 h-4 rounded border-amber-400 text-[#a38c29] focus:ring-[#a38c29]/30 cursor-pointer">
+                                <span class="text-xs font-extrabold text-slate-900 uppercase tracking-wider">Include Sales Commission / Incentive</span>
+                            </label>
+                            <div class="flex items-center gap-2">
+                                <span x-show="addCommLoading" class="text-[10px] text-amber-700 font-bold">Checking units...</span>
+                                <span class="px-2 py-0.5 rounded-md bg-white border border-amber-200 font-mono text-[11px] font-extrabold text-amber-800"
+                                      x-text="'Eligible Bal: ' + formatMoney(addCommData.summary?.total_available_balance || 0)"></span>
+                            </div>
+                        </div>
+
+                        <div x-show="addForm.include_sales_commission" x-transition class="space-y-2.5">
+                            <template x-if="(addCommData.units || []).length === 0">
+                                <p class="text-[11px] text-slate-500 italic bg-white p-2.5 rounded-lg border border-slate-200">
+                                    No Sold units are assigned to this employee yet.
+                                </p>
+                            </template>
+
+                            <template x-if="(addCommData.units || []).length > 0">
+                                <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+                                    <table class="w-full text-[11px] text-left border-collapse">
+                                        <thead class="bg-slate-100 text-[9px] font-extrabold uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                                            <tr>
+                                                <th class="py-2 px-2 w-7 text-center">Use</th>
+                                                <th class="py-2 px-2">Sold Unit / Customer</th>
+                                                <th class="py-2 px-2">Payment &amp; Cheque Status</th>
+                                                <th class="py-2 px-2 text-right">Eligible &amp; Balance</th>
+                                                <th class="py-2 px-2 text-center w-24">Payout %</th>
+                                                <th class="py-2 px-2 text-right">Pay Now</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody class="divide-y divide-slate-100">
+                                            <template x-for="(u, uIdx) in addCommData.units" :key="'add_cu_' + u.sale_unit_id">
+                                                <tr :class="u.eligible_to_pay ? 'bg-white' : 'bg-slate-50/70 opacity-75'">
+                                                    <td class="py-2 px-2 text-center align-top">
+                                                        <input type="hidden" :name="`commission_units[${uIdx}][sale_unit_id]`" :value="u.sale_unit_id">
+                                                        <input type="hidden" :name="`commission_units[${uIdx}][selected]`" :value="(u.eligible_to_pay && u.selected) ? '1' : '0'">
+                                                        <input type="hidden" :name="`commission_units[${uIdx}][payout_percentage]`" :value="u.payout_percentage">
+                                                        <input type="checkbox" x-model="u.selected" :disabled="!u.eligible_to_pay"
+                                                               class="rounded border-slate-300 text-[#a38c29] focus:ring-[#a38c29]/30 cursor-pointer disabled:cursor-not-allowed">
+                                                    </td>
+                                                    <td class="py-2 px-2 align-top">
+                                                        <div class="font-extrabold text-slate-900" x-text="u.door_no + ' (' + u.project_name + ')'"></div>
+                                                        <div class="text-[10px] text-slate-500" x-text="u.customer_name + ' • ' + u.sale_number"></div>
+                                                        <div class="text-[10px] font-mono text-slate-500" x-text="'Rule: ' + (u.commission_type === 'fixed' ? ('Fixed ' + formatMoney(u.commission_rate)) : (Number(u.commission_rate).toFixed(2) + '%'))"></div>
+                                                    </td>
+                                                    <td class="py-2 px-2 align-top space-y-1">
+                                                        <div class="font-mono font-bold text-emerald-700" x-text="'Realized: ' + formatMoney(u.unit_realized_amount)"></div>
+                                                        <template x-if="u.pending_cheque_amount > 0">
+                                                            <div class="text-[9px] font-bold text-amber-700" x-text="'Pending Cheque: ' + formatMoney(u.pending_cheque_amount)"></div>
+                                                        </template>
+                                                        <template x-if="u.bounced_cheque_amount > 0">
+                                                            <div class="text-[9px] font-bold text-rose-600" x-text="'Bounced: ' + formatMoney(u.bounced_cheque_amount)"></div>
+                                                        </template>
+                                                        <span class="inline-block px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase border"
+                                                              :class="u.eligibility_status === 'Eligible for Payout' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : (u.eligibility_status.startsWith('Paid') ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-amber-50 text-amber-700 border-amber-200')"
+                                                              x-text="u.eligibility_status"></span>
+                                                    </td>
+                                                    <td class="py-2 px-2 text-right font-mono align-top">
+                                                        <div class="text-[10px] text-slate-500" x-text="'Earned: ' + formatMoney(u.earned_eligible_amount)"></div>
+                                                        <div class="text-[10px] text-slate-500" x-text="'Paid: ' + formatMoney(u.previously_paid_amount)"></div>
+                                                        <div class="font-extrabold text-slate-900" x-text="'Bal: ' + formatMoney(u.available_balance_amount)"></div>
+                                                    </td>
+                                                    <td class="py-2 px-2 text-center align-top">
+                                                        <input type="number" step="0.01" min="0" max="100" x-model="u.payout_percentage"
+                                                               :disabled="!u.eligible_to_pay || !u.selected"
+                                                               class="w-16 px-1.5 py-1 text-center font-mono font-bold border border-slate-200 rounded-lg text-[11px] bg-slate-50 disabled:opacity-50">
+                                                    </td>
+                                                    <td class="py-2 px-2 text-right font-mono align-top">
+                                                        <div class="font-extrabold text-emerald-700" x-text="formatMoney(calcUnitPayout(u))"></div>
+                                                        <div class="text-[9px] text-slate-400" x-text="'Bal After: ' + formatMoney(calcUnitBalanceAfter(u))"></div>
+                                                    </td>
+                                                </tr>
+                                            </template>
+                                        </tbody>
+                                        <tfoot class="bg-amber-50/70 border-t border-amber-200 font-extrabold text-[11px]">
+                                            <tr>
+                                                <td colspan="4" class="py-2 px-2 text-right uppercase text-[10px] text-slate-700">Sales Commission / Incentive (This Payslip)</td>
+                                                <td class="py-2 px-2 text-center font-mono text-slate-500 text-[10px]" x-text="'Bal: ' + formatMoney(addCommissionBalanceAfterTotal)"></td>
+                                                <td class="py-2 px-2 text-right font-mono text-emerald-800" x-text="formatMoney(addCommissionTotal)"></td>
+                                            </tr>
+                                        </tfoot>
+                                    </table>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+
                     <div>
                         <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">Allowances / Earnings (₹)</label>
                         <input type="number" step="0.01" min="0" name="allowances" x-model="addForm.allowances" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 font-bold font-mono text-slate-900">
@@ -855,9 +1099,10 @@
                         </select>
                     </div>
                 </div>
-                <div class="flex items-center justify-between gap-2 pt-3 border-t border-slate-100">
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
                     <div class="text-xs font-bold text-slate-600">
                         Net Salary Preview: <span class="font-mono font-extrabold text-emerald-700">₹<span x-text="addNetPreview"></span></span>
+                        <span x-show="addCommissionTotal > 0" class="text-[10px] text-amber-700 ml-1 font-mono" x-text="'(Incl. ' + formatMoney(addCommissionTotal) + ' Comm.)'"></span>
                     </div>
                     <div class="flex gap-2">
                         <button type="button" @click="openAdd = false" class="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold uppercase cursor-pointer">Cancel</button>
@@ -870,12 +1115,12 @@
 
     {{-- Edit Salary Modal --}}
     <div x-show="openEdit" x-cloak style="display: none;" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
-        <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden border-0 ring-0 outline-none" @click.outside="openEdit = false">
+        <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden border-0 ring-0 outline-none" @click.outside="openEdit = false">
             <div class="bg-[#2a2415] p-5 text-white flex items-center justify-between border-b border-[#a38c29]/30">
                 <h3 class="font-black text-sm uppercase tracking-wider text-white">Edit Salary — <span x-text="editItem.employee_name"></span></h3>
                 <button type="button" @click="openEdit = false" class="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center font-bold text-xs transition cursor-pointer">✕</button>
             </div>
-            <form :action="'{{ url('/payroll/salary') }}/' + editItem.id + '/update'" method="POST" class="p-6 space-y-4 text-xs font-sans">
+            <form :action="'{{ url('/payroll/salary') }}/' + editItem.id + '/update'" method="POST" class="p-6 space-y-4 text-xs font-sans max-h-[85vh] overflow-y-auto">
                 @csrf
                 <input type="hidden" name="basic_salary" :value="editItem.basic_salary">
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -888,6 +1133,79 @@
                             @endforeach
                         </select>
                     </div>
+
+                    {{-- Sales Commission / Incentive in Edit Modal --}}
+                    <div class="sm:col-span-2 rounded-xl border border-amber-200 bg-amber-50/40 p-3.5 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <label class="inline-flex items-center gap-2 select-none" :class="editItem.status === 'Paid' ? 'opacity-75 cursor-not-allowed' : 'cursor-pointer'">
+                                <input type="checkbox" name="include_sales_commission" value="1" x-model="editItem.include_sales_commission"
+                                       :disabled="editItem.status === 'Paid'"
+                                       class="w-4 h-4 rounded border-amber-400 text-[#a38c29] focus:ring-[#a38c29]/30">
+                                <span class="text-xs font-extrabold text-slate-900 uppercase tracking-wider">Include Sales Commission / Incentive</span>
+                            </label>
+                            <span class="px-2 py-0.5 rounded-md bg-white border border-amber-200 font-mono text-[11px] font-extrabold text-amber-800"
+                                  x-text="editItem.status === 'Paid' ? ('Paid: ' + formatMoney(editItem.sales_commission)) : ('Eligible Bal: ' + formatMoney(editCommData.summary?.total_available_balance || 0))"></span>
+                        </div>
+
+                        <div x-show="editItem.include_sales_commission && editItem.status !== 'Paid'" x-transition class="space-y-2.5">
+                            <template x-if="(editCommData.units || []).length === 0">
+                                <p class="text-[11px] text-slate-500 italic bg-white p-2.5 rounded-lg border border-slate-200">No Sold units assigned to this employee.</p>
+                            </template>
+                            <template x-if="(editCommData.units || []).length > 0">
+                                <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+                                    <table class="w-full text-[11px] text-left border-collapse">
+                                        <thead class="bg-slate-100 text-[9px] font-extrabold uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                                            <tr>
+                                                <th class="py-2 px-2 w-7 text-center">Use</th>
+                                                <th class="py-2 px-2">Sold Unit / Customer</th>
+                                                <th class="py-2 px-2">Payment &amp; Cheque Status</th>
+                                                <th class="py-2 px-2 text-right">Eligible &amp; Balance</th>
+                                                <th class="py-2 px-2 text-center w-24">Payout %</th>
+                                                <th class="py-2 px-2 text-right">Pay Now</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody class="divide-y divide-slate-100">
+                                            <template x-for="(u, uIdx) in editCommData.units" :key="'edit_cu_' + u.sale_unit_id">
+                                                <tr :class="u.eligible_to_pay ? 'bg-white' : 'bg-slate-50/70 opacity-75'">
+                                                    <td class="py-2 px-2 text-center align-top">
+                                                        <input type="hidden" :name="`commission_units[${uIdx}][sale_unit_id]`" :value="u.sale_unit_id">
+                                                        <input type="hidden" :name="`commission_units[${uIdx}][selected]`" :value="(u.eligible_to_pay && u.selected) ? '1' : '0'">
+                                                        <input type="hidden" :name="`commission_units[${uIdx}][payout_percentage]`" :value="u.payout_percentage">
+                                                        <input type="checkbox" x-model="u.selected" :disabled="!u.eligible_to_pay"
+                                                               class="rounded border-slate-300 text-[#a38c29] focus:ring-[#a38c29]/30 cursor-pointer disabled:cursor-not-allowed">
+                                                    </td>
+                                                    <td class="py-2 px-2 align-top">
+                                                        <div class="font-extrabold text-slate-900" x-text="u.door_no + ' (' + u.project_name + ')'"></div>
+                                                        <div class="text-[10px] text-slate-500" x-text="u.customer_name + ' • ' + u.sale_number"></div>
+                                                    </td>
+                                                    <td class="py-2 px-2 align-top space-y-1">
+                                                        <div class="font-mono font-bold text-emerald-700" x-text="'Realized: ' + formatMoney(u.unit_realized_amount)"></div>
+                                                        <span class="inline-block px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase border"
+                                                              :class="u.eligibility_status === 'Eligible for Payout' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : (u.eligibility_status.startsWith('Paid') ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-amber-50 text-amber-700 border-amber-200')"
+                                                              x-text="u.eligibility_status"></span>
+                                                    </td>
+                                                    <td class="py-2 px-2 text-right font-mono align-top">
+                                                        <div class="text-[10px] text-slate-500" x-text="'Earned: ' + formatMoney(u.earned_eligible_amount)"></div>
+                                                        <div class="font-extrabold text-slate-900" x-text="'Bal: ' + formatMoney(u.available_balance_amount)"></div>
+                                                    </td>
+                                                    <td class="py-2 px-2 text-center align-top">
+                                                        <input type="number" step="0.01" min="0" max="100" x-model="u.payout_percentage"
+                                                               :disabled="!u.eligible_to_pay || !u.selected"
+                                                               class="w-16 px-1.5 py-1 text-center font-mono font-bold border border-slate-200 rounded-lg text-[11px] bg-slate-50 disabled:opacity-50">
+                                                    </td>
+                                                    <td class="py-2 px-2 text-right font-mono align-top">
+                                                        <div class="font-extrabold text-emerald-700" x-text="formatMoney(calcUnitPayout(u))"></div>
+                                                        <div class="text-[9px] text-slate-400" x-text="'Bal After: ' + formatMoney(calcUnitBalanceAfter(u))"></div>
+                                                    </td>
+                                                </tr>
+                                            </template>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+
                     <div>
                         <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">Allowances / Earnings (₹)</label>
                         <input type="number" step="0.01" min="0" name="allowances" x-model="editItem.allowances" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 font-bold font-mono text-slate-900">
@@ -909,9 +1227,14 @@
                         </select>
                     </div>
                 </div>
-                <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
-                    <button type="button" @click="openEdit = false" class="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold uppercase cursor-pointer">Cancel</button>
-                    <button type="submit" class="px-5 py-2 rounded-xl bg-[#a38c29] hover:bg-[#8a7522] text-white text-xs font-bold uppercase cursor-pointer">Update Salary</button>
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
+                    <div class="text-xs font-bold text-slate-600">
+                        Net Salary Preview: <span class="font-mono font-extrabold text-emerald-700">₹<span x-text="editNetPreview"></span></span>
+                    </div>
+                    <div class="flex gap-2">
+                        <button type="button" @click="openEdit = false" class="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold uppercase cursor-pointer">Cancel</button>
+                        <button type="submit" class="px-5 py-2 rounded-xl bg-[#a38c29] hover:bg-[#8a7522] text-white text-xs font-bold uppercase cursor-pointer">Update Salary</button>
+                    </div>
                 </div>
             </form>
         </div>

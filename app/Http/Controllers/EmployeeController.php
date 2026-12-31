@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Models\Employee;
+use App\Models\EmployeeType;
 use App\Models\EmployeeAsset;
 use App\Models\EmployeeAttendance;
 use App\Models\EmployeeDocument;
@@ -49,9 +50,45 @@ class EmployeeController extends Controller
         return (int) (System::where('is_active', true)->value('id') ?? 1);
     }
 
+    private function resolveCommissionData(Request $request, ?int $employeeTypeId): array
+    {
+        if (!$employeeTypeId) {
+            return [
+                'employee_type_id' => null,
+                'commission_type' => 'percentage',
+                'commission_rate' => null,
+            ];
+        }
+
+        $empType = EmployeeType::find($employeeTypeId);
+        if (!$empType || !$empType->is_commission_eligible) {
+            return [
+                'employee_type_id' => $empType?->id,
+                'commission_type' => 'percentage',
+                'commission_rate' => null,
+            ];
+        }
+
+        $commissionType = $request->input('commission_type');
+        if (!in_array($commissionType, ['percentage', 'fixed'], true)) {
+            $commissionType = 'percentage';
+        }
+
+        $commissionRate = $request->filled('commission_rate')
+            ? round((float) $request->input('commission_rate'), 2)
+            : null;
+
+        return [
+            'employee_type_id' => $empType->id,
+            'commission_type' => $commissionType,
+            'commission_rate' => $commissionRate,
+        ];
+    }
+
     public function index(Request $request): View
     {
-        $allEmployees = $this->scopedQuery()->with(['system', 'salaryComponents'])->orderBy('id', 'desc')->get();
+        $allEmployees = $this->scopedQuery()->with(['system', 'salaryComponents', 'employeeType'])->orderBy('id', 'desc')->get();
+        $employeeTypes = EmployeeType::where('status', 'active')->orderBy('id')->get();
 
         $totalCount = $allEmployees->count();
         $activeCount = $allEmployees->where('status', 'active')->count();
@@ -94,6 +131,7 @@ class EmployeeController extends Controller
             'nextEmpId' => $nextEmpId,
             'existingDesignations' => $existingDesignations,
             'existingDepartments' => $existingDepartments,
+            'employeeTypes' => $employeeTypes,
         ]);
     }
 
@@ -102,6 +140,7 @@ class EmployeeController extends Controller
         $employee = $this->scopedQuery()
             ->with([
                 'system',
+                'employeeType',
                 'user.roles',
                 'experiences',
                 'attendances',
@@ -147,8 +186,11 @@ class EmployeeController extends Controller
             ->orderByDesc('id')
             ->get();
 
+        $employeeTypes = EmployeeType::where('status', 'active')->orderBy('id')->get();
+
         return view('employees.show', [
             'employee' => $employee,
+            'employeeTypes' => $employeeTypes,
             'prevEmployee' => $prevEmployee,
             'nextEmployee' => $nextEmployee,
             'erpUsers' => $erpUsers,
@@ -175,6 +217,9 @@ class EmployeeController extends Controller
             'nationality' => 'nullable|string|max:100',
             'blood_group' => 'nullable|string|max:20',
             'designation' => 'required|string|max:191',
+            'employee_type_id' => 'nullable|integer|exists:employee_types,id',
+            'commission_type' => 'nullable|in:percentage,fixed',
+            'commission_rate' => 'nullable|numeric|min:0',
             'department' => 'nullable|string|max:191',
             'branch' => 'nullable|string|max:150',
             'reports_to' => 'nullable|string|max:150',
@@ -233,6 +278,17 @@ class EmployeeController extends Controller
         }
 
         $primaryEmail = $request->input('work_email') ?: $request->input('email');
+        $commissionPayload = $this->resolveCommissionData(
+            $request,
+            $request->filled('employee_type_id') ? (int) $request->input('employee_type_id') : null
+        );
+        if (
+            $commissionPayload['commission_rate'] !== null
+            && $commissionPayload['commission_type'] === 'percentage'
+            && $commissionPayload['commission_rate'] > 100
+        ) {
+            return back()->withErrors(['commission_rate' => 'Percentage commission rate cannot exceed 100%.'])->withInput();
+        }
 
         $employee = Employee::create([
             'system_id' => $systemId,
@@ -245,6 +301,9 @@ class EmployeeController extends Controller
             'nationality' => $request->nationality,
             'blood_group' => $request->blood_group,
             'designation' => $request->designation,
+            'employee_type_id' => $commissionPayload['employee_type_id'],
+            'commission_type' => $commissionPayload['commission_type'],
+            'commission_rate' => $commissionPayload['commission_rate'],
             'department' => $request->department,
             'branch' => $request->input('branch') ?: 'Head Office',
             'reports_to' => $request->reports_to,
@@ -345,6 +404,9 @@ class EmployeeController extends Controller
         if ($section === 'employment') {
             $request->validate([
                 'designation' => 'required|string|max:191',
+                'employee_type_id' => 'nullable|integer|exists:employee_types,id',
+                'commission_type' => 'nullable|in:percentage,fixed',
+                'commission_rate' => 'nullable|numeric|min:0',
                 'department' => 'nullable|string|max:191',
                 'branch' => 'nullable|string|max:150',
                 'reports_to' => 'nullable|string|max:150',
@@ -358,7 +420,7 @@ class EmployeeController extends Controller
                 'status' => 'required|in:active,inactive,on_leave,terminated',
             ]);
 
-            $employee->update($request->only([
+            $payload = $request->only([
                 'designation',
                 'department',
                 'branch',
@@ -371,7 +433,22 @@ class EmployeeController extends Controller
                 'notice_period',
                 'work_location',
                 'status',
-            ]));
+            ]);
+
+            if ($request->has('employee_type_id')) {
+                $empTypeId = $request->filled('employee_type_id') ? (int) $request->input('employee_type_id') : null;
+                $commissionPayload = $this->resolveCommissionData($request, $empTypeId);
+                if (
+                    $commissionPayload['commission_rate'] !== null
+                    && $commissionPayload['commission_type'] === 'percentage'
+                    && $commissionPayload['commission_rate'] > 100
+                ) {
+                    return back()->withErrors(['commission_rate' => 'Percentage commission rate cannot exceed 100%.'])->withInput();
+                }
+                $payload = array_merge($payload, $commissionPayload);
+            }
+
+            $employee->update($payload);
 
             return redirect()->route('employees.show', ['employee' => $employee->id, 'tab' => $tab ?: 'employment'])
                 ->with('status', 'Employment details updated successfully.');
@@ -418,6 +495,9 @@ class EmployeeController extends Controller
             'nationality' => 'nullable|string|max:100',
             'blood_group' => 'nullable|string|max:20',
             'designation' => 'required|string|max:191',
+            'employee_type_id' => 'nullable|integer|exists:employee_types,id',
+            'commission_type' => 'nullable|in:percentage,fixed',
+            'commission_rate' => 'nullable|numeric|min:0',
             'department' => 'nullable|string|max:191',
             'branch' => 'nullable|string|max:150',
             'reports_to' => 'nullable|string|max:150',
@@ -478,6 +558,15 @@ class EmployeeController extends Controller
         }
 
         $primaryEmail = $request->input('work_email') ?: ($request->input('email') ?: $employee->email);
+        $empTypeId = $request->filled('employee_type_id') ? (int) $request->input('employee_type_id') : null;
+        $commissionPayload = $this->resolveCommissionData($request, $empTypeId);
+        if (
+            $commissionPayload['commission_rate'] !== null
+            && $commissionPayload['commission_type'] === 'percentage'
+            && $commissionPayload['commission_rate'] > 100
+        ) {
+            return back()->withErrors(['commission_rate' => 'Percentage commission rate cannot exceed 100%.'])->withInput();
+        }
 
         $employee->update([
             'name' => $fullName,
@@ -488,6 +577,9 @@ class EmployeeController extends Controller
             'nationality' => $request->nationality,
             'blood_group' => $request->blood_group,
             'designation' => $request->designation,
+            'employee_type_id' => $commissionPayload['employee_type_id'],
+            'commission_type' => $commissionPayload['commission_type'],
+            'commission_rate' => $commissionPayload['commission_rate'],
             'department' => $request->department,
             'branch' => $request->input('branch') ?: $employee->branch,
             'reports_to' => $request->reports_to,

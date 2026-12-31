@@ -13,6 +13,7 @@ class JournalVoucher extends Model
     protected $fillable = [
         'voucher_no',
         'voucher_type_id',
+        'project_id',
         'voucher_date',
         'reference_id',
         'reference_no',
@@ -32,6 +33,11 @@ class JournalVoucher extends Model
     public function voucherType(): BelongsTo
     {
         return $this->belongsTo(VoucherType::class, 'voucher_type_id');
+    }
+
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(Project::class, 'project_id');
     }
 
     public function entries(): HasMany

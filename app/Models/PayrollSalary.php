@@ -6,6 +6,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class PayrollSalary extends Model
 {
@@ -23,6 +24,8 @@ class PayrollSalary extends Model
         'hra',
         'allowances',
         'overtime_pay',
+        'include_sales_commission',
+        'sales_commission',
         'gross_salary',
         'deductions',
         'lop_amount',
@@ -45,6 +48,8 @@ class PayrollSalary extends Model
         'hra' => 'decimal:2',
         'allowances' => 'decimal:2',
         'overtime_pay' => 'decimal:2',
+        'include_sales_commission' => 'boolean',
+        'sales_commission' => 'decimal:2',
         'gross_salary' => 'decimal:2',
         'deductions' => 'decimal:2',
         'lop_amount' => 'decimal:2',
@@ -75,5 +80,10 @@ class PayrollSalary extends Model
     public function journalVoucher(): BelongsTo
     {
         return $this->belongsTo(JournalVoucher::class, 'journal_voucher_id');
+    }
+
+    public function commissions(): HasMany
+    {
+        return $this->hasMany(PayrollSalaryCommission::class, 'payroll_salary_id');
     }
 }

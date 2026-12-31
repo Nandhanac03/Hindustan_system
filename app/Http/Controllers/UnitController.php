@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Models\Employee;
 use App\Models\Floor;
 use App\Models\Project;
 use App\Models\Receipt;
@@ -63,9 +64,10 @@ class UnitController extends Controller
             $matrixColumns = [];
             $salesList = collect();
             $customers = \App\Models\Customer::orderBy('name')->get();
+            $marketingEmployees = $this->getMarketingEmployees();
             $initialRealizedCollections = null;
 
-            return view('units.index', compact('project', 'floors', 'unitTypes', 'projects', 'defaultProjectId', 'isAllProjects', 'floorMatrix', 'parkingRows', 'matrixColumns', 'salesList', 'customers', 'initialRealizedCollections'));
+            return view('units.index', compact('project', 'floors', 'unitTypes', 'projects', 'defaultProjectId', 'isAllProjects', 'floorMatrix', 'parkingRows', 'matrixColumns', 'salesList', 'customers', 'marketingEmployees', 'initialRealizedCollections'));
         }
 
         $floors = Floor::with('project')
@@ -119,6 +121,15 @@ class UnitController extends Controller
 
             if ($request->filled('unit_type_id')) {
                 $query->where("{$table}.unit_type_id", $request->unit_type_id);
+            }
+
+            if ($request->filled('marketing_employee_id')) {
+                $empId = (int) $request->marketing_employee_id;
+                $query->whereIn("{$table}.id", function ($sub) use ($empId) {
+                    $sub->select('unit_id')
+                        ->from('marketing_unit_assignments')
+                        ->where('employee_id', $empId);
+                });
             }
 
             $query->orderBy('floors.floor_number', 'asc');
@@ -178,11 +189,12 @@ class UnitController extends Controller
 
         $selectedCustomerId = $request->input('customer_id');
         $selectedCustomerIds = is_array($selectedCustomerId) ? $selectedCustomerId : ($selectedCustomerId ? [$selectedCustomerId] : []);
+        $selectedMarketingEmployeeId = $request->filled('marketing_employee_id') ? (int) $request->input('marketing_employee_id') : null;
 
         $matrixFloors = \App\Models\Floor::with('project')
             ->when(!$isAllProjects && $project, fn($q) => $q->where('project_id', $project->id))
             ->orderBy('floor_number', 'desc')
-            ->with(['units' => function($q) use ($selectedCustomerIds) {
+            ->with(['units' => function($q) use ($selectedCustomerIds, $selectedMarketingEmployeeId) {
                 $q->with(['booking', 'unitType', 'sale.customer', 'sale.receipts', 'saleUnits.sale.customer', 'saleUnits.sale.receipts'])
                   ->orderBy('door_no');
                 if (!empty($selectedCustomerIds)) {
@@ -194,6 +206,13 @@ class UnitController extends Controller
                             $sq->whereIn('customer_id', $selectedCustomerIds)
                                ->where('status', 'active');
                         });
+                    });
+                }
+                if ($selectedMarketingEmployeeId !== null) {
+                    $q->whereIn('id', function ($sub) use ($selectedMarketingEmployeeId) {
+                        $sub->select('unit_id')
+                            ->from('marketing_unit_assignments')
+                            ->where('employee_id', $selectedMarketingEmployeeId);
                     });
                 }
             }])
@@ -272,10 +291,11 @@ class UnitController extends Controller
         ->get();
 
         $customers = \App\Models\Customer::orderBy('name')->get();
+        $marketingEmployees = $this->getMarketingEmployees();
         $scopeProjectId = (!$isAllProjects && $project) ? (int) $project->id : null;
         $initialRealizedCollections = $this->resolveRealizedCollections($request, $scopeProjectId, $selectedCustomerIds);
 
-        return view('units.index', compact('project', 'floors', 'unitTypes', 'projects', 'defaultProjectId', 'isAllProjects', 'floorMatrix', 'parkingRows', 'matrixColumns', 'salesList', 'customers', 'initialRealizedCollections'));
+        return view('units.index', compact('project', 'floors', 'unitTypes', 'projects', 'defaultProjectId', 'isAllProjects', 'floorMatrix', 'parkingRows', 'matrixColumns', 'salesList', 'customers', 'marketingEmployees', 'initialRealizedCollections'));
     }
 
     /**
@@ -330,6 +350,14 @@ class UnitController extends Controller
                 if ($st !== 'recently_added') {
                     $query->where("{$table}.status", $st);
                 }
+            }
+            if (!empty($filters['marketing_employee_id']) || $request->filled('marketing_employee_id')) {
+                $empId = (int) ($filters['marketing_employee_id'] ?? $request->input('marketing_employee_id'));
+                $query->whereIn("{$table}.id", function ($sub) use ($empId) {
+                    $sub->select('unit_id')
+                        ->from('marketing_unit_assignments')
+                        ->where('employee_id', $empId);
+                });
             }
 
             $units = $query->orderBy('floors.floor_number', 'asc')->orderBy("{$table}.door_no")->get();
@@ -444,6 +472,7 @@ class UnitController extends Controller
         $hasUnitFilters = $request->filled('search')
             || $request->filled('floor_id')
             || $request->filled('unit_type_id')
+            || $request->filled('marketing_employee_id')
             || ($request->filled('status') && $request->status !== 'recently_added');
 
         if ($hasUnitFilters) {
@@ -479,6 +508,35 @@ class UnitController extends Controller
         $refunds = RealizedCollectionService::refunds($saleIds)['total'];
 
         return max(0.0, $gross - $refunds);
+    }
+
+    /**
+     * Fetch active marketing employees (for the Unit Master Marketing Employee filter).
+     */
+    private function getMarketingEmployees()
+    {
+        $user = Auth::user();
+
+        return Employee::query()
+            ->select(['id', 'employee_id', 'name', 'designation', 'employee_type_id'])
+            ->where('status', 'active')
+            ->whereHas('employeeType', function ($q) {
+                $q->where('is_commission_eligible', true)
+                  ->orWhere('code', 'marketing');
+            })
+            ->when($user && !$user->hasMultiSystemAccess() && $user->system_id, function ($q) use ($user) {
+                $q->where('system_id', $user->system_id);
+            })
+            ->orderBy('name')
+            ->get()
+            ->map(function (Employee $emp) {
+                return [
+                    'id'          => $emp->id,
+                    'employee_id' => $emp->employee_id,
+                    'name'        => $emp->name,
+                    'designation' => $emp->designation,
+                ];
+            });
     }
 
     public function store(Request $request): JsonResponse

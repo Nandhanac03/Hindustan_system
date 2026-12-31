@@ -786,7 +786,7 @@
         --}}
 
         <!-- 👥 Human Capital -->
-        @if(auth()->user()->canAccessAnySubModule(['employees.manage', 'payroll.financial_period', 'payroll.leave_quota', 'payroll.salary_head', 'payroll.salary', 'payroll.salary_report', 'payroll.components']))
+        @if(auth()->user()->canAccessAnySubModule(['employees.manage', 'employees.unit_assignments', 'payroll.financial_period', 'payroll.leave_quota', 'payroll.salary_head', 'payroll.salary', 'payroll.salary_report', 'payroll.components']))
         <p class="px-2 pt-3 pb-0.5 text-[9.5px] font-bold text-white/60 uppercase tracking-wider">Human Capital</p>
         @if(auth()->user()->canViewModule('employees.manage'))
         <a href="{{ route('employees.index') }}" class="flex items-center gap-2 px-2 py-2 text-xs font-semibold rounded-lg transition-all duration-200 {{ Request::routeIs('employees.*') ? 'bg-[#a38c29] text-white shadow-md font-bold' : 'text-white/90 hover:text-primary-300 hover:bg-slate-800/30' }}">
@@ -794,6 +794,22 @@
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/>
             </svg>
             <span>Employees</span>
+        </a>
+        @endif
+        @if(auth()->user()->canViewModule('employees.unit_assignments'))
+        <a href="{{ route('marketing-unit-assignments.index') }}" class="flex items-center gap-2 px-2 py-2 text-xs font-semibold rounded-lg transition-all duration-200 {{ Request::routeIs('marketing-unit-assignments.*') ? 'bg-[#a38c29] text-white shadow-md font-bold' : 'text-white/90 hover:text-primary-300 hover:bg-slate-800/30' }}">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+            </svg>
+            <span>Unit Assignment</span>
+        </a>
+        @endif
+        @if(auth()->user()->canViewModule('employees.unit_assignments') || auth()->user()->canViewModule('payroll.salary_report'))
+        <a href="{{ route('staff-commission-report.index') }}" class="flex items-center gap-2 px-2 py-2 text-xs font-semibold rounded-lg transition-all duration-200 {{ Request::routeIs('staff-commission-report.*') ? 'bg-[#a38c29] text-white shadow-md font-bold' : 'text-white/90 hover:text-primary-300 hover:bg-slate-800/30' }}">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+            </svg>
+            <span>Staff Commission Report</span>
         </a>
         @endif
 

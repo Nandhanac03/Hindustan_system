@@ -26,6 +26,12 @@ class SaleUnit extends Model
         'brokerage_type',
         'brokerage_value',
         'brokerage_amount',
+        'marketing_employee_id',
+        'marketing_commission_type',
+        'marketing_commission_rate',
+        'marketing_commission_amount',
+        'marketing_commission_locked',
+        'marketing_commission_locked_at',
     ];
 
     protected $casts = [
@@ -37,6 +43,10 @@ class SaleUnit extends Model
         'line_total'       => 'decimal:2',
         'brokerage_value'  => 'decimal:2',
         'brokerage_amount' => 'decimal:2',
+        'marketing_commission_rate'      => 'decimal:2',
+        'marketing_commission_amount'    => 'decimal:2',
+        'marketing_commission_locked'    => 'boolean',
+        'marketing_commission_locked_at' => 'datetime',
     ];
 
     public function sale(): BelongsTo
@@ -47,5 +57,10 @@ class SaleUnit extends Model
     public function unit(): BelongsTo
     {
         return $this->belongsTo(Unit::class, 'unit_id');
+    }
+
+    public function marketingEmployee(): BelongsTo
+    {
+        return $this->belongsTo(Employee::class, 'marketing_employee_id');
     }
 }

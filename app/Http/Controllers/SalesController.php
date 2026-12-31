@@ -6,6 +6,8 @@ use App\Models\SaleStatusLog;
 use App\Models\Receipt;
 use App\Models\Brokerage;
 use App\Models\Broker;
+use App\Models\Employee;
+use App\Models\MarketingUnitAssignment;
 use App\Models\Project;
 use App\Models\Unit;
 use App\Models\Customer;
@@ -102,8 +104,10 @@ class SalesController extends Controller
             'unit.floor', 
             'project', 
             'broker', 
+            'marketingEmployee:id,employee_id,name,designation',
             'saleUnits.unit.unitType', 
             'saleUnits.unit.floor',
+            'saleUnits.marketingEmployee:id,employee_id,name,designation',
             'extraWorks',
             'receipts',
             'customerInstallments'
@@ -142,6 +146,7 @@ class SalesController extends Controller
             'companyBankAccounts' => CompanyBankAccount::where('status', 'active')->orderBy('bank_name')->get(),
             'unitTypes' => UnitType::where('is_active', true)->orderBy('name')->get(),
             'paymentModes' => PaymentMode::where('status', 'active')->orderBy('name')->get(),
+            'marketingEmployees' => $this->getMarketingEmployees(),
         ]);
     }
     private function buildSalesQuery(Request $request)
@@ -152,10 +157,12 @@ class SalesController extends Controller
             'unit.floor',
             'customer',
             'broker',
+            'marketingEmployee:id,employee_id,name,designation',
             'receipts',
             'customerInstallments',
             'saleUnits.unit.floor',
             'saleUnits.unit.unitType',
+            'saleUnits.marketingEmployee:id,employee_id,name,designation',
             'extraWorks',
             'statusLogs',
         ]);
@@ -307,8 +314,10 @@ class SalesController extends Controller
             'unit.floor', 
             'project', 
             'broker', 
+            'marketingEmployee:id,employee_id,name,designation',
             'saleUnits.unit.unitType', 
             'saleUnits.unit.floor',
+            'saleUnits.marketingEmployee:id,employee_id,name,designation',
             'extraWorks',
             'receipts',
             'customerInstallments'
@@ -347,7 +356,7 @@ class SalesController extends Controller
     }
     public function availableUnits(int $projectId): JsonResponse
     {
-        $units = Unit::where('project_id', $projectId)
+        $unitModels = Unit::where('project_id', $projectId)
             ->where('status', 'available')
             ->where('is_active', true)
             ->with(['floor', 'unitType'])
@@ -356,19 +365,33 @@ class SalesController extends Controller
                 fn($a, $b) => ($a->floor?->floor_number ?? 0) <=> ($b->floor?->floor_number ?? 0),
                 fn($a, $b) => strnatcmp($a->door_no ?? '', $b->door_no ?? ''),
             ])
-            ->map(function ($unit) {
+            ->values();
+
+        $assignmentsByUnit = MarketingUnitAssignment::with('employee:id,employee_id,name,designation,commission_type,commission_rate')
+            ->whereIn('unit_id', $unitModels->pluck('id'))
+            ->get()
+            ->keyBy('unit_id');
+
+        $units = $unitModels
+            ->map(function ($unit) use ($assignmentsByUnit) {
+                $assignment = $assignmentsByUnit->get($unit->id);
                 return [
-                    'id'                     => $unit->id,
-                    'door_no'                => $unit->door_no,
-                    'floor_name'             => $unit->floor?->name ?? '',
-                    'floor_number'           => (int)($unit->floor?->floor_number ?? 0),
-                    'built_up_area'          => $unit->built_up_area,
-                    'expected_rate_per_sqft' => $unit->expected_rate_per_sqft,
-                    'expected_sale_amount'   => $unit->expected_sale_amount,
-                    'unit_type_id'           => $unit->unit_type_id,
-                    'unit_type_name'         => $unit->unitType?->name ?? '',
-                    'unit_type_category'     => $unit->unitType?->category ?? '',
-                    'gst_behavior'           => $unit->gst_behavior ?? 'none',
+                    'id'                        => $unit->id,
+                    'door_no'                   => $unit->door_no,
+                    'floor_name'                => $unit->floor?->name ?? '',
+                    'floor_number'              => (int)($unit->floor?->floor_number ?? 0),
+                    'built_up_area'             => $unit->built_up_area,
+                    'expected_rate_per_sqft'    => $unit->expected_rate_per_sqft,
+                    'expected_sale_amount'      => $unit->expected_sale_amount,
+                    'unit_type_id'              => $unit->unit_type_id,
+                    'unit_type_name'            => $unit->unitType?->name ?? '',
+                    'unit_type_category'        => $unit->unitType?->category ?? '',
+                    'gst_behavior'              => $unit->gst_behavior ?? 'none',
+                    'marketing_employee_id'     => $assignment?->employee_id,
+                    'marketing_employee_name'   => $assignment?->employee?->name,
+                    'marketing_employee_code'   => $assignment?->employee?->employee_id,
+                    'marketing_commission_type' => $assignment?->commission_type,
+                    'marketing_commission_rate' => $assignment ? (float) $assignment->commission_rate : null,
                 ];
             })
             ->values();
@@ -410,6 +433,9 @@ class SalesController extends Controller
             'units.*.sale_amount'    => ['required', 'numeric', 'min:0'],
             'units.*.gst_percentage' => ['nullable', 'numeric', 'min:0'],
             'units.*.gst_amount'     => ['nullable', 'numeric', 'min:0'],
+            'units.*.marketing_employee_id'     => ['nullable', 'integer', 'exists:employees,id'],
+            'units.*.marketing_commission_type' => ['nullable', Rule::in(['percentage', 'fixed'])],
+            'units.*.marketing_commission_rate' => ['nullable', 'numeric', 'min:0'],
             'broker_involved'        => ['nullable', 'boolean'],
             'broker_id'              => ['nullable', 'required_if:broker_involved,true', 'exists:brokers,id'],
             'brokerage_type'         => ['nullable', Rule::in(['percentage', 'fixed'])],
@@ -504,6 +530,12 @@ class SalesController extends Controller
                 $baseAmount = $amount;
                 $lineTotal = round($amount + $gstAmount, 2);
                 $gstType = ($gstAmount > 0 || $gstPct > 0) ? 'exclusive' : 'none';
+                $unitAssignment = MarketingUnitAssignment::where('unit_id', $item['unit_id'])->first();
+                $mktEmpId = array_key_exists('marketing_employee_id', $item)
+                    ? (!empty($item['marketing_employee_id']) ? (int) $item['marketing_employee_id'] : null)
+                    : ($unitAssignment ? (int) $unitAssignment->employee_id : null);
+                $mktCommission = $this->resolveUnitMarketingCommission($mktEmpId, $unitAssignment, $item, $baseAmount);
+
                 $processedUnits[] = [
                     'unit_id' => $item['unit_id'],
                     'wing' => $item['wing'] ?? null,
@@ -518,6 +550,12 @@ class SalesController extends Controller
                     'brokerage_type' => null,
                     'brokerage_value' => null,
                     'brokerage_amount' => 0.0,
+                    'marketing_employee_id' => $mktCommission['employee_id'],
+                    'marketing_commission_type' => $mktCommission['commission_type'],
+                    'marketing_commission_rate' => $mktCommission['commission_rate'],
+                    'marketing_commission_amount' => $mktCommission['commission_amount'],
+                    'marketing_commission_locked' => true,
+                    'marketing_commission_locked_at' => now(),
                 ];
                 $totalSaleAmount += $amount;
                 $totalGstAmount += $gstAmount;
@@ -528,6 +566,17 @@ class SalesController extends Controller
             $finalContractAmount = max(0, round($totalContractAmount - $finalDiscount, 2));
             $brokerInvolved = (bool)($validated['broker_involved'] ?? false);
             $initialPayment = (float)($validated['initial_payment_amount'] ?? 0);
+            $bookingLockedAt = now();
+            $assignedMktRows = collect($processedUnits)->filter(fn ($pu) => !empty($pu['marketing_employee_id']));
+            $distinctMktEmpIds = $assignedMktRows->pluck('marketing_employee_id')->unique()->values();
+            $totalMarketingCommission = round((float) $assignedMktRows->sum('marketing_commission_amount'), 2);
+            $saleMktEmpId = $distinctMktEmpIds->count() === 1 ? (int) $distinctMktEmpIds->first() : ($distinctMktEmpIds->first() ? (int) $distinctMktEmpIds->first() : null);
+            $saleMktType = ($distinctMktEmpIds->count() === 1 && $assignedMktRows->pluck('marketing_commission_type')->unique()->count() === 1)
+                ? $assignedMktRows->first()['marketing_commission_type']
+                : null;
+            $saleMktRate = ($distinctMktEmpIds->count() === 1 && $assignedMktRows->pluck('marketing_commission_rate')->unique()->count() === 1)
+                ? $assignedMktRows->first()['marketing_commission_rate']
+                : null;
             // Populating first unit's info in main table to prevent backward compatibility issues
             $firstLine = $processedUnits[0];
             $sale = Sale::create([
@@ -536,6 +585,12 @@ class SalesController extends Controller
                 'unit_id'                => $firstLine['unit_id'], // fallback
                 'customer_id'            => $validated['customer_id'],
                 'broker_id'              => $brokerInvolved ? ($validated['broker_id'] ?? null) : null,
+                'marketing_employee_id'          => $saleMktEmpId,
+                'marketing_commission_type'      => $saleMktType,
+                'marketing_commission_rate'      => $saleMktRate,
+                'marketing_commission_amount'    => $totalMarketingCommission,
+                'marketing_commission_locked'    => true,
+                'marketing_commission_locked_at' => $bookingLockedAt,
                 'rate_per_sqft'          => $firstLine['rate_per_sqft'],
                 'sale_amount'            => $totalSaleAmount,
                 'gst_applicable'         => $totalGstAmount > 0,
@@ -767,12 +822,12 @@ class SalesController extends Controller
             }
             $this->syncDefaultEmiSchedule($sale);
             \App\Models\CustomerInstallment::allocatePaymentStatusForSale($sale->id);
-            return response()->json(['sale' => $sale->load(['receipts', 'brokerage'])], 201);
+            return response()->json(['sale' => $sale->load(['receipts', 'brokerage', 'marketingEmployee:id,employee_id,name,designation', 'saleUnits.marketingEmployee:id,employee_id,name,designation'])], 201);
         });
     }
     public function show(int $id): JsonResponse
     {
-        $sale = Sale::with(['project', 'unit.floor', 'unit.unitType', 'customer', 'broker', 'statusLogs', 'receipts', 'customerInstallments', 'brokerage', 'saleUnits.unit.floor', 'saleUnits.unit.unitType', 'extraWorks'])->findOrFail($id);
+        $sale = Sale::with(['project', 'unit.floor', 'unit.unitType', 'customer', 'broker', 'marketingEmployee:id,employee_id,name,designation', 'statusLogs', 'receipts', 'customerInstallments', 'brokerage', 'saleUnits.unit.floor', 'saleUnits.unit.unitType', 'saleUnits.marketingEmployee:id,employee_id,name,designation', 'extraWorks'])->findOrFail($id);
         $sale->status_logs = $sale->statusLogs;
         $sale->setAttribute('edit_restriction', $this->getFinancialEditRestriction($sale));
         return response()->json(['sale' => $sale]);
@@ -809,7 +864,7 @@ class SalesController extends Controller
                 'notes'             => $metaValidated['notes'] ?? null,
             ]);
 
-            $freshSale = $sale->fresh(['project', 'unit.floor', 'unit.unitType', 'customer', 'broker', 'receipts', 'customerInstallments', 'brokerage', 'saleUnits.unit.floor', 'saleUnits.unit.unitType', 'extraWorks']);
+            $freshSale = $sale->fresh(['project', 'unit.floor', 'unit.unitType', 'customer', 'broker', 'marketingEmployee:id,employee_id,name,designation', 'receipts', 'customerInstallments', 'brokerage', 'saleUnits.unit.floor', 'saleUnits.unit.unitType', 'saleUnits.marketingEmployee:id,employee_id,name,designation', 'extraWorks']);
             $freshSale->setAttribute('edit_restriction', $this->getFinancialEditRestriction($freshSale));
 
             return response()->json(['sale' => $freshSale], 200);
@@ -836,6 +891,9 @@ class SalesController extends Controller
             'units.*.sale_amount'    => ['required', 'numeric', 'min:0'],
             'units.*.gst_percentage' => ['nullable', 'numeric', 'min:0'],
             'units.*.gst_amount'     => ['nullable', 'numeric', 'min:0'],
+            'units.*.marketing_employee_id'     => ['nullable', 'integer', 'exists:employees,id'],
+            'units.*.marketing_commission_type' => ['nullable', Rule::in(['percentage', 'fixed'])],
+            'units.*.marketing_commission_rate' => ['nullable', 'numeric', 'min:0'],
             'broker_involved'        => ['nullable', 'boolean'],
             'broker_id'              => ['nullable', 'required_if:broker_involved,true', 'exists:brokers,id'],
             'brokerage_type'         => ['nullable', Rule::in(['percentage', 'fixed'])],
@@ -1078,7 +1136,7 @@ class SalesController extends Controller
             // Sync/regenerate EMI schedules if plan is EMI
             $this->syncDefaultEmiSchedule($sale);
             \App\Models\CustomerInstallment::allocatePaymentStatusForSale($sale->id);
-            return response()->json(['sale' => $sale->load(['receipts', 'brokerage'])], 200);
+            return response()->json(['sale' => $sale->load(['receipts', 'brokerage', 'marketingEmployee:id,employee_id,name,designation', 'saleUnits.marketingEmployee:id,employee_id,name,designation'])], 200);
         });
     }
     public function addReceipt(Request $request, int $id): JsonResponse
@@ -2225,5 +2283,95 @@ class SalesController extends Controller
         }
 
         return false;
+    }
+
+    /**
+     * Fetch active internal marketing staff with their default commission rules.
+     */
+    private function getMarketingEmployees()
+    {
+        $user = auth()->user();
+
+        return Employee::with('employeeType:id,code,name,is_commission_eligible')
+            ->where('status', 'active')
+            ->whereHas('employeeType', function ($q) {
+                $q->where('is_commission_eligible', true)
+                  ->orWhere('code', 'marketing');
+            })
+            ->when($user && !$user->hasMultiSystemAccess() && $user->system_id, function ($q) use ($user) {
+                $q->where('system_id', $user->system_id);
+            })
+            ->orderBy('name')
+            ->get(['id', 'employee_id', 'name', 'designation', 'employee_type_id', 'commission_type', 'commission_rate'])
+            ->map(function (Employee $emp) {
+                return [
+                    'id'              => (int) $emp->id,
+                    'employee_id'     => $emp->employee_id,
+                    'name'            => $emp->name,
+                    'designation'     => $emp->designation ?: 'Marketing',
+                    'commission_type' => in_array($emp->commission_type, ['percentage', 'fixed'], true) ? $emp->commission_type : 'percentage',
+                    'commission_rate' => $emp->commission_rate !== null ? (float) $emp->commission_rate : 0.0,
+                ];
+            })
+            ->values();
+    }
+
+    /**
+     * Calculate internal marketing staff commission for a single booked unit strictly from that unit's sale amount.
+     * Completely independent of external agent/brokerage.
+     */
+    private function resolveUnitMarketingCommission(?int $empId, ?MarketingUnitAssignment $unitAssignment, array $item, float $unitBaseAmount): array
+    {
+        if (!$empId) {
+            return [
+                'employee_id'       => null,
+                'commission_type'   => null,
+                'commission_rate'   => null,
+                'commission_amount' => 0.0,
+            ];
+        }
+
+        $emp = Employee::find($empId);
+        if (!$emp) {
+            return [
+                'employee_id'       => null,
+                'commission_type'   => null,
+                'commission_rate'   => null,
+                'commission_amount' => 0.0,
+            ];
+        }
+
+        if ($unitAssignment && (int) $unitAssignment->employee_id === $empId) {
+            $type = in_array($unitAssignment->commission_type, ['percentage', 'fixed'], true)
+                ? $unitAssignment->commission_type
+                : 'percentage';
+            $rate = round((float) $unitAssignment->commission_rate, 2);
+        } else {
+            $submittedType = $item['marketing_commission_type'] ?? null;
+            $type = in_array($submittedType, ['percentage', 'fixed'], true)
+                ? $submittedType
+                : (in_array($emp->commission_type, ['percentage', 'fixed'], true) ? $emp->commission_type : 'percentage');
+
+            if (array_key_exists('marketing_commission_rate', $item) && $item['marketing_commission_rate'] !== null && $item['marketing_commission_rate'] !== '') {
+                $rate = round((float) $item['marketing_commission_rate'], 2);
+            } else {
+                $rate = round((float) ($emp->commission_rate ?? 0), 2);
+            }
+        }
+
+        if ($type === 'percentage') {
+            $rate = min(100.0, max(0.0, $rate));
+            $amount = round($unitBaseAmount * ($rate / 100), 2);
+        } else {
+            $rate = max(0.0, $rate);
+            $amount = round($rate, 2);
+        }
+
+        return [
+            'employee_id'       => $emp->id,
+            'commission_type'   => $type,
+            'commission_rate'   => $rate,
+            'commission_amount' => $amount,
+        ];
     }
 }

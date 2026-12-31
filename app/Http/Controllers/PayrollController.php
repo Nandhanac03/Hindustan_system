@@ -14,11 +14,14 @@ use App\Models\JournalVoucher;
 use App\Models\PayrollFinancialPeriod;
 use App\Models\PayrollLeaveQuota;
 use App\Models\PayrollSalary;
+use App\Models\PayrollSalaryCommission;
 use App\Models\PayrollSalaryHead;
 use App\Models\Project;
 use App\Models\SalaryComponent;
 use App\Models\System;
 use App\Models\VoucherType;
+use App\Services\SalesCommissionService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -448,12 +451,12 @@ class PayrollController extends Controller
             ->orderByDesc('id')
             ->get();
 
-        $employees = $this->scopeBySystem(Employee::with('salaryComponents'))
+        $employees = $this->scopeBySystem(Employee::with(['salaryComponents', 'employeeType:id,code,name,is_commission_eligible']))
             ->where('status', 'active')
             ->orderBy('name')
             ->get();
 
-        $query = $this->scopeBySystem(PayrollSalary::with(['employee.salaryComponents', 'salaryHead', 'companyBankAccount', 'project']));
+        $query = $this->scopeBySystem(PayrollSalary::with(['employee.salaryComponents', 'employee.employeeType:id,code,name,is_commission_eligible', 'salaryHead', 'companyBankAccount', 'project', 'commissions.unit:id,door_no', 'commissions.sale:id,sale_number']));
         if ($projectFilter !== 'all' && is_numeric($projectFilter)) {
             $query->where('project_id', (int) $projectFilter);
         }
@@ -492,6 +495,40 @@ class PayrollController extends Controller
         ));
     }
 
+    public function eligibleCommissions(Request $request): JsonResponse
+    {
+        $employeeId = (int) $request->query('employee_id', 0);
+        if ($employeeId <= 0) {
+            return response()->json([
+                'employee' => null,
+                'units' => [],
+                'summary' => [
+                    'total_locked' => 0.0,
+                    'total_earned_eligible' => 0.0,
+                    'total_previously_paid' => 0.0,
+                    'total_available_balance' => 0.0,
+                    'eligible_units_count' => 0,
+                    'pending_realization_count' => 0,
+                ],
+                'month_salary_check' => [
+                    'exists' => false,
+                    'has_paid_salary' => false,
+                    'has_pending_salary' => false,
+                    'this_month_commission_paid' => 0.0,
+                    'records' => [],
+                ],
+            ]);
+        }
+
+        $salaryHeadId = $request->filled('salary_head_id') ? (int) $request->query('salary_head_id') : null;
+        $payrollMonth = $request->filled('payroll_month') ? (string) $request->query('payroll_month') : null;
+        $excludeSalaryId = $request->filled('exclude_salary_id') ? (int) $request->query('exclude_salary_id') : null;
+
+        return response()->json(
+            SalesCommissionService::forEmployee($employeeId, $salaryHeadId, $payrollMonth, $excludeSalaryId)
+        );
+    }
+
     public function storeSalary(Request $request): RedirectResponse
     {
         $systemId = $this->resolveSystemId();
@@ -508,6 +545,11 @@ class PayrollController extends Controller
             'hra' => 'nullable|numeric|min:0',
             'allowances' => 'nullable|numeric|min:0',
             'overtime_pay' => 'nullable|numeric|min:0',
+            'include_sales_commission' => 'nullable|boolean',
+            'commission_units' => 'nullable|array',
+            'commission_units.*.sale_unit_id' => 'required_with:commission_units|integer',
+            'commission_units.*.selected' => 'nullable|boolean',
+            'commission_units.*.payout_percentage' => 'nullable|numeric|min:0|max:100',
             'deductions' => 'nullable|numeric|min:0',
             'payment_date' => 'nullable|date',
             'payment_mode' => 'nullable|string|max:50',
@@ -520,8 +562,7 @@ class PayrollController extends Controller
         $allow = (float) ($data['allowances'] ?? 0);
         $otPay = (float) ($data['overtime_pay'] ?? 0);
         $ded = (float) ($data['deductions'] ?? 0);
-        $gross = $basic + $hra + $allow + $otPay;
-        $net = max(0, $gross - $ded);
+        $includeCommission = filter_var($data['include_sales_commission'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
         $head = !empty($data['salary_head_id']) ? PayrollSalaryHead::find((int) $data['salary_head_id']) : null;
         $payrollMonth = trim((string) ($data['payroll_month'] ?? ''));
@@ -534,32 +575,53 @@ class PayrollController extends Controller
                 ->with('open_add_salary', true);
         }
 
-        PayrollSalary::create([
-            'system_id' => $systemId,
-            'project_id' => (int) $data['project_id'],
-            'salary_head_id' => $head?->id,
-            'employee_id' => (int) $data['employee_id'],
-            'payroll_month' => $monthLabel,
-            'working_days' => $data['working_days'] ?? 26,
-            'present_days' => $data['present_days'] ?? 26,
-            'leave_days' => $data['leave_days'] ?? 0,
-            'overtime_hours' => $data['overtime_hours'] ?? 0,
-            'basic_salary' => $basic,
-            'hra' => $hra,
-            'allowances' => $allow,
-            'overtime_pay' => $otPay,
-            'gross_salary' => $gross,
-            'deductions' => $ded,
-            'net_salary' => $net,
-            'payment_date' => $data['payment_date'] ?? null,
-            'payment_mode' => !empty($data['payment_mode']) ? $data['payment_mode'] : 'Bank Transfer',
-            'status' => $data['status'],
-            'remarks' => $data['remarks'] ?? null,
-        ]);
+        DB::transaction(function () use ($systemId, $data, $head, $monthLabel, $basic, $hra, $allow, $otPay, $ded, $includeCommission) {
+            $grossBase = $basic + $hra + $allow + $otPay;
+            $salary = PayrollSalary::create([
+                'system_id' => $systemId,
+                'project_id' => (int) $data['project_id'],
+                'salary_head_id' => $head?->id,
+                'employee_id' => (int) $data['employee_id'],
+                'payroll_month' => $monthLabel,
+                'working_days' => $data['working_days'] ?? 26,
+                'present_days' => $data['present_days'] ?? 26,
+                'leave_days' => $data['leave_days'] ?? 0,
+                'overtime_hours' => $data['overtime_hours'] ?? 0,
+                'basic_salary' => $basic,
+                'hra' => $hra,
+                'allowances' => $allow,
+                'overtime_pay' => $otPay,
+                'include_sales_commission' => $includeCommission,
+                'sales_commission' => 0,
+                'gross_salary' => $grossBase,
+                'deductions' => $ded,
+                'net_salary' => max(0, $grossBase - $ded),
+                'payment_date' => $data['payment_date'] ?? null,
+                'payment_mode' => !empty($data['payment_mode']) ? $data['payment_mode'] : 'Bank Transfer',
+                'status' => $data['status'],
+                'remarks' => $data['remarks'] ?? null,
+            ]);
 
-        if ($head) {
-            $head->recalculateTotals();
-        }
+            $salesCommission = SalesCommissionService::syncForSalary(
+                $salary,
+                $includeCommission,
+                $data['commission_units'] ?? []
+            );
+
+            $gross = round($grossBase + $salesCommission, 2);
+            $net = max(0, round($gross - $ded, 2));
+
+            $salary->update([
+                'include_sales_commission' => $includeCommission && $salesCommission > 0,
+                'sales_commission' => $salesCommission,
+                'gross_salary' => $gross,
+                'net_salary' => $net,
+            ]);
+
+            if ($head) {
+                $head->recalculateTotals();
+            }
+        });
 
         return redirect()->route('payroll.salary.index')->with('status', 'Salary record saved successfully.');
     }
@@ -577,6 +639,11 @@ class PayrollController extends Controller
             'hra' => 'nullable|numeric|min:0',
             'allowances' => 'nullable|numeric|min:0',
             'overtime_pay' => 'nullable|numeric|min:0',
+            'include_sales_commission' => 'nullable|boolean',
+            'commission_units' => 'nullable|array',
+            'commission_units.*.sale_unit_id' => 'required_with:commission_units|integer',
+            'commission_units.*.selected' => 'nullable|boolean',
+            'commission_units.*.payout_percentage' => 'nullable|numeric|min:0|max:100',
             'deductions' => 'nullable|numeric|min:0',
             'payment_date' => 'nullable|date',
             'payment_mode' => 'nullable|string|max:50',
@@ -589,31 +656,50 @@ class PayrollController extends Controller
         $allow = (float) ($data['allowances'] ?? 0);
         $otPay = (float) ($data['overtime_pay'] ?? 0);
         $ded = (float) ($data['deductions'] ?? 0);
-        $gross = $basic + $hra + $allow + $otPay;
-        $net = max(0, $gross - $ded);
+        $includeCommission = filter_var($data['include_sales_commission'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
-        $salary->update([
-            'project_id' => (int) $data['project_id'],
-            'working_days' => $data['working_days'] ?? $salary->working_days,
-            'present_days' => $data['present_days'] ?? $salary->present_days,
-            'leave_days' => $data['leave_days'] ?? $salary->leave_days,
-            'overtime_hours' => $data['overtime_hours'] ?? $salary->overtime_hours,
-            'basic_salary' => $basic,
-            'hra' => $hra,
-            'allowances' => $allow,
-            'overtime_pay' => $otPay,
-            'gross_salary' => $gross,
-            'deductions' => $ded,
-            'net_salary' => $net,
-            'payment_date' => $data['payment_date'] ?? null,
-            'payment_mode' => !empty($data['payment_mode']) ? $data['payment_mode'] : ($salary->payment_mode ?: 'Bank Transfer'),
-            'status' => $data['status'],
-            'remarks' => $data['remarks'] ?? null,
-        ]);
+        DB::transaction(function () use ($salary, $data, $basic, $hra, $allow, $otPay, $ded, $includeCommission) {
+            $salesCommission = (float) ($salary->sales_commission ?? 0);
+            $effectiveInclude = (bool) $salary->include_sales_commission;
 
-        if ($salary->salaryHead) {
-            $salary->salaryHead->recalculateTotals();
-        }
+            if ($salary->status !== 'Paid') {
+                $salary->update(['status' => $data['status']]);
+                $salesCommission = SalesCommissionService::syncForSalary(
+                    $salary,
+                    $includeCommission,
+                    $data['commission_units'] ?? []
+                );
+                $effectiveInclude = $includeCommission && $salesCommission > 0;
+            }
+
+            $gross = round($basic + $hra + $allow + $otPay + $salesCommission, 2);
+            $net = max(0, round($gross - $ded, 2));
+
+            $salary->update([
+                'project_id' => (int) $data['project_id'],
+                'working_days' => $data['working_days'] ?? $salary->working_days,
+                'present_days' => $data['present_days'] ?? $salary->present_days,
+                'leave_days' => $data['leave_days'] ?? $salary->leave_days,
+                'overtime_hours' => $data['overtime_hours'] ?? $salary->overtime_hours,
+                'basic_salary' => $basic,
+                'hra' => $hra,
+                'allowances' => $allow,
+                'overtime_pay' => $otPay,
+                'include_sales_commission' => $effectiveInclude,
+                'sales_commission' => $salesCommission,
+                'gross_salary' => $gross,
+                'deductions' => $ded,
+                'net_salary' => $net,
+                'payment_date' => $data['payment_date'] ?? null,
+                'payment_mode' => !empty($data['payment_mode']) ? $data['payment_mode'] : ($salary->payment_mode ?: 'Bank Transfer'),
+                'status' => $data['status'],
+                'remarks' => $data['remarks'] ?? null,
+            ]);
+
+            if ($salary->salaryHead) {
+                $salary->salaryHead->recalculateTotals();
+            }
+        });
 
         return redirect()->route('payroll.salary.index')->with('status', 'Salary record updated.');
     }
@@ -629,7 +715,12 @@ class PayrollController extends Controller
             'remarks' => 'nullable|string|max:255',
         ]);
 
-        $salary = $this->scopeBySystem(PayrollSalary::with(['employee', 'salaryHead']))->findOrFail($id);
+        $salary = $this->scopeBySystem(PayrollSalary::with([
+            'employee',
+            'salaryHead',
+            'commissions.unit:id,door_no,project_id',
+            'commissions.sale:id,sale_number,project_id',
+        ]))->findOrFail($id);
 
         if ($salary->status === 'Paid') {
             return back()->withErrors(['payment' => 'This salary record has already been paid.']);
@@ -662,6 +753,7 @@ class PayrollController extends Controller
                 $requiredAccounts = [
                     '1001' => ['name' => 'Bank Balances', 'type' => 'ASSET'],
                     '2011' => ['name' => 'Salary Payable', 'type' => 'LIABILITY'],
+                    '4105' => ['name' => 'Staff Salaries, Allowances & Bonus', 'type' => 'EXPENSE'],
                 ];
                 foreach ($requiredAccounts as $accCode => $accInfo) {
                     ChartOfAccount::firstOrCreate(
@@ -711,30 +803,92 @@ class PayrollController extends Controller
                 ]);
                 $empBankLabel = !empty($empBankParts) ? implode(' - ', $empBankParts) : null;
 
+                $totalCommSaved = round((float) ($salary->sales_commission ?? 0), 2);
+                $commissionPayablePortion = min($netAmount, $totalCommSaved);
+                $baseSalaryPortion = round(max(0.0, $netAmount - $commissionPayablePortion), 2);
+
+                $firstCommProjectId = $salary->commissions
+                    ->map(fn ($c) => (int) ($c->unit?->project_id ?: ($c->sale?->project_id ?: 0)))
+                    ->first(fn ($pid) => $pid > 0);
+                $voucherProjectId = ($salary->project_id ? (int) $salary->project_id : null) ?: ($firstCommProjectId ?: null);
+
                 $journalVoucher = JournalVoucher::create([
                     'voucher_no' => $voucherNo,
                     'voucher_type_id' => $voucherType->id,
+                    'project_id' => $voucherProjectId,
                     'voucher_date' => $payDate,
                     'reference_id' => $salary->id,
                     'narration' => "Salary Payment to {$empName} ({$empCode}) for {$periodLabel} from {$companyBankLabel}" . ($empBankLabel ? " to {$empBankLabel}" : ''),
                     'is_active' => true,
                 ]);
 
-                // Debit: 2011 - Salary Payable (LIABILITY) with Entity Type = STAFF, Entity ID = employee_id
-                JournalEntry::create([
-                    'voucher_id' => $journalVoucher->id,
-                    'account_id' => '2011',
-                    'entity_type' => 'STAFF',
-                    'entity_id' => $salary->employee_id,
-                    'debit_amount' => $netAmount,
-                    'credit_amount' => 0.00,
-                    'line_narration' => "Salary Payable cleared for {$empName} ({$empCode}) - {$periodLabel}" . ($empBankLabel ? " | Employee Bank: {$empBankLabel}" : ''),
-                ]);
+                // 1a. Debit: 2011 - Salary Payable (LIABILITY) for monthly salary portion
+                if ($baseSalaryPortion > 0) {
+                    JournalEntry::create([
+                        'voucher_id' => $journalVoucher->id,
+                        'account_id' => '2011',
+                        'project_id' => $salary->project_id ? (int) $salary->project_id : null,
+                        'entity_type' => 'STAFF',
+                        'entity_id' => $salary->employee_id,
+                        'debit_amount' => $baseSalaryPortion,
+                        'credit_amount' => 0.00,
+                        'line_narration' => "Salary Payable cleared for {$empName} ({$empCode}) - {$periodLabel}" . ($empBankLabel ? " | Employee Bank: {$empBankLabel}" : ''),
+                    ]);
+                }
 
-                // Credit: 1001 - Bank Balances (ASSET)
+                // 1b. Debit: Strictly 4105 - Staff Salaries (EXPENSE) with each unit's project_id for internal staff commission
+                if ($commissionPayablePortion > 0) {
+                    $commRows = $salary->commissions->filter(fn ($c) => (float) $c->paid_amount > 0)->values();
+                    if ($commRows->isEmpty()) {
+                        JournalEntry::create([
+                            'voucher_id' => $journalVoucher->id,
+                            'account_id' => '4105',
+                            'project_id' => $voucherProjectId,
+                            'entity_type' => 'STAFF',
+                            'entity_id' => $salary->employee_id,
+                            'debit_amount' => $commissionPayablePortion,
+                            'credit_amount' => 0.00,
+                            'line_narration' => "Internal Staff Sales Commission - {$empName} ({$empCode}) - {$periodLabel}",
+                        ]);
+                    } else {
+                        $rawCommSum = round((float) $commRows->sum('paid_amount'), 2);
+                        $allocatedSoFar = 0.0;
+                        $lastIdx = $commRows->count() - 1;
+
+                        foreach ($commRows as $idx => $cRow) {
+                            $unitProjectId = (int) ($cRow->unit?->project_id ?: ($cRow->sale?->project_id ?: ($salary->project_id ?: 0))) ?: null;
+                            $unitAmt = ($idx === $lastIdx)
+                                ? round(max(0.0, $commissionPayablePortion - $allocatedSoFar), 2)
+                                : ($rawCommSum > 0
+                                    ? round($commissionPayablePortion * ((float) $cRow->paid_amount / $rawCommSum), 2)
+                                    : 0.0);
+                            $allocatedSoFar = round($allocatedSoFar + $unitAmt, 2);
+
+                            if ($unitAmt <= 0) {
+                                continue;
+                            }
+
+                            $doorLabel = $cRow->unit?->door_no ?: ('Unit #' . $cRow->unit_id);
+                            $saleLabel = $cRow->sale?->sale_number ?: ('Sale #' . $cRow->sale_id);
+                            JournalEntry::create([
+                                'voucher_id' => $journalVoucher->id,
+                                'account_id' => '4105',
+                                'project_id' => $unitProjectId,
+                                'entity_type' => 'STAFF',
+                                'entity_id' => $salary->employee_id,
+                                'debit_amount' => $unitAmt,
+                                'credit_amount' => 0.00,
+                                'line_narration' => "Internal Staff Commission ({$doorLabel} / {$saleLabel}) - {$empName} ({$empCode}) - {$periodLabel}",
+                            ]);
+                        }
+                    }
+                }
+
+                // 2. Credit: 1001 - Bank Balances (ASSET)
                 JournalEntry::create([
                     'voucher_id' => $journalVoucher->id,
                     'account_id' => '1001',
+                    'project_id' => $voucherProjectId,
                     'entity_type' => 'BANK',
                     'entity_id' => $bankAccount->id,
                     'debit_amount' => 0.00,
@@ -754,6 +908,9 @@ class PayrollController extends Controller
                     'journal_voucher_id' => $journalVoucher->id,
                     'remarks' => $data['remarks'] ?? $salary->remarks,
                 ]);
+
+                PayrollSalaryCommission::where('payroll_salary_id', $salary->id)
+                    ->update(['status' => 'paid']);
 
                 if ($salary->salaryHead) {
                     $salary->salaryHead->recalculateTotals();
@@ -875,7 +1032,7 @@ class PayrollController extends Controller
             ->orderByDesc('id')
             ->get();
 
-        $query = $this->scopeBySystem(PayrollSalary::with(['employee.salaryComponents', 'salaryHead.financialPeriod']));
+        $query = $this->scopeBySystem(PayrollSalary::with(['employee.salaryComponents', 'salaryHead.financialPeriod', 'commissions.unit:id,door_no']));
         if ($headId !== 'all' && $headId !== '') {
             $query->where('salary_head_id', (int) $headId);
         }
@@ -967,6 +1124,7 @@ class PayrollController extends Controller
                 'HRA',
                 'Allowances',
                 'Overtime Pay',
+                'Sales Commission',
                 'Gross Salary',
                 'Deductions',
                 'LOP Amount',
@@ -987,6 +1145,7 @@ class PayrollController extends Controller
                     $r->hra,
                     $r->allowances,
                     $r->overtime_pay,
+                    $r->sales_commission ?? 0,
                     $r->gross_salary,
                     $r->deductions,
                     $r->lop_amount,

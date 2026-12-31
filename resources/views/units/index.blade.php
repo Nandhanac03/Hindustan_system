@@ -346,7 +346,7 @@
 
     {{-- Ultra-Clean Modern Light Search & Filter Panel --}}
     <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 transition-all">
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 flex-1">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 flex-1">
             {{-- Pro Light Search Input --}}
             <div class="relative group">
                 <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -369,7 +369,7 @@
 
             {{-- Project Filter (Custom Searchable Gold Popover, Default Active Project) --}}
             <div class="relative" @click.outside="projectFilterDropdownOpen = false">
-                <div @click="projectFilterDropdownOpen = !projectFilterDropdownOpen; floorDropdownOpen = false; unitTypeDropdownOpen = false; statusDropdownOpen = false; if (projectFilterDropdownOpen) { $nextTick(() => $refs.filterProjectSearchInput?.focus()); }"
+                <div @click="projectFilterDropdownOpen = !projectFilterDropdownOpen; floorDropdownOpen = false; unitTypeDropdownOpen = false; statusDropdownOpen = false; marketingDropdownOpen = false; if (projectFilterDropdownOpen) { $nextTick(() => $refs.filterProjectSearchInput?.focus()); }"
                      class="erp-dropdown-trigger"
                      :class="projectFilterDropdownOpen ? 'active' : ''">
                     <div class="flex items-center gap-2 truncate min-w-0 flex-1">
@@ -433,7 +433,7 @@
 
             {{-- Floor Filter (Custom Gold Popover) --}}
             <div class="relative" @click.outside="floorDropdownOpen = false">
-                <div @click="floorDropdownOpen = !floorDropdownOpen; projectFilterDropdownOpen = false; unitTypeDropdownOpen = false; statusDropdownOpen = false;"
+                <div @click="floorDropdownOpen = !floorDropdownOpen; projectFilterDropdownOpen = false; unitTypeDropdownOpen = false; statusDropdownOpen = false; marketingDropdownOpen = false;"
                      class="erp-dropdown-trigger"
                      :class="floorDropdownOpen ? 'active' : ''">
                     <div class="flex items-center gap-2 truncate">
@@ -470,7 +470,7 @@
 
             {{-- Unit Type Filter (Custom Gold Popover) --}}
             <div class="relative" @click.outside="unitTypeDropdownOpen = false">
-                <div @click="unitTypeDropdownOpen = !unitTypeDropdownOpen; projectFilterDropdownOpen = false; floorDropdownOpen = false; statusDropdownOpen = false;"
+                <div @click="unitTypeDropdownOpen = !unitTypeDropdownOpen; projectFilterDropdownOpen = false; floorDropdownOpen = false; statusDropdownOpen = false; marketingDropdownOpen = false;"
                      class="erp-dropdown-trigger"
                      :class="unitTypeDropdownOpen ? 'active' : ''">
                     <div class="flex items-center gap-2 truncate">
@@ -507,7 +507,7 @@
 
             {{-- Status Filter (Custom Gold Popover) --}}
             <div class="relative" @click.outside="statusDropdownOpen = false">
-                <div @click="statusDropdownOpen = !statusDropdownOpen; projectFilterDropdownOpen = false; floorDropdownOpen = false; unitTypeDropdownOpen = false;"
+                <div @click="statusDropdownOpen = !statusDropdownOpen; projectFilterDropdownOpen = false; floorDropdownOpen = false; unitTypeDropdownOpen = false; marketingDropdownOpen = false;"
                      class="erp-dropdown-trigger"
                      :class="statusDropdownOpen ? 'active' : ''">
                     <div class="flex items-center gap-2 truncate">
@@ -555,6 +555,73 @@
                                 <span>Sold</span>
                             </div>
                         </div>
+                    </div>
+                </div>
+            </div>
+
+            {{-- Marketing Employee Filter (Custom Searchable Gold Popover) --}}
+            <div class="relative" @click.outside="marketingDropdownOpen = false">
+                <div @click="marketingDropdownOpen = !marketingDropdownOpen; projectFilterDropdownOpen = false; floorDropdownOpen = false; unitTypeDropdownOpen = false; statusDropdownOpen = false; if (marketingDropdownOpen) { $nextTick(() => $refs.marketingSearchInput?.focus()); }"
+                     class="erp-dropdown-trigger"
+                     :class="marketingDropdownOpen ? 'active' : ''">
+                    <div class="flex items-center gap-2 truncate min-w-0 flex-1">
+                        <svg class="w-4 h-4 shrink-0 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
+                        </svg>
+                        <span class="truncate font-extrabold text-slate-800" x-text="selectedMarketingEmployeeName"></span>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0 ml-1">
+                        <template x-if="filters.marketing_employee_id">
+                            <span @click.stop="selectMarketingEmployee('')" class="p-0.5 text-slate-400 hover:text-rose-600 rounded-full hover:bg-slate-100 transition cursor-pointer" title="Clear Marketing Employee filter">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                            </span>
+                        </template>
+                        <svg class="w-3.5 h-3.5 transition-transform duration-200 shrink-0 text-[#a38c29]" :class="marketingDropdownOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                        </svg>
+                    </div>
+                </div>
+
+                {{-- Marketing Employee Popover Menu (Golden theme) --}}
+                <div x-show="marketingDropdownOpen" x-transition
+                     class="erp-dropdown-popover"
+                     style="display: none;">
+                    <div class="p-2 bg-slate-50 border-b border-slate-100 sticky top-0 z-10">
+                        <div class="relative">
+                            <svg class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                            </svg>
+                            <input type="text" x-model="marketingEmployeeSearch" x-ref="marketingSearchInput" placeholder="Search marketing staff..."
+                                   class="w-full pl-8 pr-7 py-1.5 bg-white border border-slate-200 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/10 rounded-xl text-xs focus:outline-none transition-all placeholder:text-slate-400 font-medium"
+                                   @keydown.escape="marketingDropdownOpen = false">
+                            <template x-if="marketingEmployeeSearch">
+                                <button type="button" @click="marketingEmployeeSearch = ''; $refs.marketingSearchInput?.focus()" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">✕</button>
+                            </template>
+                        </div>
+                    </div>
+                    <div class="overflow-y-auto divide-y divide-slate-100 max-h-56">
+                        <div @click="selectMarketingEmployee('')"
+                             x-show="!marketingEmployeeSearch || 'all marketing staff'.includes(marketingEmployeeSearch.toLowerCase())"
+                             class="erp-dropdown-option flex items-center justify-between gap-2"
+                             :class="!filters.marketing_employee_id ? 'selected-all' : ''">
+                            <span>All Marketing Staff</span>
+                            <span class="text-[10px] text-slate-400 font-normal" x-text="'(' + (marketingEmployeesList ? marketingEmployeesList.length : 0) + ')'"></span>
+                        </div>
+                        <template x-for="emp in getFilteredMarketingEmployees(marketingEmployeeSearch)" :key="emp.id">
+                            <div @click="selectMarketingEmployee(emp.id)"
+                                 class="erp-dropdown-option flex items-center justify-between gap-2"
+                                 :class="String(filters.marketing_employee_id) === String(emp.id) ? 'selected' : ''">
+                                <div class="min-w-0">
+                                    <div class="truncate font-semibold" x-text="emp.name"></div>
+                                    <div class="text-[10px] text-slate-400 truncate" x-text="[emp.employee_id, emp.designation].filter(Boolean).join(' • ')"></div>
+                                </div>
+                            </div>
+                        </template>
+                        <template x-if="getFilteredMarketingEmployees(marketingEmployeeSearch).length === 0">
+                            <div class="px-3 py-3 text-center text-xs text-slate-400 font-medium">
+                                No matching marketing staff
+                            </div>
+                        </template>
                     </div>
                 </div>
             </div>
@@ -2976,12 +3043,16 @@ function unitsApp() {
         floorDropdownOpen: false,
         unitTypeDropdownOpen: false,
         statusDropdownOpen: false,
+        marketingEmployeesList: {!! json_encode(($marketingEmployees ?? collect())->values()) !!},
+        marketingDropdownOpen: false,
+        marketingEmployeeSearch: '',
         filters: {
             project_id: @js(($isAllProjects ?? false) ? 'all' : (string) ($project?->id ?? '')),
             search: '',
             floor_id: '',
             unit_type_id: '',
-            status: ''
+            status: '',
+            marketing_employee_id: @json((string) request('marketing_employee_id', ''))
         },
         get selectedFilterProjectName() {
             if (!this.filters.project_id || this.filters.project_id === 'all') return 'All Projects';
@@ -3004,10 +3075,32 @@ function unitsApp() {
             if (this.filters.search) params.append('search', this.filters.search);
             if (this.filters.unit_type_id) params.append('unit_type_id', this.filters.unit_type_id);
             if (this.filters.status) params.append('status', this.filters.status);
+            if (this.filters.marketing_employee_id) params.append('marketing_employee_id', this.filters.marketing_employee_id);
             if (this.localSelectedIds && this.localSelectedIds.length > 0) {
                 this.localSelectedIds.forEach(id => params.append('customer_id[]', id));
             }
             window.location.href = '{{ route('units.index') }}?' + params.toString();
+        },
+        get selectedMarketingEmployeeName() {
+            if (!this.filters.marketing_employee_id) return 'All Marketing Staff';
+            const found = (this.marketingEmployeesList || []).find(e => String(e.id) === String(this.filters.marketing_employee_id));
+            return found ? found.name : 'All Marketing Staff';
+        },
+        getFilteredMarketingEmployees(search = '') {
+            const list = this.marketingEmployeesList || [];
+            const q = (search || '').toLowerCase().trim();
+            if (!q) return list;
+            return list.filter(e =>
+                (e.name || '').toLowerCase().includes(q) ||
+                (e.employee_id || '').toLowerCase().includes(q) ||
+                (e.designation || '').toLowerCase().includes(q)
+            );
+        },
+        selectMarketingEmployee(empId) {
+            this.filters.marketing_employee_id = empId ? String(empId) : '';
+            this.marketingDropdownOpen = false;
+            this.marketingEmployeeSearch = '';
+            this.fetchUnits();
         },
         get selectedFloorName() {
             if (!this.filters.floor_id) return 'All Floors';
@@ -3153,6 +3246,7 @@ function unitsApp() {
             if (urlParams.get('floor_id'))     this.filters.floor_id     = urlParams.get('floor_id');
             if (urlParams.get('search'))       this.filters.search       = urlParams.get('search');
             if (urlParams.get('unit_type_id')) this.filters.unit_type_id = urlParams.get('unit_type_id');
+            if (urlParams.get('marketing_employee_id')) this.filters.marketing_employee_id = urlParams.get('marketing_employee_id');
             // handled via localSelectedIds array from server
             this.fetchUnits();
         },
@@ -3170,6 +3264,7 @@ function unitsApp() {
             if (this.filters.floor_id) params.append('floor_id', this.filters.floor_id);
             if (this.filters.unit_type_id) params.append('unit_type_id', this.filters.unit_type_id);
             if (this.filters.status) params.append('status', this.filters.status);
+            if (this.filters.marketing_employee_id) params.append('marketing_employee_id', this.filters.marketing_employee_id);
             if (this.localSelectedIds && this.localSelectedIds.length > 0) {
                 this.localSelectedIds.forEach(id => {
                     params.append('customer_id[]', id);
@@ -3358,6 +3453,9 @@ function unitsApp() {
             this.filters.floor_id = '';
             this.filters.unit_type_id = '';
             this.filters.status = '';
+            this.filters.marketing_employee_id = '';
+            this.marketingEmployeeSearch = '';
+            this.marketingDropdownOpen = false;
             if (this.defaultProjectId && String(this.filters.project_id) !== String(this.defaultProjectId)) {
                 window.location.href = '{{ route('units.index') }}?project_id=' + encodeURIComponent(this.defaultProjectId);
                 return;
