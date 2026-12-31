@@ -75,6 +75,20 @@
                 ],
                 "description": "Joint venture partners, equity shares, and percentage allocations",
                 "status": "active"
+            },
+            {
+                "id": 78,
+                "name": "Unit Assignment",
+                "code": "employees.unit_assignments",
+                "route_name": "marketing-unit-assignments.index",
+                "actions": [
+                    "view",
+                    "create",
+                    "edit",
+                    "delete"
+                ],
+                "description": "Assign available project units to internal marketing employees with commission rules",
+                "status": "active"
             }
         ]
     },
@@ -997,7 +1011,7 @@
             },
             {
                 "id": 63,
-                "name": "Roles & Permissions",
+                "name": "User Roles",
                 "code": "roles.manage",
                 "route_name": "admin.roles.index",
                 "actions": [
@@ -1047,6 +1061,17 @@
         "icon": "users",
         "description": "Employee directory, HR profiles, attendance, payroll, documents, and assets",
         "order": 17,
+        "status": "inactive",
+        "sub_modules": []
+    },
+    {
+        "id": 19,
+        "name": "Payroll",
+        "code": "payroll",
+        "section": "Human Capital",
+        "icon": "banknotes",
+        "description": "Financial periods, leave quotas, salary heads, monthly salary processing, and salary reports",
+        "order": 18,
         "status": "active",
         "sub_modules": [
             {
@@ -1064,19 +1089,7 @@
                 ],
                 "description": "Employee directory, HR profiles, attendance, salary, payroll, documents, and assets",
                 "status": "active"
-            }
-        ]
-    },
-    {
-        "id": 19,
-        "name": "Payroll",
-        "code": "payroll",
-        "section": "Human Capital",
-        "icon": "banknotes",
-        "description": "Financial periods, leave quotas, salary heads, monthly salary processing, and salary reports",
-        "order": 18,
-        "status": "active",
-        "sub_modules": [
+            },
             {
                 "id": 66,
                 "name": "Financial Period",
@@ -1149,7 +1162,7 @@
                 "status": "active"
             },
             {
-                "id": 71,
+                "id": 73,
                 "name": "Allowance & Deduction",
                 "code": "payroll.components",
                 "route_name": "payroll.components.index",
@@ -1166,19 +1179,47 @@
     },
     {
         "id": 20,
-        "name": "Office Rent",
-        "code": "office_rent",
+        "name": "Office & Admin Expenses",
+        "code": "office_admin_expenses",
         "section": "Finance & Analytics",
         "icon": "building-office-2",
-        "description": "Office rent booking, TDS deduction, and bank disbursement",
+        "description": "Office & admin expense booking and bank disbursement",
         "order": 19,
         "status": "active",
         "sub_modules": [
             {
-                "id": 72,
-                "name": "Office Rent",
-                "code": "office_rent.manage",
-                "route_name": "office-rent.index",
+                "id": 76,
+                "name": "Office Expense Category",
+                "code": "office_admin_expenses.categories",
+                "route_name": "office-expense-categories.index",
+                "actions": [
+                    "view",
+                    "create",
+                    "edit",
+                    "delete"
+                ],
+                "description": "Manage office & admin expense categories and parent COA mappings",
+                "status": "active"
+            },
+            {
+                "id": 77,
+                "name": "Office Location",
+                "code": "office_admin_expenses.locations",
+                "route_name": "office-locations.index",
+                "actions": [
+                    "view",
+                    "create",
+                    "edit",
+                    "delete"
+                ],
+                "description": "Manage office locations and project associations",
+                "status": "active"
+            },
+            {
+                "id": 74,
+                "name": "Office & Admin Expenses",
+                "code": "office_admin_expenses.manage",
+                "route_name": "office-admin-expenses.index",
                 "actions": [
                     "view",
                     "create",
@@ -1186,7 +1227,7 @@
                     "delete",
                     "excel"
                 ],
-                "description": "Manage office rent entries, TDS deductions, and landlord payments",
+                "description": "Manage office & admin expenses and payments",
                 "status": "active"
             }
         ]
@@ -1202,7 +1243,7 @@
         "status": "active",
         "sub_modules": [
             {
-                "id": 74,
+                "id": 75,
                 "name": "Lock In Period",
                 "code": "lock-in-period.manage",
                 "route_name": "admin.lock-in-period.*",
@@ -1212,31 +1253,6 @@
                     "edit"
                 ],
                 "description": "Configure financial lock-in periods and approve unlock requests (Super Admin controlled)",
-                "status": "active"
-            }
-        ]
-    },
-    {
-        "id": 22,
-        "name": "Database Backup",
-        "code": "database_backup",
-        "section": "Administration",
-        "icon": "circle-stack",
-        "description": "SQL database backups, archive folders, and Super Admin exports",
-        "order": 21,
-        "status": "active",
-        "sub_modules": [
-            {
-                "id": 75,
-                "name": "Database Backup",
-                "code": "database-backup.manage",
-                "route_name": "admin.database-backup.*",
-                "actions": [
-                    "view",
-                    "create",
-                    "delete"
-                ],
-                "description": "Generate, organize, download, and manage database SQL backups (Super Admin only)",
                 "status": "active"
             }
         ]
