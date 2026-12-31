@@ -129,7 +129,7 @@
                     <th width="8%">STATUS</th>
                     <th width="18%">SALE / CUSTOMER</th>
                     <th width="13%">REALIZED RECEIPT (₹)</th>
-                    <th width="11%">RULE</th>
+                    <th width="11%">PERCENTAGE</th>
                     <th width="10%">EARNED (₹)</th>
                     <th width="9%">PAID (₹)</th>
                     <th width="9%">PENDING BAL (₹)</th>

@@ -458,7 +458,7 @@
                                 <th class="py-2.5 px-3 text-center">Status</th>
                                 <th class="py-2.5 px-3">Sale / Customer</th>
                                 <th class="py-2.5 px-3 text-right">Realized Receipt</th>
-                                <th class="py-2.5 px-3 text-center">Rule</th>
+                                <th class="py-2.5 px-3 text-center">Percentage</th>
                                 <th class="py-2.5 px-3 text-right">Earned</th>
                                 <th class="py-2.5 px-3 text-right">Paid (Payroll)</th>
                                 <th class="py-2.5 px-3 text-right">Pending Bal</th>
@@ -830,6 +830,96 @@ function staffCommissionReportApp() {
                 cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B3B2E' } };
                 cell.alignment = { horizontal: colNumber >= 7 ? 'right' : 'center', vertical: 'middle' };
                 if (colNumber >= 7) cell.numFormat = '#,##0.00';
+            });
+
+            // Sheet 2: Unit-wise Breakdown (includes Percentage column matching Individual PDF)
+            const unitRows = [];
+            list.forEach((staffRow) => {
+                (staffRow.units || []).forEach((u) => {
+                    unitRows.push({ staff: staffRow, u });
+                });
+            });
+            const wsUnits = workbook.addWorksheet('Unit Breakdown');
+            wsUnits.columns = [
+                { width: 6 },
+                { width: 26 },
+                { width: 22 },
+                { width: 14 },
+                { width: 12 },
+                { width: 20 },
+                { width: 22 },
+                { width: 18 },
+                { width: 15 },
+                { width: 16 },
+                { width: 16 },
+                { width: 16 },
+            ];
+            wsUnits.mergeCells('A1:L1');
+            const uTitle = wsUnits.getCell('A1');
+            uTitle.value = 'STAFF-WISE UNIT COMMISSION BREAKDOWN';
+            uTitle.font = { name: 'Calibri', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
+            uTitle.alignment = { horizontal: 'center', vertical: 'middle' };
+            uTitle.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2A2415' } };
+            wsUnits.getRow(1).height = 28;
+
+            wsUnits.mergeCells('A2:L2');
+            const uSub = wsUnits.getCell('A2');
+            uSub.value = `Project: ${this.selectedProjectName}  |  Staff: ${this.selectedEmployeeName}  |  Generated: ${new Date().toLocaleDateString('en-IN')}`;
+            uSub.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF334155' } };
+            uSub.alignment = { horizontal: 'center', vertical: 'middle' };
+            uSub.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+            wsUnits.getRow(2).height = 22;
+
+            wsUnits.addRow([]);
+            const uHdr = wsUnits.addRow([
+                '#',
+                'Employee Name (Code)',
+                'Project',
+                'Unit / Door No',
+                'Status',
+                'Sale No',
+                'Customer',
+                'Realized Receipt (INR)',
+                'Percentage',
+                'Earned (INR)',
+                'Paid via Payroll (INR)',
+                'Pending Balance (INR)',
+            ]);
+            uHdr.height = 24;
+            uHdr.eachCell((cell) => {
+                cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF17365D' } };
+                cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+                cell.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
+            });
+
+            unitRows.forEach(({ staff: s, u }, idx) => {
+                const pctLabel = u.commission_type === 'fixed'
+                    ? ('Fixed ₹' + Number(u.commission_rate || 0).toFixed(2))
+                    : (Number(u.commission_rate || 0).toFixed(2) + '%');
+                const ur = wsUnits.addRow([
+                    idx + 1,
+                    `${s.employee_name} (${s.employee_code})`,
+                    u.project_name || '—',
+                    u.door_no || '—',
+                    u.unit_status || (u.is_sold ? 'Sold' : 'Available'),
+                    u.sale_number || 'Not Sold',
+                    u.customer_name || '—',
+                    u.is_sold ? Number(u.realized_amount || 0) : 0,
+                    pctLabel,
+                    Number(u.commission_earned || 0),
+                    Number(u.paid_via_payroll || 0),
+                    Number(u.pending_balance || 0),
+                ]);
+                ur.height = 20;
+                ur.eachCell((cell, colNumber) => {
+                    cell.border = { top: { style: 'thin', color: { argb: 'FFCBD5E1' } }, left: { style: 'thin', color: { argb: 'FFCBD5E1' } }, bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } }, right: { style: 'thin', color: { argb: 'FFCBD5E1' } } };
+                    cell.alignment = { horizontal: (colNumber === 8 || colNumber >= 10) ? 'right' : (colNumber === 1 || colNumber === 5 || colNumber === 9 ? 'center' : 'left'), vertical: 'middle', wrapText: true };
+                    if (colNumber === 8 || colNumber >= 10) {
+                        cell.numFormat = '#,##0.00';
+                        cell.font = { name: 'Calibri', size: 10, bold: colNumber >= 10 };
+                    }
+                });
             });
 
             const buf = await workbook.xlsx.writeBuffer();

@@ -522,7 +522,7 @@
     </div>
 
     {{-- Ultra-Clean Modern Light Search & Filter Panel (Unit Master Design) --}}
-    <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm space-y-3 transition-all">
+    <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm transition-all">
         <form x-ref="filterForm" method="GET" action="{{ route('payroll.salary.index') }}" class="hidden">
             <input type="hidden" name="project_id" :value="filters.project_id">
             <input type="hidden" name="head_id" :value="filters.head_id">
@@ -709,23 +709,6 @@
                 <span>Reset Filters</span>
             </button>
         </div>
-
-        @if(auth()->user()->hasModulePermission('payroll.salary', 'create') && $heads->count() > 0)
-        <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-end gap-2">
-            <form action="{{ route('payroll.salary.generate') }}" method="POST" class="flex flex-wrap items-center gap-2">
-                @csrf
-                <input type="hidden" name="project_id" :value="(filters.project_id && filters.project_id !== 'all') ? filters.project_id : (defaultProjectId !== 'all' ? defaultProjectId : '')">
-                <select name="salary_head_id" required class="px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 font-bold text-slate-700 h-[38px]">
-                    @foreach($heads as $h)
-                        <option value="{{ $h->id }}" {{ (string)$headId === (string)$h->id ? 'selected' : '' }}>{{ $h->name }}</option>
-                    @endforeach
-                </select>
-                <button type="submit" class="px-4 h-[38px] rounded-xl bg-[#2a2415] hover:bg-slate-900 text-white text-xs font-black uppercase tracking-wider cursor-pointer transition">
-                    Generate Active Employees
-                </button>
-            </form>
-        </div>
-        @endif
     </div>
 
     {{-- Employees Salary Table --}}
