@@ -15,9 +15,26 @@
 
     $salaryDetailsMap = [];
     $salaryRecordsById = [];
+    $salaryTableRows = [];
     foreach ($salaries as $s) {
         $salaryRecordsById[$s->id] = $s->toArray();
         $emp = $s->employee;
+        $salaryTableRows[] = [
+            'id' => $s->id,
+            'project_name' => $s->project?->name ?? '—',
+            'head_name' => $s->salaryHead?->name ?? $s->payroll_month,
+            'employee_name' => $emp?->name ?? 'Employee',
+            'employee_code' => $emp?->employee_id ?? '',
+            'designation' => $emp?->designation ?: 'Staff',
+            'gross_salary' => (float) $s->gross_salary,
+            'sales_commission' => (float) ($s->sales_commission ?? 0),
+            'deductions' => (float) $s->deductions,
+            'net_salary' => (float) $s->net_salary,
+            'status' => $s->status,
+            'bank_name' => $s->companyBankAccount?->bank_name ?? '',
+            'can_pay' => $s->status !== 'Paid' && (float) $s->net_salary > 0,
+            'delete_url' => route('payroll.salary.destroy', $s->id),
+        ];
         $allowComps = $emp ? $emp->salaryComponents->where('type', 'allowance')->values() : collect();
         $dedComps = $emp ? $emp->salaryComponents->where('type', 'deduction')->values() : collect();
 
@@ -121,11 +138,17 @@
         'status' => (string) ($statusFilter ?: 'all'),
         'default_project_id' => (string) ($defaultProjectId ?? 'all'),
     ];
+    $salaryPermissionsData = [
+        'edit' => auth()->user()->hasModulePermission('payroll.salary', 'edit'),
+        'delete' => auth()->user()->hasModulePermission('payroll.salary', 'delete'),
+    ];
 @endphp
 <script>
     window.__salaryEmployeesMap = @json($employeesMapData);
     window.__salaryDetailsMap = @json($salaryDetailsMap);
     window.__salaryRecordsById = @json($salaryRecordsById);
+    window.__salaryTableRows = @json($salaryTableRows);
+    window.__salaryPermissions = @json($salaryPermissionsData);
     window.__salaryHeadsMap = @json($headsNameMap);
     window.__salaryAddInit = @json($salaryAddInit);
     window.__salaryProjectsList = @json($projectsListData);
@@ -397,6 +420,42 @@
         this.deleteName = name || 'this salary record';
         this.openDeleteModal = true;
     },
+    tableRows: window.__salaryTableRows || [],
+    permissions: window.__salaryPermissions || { edit: false, delete: false },
+    currentPage: 1,
+    perPage: 10,
+    perPageDropdownOpen: false,
+    get filteredSalaryRows() {
+        const q = (this.search || '').trim().toLowerCase();
+        if (!q) return this.tableRows || [];
+        return (this.tableRows || []).filter(r =>
+            (r.employee_name || '').toLowerCase().includes(q) ||
+            (r.employee_code || '').toLowerCase().includes(q)
+        );
+    },
+    getEffectivePerPage() {
+        if (this.perPage === 'all') return Math.max((this.filteredSalaryRows || []).length, 1);
+        return Number(this.perPage) || 10;
+    },
+    getTotalPages() {
+        return Math.max(1, Math.ceil((this.filteredSalaryRows || []).length / this.getEffectivePerPage()));
+    },
+    getPaginatedRows() {
+        const rows = this.filteredSalaryRows || [];
+        const total = this.getTotalPages();
+        const safePage = Math.min(Math.max(1, this.currentPage), total);
+        const size = this.getEffectivePerPage();
+        const start = (safePage - 1) * size;
+        return rows.slice(start, start + size);
+    },
+    getPageNumbers() {
+        const total = this.getTotalPages();
+        const cur = Math.min(Math.max(1, this.currentPage), total);
+        if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+        if (cur <= 4) return [1, 2, 3, 4, 5, '...', total];
+        if (cur >= total - 3) return [1, '...', total - 4, total - 3, total - 2, total - 1, total];
+        return [1, '...', cur - 1, cur, cur + 1, '...', total];
+    },
     matchesSearch(name, code) {
         const q = (this.search || '').trim().toLowerCase();
         if (!q) return true;
@@ -540,6 +599,7 @@
                     </div>
                     <input type="text" placeholder="Search employee name or code..."
                            x-model="search"
+                           @input="currentPage = 1"
                            class="w-full erp-search-input placeholder-slate-400">
                     <div class="absolute inset-y-0 right-0 pr-2 flex items-center">
                         <button type="button" x-show="search" @click="search = ''" x-cloak
@@ -712,8 +772,8 @@
     </div>
 
     {{-- Employees Salary Table --}}
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-        <div class="overflow-x-auto">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xs">
+        <div class="overflow-x-auto rounded-t-2xl">
             <table class="w-full text-left text-xs border-collapse">
                 <thead class="erp-table-header text-white uppercase text-[10px] font-extrabold tracking-wider">
                     <tr>
@@ -729,69 +789,151 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-200">
-                    @forelse($salaries as $idx => $s)
-                        @php
-                            $empName = $s->employee?->name ?? 'Employee';
-                            $empCode = $s->employee?->employee_id ?? '';
-                        @endphp
-                        <tr x-show="matchesSearch({{ Js::from($empName) }}, {{ Js::from($empCode) }})" class="hover:bg-slate-50/70">
-                            <td class="px-4 py-3 text-center text-slate-400 font-bold">{{ $idx + 1 }}</td>
-                            <td class="px-4 py-3 font-semibold text-slate-700">{{ $s->project?->name ?? '—' }}</td>
-                            <td class="px-4 py-3 font-semibold text-slate-700">{{ $s->salaryHead?->name ?? $s->payroll_month }}</td>
+                    <template x-for="(row, rIdx) in getPaginatedRows()" :key="'sal-' + row.id">
+                        <tr class="hover:bg-slate-50/70">
+                            <td class="px-4 py-3 text-center text-slate-400 font-bold" x-text="((Math.min(Math.max(1, currentPage), getTotalPages()) - 1) * getEffectivePerPage()) + rIdx + 1"></td>
+                            <td class="px-4 py-3 font-semibold text-slate-700" x-text="row.project_name"></td>
+                            <td class="px-4 py-3 font-semibold text-slate-700" x-text="row.head_name"></td>
                             <td class="px-4 py-3">
-                                <div class="font-bold text-slate-900">{{ $empName }}</div>
-                                <div class="text-[10px] font-mono text-slate-400">{{ $empCode }} &bull; {{ $s->employee?->designation ?: 'Staff' }}</div>
+                                <div class="font-bold text-slate-900" x-text="row.employee_name"></div>
+                                <div class="text-[10px] font-mono text-slate-400" x-text="(row.employee_code || '') + ' • ' + (row.designation || 'Staff')"></div>
                             </td>
                             <td class="px-4 py-3 text-right font-mono font-bold text-emerald-700">
-                                <div>₹{{ number_format((float)$s->gross_salary, 2) }}</div>
-                                @if((float)($s->sales_commission ?? 0) > 0)
-                                    <div class="text-[9px] font-bold text-amber-700 mt-0.5">+ Comm: ₹{{ number_format((float)$s->sales_commission, 2) }}</div>
-                                @endif
+                                <div x-text="formatMoney(row.gross_salary)"></div>
+                                <div x-show="Number(row.sales_commission || 0) > 0" class="text-[9px] font-bold text-amber-700 mt-0.5" x-text="'+ Comm: ' + formatMoney(row.sales_commission)"></div>
                             </td>
-                            <td class="px-4 py-3 text-right font-mono font-bold text-rose-600">-₹{{ number_format((float)$s->deductions, 2) }}</td>
-                            <td class="px-4 py-3 text-right font-mono font-extrabold text-slate-900">₹{{ number_format((float)$s->net_salary, 2) }}</td>
+                            <td class="px-4 py-3 text-right font-mono font-bold text-rose-600" x-text="'-' + formatMoney(row.deductions)"></td>
+                            <td class="px-4 py-3 text-right font-mono font-extrabold text-slate-900" x-text="formatMoney(row.net_salary)"></td>
                             <td class="px-4 py-3 text-center">
-                                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold {{ $s->status === 'Paid' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : ($s->status === 'Processed' ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-amber-50 text-amber-700 border border-amber-200') }}">
-                                    {{ $s->status }}
-                                </span>
-                                @if($s->status === 'Paid' && $s->companyBankAccount)
-                                    <div class="text-[9px] text-slate-400 font-semibold mt-0.5 truncate max-w-[140px] mx-auto" title="{{ $s->companyBankAccount->bank_name }}">
-                                        {{ $s->companyBankAccount->bank_name }}
-                                    </div>
-                                @endif
+                                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold"
+                                      :class="row.status === 'Paid' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : (row.status === 'Processed' ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-amber-50 text-amber-700 border border-amber-200')"
+                                      x-text="row.status"></span>
+                                <div x-show="row.status === 'Paid' && row.bank_name" class="text-[9px] text-slate-400 font-semibold mt-0.5 truncate max-w-[140px] mx-auto" :title="row.bank_name" x-text="row.bank_name"></div>
                             </td>
                             <td class="px-4 py-3 text-right whitespace-nowrap">
                                 <div class="inline-flex items-center justify-end gap-1.5">
-                                    @if($s->status !== 'Paid' && (float)$s->net_salary > 0 && auth()->user()->hasModulePermission('payroll.salary', 'edit'))
-                                    <button type="button" @click="initPay({{ $s->id }})" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-extrabold uppercase tracking-wider transition inline-flex items-center gap-1 shadow-xs cursor-pointer" title="Pay Salary via Company Bank Account">
+                                    <button type="button" x-show="row.can_pay && permissions.edit" @click="initPay(row.id)" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-extrabold uppercase tracking-wider transition inline-flex items-center gap-1 shadow-xs cursor-pointer" title="Pay Salary via Company Bank Account">
                                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
                                         <span>Pay</span>
                                     </button>
-                                    @endif
-                                    {{-- View Breakdown Icon --}}
-                                    <button type="button" @click="initView({{ $s->id }})" class="p-2 rounded-lg bg-[#a38c29]/10 hover:bg-[#a38c29]/20 text-[#a38c29] hover:text-[#8a7522] transition inline-flex items-center justify-center shadow-xs cursor-pointer" title="View Salary Breakdown">
+                                    <button type="button" @click="initView(row.id)" class="p-2 rounded-lg bg-[#a38c29]/10 hover:bg-[#a38c29]/20 text-[#a38c29] hover:text-[#8a7522] transition inline-flex items-center justify-center shadow-xs cursor-pointer" title="View Salary Breakdown">
                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                                     </button>
-                                    @if(auth()->user()->hasModulePermission('payroll.salary', 'edit'))
-                                    <button type="button" @click="initEdit({{ $s->toJson() }})" class="p-2 rounded-lg bg-[#09876B]/10 hover:bg-[#09876B]/20 text-[#09876B] hover:text-[#076852] transition inline-flex items-center justify-center shadow-xs cursor-pointer" title="Edit Salary">
+                                    <button type="button" x-show="permissions.edit" @click="if (recordsById[row.id]) initEdit(recordsById[row.id])" class="p-2 rounded-lg bg-[#09876B]/10 hover:bg-[#09876B]/20 text-[#09876B] hover:text-[#076852] transition inline-flex items-center justify-center shadow-xs cursor-pointer" title="Edit Salary">
                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                                     </button>
-                                    @endif
-                                    @if(auth()->user()->hasModulePermission('payroll.salary', 'delete'))
-                                    <button type="button" @click="openDeleteConfirm('{{ route('payroll.salary.destroy', $s->id) }}', {{ Js::from($empName) }})" class="p-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 hover:text-rose-700 transition inline-flex items-center justify-center shadow-xs cursor-pointer" title="Delete Salary">
+                                    <button type="button" x-show="permissions.delete" @click="openDeleteConfirm(row.delete_url, row.employee_name)" class="p-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 hover:text-rose-700 transition inline-flex items-center justify-center shadow-xs cursor-pointer" title="Delete Salary">
                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                                     </button>
-                                    @endif
                                 </div>
                             </td>
                         </tr>
-                    @empty
+                    </template>
+                    <template x-if="filteredSalaryRows.length === 0">
                         <tr>
                             <td colspan="9" class="px-4 py-8 text-center text-slate-400 italic">No salary records found.</td>
                         </tr>
-                    @endforelse
+                    </template>
                 </tbody>
             </table>
+        </div>
+
+        {{-- ── Table Pagination (Polished ERP DataTable Bar — Treasury Report style) ── --}}
+        <div class="treasury-pagination-bar px-5 py-3.5 border-t border-slate-200/80 bg-gradient-to-r from-slate-50/90 via-white to-amber-50/30 flex flex-wrap items-center justify-between gap-3 rounded-b-2xl print:hidden" x-show="filteredSalaryRows.length > 0">
+            {{-- Left: Entries Info --}}
+            <div class="flex flex-wrap items-center gap-3">
+                <div class="inline-flex items-center px-3 py-1.5 rounded-xl bg-white border border-slate-200/90 shadow-2xs text-[11px] font-semibold text-slate-500">
+                    <span>
+                        Showing
+                        <span class="font-black text-slate-900 font-mono" x-text="filteredSalaryRows.length > 0 ? ((currentPage - 1) * getEffectivePerPage() + 1) : 0"></span>
+                        –
+                        <span class="font-black text-slate-900 font-mono" x-text="Math.min(currentPage * getEffectivePerPage(), filteredSalaryRows.length)"></span>
+                        of
+                        <span class="font-black text-[#8a7522] font-mono" x-text="filteredSalaryRows.length"></span>
+                        entries
+                    </span>
+                </div>
+            </div>
+
+            {{-- Right: Rows-Per-Page Selector + Gold Pill Pagination Controls --}}
+            <div class="flex flex-wrap items-center gap-3">
+                <div class="relative flex items-center gap-2 text-[11px] font-bold text-slate-600" @click.outside="perPageDropdownOpen = false">
+                    <span class="text-[10px] uppercase tracking-wider text-slate-400 font-extrabold">Rows</span>
+                    <button type="button"
+                            @click="perPageDropdownOpen = !perPageDropdownOpen"
+                            aria-label="Rows per page"
+                            class="h-8 min-w-[82px] px-3 bg-white border rounded-xl text-xs font-extrabold text-slate-800 flex items-center justify-between gap-2 shadow-2xs transition cursor-pointer"
+                            :class="perPageDropdownOpen ? 'border-[#a38c29] ring-2 ring-[#a38c29]/15 text-[#8a7522]' : 'border-slate-200 hover:border-[#a38c29]/60'">
+                        <span class="font-mono" x-text="perPage === 'all' ? 'All' : perPage"></span>
+                        <svg class="w-3.5 h-3.5 text-[#a38c29] transition-transform duration-200 shrink-0" :class="perPageDropdownOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/>
+                        </svg>
+                    </button>
+
+                    <div x-show="perPageDropdownOpen"
+                         x-transition:enter="transition ease-out duration-150"
+                         x-transition:enter-start="opacity-0 translate-y-1 scale-95"
+                         x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                         x-transition:leave="transition ease-in duration-100"
+                         x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+                         x-transition:leave-end="opacity-0 translate-y-1 scale-95"
+                         style="display: none; bottom: calc(100% + 8px); right: 0;"
+                         class="absolute w-36 bg-white rounded-2xl border border-[#a38c29]/30 shadow-xl py-1.5 z-50">
+                        <div class="px-3 py-1 text-[9px] font-black uppercase tracking-widest text-slate-400 border-b border-slate-100 mb-1">
+                            Rows / Page
+                        </div>
+                        <template x-for="opt in [
+                            { value: 10, label: '10 rows' },
+                            { value: 25, label: '25 rows' },
+                            { value: 50, label: '50 rows' },
+                            { value: 100, label: '100 rows' },
+                            { value: 250, label: '250 rows' },
+                            { value: 'all', label: 'All rows' }
+                        ]" :key="String(opt.value)">
+                            <button type="button"
+                                    @click="perPage = opt.value; currentPage = 1; perPageDropdownOpen = false"
+                                    class="w-full px-3 py-2 text-left text-xs flex items-center justify-between transition cursor-pointer"
+                                    :class="String(perPage) === String(opt.value) ? 'bg-amber-50/90 text-[#8a7522] font-black' : 'text-slate-700 font-semibold hover:bg-slate-50'">
+                                <span x-text="opt.label"></span>
+                                <svg x-show="String(perPage) === String(opt.value)" class="w-3.5 h-3.5 text-[#a38c29]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+                                </svg>
+                            </button>
+                        </template>
+                    </div>
+                </div>
+
+                <div class="inline-flex items-center gap-1 p-1 bg-white rounded-xl border border-slate-200/90 shadow-2xs">
+                    <button type="button" @click="if (currentPage > 1) currentPage--"
+                            :disabled="currentPage <= 1"
+                            class="h-7 px-2.5 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-amber-50/80 hover:text-[#8a7522] inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent cursor-pointer">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"/></svg>
+                        <span>Prev</span>
+                    </button>
+
+                    <div class="h-4 w-px bg-slate-200/80 mx-0.5"></div>
+
+                    <template x-for="(p, idx) in getPageNumbers()" :key="'salpg-' + idx + '-' + p">
+                        <span>
+                            <span x-show="p === '...'" class="px-2 py-1 text-xs text-slate-400 font-bold select-none" x-text="p"></span>
+                            <button type="button" x-show="p !== '...'"
+                                    @click="currentPage = p"
+                                    x-text="p"
+                                    class="min-w-[28px] h-7 px-2 rounded-lg text-xs font-mono transition cursor-pointer"
+                                    :class="currentPage === p ? 'bg-gradient-to-r from-[#a38c29] to-[#8a7522] text-white font-black shadow-sm shadow-[#a38c29]/30' : 'text-slate-600 font-bold hover:bg-amber-50/80 hover:text-[#8a7522]'"></button>
+                        </span>
+                    </template>
+
+                    <div class="h-4 w-px bg-slate-200/80 mx-0.5"></div>
+
+                    <button type="button" @click="if (currentPage < getTotalPages()) currentPage++"
+                            :disabled="currentPage >= getTotalPages()"
+                            class="h-7 px-2.5 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-amber-50/80 hover:text-[#8a7522] inline-flex items-center gap-1 transition disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent cursor-pointer">
+                        <span>Next</span>
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/></svg>
+                    </button>
+                </div>
+            </div>
         </div>
     </div>
 
