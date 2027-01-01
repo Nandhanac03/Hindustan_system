@@ -927,6 +927,8 @@ class SiteExpenseController extends Controller
             return 'c_' . ($item->casual_payee_name ?? 'other');
         })->map(fn($group) => (float) $group->sum('balance_amount'));
 
+        $existingReferenceNos = $this->getExistingReferenceNos();
+
         $companyBankAccounts = CompanyBankAccount::where('status', 'active')
             ->orderByDesc('is_default')
             ->orderBy('bank_name')
@@ -960,8 +962,82 @@ class SiteExpenseController extends Controller
             'totalBalance',
             'readyCount',
             'payeeBalances',
-            'financialYear'
+            'financialYear',
+            'existingReferenceNos'
         );
+    }
+
+    private function getExistingReferenceNos(): array
+    {
+        $refs = [];
+
+        $sitePayRefs = SiteExpensePayment::whereNotNull('reference_no')
+            ->where('reference_no', '!=', '')
+            ->pluck('reference_no');
+        foreach ($sitePayRefs as $r) {
+            $t = trim((string) $r);
+            if ($t !== '') {
+                $norm = strtolower($t);
+                $refs[$norm] = $norm;
+            }
+        }
+
+        $raRefs = DB::table('ra_bill_payments')
+            ->whereNotNull('reference_no')
+            ->where('reference_no', '!=', '')
+            ->pluck('reference_no');
+        foreach ($raRefs as $r) {
+            $t = trim((string) $r);
+            if ($t !== '') {
+                $norm = strtolower($t);
+                $refs[$norm] = $norm;
+            }
+        }
+
+        $receiptRefs = DB::table('receipts')
+            ->whereNotNull('reference_no')
+            ->where('reference_no', '!=', '')
+            ->pluck('reference_no');
+        foreach ($receiptRefs as $r) {
+            $t = trim((string) $r);
+            if ($t !== '') {
+                $norm = strtolower($t);
+                $refs[$norm] = $norm;
+            }
+        }
+
+        $voucherRefs = DB::table('vouchers')
+            ->where('status', 'Posted')
+            ->whereNotNull('reference_no')
+            ->pluck('reference_no');
+        foreach ($voucherRefs as $vRef) {
+            $raw = trim((string) $vRef);
+            if ($raw === '') {
+                continue;
+            }
+            $decoded = json_decode($raw, true);
+            if (is_array($decoded)) {
+                $inner = trim((string) ($decoded['reference_no'] ?? ''));
+                if ($inner !== '') {
+                    $norm = strtolower($inner);
+                    $refs[$norm] = $norm;
+                }
+            } else {
+                $norm = strtolower($raw);
+                $refs[$norm] = $norm;
+            }
+        }
+
+        return array_values($refs);
+    }
+
+    private function isDuplicateReferenceNo(string $referenceNo): bool
+    {
+        $trimmed = trim($referenceNo);
+        if ($trimmed === '') {
+            return false;
+        }
+        return in_array(strtolower($trimmed), $this->getExistingReferenceNos(), true);
     }
 
     /**
@@ -1047,6 +1123,13 @@ class SiteExpenseController extends Controller
 
         $paidAmount = (float) $validated['paid_amount'];
         $isHistorical = $request->boolean('is_historical');
+
+        if (!empty($validated['reference_no']) && $this->isDuplicateReferenceNo($validated['reference_no'])) {
+            return redirect()->back()
+                ->withInput()
+                ->withErrors(['reference_no' => 'This reference number already exists.'])
+                ->with('error', 'This reference number already exists.');
+        }
 
         DB::beginTransaction();
         try {

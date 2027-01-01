@@ -46,7 +46,7 @@
                     </span>
                 </div>
                 
-                <form action="{{ route('petty-cash.store-contra-withdrawal') }}" method="POST" enctype="multipart/form-data" class="p-6 md:p-8 space-y-6">
+                <form action="{{ route('petty-cash.store-contra-withdrawal') }}" method="POST" enctype="multipart/form-data" @submit="validateContraForm($event)" class="p-6 md:p-8 space-y-6">
                     @csrf
                     
                     @if(session('error'))
@@ -237,8 +237,10 @@
                                 <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">
                                     Reference / Cheque No. <span class="text-rose-500">*</span>
                                 </label>
-                                <input type="text" name="reference_no" value="{{ old('reference_no') }}" required placeholder="CKB123456 or Chq #000123" 
-                                       class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#a38c29]/20 focus:border-[#a38c29] transition">
+                                <input type="text" name="reference_no" x-model="referenceNo" @input="validateReferenceNo()" @blur="validateReferenceNo()" required placeholder="CKB123456 or Chq #000123"
+                                       :class="refDuplicateError ? 'border-rose-400 ring-2 ring-rose-400/20 bg-rose-50/20 focus:border-rose-500' : 'border-slate-300 focus:ring-2 focus:ring-[#a38c29]/20 focus:border-[#a38c29]'"
+                                       class="w-full px-3.5 py-2.5 bg-white border rounded-xl text-xs font-medium text-slate-800 focus:outline-none transition">
+                                <p x-show="refDuplicateError" x-text="refDuplicateError" class="text-[11px] font-bold text-rose-600 mt-1" style="display: none;"></p>
                             </div>
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">
@@ -410,9 +412,35 @@
 <script>
     document.addEventListener('alpine:init', () => {
         Alpine.data('contraForm', () => ({
-            amount: '',
+            amount: @json(old('amount', '')),
+            referenceNo: @json(old('reference_no', '')),
+            refDuplicateError: @json($errors->first('reference_no') ?? ''),
+            existingReferenceNos: @json($existingReferenceNos ?? []),
             pettyCashBefore: {{ $pettyCashBalance ?? 0 }},
-            selectedBank: '',
+            selectedBank: @json(old('bank_account_id', '')),
+
+            validateReferenceNo() {
+                const raw = String(this.referenceNo || '').trim();
+                if (!raw) {
+                    this.refDuplicateError = '';
+                    return true;
+                }
+                const norm = raw.toLowerCase();
+                if (Array.isArray(this.existingReferenceNos) && this.existingReferenceNos.some(r => String(r).toLowerCase() === norm)) {
+                    this.refDuplicateError = 'This reference number already exists.';
+                    return false;
+                }
+                this.refDuplicateError = '';
+                return true;
+            },
+
+            validateContraForm(event) {
+                if (!this.validateReferenceNo()) {
+                    event.preventDefault();
+                    return false;
+                }
+                return true;
+            },
             bankSearch: '',
             bankDropdownOpen: false,
             bankAccountsList: [

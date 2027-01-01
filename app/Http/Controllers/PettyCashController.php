@@ -14,6 +14,7 @@ use App\Models\VoucherType;
 use App\Models\CompanyBankAccount;
 use App\Models\Category;
 use App\Services\PdfExportService;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Database\Schema\Blueprint;
 use Carbon\Carbon;
@@ -440,7 +441,83 @@ class PettyCashController extends Controller
             $nextVoucherNo = 'PCON-' . str_pad(Voucher::where('type', 'Contra')->count() + 1, 5, '0', STR_PAD_LEFT);
         }
 
-        return view('petty-cash.contra-withdrawal', compact('projects', 'bankAccounts', 'cashBoxes', 'pettyCashBalance', 'recentContras', 'nextVoucherNo'));
+        $existingReferenceNos = $this->getExistingReferenceNos();
+
+        return view('petty-cash.contra-withdrawal', compact('projects', 'bankAccounts', 'cashBoxes', 'pettyCashBalance', 'recentContras', 'nextVoucherNo', 'existingReferenceNos'));
+    }
+
+    private function getExistingReferenceNos(): array
+    {
+        $refs = [];
+
+        $voucherRefs = DB::table('vouchers')
+            ->where('status', 'Posted')
+            ->whereNotNull('reference_no')
+            ->pluck('reference_no');
+        foreach ($voucherRefs as $vRef) {
+            $raw = trim((string) $vRef);
+            if ($raw === '') {
+                continue;
+            }
+            $decoded = json_decode($raw, true);
+            if (is_array($decoded)) {
+                $inner = trim((string) ($decoded['reference_no'] ?? ''));
+                if ($inner !== '') {
+                    $norm = strtolower($inner);
+                    $refs[$norm] = $norm;
+                }
+            } else {
+                $norm = strtolower($raw);
+                $refs[$norm] = $norm;
+            }
+        }
+
+        $pcRefs = DB::table('petty_cash_transactions')
+            ->whereNotNull('reference_no')
+            ->where('reference_no', '!=', '')
+            ->pluck('reference_no');
+        foreach ($pcRefs as $rRef) {
+            $t = trim((string) $rRef);
+            if ($t !== '') {
+                $norm = strtolower($t);
+                $refs[$norm] = $norm;
+            }
+        }
+
+        $receiptRefs = DB::table('receipts')
+            ->whereNotNull('reference_no')
+            ->where('reference_no', '!=', '')
+            ->pluck('reference_no');
+        foreach ($receiptRefs as $rRef) {
+            $t = trim((string) $rRef);
+            if ($t !== '') {
+                $norm = strtolower($t);
+                $refs[$norm] = $norm;
+            }
+        }
+
+        $raRefs = DB::table('ra_bill_payments')
+            ->whereNotNull('reference_no')
+            ->where('reference_no', '!=', '')
+            ->pluck('reference_no');
+        foreach ($raRefs as $rRef) {
+            $t = trim((string) $rRef);
+            if ($t !== '') {
+                $norm = strtolower($t);
+                $refs[$norm] = $norm;
+            }
+        }
+
+        return array_values($refs);
+    }
+
+    private function isDuplicateReferenceNo(string $referenceNo): bool
+    {
+        $trimmed = trim($referenceNo);
+        if ($trimmed === '') {
+            return false;
+        }
+        return in_array(strtolower($trimmed), $this->getExistingReferenceNos(), true);
     }
 
     public function storeContraWithdrawal(Request $request)
@@ -455,6 +532,13 @@ class PettyCashController extends Controller
             'reference_no' => 'required',
             'attachment' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:2048',
         ]);
+
+        if ($this->isDuplicateReferenceNo((string) $request->input('reference_no'))) {
+            return redirect()->back()
+                ->withInput()
+                ->withErrors(['reference_no' => 'This reference number already exists.'])
+                ->with('error', 'This reference number already exists.');
+        }
 
         $amount = (float) $request->input('amount');
         

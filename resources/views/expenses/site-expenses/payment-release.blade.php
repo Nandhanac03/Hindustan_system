@@ -1328,10 +1328,11 @@
 
                         <div>
                             <label class="block text-[10px] font-bold text-slate-700 uppercase tracking-wider mb-1">REFERENCE NO (CHEQUE # / UTR #) <span class="text-rose-500 font-bold">*</span></label>
-                            <input type="text" name="reference_no" x-model="disburseRefNo" placeholder="e.g. UTR123456789 or Chq #000123" required
+                            <input type="text" name="reference_no" x-model="disburseRefNo" @input="validateDisburseReference()" @blur="validateDisburseReference()" placeholder="e.g. UTR123456789 or Chq #000123" required
                                    class="w-full px-3 py-2 border rounded-xl text-xs font-bold text-slate-900 focus:outline-none transition-all shadow-2xs"
-                                   :class="(hasAttemptedDisburseSubmit && !disburseRefNo) ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/30' : 'bg-slate-50 hover:bg-white focus:bg-white border-slate-200 hover:border-[#a38c29]/60 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/20'">
-                            <p x-show="hasAttemptedDisburseSubmit && !disburseRefNo" class="mt-1 text-[10px] font-bold text-rose-600">The reference number field is required.</p>
+                                   :class="(disburseRefDuplicateError || (hasAttemptedDisburseSubmit && !disburseRefNo)) ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/30' : 'bg-slate-50 hover:bg-white focus:bg-white border-slate-200 hover:border-[#a38c29]/60 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/20'">
+                            <p x-show="disburseRefDuplicateError" x-text="disburseRefDuplicateError" class="mt-1 text-[10px] font-bold text-rose-600" style="display: none;"></p>
+                            <p x-show="!disburseRefDuplicateError && hasAttemptedDisburseSubmit && !disburseRefNo" class="mt-1 text-[10px] font-bold text-rose-600">The reference number field is required.</p>
                         </div>
                     </div>
 
@@ -1636,6 +1637,8 @@ function siteExpensePaymentRelease() {
         disbursePaymentDate: '{{ date("Y-m-d") }}',
         disbursePaymentMode: '{!! isset($paymentModes[0]) ? (is_object($paymentModes[0]) ? ($paymentModes[0]->code ?? $paymentModes[0]->name) : $paymentModes[0]) : "" !!}',
         disburseRefNo: '',
+        disburseRefDuplicateError: '',
+        existingReferenceNos: @json($existingReferenceNos ?? []),
 
         async submitSearch(event) {
             this.isLoading = true;
@@ -1700,12 +1703,28 @@ function siteExpensePaymentRelease() {
             }
         },
 
+        validateDisburseReference() {
+            const raw = String(this.disburseRefNo || '').trim();
+            if (!raw) {
+                this.disburseRefDuplicateError = '';
+                return true;
+            }
+            const norm = raw.toLowerCase();
+            if (Array.isArray(this.existingReferenceNos) && this.existingReferenceNos.some(r => String(r).toLowerCase() === norm)) {
+                this.disburseRefDuplicateError = 'This reference number already exists.';
+                return false;
+            }
+            this.disburseRefDuplicateError = '';
+            return true;
+        },
+
         validateDisburse() {
             this.hasAttemptedDisburseSubmit = true;
+            const isRefUnique = this.validateDisburseReference();
             if (!this.disbursePaymentDate || !this.disbursePaidAmount || parseFloat(this.disbursePaidAmount) <= 0 || 
                 (this.sourceType === 'bank' && !this.selectedBankId) || 
                 (this.sourceType === 'loan' && !this.selectedLoanId) || 
-                !this.disbursePaymentMode || !this.disburseRefNo) {
+                !this.disbursePaymentMode || !this.disburseRefNo || !isRefUnique) {
                 return false;
             }
             if (this.selectedExpense && parseFloat(this.disbursePaidAmount) > parseFloat(this.selectedExpense.balance_amount)) {
@@ -1747,6 +1766,7 @@ function siteExpensePaymentRelease() {
             this.disbursePaymentDate = '{{ date("Y-m-d") }}';
             this.disbursePaymentMode = '{!! isset($paymentModes[0]) ? (is_object($paymentModes[0]) ? ($paymentModes[0]->code ?? $paymentModes[0]->name) : $paymentModes[0]) : "" !!}';
             this.disburseRefNo = '';
+            this.disburseRefDuplicateError = '';
             this.selectedLoanId = '';
             
             if (!this.selectedBankId && this.companyBankAccounts.length > 0) {
