@@ -668,7 +668,7 @@
                           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                               <div class="space-y-1.5">
                                   <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wide block">Ref / Cheque No. <span class="text-rose-500">*</span></label>
-                                  <input type="text" x-model="form.reference_no" placeholder="Enter Ref / Cheque No." @input="if(errors.reference_no) delete errors.reference_no;" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 hover:border-[#a38c29] focus:bg-white focus:ring-4 focus:ring-[#a38c29]/10 focus:border-[#a38c29] rounded-xl text-xs font-semibold text-slate-800 focus:outline-none transition-all shadow-sm" :class="errors.reference_no ? 'border-rose-500 bg-rose-50/20' : ''">
+                                  <input type="text" x-model="form.reference_no" placeholder="Enter Ref / Cheque No." @input="validateReferenceNo()" @blur="validateReferenceNo()" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 hover:border-[#a38c29] focus:bg-white focus:ring-4 focus:ring-[#a38c29]/10 focus:border-[#a38c29] rounded-xl text-xs font-semibold text-slate-800 focus:outline-none transition-all shadow-sm" :class="errors.reference_no ? 'border-rose-500 bg-rose-50/20' : ''">
                                   <template x-if="errors.reference_no">
                                       <span class="text-[10px] text-rose-500 font-bold block mt-1" x-text="Array.isArray(errors.reference_no) ? errors.reference_no[0] : errors.reference_no"></span>
                                   </template>
@@ -1779,6 +1779,8 @@ function ledgerApp() {
             if (!this.form.reference_no || !this.form.reference_no.toString().trim()) {
                 this.errors.reference_no = ['please enter ref / cheque no'];
                 hasError = true;
+            } else if (!this.validateReferenceNo()) {
+                hasError = true;
             }
 
             if (hasError) {
@@ -1794,6 +1796,10 @@ function ledgerApp() {
                 });
                 const json = await res.json();
                 if (res.ok && json.success) {
+                    const submittedRef = String(this.form.reference_no || '').trim().toLowerCase();
+                    if (submittedRef && Array.isArray(this.existingReferenceNos) && !this.existingReferenceNos.includes(submittedRef)) {
+                        this.existingReferenceNos.push(submittedRef);
+                    }
                     const paidLabel = this.form.label || 'Installment';
                     const paidAmt = Number(this.form.amount).toLocaleString('en-IN', {minimumFractionDigits: 2});
                     this.openSuccessModal(`Successfully collected ₹${paidAmt} for ${paidLabel}.`);
@@ -1828,7 +1834,27 @@ function ledgerApp() {
         emiError: '',
         
         // View Receipt Modal State
+        existingReferenceNos: @json($existingReferenceNos ?? []),
         receiptsData: @json($sale->receipts),
+        validateReferenceNo() {
+            const raw = String(this.form.reference_no || '').trim();
+            if (!raw) {
+                delete this.errors.reference_no;
+                return true;
+            }
+            const norm = raw.toLowerCase();
+            const dupGlobal = Array.isArray(this.existingReferenceNos) && this.existingReferenceNos.includes(norm);
+            const dupReceipts = Array.isArray(this.receiptsData) && this.receiptsData.some(r =>
+                String(r.id) !== String(this.form.replace_receipt_id || '') &&
+                String(r.reference_no || '').trim().toLowerCase() === norm
+            );
+            if (dupGlobal || dupReceipts) {
+                this.errors.reference_no = ['This reference number already exists.'];
+                return false;
+            }
+            delete this.errors.reference_no;
+            return true;
+        },
         receiptModalOpen: false,
         viewReceiptId: null,
         instLogsModalOpen: false,

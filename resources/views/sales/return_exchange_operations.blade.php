@@ -3825,9 +3825,12 @@
                                 <div class="space-y-2.5">
                                     <div>
                                         <label class="block text-xs font-extrabold text-slate-800 mb-1">UTR / Reference No.</label>
-                                        <input type="text" x-model="customerRefundForm.reference_no" placeholder="Enter UTR / Reference No."
-                                               class="w-full px-3 py-2 text-xs font-semibold text-slate-800 rounded-xl shadow-2xs"
-                                               style="background-color: #ffffff; border: 1px solid #cbd5e1;">
+                                        <input type="text" x-model="customerRefundForm.reference_no"
+                                               @input="validateRefundReference()" @blur="validateRefundReference()"
+                                               placeholder="Enter UTR / Reference No."
+                                               class="w-full px-3 py-2 text-xs font-semibold text-slate-800 rounded-xl shadow-2xs transition"
+                                               :style="customerRefundFormErrors.reference_no ? 'background-color: #fff1f2; border: 1.5px solid #e11d48;' : 'background-color: #ffffff; border: 1px solid #cbd5e1;'">
+                                        <div x-show="customerRefundFormErrors.reference_no" x-cloak class="text-[11px] text-rose-600 font-bold mt-1" x-text="customerRefundFormErrors.reference_no"></div>
                                     </div>
                                     <div>
                                         <label class="block text-xs font-extrabold text-slate-800 mb-1">Refund Date <span class="text-rose-500">*</span></label>

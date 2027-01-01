@@ -184,6 +184,7 @@ class EmiCollectionController extends Controller
         $projects     = Project::orderBy('name')->get(['id', 'name', 'is_active']);
         $banks        = Bank::where('status', 'active')->orderBy('bank_name')->get();
         $paymentModes = PaymentMode::where('status', 'active')->orderBy('name')->get();
+        $existingReferenceNos = $this->getExistingReferenceNos();
 
         return view('emi-collections.index', compact(
             'sales',
@@ -201,8 +202,94 @@ class EmiCollectionController extends Controller
             'customers',
             'projects',
             'banks',
-            'paymentModes'
+            'paymentModes',
+            'existingReferenceNos'
         ));
+    }
+
+    /**
+     * Collect normalized (trimmed lowercase) existing payment/voucher reference numbers
+     * for instant duplicate reference validation on EMI/receipt intake modals.
+     */
+    private function getExistingReferenceNos(): array
+    {
+        $refs = [];
+
+        $receiptRefs = DB::table('receipts')
+            ->whereNotNull('reference_no')
+            ->where('reference_no', '!=', '')
+            ->pluck('reference_no');
+        foreach ($receiptRefs as $rRef) {
+            $t = trim((string) $rRef);
+            if ($t !== '') {
+                $refs[strtolower($t)] = true;
+            }
+        }
+
+        $voucherRefs = DB::table('vouchers')
+            ->where('status', 'Posted')
+            ->whereNotNull('reference_no')
+            ->pluck('reference_no');
+        foreach ($voucherRefs as $vRef) {
+            $raw = trim((string) $vRef);
+            if ($raw === '') {
+                continue;
+            }
+            $decoded = json_decode($raw, true);
+            if (is_array($decoded)) {
+                $inner = trim((string) ($decoded['reference_no'] ?? ''));
+                if ($inner !== '') {
+                    $refs[strtolower($inner)] = true;
+                }
+            } else {
+                $refs[strtolower($raw)] = true;
+            }
+        }
+
+        return array_keys($refs);
+    }
+
+    private function isDuplicateReferenceNo(string $referenceNo, ?int $excludeReceiptId = null): bool
+    {
+        $trimmed = trim($referenceNo);
+        if ($trimmed === '') {
+            return false;
+        }
+        $norm = strtolower($trimmed);
+
+        $receiptDup = DB::table('receipts')
+            ->whereNotNull('reference_no')
+            ->when($excludeReceiptId, fn($q) => $q->where('id', '!=', $excludeReceiptId))
+            ->whereRaw('LOWER(TRIM(reference_no)) = ?', [$norm])
+            ->exists();
+        if ($receiptDup) {
+            return true;
+        }
+
+        $voucherRefs = DB::table('vouchers')
+            ->where('status', 'Posted')
+            ->whereNotNull('reference_no')
+            ->pluck('reference_no');
+        foreach ($voucherRefs as $vRef) {
+            $raw = trim((string) $vRef);
+            if ($raw === '') {
+                continue;
+            }
+            $decoded = json_decode($raw, true);
+            if (is_array($decoded)) {
+                if ($excludeReceiptId && (int) ($decoded['source_receipt_id'] ?? 0) === $excludeReceiptId) {
+                    continue;
+                }
+                $inner = trim((string) ($decoded['reference_no'] ?? ''));
+                if ($inner !== '' && strtolower($inner) === $norm) {
+                    return true;
+                }
+            } elseif (strtolower($raw) === $norm) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     // ──────────────────────────────────────────────────────────────────
@@ -396,6 +483,20 @@ class EmiCollectionController extends Controller
         }
 
         $penaltyAmount = isset($validated['penalty_amount']) ? max(0.0, round((float)$validated['penalty_amount'], 2)) : 0.0;
+
+        if (($validated['collection_type'] ?? 'regular') !== 'reschedule') {
+            $trimmedRef = trim((string) ($validated['reference_no'] ?? ''));
+            $excludeReceiptId = !empty($validated['replace_receipt_id']) ? (int) $validated['replace_receipt_id'] : null;
+            if ($trimmedRef !== '' && $this->isDuplicateReferenceNo($trimmedRef, $excludeReceiptId)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'This reference number already exists.',
+                    'errors'  => [
+                        'reference_no' => ['This reference number already exists.'],
+                    ],
+                ], 422);
+            }
+        }
 
         if (($validated['collection_type'] ?? 'regular') !== 'reschedule') {
             $allowedBalance = round((float)$sale->remaining_balance + $penaltyAmount, 2);
@@ -1058,6 +1159,7 @@ class EmiCollectionController extends Controller
             return !empty($l->snapshot_data['new_rate']) && (float)$l->snapshot_data['new_rate'] > 0;
         });
         $loggedRate = $latestRateLog ? (float)$latestRateLog->snapshot_data['new_rate'] : null;
+        $existingReferenceNos = $this->getExistingReferenceNos();
 
         return view('emi-collections.ledger', compact(
             'sale',
@@ -1072,7 +1174,8 @@ class EmiCollectionController extends Controller
             'paymentModes',
             'archiveSnapshot',
             'restructureLogs',
-            'loggedRate'
+            'loggedRate',
+            'existingReferenceNos'
         ));
     }
 

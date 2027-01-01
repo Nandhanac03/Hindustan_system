@@ -92,7 +92,34 @@ class SalesController extends Controller
                 return $sale;
             });
 
-            return response()->json(['sales' => $sales]);
+            $existingRefs = [];
+            foreach ($postedVouchers as $v) {
+                $rawRef = trim((string) ($v->reference_no ?? ''));
+                $refData = json_decode($rawRef, true);
+                if (is_array($refData)) {
+                    $innerRef = trim((string) ($refData['reference_no'] ?? ''));
+                    if ($innerRef !== '') {
+                        $existingRefs[strtolower($innerRef)] = true;
+                    }
+                } elseif ($rawRef !== '') {
+                    $existingRefs[strtolower($rawRef)] = true;
+                }
+            }
+            $receiptRefs = DB::table('receipts')
+                ->whereNotNull('reference_no')
+                ->where('reference_no', '!=', '')
+                ->pluck('reference_no');
+            foreach ($receiptRefs as $rRef) {
+                $t = trim((string) $rRef);
+                if ($t !== '') {
+                    $existingRefs[strtolower($t)] = true;
+                }
+            }
+
+            return response()->json([
+                'sales' => $sales,
+                'existing_reference_nos' => array_keys($existingRefs),
+            ]);
         }
 
         $financialYear = $request->input('financial_year');
@@ -1788,6 +1815,51 @@ class SalesController extends Controller
         ]);
 
         $sale = Sale::with(['customer', 'unit', 'project'])->findOrFail($id);
+
+        $trimmedRefInput = trim((string) ($validated['reference_no'] ?? ''));
+        if ($trimmedRefInput !== '') {
+            $normalizedRefInput = strtolower($trimmedRefInput);
+            $duplicateRefFound = DB::table('receipts')
+                ->whereNotNull('reference_no')
+                ->whereRaw('LOWER(TRIM(reference_no)) = ?', [$normalizedRefInput])
+                ->exists();
+
+            if (!$duplicateRefFound) {
+                $voucherRefs = DB::table('vouchers')
+                    ->where('status', 'Posted')
+                    ->whereNotNull('reference_no')
+                    ->pluck('reference_no');
+
+                foreach ($voucherRefs as $vRef) {
+                    $raw = trim((string) $vRef);
+                    if ($raw === '') {
+                        continue;
+                    }
+                    $decoded = json_decode($raw, true);
+                    if (is_array($decoded)) {
+                        $inner = trim((string) ($decoded['reference_no'] ?? ''));
+                        if ($inner !== '' && strtolower($inner) === $normalizedRefInput) {
+                            $duplicateRefFound = true;
+                            break;
+                        }
+                    } elseif (strtolower($raw) === $normalizedRefInput) {
+                        $duplicateRefFound = true;
+                        break;
+                    }
+                }
+            }
+
+            if ($duplicateRefFound) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'This UTR / Reference No. already exists.',
+                    'errors'  => [
+                        'reference_no' => ['This reference number already exists.'],
+                    ],
+                ], 422);
+            }
+        }
+
         $refundDateInput = $validated['refund_date'] ?? date('Y-m-d');
         LockInPeriod::assertDateUnlocked($refundDateInput, 'Customer Refund', 'financial');
         LockInPeriod::assertDateUnlocked($sale->sale_date ?? $sale->agreement_date ?? $sale->created_at, 'Customer Refund on Locked Sale', 'financial');

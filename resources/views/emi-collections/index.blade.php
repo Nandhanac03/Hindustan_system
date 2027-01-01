@@ -822,7 +822,7 @@
                             <div class="space-y-1.5">
                                 <label class="text-[10px] font-bold text-slate-700 uppercase tracking-wider block">Ref / Cheque / UTR No. <span class="text-rose-500">*</span></label>
                                 <input type="text" x-model="form.reference_no" placeholder="Enter Ref / Cheque / UTR No..."
-                                       @input="if(errors.reference_no) delete errors.reference_no;"
+                                       @input="validateReferenceNo()" @blur="validateReferenceNo()"
                                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 focus:bg-white focus:ring-2 focus:ring-[#a38c29] focus:outline-none rounded-xl text-xs font-bold text-slate-900 transition-all shadow-xs"
                                        :class="errors.reference_no ? 'border-rose-500 bg-rose-50/20 ring-2 ring-rose-500/20' : ''">
                                 <template x-if="errors.reference_no">
@@ -1036,7 +1036,22 @@ function emiApp() {
             this.currentPage = 1;
         },
 
+        existingReferenceNos: @json($existingReferenceNos ?? []),
         activeSales: @json($activeSales),
+        validateReferenceNo() {
+            const raw = String(this.form.reference_no || '').trim();
+            if (!raw) {
+                delete this.errors.reference_no;
+                return true;
+            }
+            const norm = raw.toLowerCase();
+            if (Array.isArray(this.existingReferenceNos) && this.existingReferenceNos.includes(norm)) {
+                this.errors.reference_no = ['This reference number already exists.'];
+                return false;
+            }
+            delete this.errors.reference_no;
+            return true;
+        },
         selectedSaleId: '',
         selectedSale: null,
         modalSaleSearch: '',
@@ -1268,6 +1283,8 @@ function emiApp() {
                 }
                 if (!this.form.reference_no || !this.form.reference_no.toString().trim()) {
                     this.errors.reference_no = ['please enter ref / cheque / utr no'];
+                    hasError = true;
+                } else if (!this.validateReferenceNo()) {
                     hasError = true;
                 }
             } else {

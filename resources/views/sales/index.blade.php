@@ -3060,6 +3060,7 @@ function salesApp() {
             window.open(url, '_blank');
         },
         sales: [],
+        existingReferenceNos: [],
         currentPage: 1,
         perPage: 10,
         perPageDropdownOpen: false,
@@ -3366,6 +3367,9 @@ function salesApp() {
             .then(res => res.json())
             .then(data => { 
                 this.sales = data.sales; 
+                if (Array.isArray(data.existing_reference_nos)) {
+                    this.existingReferenceNos = data.existing_reference_nos;
+                }
                 this.currentPage = 1;
                 this.$nextTick(() => {
                     this.renderExchangeChart();
@@ -3897,6 +3901,23 @@ function salesApp() {
 
             delete this.customerRefundFormErrors.refund_amount;
         },
+        validateRefundReference() {
+            const raw = String(this.customerRefundForm.reference_no || '').trim();
+            if (!raw) {
+                delete this.customerRefundFormErrors.reference_no;
+                return true;
+            }
+            const norm = raw.toLowerCase();
+            const dupInExisting = Array.isArray(this.existingReferenceNos) && this.existingReferenceNos.includes(norm);
+            const ledgerRows = this.refundModalSale ? (this.getRefundLedgerRows(this.refundModalSale) || []) : [];
+            const dupInSale = ledgerRows.some(r => String(r.reference_no || '').trim().toLowerCase() === norm);
+            if (dupInExisting || dupInSale) {
+                this.customerRefundFormErrors.reference_no = 'This reference number already exists.';
+                return false;
+            }
+            delete this.customerRefundFormErrors.reference_no;
+            return true;
+        },
         submitCustomerRefund() {
             this.customerRefundFormErrors = {};
             if (!this.customerRefundForm.company_bank_account_id) {
@@ -3905,8 +3926,9 @@ function salesApp() {
             if (!this.customerRefundForm.refund_amount || Number(this.customerRefundForm.refund_amount) <= 0) {
                 this.customerRefundFormErrors.refund_amount = 'Please enter a valid refund amount.';
             }
+            this.validateRefundReference();
             let selectedBank = this.getSelectedBankAccount();
-            if (selectedBank && Number(this.customerRefundForm.refund_amount || 0) > Number(selectedBank.current_balance || 0)) {
+            if (selectedBank && !this.customerRefundForm.is_historical && Number(this.customerRefundForm.refund_amount || 0) > Number(selectedBank.current_balance || 0)) {
                 let reqAmt = Number(this.customerRefundForm.refund_amount || 0);
                 let availBal = Number(selectedBank.current_balance || 0);
                 let bankName = selectedBank.bank_name + (selectedBank.account_number ? ' ' + selectedBank.account_number : '');
@@ -3944,8 +3966,20 @@ function salesApp() {
                 let data = await res.json().catch(() => ({}));
                 this.isSubmittingRefund = false;
                 if (!res.ok || !data.success) {
-                    this.showToast(data.error || data.message || 'Failed to process customer refund.', 'error');
+                    if (data.errors && typeof data.errors === 'object') {
+                        Object.entries(data.errors).forEach(([field, msgs]) => {
+                            const msg = Array.isArray(msgs) ? msgs[0] : msgs;
+                            if (msg) this.customerRefundFormErrors[field] = msg;
+                        });
+                    }
+                    if (Object.keys(this.customerRefundFormErrors).length === 0) {
+                        this.showToast(data.error || data.message || 'Failed to process customer refund.', 'error');
+                    }
                 } else {
+                    const submittedRef = String(this.customerRefundForm.reference_no || '').trim().toLowerCase();
+                    if (submittedRef && Array.isArray(this.existingReferenceNos) && !this.existingReferenceNos.includes(submittedRef)) {
+                        this.existingReferenceNos.push(submittedRef);
+                    }
                     const successMsg = data.message || 'Customer refund processed successfully.';
                     this.showToast(successMsg, 'success');
                     if (typeof window.showSuccessModal === 'function') {
