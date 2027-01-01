@@ -277,6 +277,14 @@ class MarketingUnitAssignmentController extends Controller
 
     public function destroy(MarketingUnitAssignment $assignment): RedirectResponse
     {
+        $assignment->loadMissing('unit');
+        $rawStatus = strtolower((string) ($assignment->unit?->status ?? 'available'));
+        if ($rawStatus !== 'available') {
+            return redirect()->route('marketing-unit-assignments.index')
+                ->withErrors(['delete' => 'Sold units cannot be deleted from marketing unit assignments.'])
+                ->with('error', 'Sold units cannot be deleted from marketing unit assignments.');
+        }
+
         $assignment->delete();
 
         return redirect()->route('marketing-unit-assignments.index')

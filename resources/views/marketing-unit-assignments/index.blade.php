@@ -315,6 +315,9 @@ function marketingUnitAssignmentApp() {
         },
 
         openDelete(row) {
+            if (!row || row.unit_status !== 'available') {
+                return;
+            }
             this.deleteTarget = {
                 id: row.id,
                 unit_name: row.unit_formatted_name,
@@ -793,7 +796,12 @@ function marketingUnitAssignmentApp() {
                                     </button>
                                     @endif
                                     @if(auth()->user()->hasModulePermission('employees.unit_assignments', 'delete'))
-                                    <button type="button" @click="openDelete(row)" class="p-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 transition inline-flex items-center justify-center cursor-pointer" title="Remove Assignment">
+                                    <button type="button"
+                                            @click="if (row.unit_status === 'available') openDelete(row)"
+                                            :disabled="row.unit_status !== 'available'"
+                                            :class="row.unit_status !== 'available' ? 'bg-slate-100 text-slate-300 opacity-60 cursor-not-allowed' : 'bg-rose-50 hover:bg-rose-100 text-rose-600 cursor-pointer'"
+                                            :title="row.unit_status !== 'available' ? 'Sold units cannot be deleted' : 'Remove Assignment'"
+                                            class="p-2 rounded-lg transition inline-flex items-center justify-center">
                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                                     </button>
                                     @endif
