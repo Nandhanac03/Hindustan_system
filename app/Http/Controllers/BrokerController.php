@@ -809,6 +809,8 @@ class BrokerController extends Controller
             ->orderByRaw("CASE WHEN code = 'BANK_TRANSFER' OR name LIKE '%Bank Transfer%' THEN 0 ELSE 1 END, id ASC")
             ->get();
 
+        $existingReferenceNos = $this->getExistingReferenceNos();
+
         return view('brokers.payable-report', compact(
             'brokerReports',
             'brokers',
@@ -818,8 +820,71 @@ class BrokerController extends Controller
             'totalPayable',
             'totalPaid',
             'companyBankAccounts',
-            'paymentModes'
+            'paymentModes',
+            'existingReferenceNos'
         ));
+    }
+
+    private function getExistingReferenceNos(): array
+    {
+        $refs = [];
+
+        $voucherRefs = DB::table('vouchers')
+            ->where('status', 'Posted')
+            ->whereNotNull('reference_no')
+            ->pluck('reference_no');
+        foreach ($voucherRefs as $vRef) {
+            $raw = trim((string) $vRef);
+            if ($raw === '') {
+                continue;
+            }
+            $decoded = json_decode($raw, true);
+            if (is_array($decoded)) {
+                $inner = trim((string) ($decoded['reference_no'] ?? ''));
+                if ($inner !== '') {
+                    $norm = strtolower($inner);
+                    $refs[$norm] = $norm;
+                }
+            } else {
+                $norm = strtolower($raw);
+                $refs[$norm] = $norm;
+            }
+        }
+
+        $receiptRefs = DB::table('receipts')
+            ->whereNotNull('reference_no')
+            ->where('reference_no', '!=', '')
+            ->pluck('reference_no');
+        foreach ($receiptRefs as $rRef) {
+            $t = trim((string) $rRef);
+            if ($t !== '') {
+                $norm = strtolower($t);
+                $refs[$norm] = $norm;
+            }
+        }
+
+        $raRefs = DB::table('ra_bill_payments')
+            ->whereNotNull('reference_no')
+            ->where('reference_no', '!=', '')
+            ->pluck('reference_no');
+        foreach ($raRefs as $rRef) {
+            $t = trim((string) $rRef);
+            if ($t !== '') {
+                $norm = strtolower($t);
+                $refs[$norm] = $norm;
+            }
+        }
+
+        return array_values($refs);
+    }
+
+    private function isDuplicateReferenceNo(string $referenceNo): bool
+    {
+        $trimmed = trim($referenceNo);
+        if ($trimmed === '') {
+            return false;
+        }
+        return in_array(strtolower($trimmed), $this->getExistingReferenceNos(), true);
     }
 
     public function recordPayout(Request $request): RedirectResponse
@@ -834,6 +899,13 @@ class BrokerController extends Controller
             'date'                    => ['nullable', 'date'],
             'remarks'                 => ['nullable', 'string', 'max:500'],
         ]);
+
+        if ($this->isDuplicateReferenceNo($validated['reference_no'])) {
+            return redirect()->back()
+                ->withInput()
+                ->withErrors(['reference_no' => 'This reference number already exists.'])
+                ->with('error', 'This reference number already exists.');
+        }
 
         $systemId = Auth::user()->system_id;
         $user = Auth::user();

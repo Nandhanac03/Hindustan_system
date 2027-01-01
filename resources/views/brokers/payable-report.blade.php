@@ -1156,7 +1156,8 @@
                     <div class="space-y-1.5">
                         <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-700">TRANSACTION / CHEQUE / UTR NO. <span class="text-rose-500">*</span></label>
                         <input type="text" name="reference_no" x-model="modalData.reference_no"
-                               @input="delete modalErrors.reference_no"
+                               @input="validatePayoutReference()"
+                               @blur="validatePayoutReference()"
                                placeholder="e.g. UTR1087349137 or Cheque Ref"
                                :class="modalErrors.reference_no ? 'border-rose-400 ring-2 ring-rose-400/20 bg-rose-50/20 focus:border-rose-500' : 'border-slate-300 hover:border-[#a38c29]/60 focus:border-[#a38c29] focus:ring-2 focus:ring-[#a38c29]/20 bg-white focus:bg-white'"
                                class="w-full px-3 py-2 rounded-xl text-xs font-bold text-slate-800 focus:outline-none transition shadow-2xs border">
@@ -1673,6 +1674,7 @@ function brokerPayoutApp() {
         projects: @json($projects) || [],
         companyBankAccounts: @json($companyBankAccounts) || [],
         paymentModes: @json($paymentModes) || [],
+        existingReferenceNos: @json($existingReferenceNos ?? []),
 
         brokerFilterOpen: false,
         brokerFilterSearch: '',
@@ -1725,7 +1727,11 @@ function brokerPayoutApp() {
         modalBrokerSearch: '',
         modalSaleOpen: false,
         modalSaleSearch: '',
-        modalErrors: {},
+        modalErrors: {
+            @if($errors->has('reference_no'))
+            reference_no: @json($errors->first('reference_no')),
+            @endif
+        },
         modalData: {
             broker_id: '',
             commission_entry_id: '',
@@ -1878,6 +1884,7 @@ function brokerPayoutApp() {
 
             const defaultPayMode = this.getDefaultPaymentMode();
 
+            this.modalErrors = {};
             this.modalData = {
                 broker_id: selectedBroker ? String(selectedBroker.id) : '',
                 commission_entry_id: commissionEntryId ? String(commissionEntryId) : '',
@@ -1939,6 +1946,25 @@ function brokerPayoutApp() {
             this.modalData.amount = this.modalMaxPayable;
         },
 
+        validatePayoutReference() {
+            const raw = String(this.modalData.reference_no || '').trim();
+            const nextErrors = { ...this.modalErrors };
+            if (!raw) {
+                delete nextErrors.reference_no;
+                this.modalErrors = nextErrors;
+                return true;
+            }
+            const norm = raw.toLowerCase();
+            if (Array.isArray(this.existingReferenceNos) && this.existingReferenceNos.some(r => String(r).toLowerCase() === norm)) {
+                nextErrors.reference_no = 'This reference number already exists.';
+                this.modalErrors = nextErrors;
+                return false;
+            }
+            delete nextErrors.reference_no;
+            this.modalErrors = nextErrors;
+            return true;
+        },
+
         validatePayoutForm(event) {
             this.modalErrors = {};
             let hasError = false;
@@ -1967,6 +1993,8 @@ function brokerPayoutApp() {
             }
             if (!this.modalData.reference_no || !this.modalData.reference_no.trim()) {
                 this.modalErrors.reference_no = 'Transaction / Cheque / UTR number is required';
+                hasError = true;
+            } else if (!this.validatePayoutReference()) {
                 hasError = true;
             }
 
