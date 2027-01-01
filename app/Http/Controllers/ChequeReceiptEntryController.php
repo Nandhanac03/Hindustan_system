@@ -356,6 +356,7 @@ class ChequeReceiptEntryController extends Controller
         }
 
         $banks = Bank::where('status', 'active')->orderBy('bank_name')->get();
+        $existingReferenceNos = $this->getExistingReferenceNos();
 
         return view('cheque-receipt-entry.index', compact(
             'activeTab',
@@ -380,8 +381,86 @@ class ChequeReceiptEntryController extends Controller
             'chequeStatusesMaster',
             'chequeStatusesMap',
             'activeSales',
-            'banks'
+            'banks',
+            'existingReferenceNos'
         ));
+    }
+
+    private function getExistingReferenceNos(): array
+    {
+        $refs = [];
+
+        $receiptRefs = DB::table('receipts')
+            ->whereNotNull('reference_no')
+            ->where('reference_no', '!=', '')
+            ->pluck('reference_no');
+        foreach ($receiptRefs as $rRef) {
+            $t = trim((string) $rRef);
+            if ($t !== '') {
+                $refs[strtolower($t)] = true;
+            }
+        }
+
+        $voucherRefs = DB::table('vouchers')
+            ->where('status', 'Posted')
+            ->whereNotNull('reference_no')
+            ->pluck('reference_no');
+        foreach ($voucherRefs as $vRef) {
+            $raw = trim((string) $vRef);
+            if ($raw === '') {
+                continue;
+            }
+            $decoded = json_decode($raw, true);
+            if (is_array($decoded)) {
+                $inner = trim((string) ($decoded['reference_no'] ?? ''));
+                if ($inner !== '') {
+                    $refs[strtolower($inner)] = true;
+                }
+            } else {
+                $refs[strtolower($raw)] = true;
+            }
+        }
+
+        return array_keys($refs);
+    }
+
+    private function isDuplicateReferenceNo(string $referenceNo): bool
+    {
+        $trimmed = trim($referenceNo);
+        if ($trimmed === '') {
+            return false;
+        }
+        $norm = strtolower($trimmed);
+
+        $receiptDup = DB::table('receipts')
+            ->whereNotNull('reference_no')
+            ->whereRaw('LOWER(TRIM(reference_no)) = ?', [$norm])
+            ->exists();
+        if ($receiptDup) {
+            return true;
+        }
+
+        $voucherRefs = DB::table('vouchers')
+            ->where('status', 'Posted')
+            ->whereNotNull('reference_no')
+            ->pluck('reference_no');
+        foreach ($voucherRefs as $vRef) {
+            $raw = trim((string) $vRef);
+            if ($raw === '') {
+                continue;
+            }
+            $decoded = json_decode($raw, true);
+            if (is_array($decoded)) {
+                $inner = trim((string) ($decoded['reference_no'] ?? ''));
+                if ($inner !== '' && strtolower($inner) === $norm) {
+                    return true;
+                }
+            } elseif (strtolower($raw) === $norm) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -402,6 +481,13 @@ class ChequeReceiptEntryController extends Controller
             'cheque_date'             => ['nullable', 'date'],
             'drawee_bank'             => ['nullable', 'string', 'max:100'],
         ]);
+
+        $trimmedRef = trim((string) ($validated['reference_no'] ?? ''));
+        if ($trimmedRef !== '' && $this->isDuplicateReferenceNo($trimmedRef)) {
+            return back()->withErrors([
+                'reference_no' => 'This reference number already exists.',
+            ])->withInput();
+        }
 
         $isChequeMode = in_array($validated['payment_mode'], Receipt::DEFERRED_MODES, true);
 
