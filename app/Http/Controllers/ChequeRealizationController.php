@@ -12,6 +12,8 @@ use App\Services\PdfExportService;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
 class ChequeRealizationController extends Controller
@@ -116,6 +118,7 @@ class ChequeRealizationController extends Controller
 
         $allCheques = $chequeQuery->get();
         $allReceiptsFormatted = $this->formatCheques($allCheques, $chequeStatusesMap);
+        $existingBankReferences = $this->getExistingBankReferenceEntries();
 
         return view('cheque-realization.queue', compact(
             'pendingReceipts',
@@ -137,7 +140,8 @@ class ChequeRealizationController extends Controller
             'customers',
             'chequeStatuses',
             'paymentModes',
-            'banks'
+            'banks',
+            'existingBankReferences'
         ));
     }
 
@@ -208,6 +212,7 @@ class ChequeRealizationController extends Controller
 
         $allReceipts = $query->get();
         $allReceiptsFormatted = $this->formatReceipts($allReceipts, $chequeStatusesMap);
+        $existingBankReferences = $this->getExistingBankReferenceEntries();
 
         return view('cheque-realization.queue', compact(
             'pendingReceipts',
@@ -229,8 +234,97 @@ class ChequeRealizationController extends Controller
             'customers',
             'chequeStatuses',
             'paymentModes',
-            'banks'
+            'banks',
+            'existingBankReferences'
         ));
+    }
+
+    /**
+     * Collect normalized bank/payment reference numbers mapped to owning receipt IDs.
+     */
+    private function getExistingBankReferenceEntries(): array
+    {
+        $map = [];
+        $addEntry = function (?string $ref, int $ownerReceiptId) use (&$map): void {
+            $trimmed = trim((string) $ref);
+            if ($trimmed === '') {
+                return;
+            }
+            $norm = strtolower($trimmed);
+            if (!isset($map[$norm])) {
+                $map[$norm] = [];
+            }
+            if (!in_array($ownerReceiptId, $map[$norm], true)) {
+                $map[$norm][] = $ownerReceiptId;
+            }
+        };
+
+        $receipts = DB::table('receipts')->get(['id', 'reference_no', 'remarks']);
+        foreach ($receipts as $r) {
+            if (!empty($r->reference_no)) {
+                $addEntry((string) $r->reference_no, (int) $r->id);
+            }
+            if (!empty($r->remarks) && preg_match_all('/\(Bank Ref:\s*([^)]+)\)/i', (string) $r->remarks, $matches)) {
+                foreach ($matches[1] as $mRef) {
+                    $addEntry((string) $mRef, (int) $r->id);
+                }
+            }
+        }
+
+        if (Schema::hasTable('cheque_realization_logs')) {
+            $logs = DB::table('cheque_realization_logs')
+                ->whereNotNull('remarks')
+                ->get(['receipt_id', 'remarks']);
+            foreach ($logs as $log) {
+                if (preg_match_all('/\(Bank Ref:\s*([^)]+)\)/i', (string) $log->remarks, $matches)) {
+                    foreach ($matches[1] as $mRef) {
+                        $addEntry((string) $mRef, (int) ($log->receipt_id ?? 0));
+                    }
+                }
+            }
+        }
+
+        $vouchers = DB::table('vouchers')
+            ->where('status', 'Posted')
+            ->whereNotNull('reference_no')
+            ->pluck('reference_no');
+        foreach ($vouchers as $vRef) {
+            $raw = trim((string) $vRef);
+            if ($raw === '') {
+                continue;
+            }
+            $decoded = json_decode($raw, true);
+            if (is_array($decoded)) {
+                $inner = trim((string) ($decoded['reference_no'] ?? ''));
+                $sourceReceiptId = (int) ($decoded['source_receipt_id'] ?? 0);
+                if ($inner !== '') {
+                    $addEntry($inner, $sourceReceiptId);
+                }
+            } else {
+                $addEntry($raw, 0);
+            }
+        }
+
+        return $map;
+    }
+
+    private function isDuplicateBankReferenceNo(string $bankRefNo, int $currentReceiptId): bool
+    {
+        $trimmed = trim($bankRefNo);
+        if ($trimmed === '') {
+            return false;
+        }
+        $norm = strtolower($trimmed);
+        $entries = $this->getExistingBankReferenceEntries();
+        if (empty($entries[$norm])) {
+            return false;
+        }
+        foreach ($entries[$norm] as $ownerId) {
+            if ((int) $ownerId !== $currentReceiptId) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -639,6 +733,14 @@ class ChequeRealizationController extends Controller
     public function showRealizationProcess(Request $request, int $id): View
     {
         [$cheque, $receipt] = $this->resolveChequeAndReceipt($id);
+
+        $trimmedBankRef = trim((string) ($validated['bank_reference_no'] ?? ''));
+        if ($trimmedBankRef !== '' && $this->isDuplicateBankReferenceNo($trimmedBankRef, (int) $receipt->id)) {
+            return redirect()->back()
+                ->with('error', 'This reference number already exists.')
+                ->withErrors(['bank_reference_no' => 'This reference number already exists.'])
+                ->withInput();
+        }
         $receipt->load(['companyBankAccount', 'customer', 'project', 'bank', 'realizationLogs.changedBy', 'cheques.milestone', 'chequeReplacementLogs.performedBy']);
 
         $companyBankAccounts = CompanyBankAccount::orderByDesc('is_default')
@@ -665,6 +767,14 @@ class ChequeRealizationController extends Controller
         ]);
 
         [$cheque, $receipt] = $this->resolveChequeAndReceipt($id);
+
+        $trimmedBankRef = trim((string) ($validated['bank_reference_no'] ?? ''));
+        if ($trimmedBankRef !== '' && $this->isDuplicateBankReferenceNo($trimmedBankRef, (int) $receipt->id)) {
+            return redirect()->back()
+                ->with('error', 'This reference number already exists.')
+                ->withErrors(['bank_reference_no' => 'This reference number already exists.'])
+                ->withInput();
+        }
 
         // Validation: Check if there are older pending cheques for the same customer
         $olderPendingCheque = Receipt::where('customer_id', $receipt->customer_id)
@@ -722,6 +832,14 @@ class ChequeRealizationController extends Controller
 
         [$cheque, $receipt] = $this->resolveChequeAndReceipt($id);
 
+        $trimmedBankRef = trim((string) ($validated['bank_reference_no'] ?? ''));
+        if ($trimmedBankRef !== '' && $this->isDuplicateBankReferenceNo($trimmedBankRef, (int) $receipt->id)) {
+            return redirect()->back()
+                ->with('error', 'This reference number already exists.')
+                ->withErrors(['bank_reference_no' => 'This reference number already exists.'])
+                ->withInput();
+        }
+
         try {
             $this->realizationService->markBounced($receipt, [
                 'changed_by'       => auth()->id(),
@@ -756,6 +874,16 @@ class ChequeRealizationController extends Controller
         ]);
 
         [, $receipt] = $this->resolveChequeAndReceipt($id);
+
+        if (!in_array($validated['new_status'], ['cancelled'], true)) {
+            $trimmedBankRef = trim((string) ($validated['bank_reference_no'] ?? ''));
+            if ($trimmedBankRef !== '' && $this->isDuplicateBankReferenceNo($trimmedBankRef, (int) $receipt->id)) {
+                return redirect()->back()
+                    ->with('error', 'This reference number already exists.')
+                    ->withErrors(['bank_reference_no' => 'This reference number already exists.'])
+                    ->withInput();
+            }
+        }
 
         try {
             $this->realizationService->advanceStatus($receipt, $validated['new_status'], [

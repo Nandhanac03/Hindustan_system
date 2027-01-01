@@ -2,6 +2,9 @@
 
     {{-- ExcelJS CDN Library for Client-side Excel Export --}}
     <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+    <script>
+        window.__chequeExistingRefs = @json($existingBankReferences ?? []);
+    </script>
 
     <div class="max-w-[1800px] mx-auto space-y-6" x-data="{
         processModalOpen: false,
@@ -323,6 +326,35 @@
         },
         realizationDateVal: '{{ date('Y-m-d') }}',
         bankRefNoVal: '',
+        existingBankReferences: window.__chequeExistingRefs || {},
+        validateBankReferenceNo() {
+            if (['bounced', 'cancelled'].includes(this.statusName)) {
+                this.formErrors.bank_reference_no = '';
+                return true;
+            }
+            const raw = String(this.bankRefNoVal || '').trim();
+            if (!raw) {
+                this.formErrors.bank_reference_no = '';
+                return true;
+            }
+            const norm = raw.toLowerCase();
+            const currentReceiptId = Number(this.targetReceipt?.receipt_id || this.targetReceipt?.id || 0);
+            const ownerIds = (this.existingBankReferences && this.existingBankReferences[norm]) || [];
+            const dupInGlobal = Array.isArray(ownerIds) && ownerIds.some(oid => Number(oid) !== currentReceiptId);
+            const dupInLoaded = Array.isArray(this.allReceipts) && this.allReceipts.some(r =>
+                Number(r.receipt_id || r.id || 0) !== currentReceiptId &&
+                (
+                    String(r.bank_reference_no || '').trim().toLowerCase() === norm ||
+                    String(r.cheque_no || '').trim().toLowerCase() === norm
+                )
+            );
+            if (dupInGlobal || dupInLoaded) {
+                this.formErrors.bank_reference_no = 'This reference number already exists.';
+                return false;
+            }
+            this.formErrors.bank_reference_no = '';
+            return true;
+        },
         
         resetFilters() {
             this.filters = {
@@ -420,6 +452,8 @@
                 }
                 if (!this.bankRefNoVal || !this.bankRefNoVal.trim()) {
                     this.formErrors.bank_reference_no = 'Please fill out this field.';
+                    hasError = true;
+                } else if (!this.validateBankReferenceNo()) {
                     hasError = true;
                 }
             }
@@ -1811,7 +1845,7 @@
                                             <label class="block font-bold text-slate-700 mb-1.5 uppercase tracking-wide text-[10px]">
                                                 Bank Reference / UTR No. <span class="text-rose-500">*</span>
                                             </label>
-                                            <input type="text" name="bank_reference_no" x-model="bankRefNoVal" @input="formErrors.bank_reference_no = ''" placeholder="e.g. NEFT/INWARD/5187 or CTS Ref" 
+                                            <input type="text" name="bank_reference_no" x-model="bankRefNoVal" @input="validateBankReferenceNo()" @blur="validateBankReferenceNo()" placeholder="e.g. NEFT/INWARD/5187 or CTS Ref" 
                                                    :class="formErrors.bank_reference_no ? 'border-rose-400 bg-rose-50/20 focus:border-rose-500 focus:ring-rose-500/20' : 'border-slate-200 hover:border-slate-300 focus:border-[#a38c29] focus:ring-[#a38c29]/20'"
                                                    class="w-full h-10 px-3.5 bg-white border rounded-xl text-xs font-semibold text-slate-800 focus:outline-none transition shadow-2xs">
                                             <p x-show="formErrors.bank_reference_no" x-cloak class="text-rose-600 text-[11px] font-bold mt-1.5 flex items-center gap-1">
