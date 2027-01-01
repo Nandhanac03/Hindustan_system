@@ -739,6 +739,8 @@ class RaBillController extends Controller
             return $entry['date'] . '-' . $typeSort . '-' . str_pad((string)($entry['ra_bill_id'] ?? 0), 10, '0', STR_PAD_LEFT) . '-' . str_pad((string)($entry['payment_id'] ?? 0), 10, '0', STR_PAD_LEFT);
         })->values();
 
+        $existingReferenceNos = $this->getExistingReferenceNos();
+
         return compact(
             'raBills',
             'contractors',
@@ -754,8 +756,70 @@ class RaBillController extends Controller
             'totalBalance',
             'contractorLedgerSummaries',
             'allLedgerEntries',
-            'paymentModes'
+            'paymentModes',
+            'existingReferenceNos'
         );
+    }
+
+    private function getExistingReferenceNos(): array
+    {
+        $refs = [];
+
+        $raRefs = RaBillPayment::whereNotNull('reference_no')
+            ->where('reference_no', '!=', '')
+            ->pluck('reference_no');
+        foreach ($raRefs as $r) {
+            $t = trim((string) $r);
+            if ($t !== '') {
+                $norm = strtolower($t);
+                $refs[$norm] = $norm;
+            }
+        }
+
+        $receiptRefs = DB::table('receipts')
+            ->whereNotNull('reference_no')
+            ->where('reference_no', '!=', '')
+            ->pluck('reference_no');
+        foreach ($receiptRefs as $r) {
+            $t = trim((string) $r);
+            if ($t !== '') {
+                $norm = strtolower($t);
+                $refs[$norm] = $norm;
+            }
+        }
+
+        $voucherRefs = DB::table('vouchers')
+            ->where('status', 'Posted')
+            ->whereNotNull('reference_no')
+            ->pluck('reference_no');
+        foreach ($voucherRefs as $vRef) {
+            $raw = trim((string) $vRef);
+            if ($raw === '') {
+                continue;
+            }
+            $decoded = json_decode($raw, true);
+            if (is_array($decoded)) {
+                $inner = trim((string) ($decoded['reference_no'] ?? ''));
+                if ($inner !== '') {
+                    $norm = strtolower($inner);
+                    $refs[$norm] = $norm;
+                }
+            } else {
+                $norm = strtolower($raw);
+                $refs[$norm] = $norm;
+            }
+        }
+
+        return array_values($refs);
+    }
+
+    private function isDuplicateReferenceNo(string $referenceNo): bool
+    {
+        $trimmed = trim($referenceNo);
+        if ($trimmed === '') {
+            return false;
+        }
+        return in_array(strtolower($trimmed), $this->getExistingReferenceNos(), true);
     }
 
     /**
@@ -963,6 +1027,14 @@ class RaBillController extends Controller
             'remarks'                 => ['nullable', 'string', 'max:500'],
             'is_historical'           => ['nullable', 'boolean'],
         ]);
+
+        $trimmedRef = trim((string) ($validated['reference_no'] ?? ''));
+        if ($trimmedRef !== '' && $this->isDuplicateReferenceNo($trimmedRef)) {
+            return redirect()->back()
+                ->with('error', 'This reference number already exists.')
+                ->withErrors(['reference_no' => 'This reference number already exists.'])
+                ->withInput();
+        }
 
         $service = app(ChequeRealizationService::class);
 

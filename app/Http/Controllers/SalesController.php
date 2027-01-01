@@ -99,10 +99,12 @@ class SalesController extends Controller
                 if (is_array($refData)) {
                     $innerRef = trim((string) ($refData['reference_no'] ?? ''));
                     if ($innerRef !== '') {
-                        $existingRefs[strtolower($innerRef)] = true;
+                        $norm = strtolower($innerRef);
+                        $existingRefs[$norm] = $norm;
                     }
                 } elseif ($rawRef !== '') {
-                    $existingRefs[strtolower($rawRef)] = true;
+                    $norm = strtolower($rawRef);
+                    $existingRefs[$norm] = $norm;
                 }
             }
             $receiptRefs = DB::table('receipts')
@@ -112,13 +114,14 @@ class SalesController extends Controller
             foreach ($receiptRefs as $rRef) {
                 $t = trim((string) $rRef);
                 if ($t !== '') {
-                    $existingRefs[strtolower($t)] = true;
+                    $norm = strtolower($t);
+                    $existingRefs[$norm] = $norm;
                 }
             }
 
             return response()->json([
                 'sales' => $sales,
-                'existing_reference_nos' => array_keys($existingRefs),
+                'existing_reference_nos' => array_values($existingRefs),
             ]);
         }
 

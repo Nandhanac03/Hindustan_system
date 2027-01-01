@@ -397,7 +397,8 @@ class ChequeReceiptEntryController extends Controller
         foreach ($receiptRefs as $rRef) {
             $t = trim((string) $rRef);
             if ($t !== '') {
-                $refs[strtolower($t)] = true;
+                $norm = strtolower($t);
+                $refs[$norm] = $norm;
             }
         }
 
@@ -414,14 +415,16 @@ class ChequeReceiptEntryController extends Controller
             if (is_array($decoded)) {
                 $inner = trim((string) ($decoded['reference_no'] ?? ''));
                 if ($inner !== '') {
-                    $refs[strtolower($inner)] = true;
+                    $norm = strtolower($inner);
+                    $refs[$norm] = $norm;
                 }
             } else {
-                $refs[strtolower($raw)] = true;
+                $norm = strtolower($raw);
+                $refs[$norm] = $norm;
             }
         }
 
-        return array_keys($refs);
+        return array_values($refs);
     }
 
     private function isDuplicateReferenceNo(string $referenceNo): bool
