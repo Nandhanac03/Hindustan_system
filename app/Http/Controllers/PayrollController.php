@@ -222,7 +222,21 @@ class PayrollController extends Controller
                 ];
             })->all();
 
-        return view('payroll.leave-quota', compact('periods', 'selectedPeriod', 'selectedPeriodId', 'rows', 'allQuotasMap'));
+        $salaryHeads = $this->scopeBySystem(PayrollSalaryHead::query())
+            ->orderByDesc('from_date')
+            ->orderByDesc('id')
+            ->get(['id', 'name', 'financial_period_id', 'from_date', 'to_date', 'month', 'year'])
+            ->map(fn($h) => [
+                'id' => (string) $h->id,
+                'name' => $h->name,
+                'financial_period_id' => $h->financial_period_id ? (string) $h->financial_period_id : '',
+                'from_date' => $h->from_date ? $h->from_date->toDateString() : '',
+                'to_date' => $h->to_date ? $h->to_date->toDateString() : '',
+                'month' => (int) ($h->month ?? ($h->from_date ? $h->from_date->format('n') : 1)),
+                'year' => (int) ($h->year ?? ($h->from_date ? $h->from_date->format('Y') : date('Y'))),
+            ])->values()->all();
+
+        return view('payroll.leave-quota', compact('periods', 'selectedPeriod', 'selectedPeriodId', 'rows', 'allQuotasMap', 'salaryHeads'));
     }
 
     public function saveLeaveQuotas(Request $request)
@@ -231,14 +245,19 @@ class PayrollController extends Controller
         $data = $request->validate([
             'financial_period_id' => 'nullable|integer',
             'employee_id' => 'required|exists:employees,id',
-            'leave_month' => 'required|integer|min:1|max:12',
+            'salary_head_id' => 'required_without:leave_month|nullable|integer',
+            'leave_month' => 'required_without:salary_head_id|nullable|integer|min:1|max:12',
             'add_leave' => 'required|numeric|min:0.5|max:31',
         ]);
 
         $periodId = !empty($data['financial_period_id']) ? (int) $data['financial_period_id'] : null;
         $empId = (int) $data['employee_id'];
         $addLeave = (float) $data['add_leave'];
-        $monthNum = (int) $data['leave_month'];
+        $salaryHeadId = !empty($data['salary_head_id']) ? (int) $data['salary_head_id'] : null;
+        $salaryHead = $salaryHeadId ? $this->scopeBySystem(PayrollSalaryHead::query())->findOrFail($salaryHeadId) : null;
+        $monthNum = $salaryHead
+            ? (int) ($salaryHead->month ?: ($salaryHead->from_date ? $salaryHead->from_date->format('n') : date('n')))
+            : (int) $data['leave_month'];
 
         $existing = EmployeeLeaveQuota::where('financial_period_id', $periodId)
             ->where('employee_id', $empId)
@@ -250,18 +269,26 @@ class PayrollController extends Controller
 
         $newTaken = round((float) $existing->taken_leave + $addLeave, 1);
 
-        \Illuminate\Support\Facades\DB::transaction(function () use ($existing, $newTaken, $empId, $monthNum, $addLeave, $periodId) {
+        \Illuminate\Support\Facades\DB::transaction(function () use ($existing, $newTaken, $empId, $monthNum, $addLeave, $periodId, $salaryHead) {
             $existing->update([
                 'taken_leave' => $newTaken,
             ]);
 
             $period = $periodId ? PayrollFinancialPeriod::find($periodId) : null;
-            $year = $period?->start_date ? (int) $period->start_date->format('Y') : (int) date('Y');
-            if ($period?->start_date && $monthNum < (int) $period->start_date->format('n') && $period?->end_date) {
-                $year = (int) $period->end_date->format('Y');
+            if ($salaryHead) {
+                $leaveDateObj = $salaryHead->from_date
+                    ? $salaryHead->from_date->copy()
+                    : \Carbon\Carbon::createFromDate((int) ($salaryHead->year ?: date('Y')), $monthNum, 1);
+                $leaveLabel = $salaryHead->name;
+            } else {
+                $year = $period?->start_date ? (int) $period->start_date->format('Y') : (int) date('Y');
+                if ($period?->start_date && $monthNum < (int) $period->start_date->format('n') && $period?->end_date) {
+                    $year = (int) $period->end_date->format('Y');
+                }
+                $monthObj = \Carbon\Carbon::createFromDate($year, $monthNum, 1);
+                $leaveDateObj = $monthObj->copy();
+                $leaveLabel = $monthObj->format('F Y');
             }
-            $monthObj = \Carbon\Carbon::createFromDate($year, $monthNum, 1);
-            $leaveDateObj = $monthObj->copy();
             if ($period?->start_date && $leaveDateObj->lt($period->start_date)) {
                 $leaveDateObj = $period->start_date->copy();
             }
@@ -272,7 +299,7 @@ class PayrollController extends Controller
 
             EmployeeLeave::create([
                 'employee_id' => $empId,
-                'leave_type' => $monthObj->format('F Y'),
+                'leave_type' => $leaveLabel,
                 'from_date' => $leaveDate,
                 'to_date' => $leaveDate,
                 'days' => $addLeave,

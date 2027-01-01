@@ -2,6 +2,7 @@
     <script>
         window.__leaveQuotaRows = @json($rows);
         window.__allLeaveQuotasMap = @json($allQuotasMap);
+        window.__leaveQuotaSalaryHeads = @json($salaryHeads ?? []);
     </script>
     <div class="space-y-5 p-4 sm:p-6" style="font-family: 'Plus Jakarta Sans', sans-serif;"
         x-data="{
@@ -16,18 +17,25 @@
             modalForm: {
                 financial_period_id: '{{ $selectedPeriodId }}',
                 employee_id: '{{ $rows[0]['employee_id'] ?? '' }}',
-                leave_month: '{{ now()->month }}',
+                salary_head_id: '',
                 allowed_leave: 0,
                 taken_leave: 0,
                 add_leave: 1
             },
             rows: window.__leaveQuotaRows || [],
             allQuotasMap: window.__allLeaveQuotasMap || {},
+            salaryHeads: window.__leaveQuotaSalaryHeads || [],
+            get modalSalaryHeads() {
+                const pid = String(this.modalForm.financial_period_id || '');
+                if (!pid) return this.salaryHeads;
+                const matched = this.salaryHeads.filter(h => !h.financial_period_id || String(h.financial_period_id) === pid);
+                return matched.length ? matched : this.salaryHeads;
+            },
             openAddQuota() {
                 this.modalForm = {
                     financial_period_id: '{{ $selectedPeriodId }}',
                     employee_id: this.rows.length ? this.rows[0].employee_id : '',
-                    leave_month: '{{ now()->month }}',
+                    salary_head_id: '',
                     allowed_leave: 0,
                     taken_leave: 0,
                     add_leave: 1
@@ -36,6 +44,12 @@
                 this.openAddQuotaModal = true;
             },
             onModalSelectionChange() {
+                const heads = this.modalSalaryHeads;
+                if (!heads.some(h => String(h.id) === String(this.modalForm.salary_head_id))) {
+                    const nextId = heads.length ? String(heads[0].id) : '';
+                    this.modalForm.salary_head_id = nextId;
+                    this.$nextTick(() => { this.modalForm.salary_head_id = nextId; });
+                }
                 const key = String(this.modalForm.financial_period_id) + '_' + String(this.modalForm.employee_id);
                 if (this.allQuotasMap[key]) {
                     this.modalForm.allowed_leave = this.allQuotasMap[key].allowed_leave;
@@ -248,10 +262,11 @@
                         </div>
                         <div>
                             <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">Month *</label>
-                            <select name="leave_month" x-model="modalForm.leave_month" required class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 font-semibold text-slate-900">
-                                @for($m = 1; $m <= 12; $m++)
-                                    <option value="{{ $m }}">{{ \Carbon\Carbon::create()->month($m)->format('F') }}</option>
-                                @endfor
+                            <select name="salary_head_id" x-model="modalForm.salary_head_id" required class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 font-semibold text-slate-900">
+                                <option value="">-- Select Salary Head --</option>
+                                <template x-for="h in modalSalaryHeads" :key="h.id">
+                                    <option :value="h.id" :selected="String(h.id) === String(modalForm.salary_head_id)" x-text="h.name"></option>
+                                </template>
                             </select>
                         </div>
                     </div>
