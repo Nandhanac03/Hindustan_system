@@ -333,9 +333,11 @@
         }
         return (this.addCommData.units || []).reduce((sum, u) => sum + (u.eligible_to_pay ? this.calcUnitBalanceAfter(u) : 0), 0);
     },
+    get addGrossPreview() {
+        return Math.max(0, parseFloat(this.addForm.allowances || 0) + parseFloat(this.addForm.overtime_pay || 0) + parseFloat(this.addCommissionTotal || 0));
+    },
     get addNetPreview() {
-        const gross = parseFloat(this.addForm.allowances || 0) + parseFloat(this.addForm.overtime_pay || 0) + parseFloat(this.addCommissionTotal || 0);
-        return Math.max(0, gross - parseFloat(this.addForm.deductions || 0)).toFixed(2);
+        return Math.max(0, this.addGrossPreview - parseFloat(this.addForm.deductions || 0)).toFixed(2);
     },
     editCommLoading: false,
     editCommData: { employee: null, units: [], summary: { total_locked: 0, total_earned_eligible: 0, total_previously_paid: 0, total_available_balance: 0, eligible_units_count: 0, pending_realization_count: 0 }, month_salary_check: { exists: false, has_paid_salary: false, has_pending_salary: false, this_month_commission_paid: 0, records: [] } },
@@ -1058,15 +1060,16 @@
     </div>
 
     {{-- Add Salary Modal --}}
-    <div x-show="openAdd" x-cloak style="display: none;" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
-        <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden border-0 ring-0 outline-none" @click.outside="openAdd = false">
-            <div class="bg-[#2a2415] p-5 text-white flex items-center justify-between border-b border-[#a38c29]/30">
+    <div x-show="openAdd" x-cloak style="display: none;" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+        <div class="w-full max-w-4xl max-h-[90vh] bg-white rounded-2xl shadow-2xl overflow-hidden border-0 ring-0 outline-none flex flex-col" @click.outside="openAdd = false">
+            <div class="bg-[#2a2415] px-6 py-4 text-white flex items-center justify-between border-b border-[#a38c29]/30 shrink-0">
                 <h3 class="font-black text-sm uppercase tracking-wider text-white">Add Employee Salary</h3>
-                <button type="button" @click="openAdd = false" class="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center font-bold text-xs transition cursor-pointer">✕</button>
+                <button type="button" @click="openAdd = false" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center font-bold text-xs transition cursor-pointer">✕</button>
             </div>
-            <form action="{{ route('payroll.salary.store') }}" method="POST" @submit="handleAddSubmit($event)" class="p-6 space-y-4 text-xs font-sans max-h-[85vh] overflow-y-auto">
+            <form action="{{ route('payroll.salary.store') }}" method="POST" @submit="handleAddSubmit($event)" class="flex flex-col flex-1 min-h-0 overflow-hidden text-xs font-sans">
                 @csrf
                 <input type="hidden" name="basic_salary" value="0">
+                <div class="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1 min-h-0">
                 <div x-show="addWarning || isPayMonthMissing" x-cloak class="p-3 bg-amber-50 border border-amber-300 text-amber-800 rounded-xl text-xs font-semibold flex items-start gap-2">
                     <svg class="w-4 h-4 shrink-0 text-amber-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
                     <div>
@@ -1249,11 +1252,66 @@
                             <option value="Paid">Paid</option>
                         </select>
                     </div>
+
+                    {{-- Split Salary Calculation Summary Card (Matching Refund Calculation Card Style) --}}
+                    <div class="sm:col-span-2 bg-white rounded-2xl overflow-hidden shadow-2xs"
+                         style="background-color: #ffffff; border: 1px solid #cbd5e1; border-radius: 16px;">
+                        <div class="px-4 py-2.5 flex items-center gap-2.5 font-bold text-xs sm:text-sm tracking-wide text-white erp-table-header"
+                             style="background-color: #534E47 !important; color: #ffffff !important;">
+                            <svg class="w-4 h-4 text-amber-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                            <span>Salary Calculation</span>
+                        </div>
+                        <div class="p-4 sm:p-5 space-y-2.5">
+                            <div class="flex items-center justify-between text-xs">
+                                <span class="font-semibold text-slate-700">Salary / Allowances (Earnings)</span>
+                                <span class="font-mono font-bold text-slate-900 text-sm inline-block cursor-help"
+                                      :data-amt-words="Number(addForm.allowances || 0)"
+                                      x-text="formatMoney(parseFloat(addForm.allowances || 0))"></span>
+                            </div>
+                            <div class="flex items-center justify-between text-xs">
+                                <span class="font-semibold text-slate-700">Commission / Incentive</span>
+                                <span class="font-mono font-bold text-sm inline-block cursor-help"
+                                      :data-amt-words="Number(addCommissionTotal || 0)"
+                                      :class="Number(addCommissionTotal || 0) > 0 ? 'text-emerald-600' : 'text-slate-900'"
+                                      x-text="Number(addCommissionTotal || 0) > 0 ? '+ ' + formatMoney(addCommissionTotal) : '₹0.00'"></span>
+                            </div>
+                            <div class="flex items-center justify-between text-xs">
+                                <span class="font-semibold text-slate-700">Extra Amount (Overtime Pay)</span>
+                                <span class="font-mono font-bold text-sm inline-block cursor-help"
+                                      :data-amt-words="Number(addForm.overtime_pay || 0)"
+                                      :class="parseFloat(addForm.overtime_pay || 0) > 0 ? 'text-emerald-600' : 'text-slate-900'"
+                                      x-text="parseFloat(addForm.overtime_pay || 0) > 0 ? '+ ' + formatMoney(parseFloat(addForm.overtime_pay || 0)) : '₹0.00'"></span>
+                            </div>
+                            <div class="flex items-center justify-between text-xs pt-2 border-t border-slate-100">
+                                <span class="font-semibold text-slate-800">Total Gross Salary</span>
+                                <span class="font-mono font-bold text-slate-900 text-sm inline-block cursor-help"
+                                      :data-amt-words="addGrossPreview"
+                                      x-text="formatMoney(addGrossPreview)"></span>
+                            </div>
+                            <div class="flex items-center justify-between text-xs">
+                                <span class="font-semibold text-slate-700">Deductions</span>
+                                <span class="font-mono font-bold text-sm inline-block cursor-help"
+                                      :data-amt-words="Number(addForm.deductions || 0)"
+                                      :class="parseFloat(addForm.deductions || 0) > 0 ? 'text-rose-600' : 'text-slate-900'"
+                                      x-text="parseFloat(addForm.deductions || 0) > 0 ? '- ' + formatMoney(parseFloat(addForm.deductions || 0)) : '₹0.00'"></span>
+                            </div>
+                            <div class="rounded-xl px-4 py-2.5 mt-1 flex items-center justify-between"
+                                 style="background-color: #ecfdf5 !important; border: 1px solid #6ee7b7 !important; color: #065f46 !important;">
+                                <span class="text-xs font-extrabold text-emerald-950">Net Salary Payable</span>
+                                <span class="text-sm font-black font-mono text-emerald-700 inline-block cursor-help"
+                                      :data-amt-words="Number(addNetPreview || 0)"
+                                      x-text="formatMoney(Number(addNetPreview || 0))"></span>
+                            </div>
+                        </div>
+                    </div>
                 </div>
-                <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
+                </div>
+                <div class="shrink-0 flex flex-wrap items-center justify-between gap-2 px-6 py-4 border-t border-slate-100 bg-white">
                     <div class="text-xs font-bold text-slate-600">
-                        Net Salary Preview: <span class="font-mono font-extrabold text-emerald-700">₹<span x-text="addNetPreview"></span></span>
-                        <span x-show="addCommissionTotal > 0" class="text-[10px] text-amber-700 ml-1 font-mono" x-text="'(Incl. ' + formatMoney(addCommissionTotal) + ' Comm.)'"></span>
+                        Net Salary: <span class="font-mono font-extrabold text-emerald-700" x-text="formatMoney(Number(addNetPreview || 0))"></span>
+                        <span x-show="parseFloat(addForm.allowances || 0) > 0 || addCommissionTotal > 0 || parseFloat(addForm.overtime_pay || 0) > 0"
+                              class="text-[10px] text-slate-500 ml-1 font-mono"
+                              x-text="'(Salary: ' + formatMoney(parseFloat(addForm.allowances || 0)) + ' + Comm: ' + formatMoney(addCommissionTotal) + ' + Extra: ' + formatMoney(parseFloat(addForm.overtime_pay || 0)) + (parseFloat(addForm.deductions || 0) > 0 ? (' - Ded: ' + formatMoney(parseFloat(addForm.deductions || 0))) : '') + ')'"></span>
                     </div>
                     <div class="flex gap-2">
                         <button type="button" @click="openAdd = false" class="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold uppercase cursor-pointer">Cancel</button>
