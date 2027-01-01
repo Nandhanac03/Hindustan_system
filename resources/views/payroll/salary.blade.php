@@ -153,6 +153,8 @@
     window.__salaryAddInit = @json($salaryAddInit);
     window.__salaryProjectsList = @json($projectsListData);
     window.__salaryFilterInit = @json($salaryFilterInit);
+    window.__salaryExistingRefs = @json($existingReferenceNos ?? []);
+    window.__salaryPayRefError = @json($errors->first('payment_reference') ?? '');
 </script>
 <div class="space-y-6 p-4 sm:p-6" style="font-family: 'Plus Jakarta Sans', sans-serif;" x-data="{
     openAdd: Boolean((window.__salaryAddInit || {}).openAdd),
@@ -160,6 +162,8 @@
     openView: false,
     openPay: false,
     openDeleteModal: false,
+    existingReferenceNos: window.__salaryExistingRefs || [],
+    payRefDuplicateError: window.__salaryPayRefError || '',
     deleteAction: '',
     deleteName: '',
     search: '',
@@ -359,8 +363,30 @@
                 payment_reference: '',
                 remarks: ''
             };
+            this.payRefDuplicateError = '';
             this.openPay = true;
         }
+    },
+    validatePayReference() {
+        const raw = String(this.payItem.payment_reference || '').trim();
+        if (!raw) {
+            this.payRefDuplicateError = '';
+            return true;
+        }
+        const norm = raw.toLowerCase();
+        if (Array.isArray(this.existingReferenceNos) && this.existingReferenceNos.some(r => String(r).toLowerCase() === norm)) {
+            this.payRefDuplicateError = 'This reference number already exists.';
+            return false;
+        }
+        this.payRefDuplicateError = '';
+        return true;
+    },
+    validatePayForm(event) {
+        if (!this.validatePayReference()) {
+            event.preventDefault();
+            return false;
+        }
+        return true;
     },
     initEdit(item) {
         this.editItem = {
@@ -1375,7 +1401,7 @@
                 </div>
                 <button type="button" @click="openPay = false" class="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center font-bold text-xs transition cursor-pointer">✕</button>
             </div>
-            <form :action="'{{ url('/payroll/salary') }}/' + payItem.id + '/pay'" method="POST" class="p-6 space-y-4 text-xs font-sans">
+            <form :action="'{{ url('/payroll/salary') }}/' + payItem.id + '/pay'" method="POST" @submit="validatePayForm($event)" class="p-6 space-y-4 text-xs font-sans">
                 @csrf
                 <div class="rounded-xl bg-slate-50 border border-slate-200 p-3.5 flex items-center justify-between">
                     <div>
@@ -1425,7 +1451,10 @@
                     </div>
                     <div>
                         <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">Reference / UTR No.</label>
-                        <input type="text" name="payment_reference" x-model="payItem.payment_reference" placeholder="e.g. UTR12345678" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 font-semibold text-slate-900">
+                        <input type="text" name="payment_reference" x-model="payItem.payment_reference" @input="validatePayReference()" @blur="validatePayReference()" placeholder="e.g. UTR12345678"
+                               :class="payRefDuplicateError ? 'border-rose-400 ring-2 ring-rose-400/20 bg-rose-50/20 focus:border-rose-500' : 'border-slate-200 bg-slate-50'"
+                               class="w-full px-3 py-2 text-xs rounded-xl border font-semibold text-slate-900">
+                        <p x-show="payRefDuplicateError" x-text="payRefDuplicateError" class="text-[11px] font-bold text-rose-600 mt-1" style="display: none;"></p>
                     </div>
                     <div>
                         <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">Remarks</label>

@@ -730,6 +730,59 @@ class TreasuryController extends Controller
             }
         }
 
+        // Outward Debits: Paid Payroll Salaries (paid via company bank account)
+        $paidSalaries = \App\Models\PayrollSalary::with(['employee', 'project', 'salaryHead', 'journalVoucher'])
+            ->where('status', 'Paid')
+            ->whereNotNull('company_bank_account_id')
+            ->where('net_salary', '>', 0)
+            ->orderByDesc('payment_date')
+            ->orderByDesc('id')
+            ->get();
+
+        foreach ($paidSalaries as $sal) {
+            $acc = $bankAccounts->firstWhere('id', $sal->company_bank_account_id);
+            $salProjId = $sal->project_id ?: ($sal->journalVoucher?->project_id ?: null);
+            if ($selectedProjectId !== '' && !$matchesProject($salProjId)) {
+                continue;
+            }
+
+            $salAmt = (float) ($sal->net_salary ?? 0);
+            if ($salAmt <= 0) continue;
+
+            $salDate = $sal->payment_date ? Carbon::parse($sal->payment_date) : Carbon::parse($sal->created_at);
+            $empName = $sal->employee?->name ?? 'Employee';
+            $empCode = $sal->employee?->employee_id ?? ($sal->employee_id ? ('EMP-' . $sal->employee_id) : '');
+            $periodLabel = $sal->salaryHead?->name ?: ($sal->payroll_month ?: 'Salary');
+            $vNo = $sal->journalVoucher?->voucher_no ?: ('SAL/' . str_pad((string)$sal->id, 5, '0', STR_PAD_LEFT));
+            $modeLabel = $sal->payment_mode ? strtoupper(explode(' (', (string)$sal->payment_mode)[0]) : 'BANK TRANSFER';
+
+            $salTxn = [
+                'id' => 'salary_' . $sal->id,
+                'date' => $salDate ? $salDate->format('d/m/Y') : '—',
+                'raw_date' => $salDate ? $salDate->timestamp : 0,
+                'datetime_formatted' => $salDate ? $salDate->format('d M Y') : '—',
+                'voucher_no' => $vNo,
+                'customer_name' => $empName . ($empCode ? ' (' . $empCode . ' - ' . $periodLabel . ')' : ' (Salary - ' . $periodLabel . ')'),
+                'customer_phone' => '',
+                'narration' => 'Salary paid to ' . $empName . ($empCode ? ' (' . $empCode . ')' : '') . ' for ' . $periodLabel,
+                'payment_mode' => $modeLabel,
+                'cheque_no' => $sal->payment_reference ?: '—',
+                'drawee_bank' => '—',
+                'bank_ref_no' => $sal->payment_reference ?: $vNo,
+                'bank_name' => $acc?->bank_name ?? 'Treasury',
+                'bank_account_id' => $sal->company_bank_account_id,
+                'type' => 'Debit',
+                'amount' => $salAmt,
+                'balance' => (float)($acc?->current_balance ?? 0),
+                'remarks' => $sal->remarks ?: ('Staff Salary (' . $periodLabel . ')'),
+            ];
+
+            $allRecentTxns[] = $salTxn;
+            if ($sal->company_bank_account_id) {
+                $recentTransactions[$sal->company_bank_account_id][] = $salTxn;
+            }
+        }
+
         // Ensure all bank accounts have an array entry and sort by date descending
         foreach ($bankAccounts as $account) {
             if (!isset($recentTransactions[$account->id])) {
@@ -1497,6 +1550,53 @@ class TreasuryController extends Controller
                 'contractor_name'    => $vContractor?->name ?? '',
                 'vendor_id'          => $vVendor?->id,
                 'vendor_name'        => $vVendor?->name ?? '',
+            ];
+        }
+
+        // 6. OUTFLOW: Paid Payroll Salaries (paid via company bank account)
+        $paidSalariesReport = \App\Models\PayrollSalary::with(['employee', 'project', 'salaryHead', 'journalVoucher'])
+            ->where('status', 'Paid')
+            ->whereNotNull('company_bank_account_id')
+            ->where('net_salary', '>', 0)
+            ->get();
+
+        foreach ($paidSalariesReport as $sal) {
+            $acc = $bankAccounts->firstWhere('id', $sal->company_bank_account_id);
+            $salDate = $sal->payment_date ? Carbon::parse($sal->payment_date) : Carbon::parse($sal->created_at);
+            $salProjId = $sal->project_id ?: ($sal->journalVoucher?->project_id ?: null);
+            $salProject = $sal->project ?: ($salProjId ? $projects->firstWhere('id', (int) $salProjId) : null);
+            $empName = $sal->employee?->name ?? 'Employee';
+            $empCode = $sal->employee?->employee_id ?? ($sal->employee_id ? ('EMP-' . $sal->employee_id) : '');
+            $periodLabel = $sal->salaryHead?->name ?: ($sal->payroll_month ?: 'Salary');
+            $vNo = $sal->journalVoucher?->voucher_no ?: ('SAL/' . str_pad((string)$sal->id, 5, '0', STR_PAD_LEFT));
+            $salAmt = (float) ($sal->net_salary ?? 0);
+            if ($salAmt <= 0) continue;
+
+            $allTransactions[] = [
+                'id'                 => 'salary_' . $sal->id,
+                'voucher_id'         => null,
+                'raw_timestamp'      => $salDate->timestamp,
+                'date'               => $salDate->format('Y-m-d'),
+                'date_formatted'     => $salDate->format('d M Y'),
+                'datetime_formatted' => $salDate->format('d M Y'),
+                'project_id'         => $salProjId,
+                'project_name'       => $salProject?->name ?? '',
+                'bank_account_id'    => $sal->company_bank_account_id,
+                'bank_name'          => $acc?->bank_name ?? 'Treasury Bank',
+                'account_number'     => $acc?->account_number ?? '',
+                'flow_type'          => 'outflow',
+                'category'           => 'Staff Salary & Payroll',
+                'voucher_no'         => $vNo,
+                'counterparty'       => $empName . ($empCode ? ' (' . $empCode . ')' : ''),
+                'payment_mode'       => $sal->payment_mode ?: 'Bank Transfer',
+                'reference_no'       => $sal->payment_reference ?: '—',
+                'narration'          => 'Salary paid to ' . $empName . ($empCode ? ' (' . $empCode . ')' : '') . ' for ' . $periodLabel . ($sal->remarks ? ' — ' . $sal->remarks : ''),
+                'inflow_amount'      => 0.00,
+                'outflow_amount'     => $salAmt,
+                'contractor_id'      => null,
+                'contractor_name'    => '',
+                'vendor_id'          => null,
+                'vendor_name'        => '',
             ];
         }
 
