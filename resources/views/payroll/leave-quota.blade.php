@@ -1,4 +1,4 @@
-<x-erp-layout title="Leave Quotas">
+<x-erp-layout title="Monthly Leaves">
     <script>
         window.__leaveQuotaRows = @json($rows);
         window.__allLeaveQuotasMap = @json($allQuotasMap);
@@ -86,7 +86,7 @@
         {{-- Header --}}
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 rounded-2xl shadow-xs border border-slate-200">
             <div>
-                <h1 class="text-xl font-extrabold text-slate-900 tracking-tight">Leave Quotas</h1>
+                <h1 class="text-xl font-extrabold text-slate-900 tracking-tight">Monthly Leaves</h1>
                 <p class="text-xs text-slate-500 font-medium mt-0.5">View employee yearly allowed leave and record taken leave.</p>
             </div>
             <div class="flex items-center gap-2.5">

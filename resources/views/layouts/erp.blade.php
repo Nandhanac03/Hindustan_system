@@ -826,7 +826,7 @@
                 @endif
                 @if(auth()->user()->canViewModule('payroll.leave_quota'))
                 <a href="{{ route('payroll.leave-quota.index') }}" class="flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition-all duration-200 {{ Request::routeIs('payroll.leave-quota.*') ? 'bg-[#a38c29] text-white shadow-md font-bold' : 'text-white/80 hover:bg-slate-800 hover:text-white' }}">
-                    Leave Quota
+                    Monthly Leaves
                 </a>
                 @endif
                 @if(auth()->user()->canViewModule('payroll.salary_head'))
@@ -836,7 +836,7 @@
                 @endif
                 @if(auth()->user()->canViewModule('payroll.salary'))
                 <a href="{{ route('payroll.salary.index') }}" class="flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition-all duration-200 {{ Request::routeIs('payroll.salary.*') ? 'bg-[#a38c29] text-white shadow-md font-bold' : 'text-white/80 hover:bg-slate-800 hover:text-white' }}">
-                    Salary
+                    Process Salary
                 </a>
                 @endif
                 @if(auth()->user()->canViewModule('payroll.salary_report'))

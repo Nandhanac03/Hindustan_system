@@ -1,4 +1,4 @@
-<x-erp-layout title="Salary Processing">
+<x-erp-layout title="Process Salary">
 @php
     $employeesMapData = $employees->keyBy('id')->map(function ($e) {
         $compAllow = (float) $e->salaryComponents->where('type', 'allowance')->sum('calculated_amount');
@@ -496,7 +496,7 @@
     {{-- Page Header --}}
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 rounded-2xl shadow-xs border border-slate-200">
         <div>
-            <h1 class="text-xl font-extrabold text-slate-900 tracking-tight">Salary</h1>
+            <h1 class="text-xl font-extrabold text-slate-900 tracking-tight">Process Salary</h1>
             <p class="text-xs text-slate-500 font-medium mt-0.5">Process employee monthly salaries, earnings, deductions, and payment status</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">

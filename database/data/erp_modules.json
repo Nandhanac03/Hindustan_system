@@ -1119,7 +1119,7 @@
             },
             {
                 "id": 67,
-                "name": "Leave Quota",
+                "name": "Monthly Leaves",
                 "code": "payroll.leave_quota",
                 "route_name": "payroll.leave-quota.index",
                 "actions": [
@@ -1147,7 +1147,7 @@
             },
             {
                 "id": 69,
-                "name": "Salary",
+                "name": "Process Salary",
                 "code": "payroll.salary",
                 "route_name": "payroll.salary.index",
                 "actions": [
