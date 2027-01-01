@@ -51,10 +51,13 @@
 
     function officeAdminExpensesApp() {
         return {
-            openAdd: false,
+            openAdd: @json($errors->has('payment_reference') && old('gross_rent_amount') !== null),
             openView: false,
             openPay: false,
             openDeleteModal: false,
+            addRefDuplicateError: @json(old('gross_rent_amount') !== null ? ($errors->first('payment_reference') ?? '') : ''),
+            payRefDuplicateError: '',
+            existingReferenceNos: @json($existingReferenceNos ?? []),
             viewItem: { id: null, project_name: '', category_name: '', coa_label: '', coa_code: '', office_location: '', landlord_name: '', rent_period_label: '', gross_rent_amount: 0, gst_rate: 0, gst_amount: 0, tds_amount: 0, net_payable_amount: 0, payment_status: '', voucher_date: '', voucher_no: '', payment_voucher_no: null, bank_name: null, account_number: null, payment_date: '', payment_reference: '', remarks: '' },
             search: '',
             defaultProjectId: @json($defaultProjectId ? (string) $defaultProjectId : 'all'),
@@ -133,9 +136,49 @@
                 gst_rate: '',
                 payment_status: 'Paid',
                 company_bank_account_id: '{{ $bankAccounts->first()?->id ?? '' }}',
-                payment_reference: '',
+                payment_reference: @json(old('payment_reference', '')),
                 voucher_date: '{{ now()->toDateString() }}',
                 remarks: ''
+            },
+            isDuplicateRefValue(val) {
+                const raw = String(val || '').trim();
+                if (!raw) return false;
+                const norm = raw.toLowerCase();
+                return Array.isArray(this.existingReferenceNos) && this.existingReferenceNos.some(r => String(r).toLowerCase() === norm);
+            },
+            validateAddReference() {
+                if (this.addForm.payment_status !== 'Paid') {
+                    this.addRefDuplicateError = '';
+                    return true;
+                }
+                if (this.isDuplicateRefValue(this.addForm.payment_reference)) {
+                    this.addRefDuplicateError = 'This reference number already exists.';
+                    return false;
+                }
+                this.addRefDuplicateError = '';
+                return true;
+            },
+            validatePayReference() {
+                if (this.isDuplicateRefValue(this.payItem.payment_reference)) {
+                    this.payRefDuplicateError = 'This reference number already exists.';
+                    return false;
+                }
+                this.payRefDuplicateError = '';
+                return true;
+            },
+            validateAddForm(event) {
+                if (!this.validateAddReference()) {
+                    event.preventDefault();
+                    return false;
+                }
+                return true;
+            },
+            validatePayForm(event) {
+                if (!this.validatePayReference()) {
+                    event.preventDefault();
+                    return false;
+                }
+                return true;
             },
             get isOfficeRentSelected() {
                 const id = String(this.addForm.office_expense_category_id || '');
@@ -194,6 +237,7 @@
                         payment_reference: '',
                         remarks: ''
                     };
+                    this.payRefDuplicateError = '';
                     this.openPay = true;
                 }
             },
@@ -248,7 +292,7 @@
             </a>
             @endif
             @if(auth()->user()->hasModulePermission('office_admin_expenses.manage', 'create'))
-            <button type="button" @click="openAdd = true" class="px-4 py-2.5 rounded-xl bg-[#a38c29] hover:bg-[#8a7522] text-white text-xs font-extrabold uppercase tracking-wider shadow-sm transition cursor-pointer inline-flex items-center gap-1.5">
+            <button type="button" @click="addRefDuplicateError = ''; addForm.payment_reference = ''; openAdd = true" class="px-4 py-2.5 rounded-xl bg-[#a38c29] hover:bg-[#8a7522] text-white text-xs font-extrabold uppercase tracking-wider shadow-sm transition cursor-pointer inline-flex items-center gap-1.5">
                 <span>+ Add Office &amp; Admin Expense</span>
             </button>
             @endif
@@ -549,7 +593,7 @@
                 </div>
                 <button type="button" @click="openAdd = false" class="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center font-bold text-xs transition cursor-pointer">✕</button>
             </div>
-            <form action="{{ route('office-admin-expenses.store') }}" method="POST" class="p-6 space-y-4 text-xs font-sans max-h-[82vh] overflow-y-auto">
+            <form action="{{ route('office-admin-expenses.store') }}" method="POST" @submit="validateAddForm($event)" class="p-6 space-y-4 text-xs font-sans max-h-[82vh] overflow-y-auto">
                 @csrf
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div class="sm:col-span-2">
@@ -650,7 +694,10 @@
                     <template x-if="addForm.payment_status === 'Paid'">
                         <div>
                             <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">Reference No. / UTR</label>
-                            <input type="text" name="payment_reference" x-model="addForm.payment_reference" placeholder="e.g. UTR12345678 / CHQ-001" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 font-semibold text-slate-900">
+                            <input type="text" name="payment_reference" x-model="addForm.payment_reference" @input="validateAddReference()" @blur="validateAddReference()" placeholder="e.g. UTR12345678 / CHQ-001"
+                                   :class="addRefDuplicateError ? 'border-rose-400 ring-2 ring-rose-400/20 bg-rose-50/20 focus:border-rose-500' : 'border-slate-200 bg-slate-50'"
+                                   class="w-full px-3 py-2 text-xs rounded-xl border font-semibold text-slate-900">
+                            <p x-show="addRefDuplicateError" x-text="addRefDuplicateError" class="text-[11px] font-bold text-rose-600 mt-1" style="display: none;"></p>
                         </div>
                     </template>
 
@@ -678,7 +725,7 @@
                 </div>
                 <button type="button" @click="openPay = false" class="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center font-bold text-xs transition cursor-pointer">✕</button>
             </div>
-            <form :action="'{{ url('/office-admin-expenses') }}/' + payItem.id + '/pay'" method="POST" class="p-6 space-y-4 text-xs font-sans">
+            <form :action="'{{ url('/office-admin-expenses') }}/' + payItem.id + '/pay'" method="POST" @submit="validatePayForm($event)" class="p-6 space-y-4 text-xs font-sans">
                 @csrf
                 <div class="rounded-xl bg-slate-50 border border-slate-200 p-3.5 flex items-center justify-between">
                     <div>
@@ -709,7 +756,10 @@
                     </div>
                     <div>
                         <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">Reference No. / UTR</label>
-                        <input type="text" name="payment_reference" x-model="payItem.payment_reference" placeholder="e.g. UTR12345678" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 font-semibold text-slate-900">
+                        <input type="text" name="payment_reference" x-model="payItem.payment_reference" @input="validatePayReference()" @blur="validatePayReference()" placeholder="e.g. UTR12345678"
+                               :class="payRefDuplicateError ? 'border-rose-400 ring-2 ring-rose-400/20 bg-rose-50/20 focus:border-rose-500' : 'border-slate-200 bg-slate-50'"
+                               class="w-full px-3 py-2 text-xs rounded-xl border font-semibold text-slate-900">
+                        <p x-show="payRefDuplicateError" x-text="payRefDuplicateError" class="text-[11px] font-bold text-rose-600 mt-1" style="display: none;"></p>
                     </div>
                 </div>
                 <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">

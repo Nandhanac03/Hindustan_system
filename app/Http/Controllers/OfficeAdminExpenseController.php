@@ -119,6 +119,8 @@ class OfficeAdminExpenseController extends Controller
             ->sortDesc()
             ->values();
 
+        $existingReferenceNos = $this->getExistingReferenceNos();
+
         return view('office-admin-expenses.index', compact(
             'rents',
             'projects',
@@ -133,8 +135,106 @@ class OfficeAdminExpenseController extends Controller
             'locationFilter',
             'totalGross',
             'totalPaid',
-            'totalUnpaid'
+            'totalUnpaid',
+            'existingReferenceNos'
         ));
+    }
+
+    private function getExistingReferenceNos(): array
+    {
+        $refs = [];
+
+        $oaeRefs = OfficeAdminExpense::whereNotNull('payment_reference')
+            ->where('payment_reference', '!=', '')
+            ->pluck('payment_reference');
+        foreach ($oaeRefs as $r) {
+            $t = trim((string) $r);
+            if ($t !== '') {
+                $norm = strtolower($t);
+                $refs[$norm] = $norm;
+            }
+        }
+
+        $voucherRefs = DB::table('vouchers')
+            ->where('status', 'Posted')
+            ->whereNotNull('reference_no')
+            ->pluck('reference_no');
+        foreach ($voucherRefs as $vRef) {
+            $raw = trim((string) $vRef);
+            if ($raw === '') {
+                continue;
+            }
+            $decoded = json_decode($raw, true);
+            if (is_array($decoded)) {
+                $inner = trim((string) ($decoded['reference_no'] ?? ''));
+                if ($inner !== '') {
+                    $norm = strtolower($inner);
+                    $refs[$norm] = $norm;
+                }
+            } else {
+                $norm = strtolower($raw);
+                $refs[$norm] = $norm;
+            }
+        }
+
+        $receiptRefs = DB::table('receipts')
+            ->whereNotNull('reference_no')
+            ->where('reference_no', '!=', '')
+            ->pluck('reference_no');
+        foreach ($receiptRefs as $r) {
+            $t = trim((string) $r);
+            if ($t !== '') {
+                $norm = strtolower($t);
+                $refs[$norm] = $norm;
+            }
+        }
+
+        $raRefs = DB::table('ra_bill_payments')
+            ->whereNotNull('reference_no')
+            ->where('reference_no', '!=', '')
+            ->pluck('reference_no');
+        foreach ($raRefs as $r) {
+            $t = trim((string) $r);
+            if ($t !== '') {
+                $norm = strtolower($t);
+                $refs[$norm] = $norm;
+            }
+        }
+
+        $sitePayRefs = DB::table('site_expense_payments')
+            ->whereNotNull('reference_no')
+            ->where('reference_no', '!=', '')
+            ->pluck('reference_no');
+        foreach ($sitePayRefs as $r) {
+            $t = trim((string) $r);
+            if ($t !== '') {
+                $norm = strtolower($t);
+                $refs[$norm] = $norm;
+            }
+        }
+
+        $pcRefs = DB::table('partner_contributions')
+            ->whereNotNull('reference_no')
+            ->where('reference_no', '!=', '')
+            ->pluck('reference_no');
+        foreach ($pcRefs as $r) {
+            $t = trim((string) $r);
+            if ($t !== '') {
+                $norm = strtolower($t);
+                $refs[$norm] = $norm;
+            }
+        }
+
+        return array_values($refs);
+    }
+
+    private function isDuplicateReferenceNo(string $referenceNo): bool
+    {
+        $trimmed = trim($referenceNo);
+        if ($trimmed === '') {
+            return false;
+        }
+        return in_array(strtolower($trimmed), $this->getExistingReferenceNos(), true);
     }
 
     public function exportExcel(Request $request): StreamedResponse
@@ -248,6 +348,12 @@ class OfficeAdminExpenseController extends Controller
         $voucherDate = Carbon::parse($data['voucher_date'])->format('Y-m-d');
         $isPaid = $data['payment_status'] === 'Paid';
         $refNo = !empty($data['payment_reference']) ? trim((string) $data['payment_reference']) : null;
+        if ($isPaid && $refNo !== null && $this->isDuplicateReferenceNo($refNo)) {
+            return redirect()->back()
+                ->withInput()
+                ->withErrors(['payment_reference' => 'This reference number already exists.'])
+                ->with('error', 'This reference number already exists.');
+        }
         $expenseCoaCode = $category?->chartOfAccount?->account_code ?: '4003';
         $expenseCoaName = $category?->chartOfAccount?->account_name ?: 'Site Office & Administrative';
         $categoryLabel = $category?->category_name ?: 'Office & Admin Expense';
@@ -392,6 +498,12 @@ class OfficeAdminExpenseController extends Controller
 
         $payDate = Carbon::parse($data['payment_date'])->format('Y-m-d');
         $refNo = !empty($data['payment_reference']) ? trim((string) $data['payment_reference']) : null;
+        if ($refNo !== null && $this->isDuplicateReferenceNo($refNo)) {
+            return redirect()->back()
+                ->withInput()
+                ->withErrors(['payment_reference' => 'This reference number already exists.'])
+                ->with('error', 'This reference number already exists.');
+        }
 
         try {
             DB::transaction(function () use ($expense, $data, $netPayable, $payDate, $refNo) {
