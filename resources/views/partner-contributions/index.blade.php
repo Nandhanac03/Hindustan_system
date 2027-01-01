@@ -556,7 +556,7 @@
                 </div>
 
                 {{-- Form Body --}}
-                <form method="POST" action="{{ route('partner-contributions.store') }}" class="p-5 space-y-4">
+                <form method="POST" action="{{ route('partner-contributions.store') }}" @submit="validateContributionForm($event)" class="p-5 space-y-4">
                     @csrf
                     
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -734,7 +734,10 @@
 
                             <div>
                                 <label class="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">Reference No.</label>
-                                <input type="text" name="reference_no" x-model="modalForm.reference_no" placeholder="e.g. TRX-001256 or CHQ-000789" class="w-full bg-slate-50 border border-slate-200 text-slate-800 text-xs font-semibold rounded-xl px-3 py-2 font-mono focus:bg-white focus:ring-2 focus:ring-[#a38c29] focus:border-[#a38c29] transition">
+                                <input type="text" name="reference_no" x-model="modalForm.reference_no" @input="validateContributionReference()" @blur="validateContributionReference()" placeholder="e.g. TRX-001256 or CHQ-000789"
+                                       :class="refDuplicateError ? 'border-rose-400 ring-2 ring-rose-400/20 bg-rose-50/20 focus:border-rose-500' : 'border-slate-200 focus:bg-white focus:ring-2 focus:ring-[#a38c29] focus:border-[#a38c29]'"
+                                       class="w-full bg-slate-50 border text-slate-800 text-xs font-semibold rounded-xl px-3 py-2 font-mono transition">
+                                <p x-show="refDuplicateError" x-text="refDuplicateError" class="text-[11px] font-bold text-rose-600 mt-1" style="display: none;"></p>
                             </div>
 
                             <div>
@@ -868,9 +871,11 @@
             const firstProjId = @js(($projects->firstWhere('is_active', true) ?? $projects->first())?->id ?? '');
 
             return {
-                openAddModal: false,
+                openAddModal: @json($errors->has('reference_no')),
                 openViewModal: false,
                 selectedContribution: null,
+                refDuplicateError: @json($errors->first('reference_no') ?? ''),
+                existingReferenceNos: @js($existingReferenceNos ?? []),
                 projectsList: @js($projects),
                 partnersList: @js($partners),
                 paymentModesList: @js($paymentModes),
@@ -1002,8 +1007,29 @@
                     amount: '',
                     company_bank_account_id: '',
                     payment_mode_id: @js($paymentModes->firstWhere('code', 'BANK_TRANSFER')?->id ?? $paymentModes->first(fn($m) => str_contains(strtolower($m->name), 'bank transfer'))?->id ?? $paymentModes->first()?->id ?? ''),
-                    reference_no: '',
-                    remarks: ''
+                    reference_no: @json(old('reference_no', '')),
+                    remarks: @json(old('remarks', ''))
+                },
+                validateContributionReference() {
+                    const raw = String(this.modalForm.reference_no || '').trim();
+                    if (!raw) {
+                        this.refDuplicateError = '';
+                        return true;
+                    }
+                    const norm = raw.toLowerCase();
+                    if (Array.isArray(this.existingReferenceNos) && this.existingReferenceNos.some(r => String(r).toLowerCase() === norm)) {
+                        this.refDuplicateError = 'This reference number already exists.';
+                        return false;
+                    }
+                    this.refDuplicateError = '';
+                    return true;
+                },
+                validateContributionForm(event) {
+                    if (!this.validateContributionReference()) {
+                        event.preventDefault();
+                        return false;
+                    }
+                    return true;
                 },
                 allContributions: @js($allContributions),
                 currentPage: 1,
@@ -1136,6 +1162,7 @@
                     this.modalProjectOpen = false;
                     this.modalPaymentModeOpen = false;
 
+                    this.refDuplicateError = '';
                     this.openAddModal = true;
                 },
 
